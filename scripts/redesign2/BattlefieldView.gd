@@ -2031,7 +2031,12 @@ func _rebuild_ground() -> void:
 			var group: int = GameLoop2.frozen_group_at(cell)
 			if not frozen_drawn.has(group):
 				frozen_drawn[group] = true
-				_ground_layer.add_child(_frozen_node(group, unit))
+				var node: Control = _frozen_node(group, unit)
+				_ground_layer.add_child(node)
+				if node.has_meta("push_button"):
+					var push: Button = node.get_meta("push_button")
+					push.position += node.position
+					_badge_layer.add_child(push)
 			continue
 		_ground_layer.add_child(_unit_node(cell, unit))
 	for cell in furnished.keys():
@@ -2160,28 +2165,58 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 	if not cells.is_empty():
 		var hp: int = int((GameLoop2.units.get(cells[0], {}) as Dictionary).get("health", 1))
 		var hp_badge: Label = _unit_health_badge(hp, span.y)
-		# On the cube's own corner rather than the block's: a 2x2's cube is
-		# narrower than its footprint, and a badge out in the gap reads as nobody's.
-		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR,
-			cube_rect.end.y - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
+		# TOP-LEFT on the ice, not the poop's bottom-left: the bottom of the ice is
+		# where its Push button goes, and on a one-cell-wide block the two would
+		# overlap. Same badge, same look.
+		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR, UITheme.GAP_HAIR)
 		holder.add_child(hp_badge)
-	# ITS PUSH, SAID ON THE ICE: the toolbar's Push glyph in the top corner while
-	# the one free push is left. A label only — the click is the cell's own hover
-	# box (_ground_hover), which covers the corner too, so a loot drop lying in the
-	# middle of a 1x1 block never stands between the player and the arrows.
+	# ITS PUSH, AS A BUTTON along the bottom of the ice (the owner, 29 Nov 2026):
+	# "💨 Push 1", the Push verb's own glyph and the one push it has, while that
+	# push is left. Pressing it brings up the arrows (toggle_frozen_target), as a
+	# click on the ice does. It rides on the holder's meta and is mounted in the
+	# BADGE layer by _rebuild_ground, above the ground's hover boxes that would
+	# otherwise take its press.
 	if not cells.is_empty() and GameLoop2.frozen_pushes_left(cells[0]) > 0:
-		var badge := Label.new()
-		badge.name = "FrozenPush"
-		badge.text = PUSH_GLYPH
-		badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-		badge.add_theme_color_override("font_color", UITheme.ACCENT)
-		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		badge.add_theme_constant_override("outline_size", 4)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.position = Vector2(cube_rect.end.x - UITheme.FONT_SMALL - UITheme.GAP_SNUG,
-			cube_rect.position.y + UITheme.GAP_HAIR)
-		holder.add_child(badge)
+		holder.set_meta("push_button", _frozen_push_button(group,
+			GameLoop2.frozen_pushes_left(cells[0]), _frozen_bottom(cells, lo, span)))
 	return holder
+
+# The bottom row of a frozen block's cells, in the holder's coordinates: what its
+# Push button is centred along, so on an L whose bottom row is short the button
+# sits on ice rather than on the bare floor of the notch.
+func _frozen_bottom(cells: Array, lo: Vector2i, span: Vector2) -> Rect2:
+	var bottom: int = -1
+	for c: Vector2i in cells:
+		bottom = maxi(bottom, c.y)
+	var left: int = 1 << 20
+	var right: int = -1
+	for c: Vector2i in cells:
+		if c.y == bottom:
+			left = mini(left, c.x)
+			right = maxi(right, c.x)
+	var x0: float = (left - lo.x) * _cell_step
+	var x1: float = (right - lo.x) * _cell_step + _cell
+	return Rect2(x0, span.y - _cell, x1 - x0, _cell)
+
+# The Push button on a frozen body: centred along the bottom row of the ice
+# (`ice`), inside its rim, in the holder's coordinates (the caller moves it to
+# the board's).
+func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
+	# THE PUSH VERB'S OWN BUTTON, look and size (_hero_verb_button): the same
+	# thing under the portrait, so it reads as the same verb — and at its size the
+	# 💨 holds its shape, where at 10 px it was a smudge.
+	var b: Button = _hero_verb_button(UITheme.ACCENT)
+	b.name = "FrozenPush"
+	b.text = "%s Push %d" % [PUSH_GLYPH, pushes]
+	b.tooltip_text = "Push this frozen body one cell, free — it can be pushed once."
+	b.set_meta("frozen_group", group)
+	var at: Vector2 = b.get_combined_minimum_size()
+	var inset: float = (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * _cell
+	b.size = at
+	b.position = Vector2(ice.get_center().x - at.x * 0.5,
+		ice.end.y - inset - at.y - UITheme.GAP_HAIR)
+	b.pressed.connect(func(): toggle_frozen_target(group))
+	return b
 
 # A unit lying on the floor: its art, centred in the cell and drawn small.
 func _unit_node(cell: Vector2i, unit: UnitData) -> Control:

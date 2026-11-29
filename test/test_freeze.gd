@@ -353,7 +353,16 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	for c in board._ground_layer.get_children():
 		if c.has_meta("frozen_group"):
 			node = c
-	assert_not_null(node.get_node_or_null("FrozenPush"), "it says it can still be pushed")
+	# A PUSH BUTTON on the bottom of the ice (the owner, 29 Nov 2026), above the
+	# ground's hover boxes so it takes its own press.
+	var push: Button = board._badge_layer.find_child("FrozenPush", true, false)
+	assert_not_null(push, "it has a Push button")
+	assert_true(push.text.contains("Push") and push.text.contains(BattlefieldView.PUSH_GLYPH),
+		"which says Push, with the Push verb's icon: %s" % push.text)
+	assert_true(push.text.ends_with("1"), "and the one push it has")
+	var ice_box := Rect2(node.position, node.size)
+	assert_true(ice_box.encloses(Rect2(push.position, push.size)), "inside the ice")
+	assert_true(push.position.y + push.size.y * 0.5 > ice_box.get_center().y, "at its bottom")
 	var hp: Label = node.get_node_or_null("UnitHealth")
 	assert_not_null(hp, "it wears its Health, as a poop does")
 	assert_eq(hp.text, "♥1")
@@ -371,7 +380,7 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 		"%s within the face %s and its outline" % [pic, face])
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
-	board.toggle_frozen_target(inst)
+	push.pressed.emit()
 	var arrows: int = 0
 	for c in board._arrow_layer.get_children():
 		if c.has_meta("frozen_group"):
@@ -440,6 +449,11 @@ func test_an_l_shaped_body_freezes_into_an_l_of_ice() -> void:
 		"and the notch is not")
 	assert_eq(ice.clip_children, CanvasItem.CLIP_CHILDREN_ONLY,
 		"and the enemy's picture is clipped to that shape")
+	# Its Push button on the bottom row's ice, not over the notch's bare floor.
+	var push: Button = board._badge_layer.find_child("FrozenPush", true, false)
+	var holder: Control = ice.get_parent()
+	var mid: Vector2 = push.position + push.size * 0.5 - holder.position
+	assert_true(Geometry2D.is_point_in_polygon(mid, shape), "the Push button sits on the ice")
 
 func test_an_l_whose_first_two_cells_do_not_touch_is_still_one_piece() -> void:
 	# Skeletal Bastion's L lists (2,0) before (0,1): merged in that order, the
@@ -453,3 +467,15 @@ func test_an_l_whose_first_two_cells_do_not_touch_is_still_one_piece() -> void:
 			"%s is in the ice" % c)
 	assert_false(Geometry2D.is_point_in_polygon(Vector2(30, 30), shape), "the notch is not")
 	ice.free()
+
+func test_the_push_button_goes_once_the_push_is_spent() -> void:
+	var ice := Vector2i(2, 1)
+	_frozen_at(ice)
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	assert_not_null(board._badge_layer.find_child("FrozenPush", true, false))
+	GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP)
+	board.refresh()
+	assert_null(board._badge_layer.find_child("FrozenPush", true, false),
+		"pushed once, the button is gone")

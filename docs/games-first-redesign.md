@@ -3452,7 +3452,10 @@ the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
 the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
 The player can push it **once, free, in any direction** (`push_frozen`: no Push
 charge; every cell it moves into must be on the board, empty of bodies and of
-other units): clicking it on the board brings up the Push verb's arrows
+other units): a **"💨 Push 1" button** along the bottom of the ice (the Push verb's own button,
+`_frozen_push_button`, centred on the bottom row's cells and mounted in the badge
+layer; gone once the push is spent), or a click on the ice, brings up the Push
+verb's arrows
 (`BattlefieldView.frozen_target`, `frozen_push_requested` →
 `Overworld2.push_frozen`). The board draws it once over its footprint as
 a STAND-IN block of ice (`images2.0/units/FrozenBody.png`, drawn by
@@ -3469,8 +3472,9 @@ behind it and again in front at 55% (`FROZEN_ICE_ALPHA`) so the frost and the
 rim lie over the sprite (`_frozen_node`). The tick and
 the goal can come in either order, as a bonus's can (§2.1): ticked after the
 body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
-thaws (`frozen_this_game`). It wears its ♥1 in the corner as a poop wears its
-Health (`BattlefieldView._unit_health_badge`). **Burn and Freeze cancel** on an
+thaws (`frozen_this_game`). It wears its ♥1 as a poop wears its Health
+(`BattlefieldView._unit_health_badge`), top-left, since the bottom is the Push
+button's. **Burn and Freeze cancel** on an
 enemy (the owner, 29 Nov 2026): the `statuses` sheet's `Cancels` column, written
 both ways round (the generator checks), so either landing on a body carrying the
 other takes that one off and does not land itself — both are gone, owned and

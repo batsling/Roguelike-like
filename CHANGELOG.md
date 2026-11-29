@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A Push button on the ice (29 Nov 2026).** A frozen body with its push left
+  carries a "💨 Push 1" button along the bottom of the ice, the same button as
+  the Push verb under your portrait; pressing it brings up the arrows, and it
+  goes once the push is spent. It replaces the bare 💨 in the corner. The ice's
+  ♥1 moved to its top-left to make room.
+
 - **An L freezes into an L (29 Nov 2026).** A frozen body's ice is drawn in its
   footprint's own shape (`scripts/redesign2/FrozenIce.gd`) rather than as a
   picture stretched over its box: Skeletal Bastion's and Gremlin Nob's L's are
