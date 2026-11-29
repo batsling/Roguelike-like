@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **An L freezes into an L (29 Nov 2026).** A frozen body's ice is drawn in its
+  footprint's own shape (`scripts/redesign2/FrozenIce.gd`) rather than as a
+  picture stretched over its box: Skeletal Bastion's and Gremlin Nob's L's are
+  L's of ice, the notch bare floor, and the enemy's picture is clipped to the
+  ice so none of it sits outside. Rectangles look as they did.
+
 - **Back to the stand-in ice (29 Nov 2026).** The owner set Brotato's ice cube
   aside: a frozen body is drawn with the pale ice block of `_freeze_art.py`
   again, as a stand-in until one is drawn for it. It keeps what came with the

@@ -359,15 +359,15 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	assert_eq(hp.text, "♥1")
 	# THE WHOLE ENEMY INSIDE THE CUBE (the owner, 29 Nov 2026): its picture's box
 	# sits within the cube's front face, nothing poking out.
-	var inside: TextureRect = node.get_node_or_null("FrozenEnemy")
+	var inside: TextureRect = node.find_child("FrozenEnemy", true, false)
 	assert_not_null(inside, "the enemy is drawn in the ice")
-	var face: Rect2 = BattlefieldView.frozen_face(node.size)
+	var face: Rect2 = BattlefieldView.frozen_face(node.size, board._cell)
 	# Centred on the face, and no bigger than the face plus the outline that
 	# covers its edges (the owner: "it's fine if the black line covers a little").
 	var pic := Rect2(inside.position, inside.size)
 	assert_almost_eq(pic.get_center().x, face.get_center().x, 0.5, "centred across")
 	assert_almost_eq(pic.get_center().y, face.get_center().y, 0.5, "and down")
-	assert_true(face.grow(BattlefieldView.FROZEN_OVERLAP * BattlefieldView.frozen_scale(node.size) + 0.5).encloses(pic),
+	assert_true(face.grow(BattlefieldView.FROZEN_OVERLAP * board._cell + 0.5).encloses(pic),
 		"%s within the face %s and its outline" % [pic, face])
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
@@ -402,3 +402,54 @@ func test_the_checklist_offers_the_row_and_its_tick_arms_it() -> void:
 	assert_true(GameLoop2.every_game_armed(inst, &"freeze"), "ticking it arms it")
 	cb.button_pressed = false
 	assert_false(GameLoop2.every_game_armed(inst, &"freeze"), "and unticking disarms it")
+
+func test_an_l_shaped_body_freezes_into_an_l_of_ice() -> void:
+	# The owner, 29 Nov 2026: "L shape should have an l shape ice cube". The ice
+	# is drawn over the cells the body filled, not its whole box, so the notch a
+	# body could still walk into is not drawn as ice.
+	var e := GoalEnemyData.new()
+	e.id = &"synthetic"
+	e.display_name = "Synthetic"
+	e.health = 1
+	e.shape_rows = 2
+	e.shape_cols = 2
+	e.shape_mask = PackedInt32Array([1, 3])       # (0,0), then (0,1) and (1,1)
+	var inst: int = GameLoop2.spawn_to_stack(e)
+	Fixtures.park(inst, Vector2i(2, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.fulfill(inst, true)
+	assert_eq(GameLoop2.frozen_cells(inst).size(), 3, "three cells of ice")
+	assert_false(GameLoop2.is_frozen_at(Vector2i(3, 0)), "the notch is bare floor")
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	var ice: Control = null
+	for c in board._ground_layer.get_children():
+		if c.has_meta("frozen_group"):
+			ice = c.get_node_or_null("FrozenMask")
+	assert_not_null(ice, "the ice is drawn")
+	var shape: PackedVector2Array = ice.outline()
+	var step: float = board._cell + BattlefieldView.CELL_SEP
+	var centre := func(col: int, row: int) -> Vector2:
+		return Vector2(col * step + board._cell * 0.5, row * step + board._cell * 0.5)
+	for filled in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		assert_true(Geometry2D.is_point_in_polygon(centre.call(filled.x, filled.y), shape),
+			"cell %s is ice" % filled)
+	assert_false(Geometry2D.is_point_in_polygon(centre.call(1, 0), shape),
+		"and the notch is not")
+	assert_eq(ice.clip_children, CanvasItem.CLIP_CHILDREN_ONLY,
+		"and the enemy's picture is clipped to that shape")
+
+func test_an_l_whose_first_two_cells_do_not_touch_is_still_one_piece() -> void:
+	# Skeletal Bastion's L lists (2,0) before (0,1): merged in that order, the
+	# union of two squares that don't touch dropped one of them.
+	var ice: Control = BattlefieldView.FROZEN_ICE.new()
+	ice.cells = [Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)]
+	ice.cell = 60.0
+	var shape: PackedVector2Array = ice.outline()
+	for c in ice.cells:
+		assert_true(Geometry2D.is_point_in_polygon(Vector2(c.x * 60 + 30, c.y * 60 + 30), shape),
+			"%s is in the ice" % c)
+	assert_false(Geometry2D.is_point_in_polygon(Vector2(30, 30), shape), "the notch is not")
+	ice.free()

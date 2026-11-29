@@ -2069,54 +2069,36 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		holder.add_child(art)
 	return holder
 
-# THE STAND-IN ICE (the owner, 29 Nov 2026: "use that as a stand in until I get
-# someone to draw it"): FrozenBody.png, the pale block tools/oneshots/_freeze_art.py
-# draws, 100 px with its outline running 6..11 px in from each edge. It is drawn
-# behind the enemy, and again IN FRONT of it at FROZEN_ICE_ALPHA, so the frost
-# and the light outline lie over the sprite's edges.
+# THE ICE, drawn in the shape of the footprint (scripts/redesign2/FrozenIce.gd —
+# the stand-in look of FrozenBody.png, until the owner has the ice drawn): behind
+# the enemy, and again IN FRONT of it at FROZEN_ICE_ALPHA, so the frost and the
+# rim lie over the sprite's edges.
+const FROZEN_ICE := preload("res://scripts/redesign2/FrozenIce.gd")
 const FROZEN_TINT := Color(0.78, 0.9, 1.0)
 const FROZEN_ICE_ALPHA: float = 0.55
-const FROZEN_CUBE_SIDE: float = 100.0
-# Nine-slice margins in the picture's own pixels: the rounded corners (radius 12,
-# 6 in from the edge) stay round however long the block is.
-const FROZEN_PATCH := {"left": 20, "top": 20, "right": 20, "bottom": 20}
-# Where the glass inside the outline begins, in the picture's pixels.
-const FROZEN_INSET: float = 11.0
-# The enemy is fitted, centred, into the glass grown by this much of the picture's
-# side under the outline (the owner: "it's fine if the black line covers a little").
-const FROZEN_OVERLAP: float = 3.0
+# The enemy is fitted, centred, into the glass inside the rim, grown by this much
+# of a cell under it (the owner: "it's fine if the black line covers a little").
+const FROZEN_OVERLAP: float = 0.03
 
-# How big the ice's borders are drawn for a block `span` across: the scale that
-# makes it exactly one cell's worth on its shorter side.
-static func frozen_scale(span: Vector2) -> float:
-	return minf(span.x, span.y) / FROZEN_CUBE_SIDE
+# The glass inside the rim of a frozen block `span` across, its cells `cell`
+# wide — what the enemy is centred in.
+static func frozen_face(span: Vector2, cell: float) -> Rect2:
+	return Rect2(Vector2.ZERO, span).grow(-(FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * cell)
 
-# The glass inside the outline of a frozen block `span` across, in the block's
-# own coordinates — what the enemy is centred in.
-static func frozen_face(span: Vector2) -> Rect2:
-	var k: float = frozen_scale(span)
-	return Rect2(Vector2.ZERO, span).grow(-FROZEN_INSET * k)
+# One layer of the ice over frozen `cells` (board cells), its box starting at `lo`.
+func _frozen_ice(cells: Array, lo: Vector2i, span: Vector2, alpha: float) -> Control:
+	var ice: Control = FROZEN_ICE.new()
+	ice.name = "FrozenIce"
+	ice.cells = cells.map(func(c: Vector2i) -> Vector2i: return c - lo)
+	ice.cell = float(_cell)
+	ice.gap = float(CELL_SEP)
+	ice.size = span
+	ice.modulate = Color(1, 1, 1, alpha)
+	ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ice
 
-# One layer of the ice across a block `span` across, nine-sliced. Drawn at the
-# texture's own pixel size and scaled down, so the borders shrink with the cell
-# the way the rest of the board does.
-func _frozen_cube(tex: Texture2D, span: Vector2, alpha: float = 1.0) -> NinePatchRect:
-	var k: float = frozen_scale(span)
-	var n := NinePatchRect.new()
-	n.texture = tex
-	n.patch_margin_left = FROZEN_PATCH["left"]
-	n.patch_margin_top = FROZEN_PATCH["top"]
-	n.patch_margin_right = FROZEN_PATCH["right"]
-	n.patch_margin_bottom = FROZEN_PATCH["bottom"]
-	n.size = span / k
-	n.scale = Vector2(k, k)
-	n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	n.modulate = Color(1, 1, 1, alpha)
-	return n
-
-# A FROZEN BODY (Freeze): the stand-in ice block over the box its cells cover — a
-# 2x2 frozen solid is still a 2x2 — with the WHOLE enemy centred inside it,
+# A FROZEN BODY (Freeze): ice in the shape of the cells it covers — a 2x2 frozen
+# solid is still a 2x2, an L an L — with the WHOLE enemy centred inside it,
 # cooled blue, behind a see-through copy of the ice.
 func _frozen_node(group: int, unit: UnitData) -> Control:
 	var cells: Array = GameLoop2.frozen_cells(group)
@@ -2134,20 +2116,26 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 	holder.set_meta("frozen_group", group)
 	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0]) if not cells.is_empty() else null
 	var portrait: Texture2D = e.image if e != null else null
-	# THE ICE, over the whole block, stretched NINE-SLICE: its middle grows to the
-	# footprint while the rounded outline keeps its thickness, so a 1x2 is a long
-	# block of ice and a 2x1 a tall one rather than a square with board either side.
+	# THE ICE, in the footprint's own shape: a 1x2 is a long block, a 2x1 a tall
+	# one, and an L an L (the owner, 29 Nov 2026).
 	var cube_rect := Rect2(Vector2.ZERO, span)
-	if unit.image != null:
-		holder.add_child(_frozen_cube(unit.image, span))
+	holder.add_child(_frozen_ice(cells, lo, span, 1.0))
 	# …and THE WHOLE ENEMY INSIDE IT (the owner: "make sure the entire enemy
 	# sprite is inside it"), centred in the glass.
-	var face: Rect2 = frozen_face(span)
+	var face: Rect2 = frozen_face(span, _cell)
+	# The picture goes inside a MASK in the ice's own shape, so no part of it sits
+	# outside the ice — an L-shaped enemy's sprite fills its whole box, and the
+	# notch is not ice (the owner, 29 Nov 2026).
+	var mask: Control = _frozen_ice(cells, lo, span, 1.0)
+	mask.name = "FrozenMask"
+	mask.solid = true
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	holder.add_child(mask)
 	if portrait != null:
 		# Grown a little PAST the face (the owner, 29 Nov 2026: "it's fine if the
 		# black line covers a little bit"), so the picture is as big as the face
 		# allows and its edges tuck under the outline drawn in front of it.
-		var inner := face.grow(FROZEN_OVERLAP * frozen_scale(span))
+		var inner := face.grow(FROZEN_OVERLAP * _cell)
 		var art := TextureRect.new()
 		art.name = "FrozenEnemy"
 		art.texture = portrait
@@ -2163,11 +2151,10 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 			art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		else:
 			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		holder.add_child(art)
+		mask.add_child(art)
 	# The ice again, IN FRONT of the enemy and see-through: the frost, the shine
 	# and the outline lie over it, which is what makes it read as inside the ice.
-	if unit.image != null:
-		holder.add_child(_frozen_cube(unit.image, span, FROZEN_ICE_ALPHA))
+	holder.add_child(_frozen_ice(cells, lo, span, FROZEN_ICE_ALPHA))
 	# ITS HEALTH, as a poop wears it — always, though it is only ever 1: it is the
 	# number that says one enemy hit breaks it.
 	if not cells.is_empty():

@@ -3457,14 +3457,16 @@ other units): clicking it on the board brings up the Push verb's arrows
 `Overworld2.push_frozen`). The board draws it once over its footprint as
 a STAND-IN block of ice (`images2.0/units/FrozenBody.png`, drawn by
 `tools/oneshots/_freeze_art.py`) until the owner has one drawn — Brotato's ice
-cube was tried and set aside, 29 Nov 2026. It is NINE-SLICED over the block's
-box (`FROZEN_PATCH`), so its middle stretches to the footprint while the rounded
-outline keeps its thickness — a 1x2 is a long block, a 2x1 a tall one. The WHOLE
-enemy sprite is centred in the glass inside the outline (`frozen_face`), cooled
-blue and a little past its edges, with the ice drawn behind it and again in front
-at 55% (`FROZEN_ICE_ALPHA`), so the frost and outline lie over the sprite
-(`_frozen_node`). An L-shaped body's block covers its whole box, though only the
-cells it filled are ice. The tick and
+cube was tried and set aside, 29 Nov 2026. The board DRAWS it in the
+footprint's own shape (`scripts/redesign2/FrozenIce.gd`, in that picture's
+colours, rim, corner and shine): the cells the body filled are merged into one
+outline, pulled in from the edge with round outer corners — a 1x2 is a long
+block, a 2x1 a tall one, and an L-shaped body freezes into an L, its notch bare
+floor. The WHOLE enemy sprite is centred in the glass inside the rim
+(`frozen_face`), cooled blue and a little past its edges, CLIPPED to the ice's
+shape (a solid copy of the outline with `clip_children`), with the ice drawn
+behind it and again in front at 55% (`FROZEN_ICE_ALPHA`) so the frost and the
+rim lie over the sprite (`_frozen_node`). The tick and
 the goal can come in either order, as a bonus's can (§2.1): ticked after the
 body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
 thaws (`frozen_this_game`). It wears its ♥1 in the corner as a poop wears its
