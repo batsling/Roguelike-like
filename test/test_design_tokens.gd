@@ -30,6 +30,7 @@ extends GutTest
 # migration's own record of itself: a file here cannot drift back to a literal.
 const MIGRATED_FONTS := [
 	"res://scripts/runtime/LiveNumbers.gd",
+	"res://scripts/runtime/UseTargets.gd",
 	"res://scripts/ui/TagEditor.gd",
 	"res://scripts/autoload/Cosmetics.gd",
 	"res://scripts/menu/CustomizeScreen.gd",
