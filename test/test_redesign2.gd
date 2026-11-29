@@ -99,7 +99,8 @@ func test_poe_ratcho_starting_loadout_and_reward() -> void:
 	assert_not_null(poe, "poe_ratcho.tres should load from data/characters2.0")
 	assert_eq(poe.source_game, "Vampire Survivors")
 	assert_eq(poe.base_max_hp, 7)
-	assert_true(poe.starting_items.has(&"pummarola"), "Poe starts with Pummarola")
+	assert_true(poe.starting_loot.any(func(e): return String(e.get("id", "")) == "garlic"),
+		"Poe starts with Garlic (Vampire Survivors)")
 	assert_eq(String(poe.level_up_reward_type), "random_sized_chest",
 		"Random Sized Chest -> random_sized_chest reward")
 	assert_eq(poe.level_up_reward_amount, 1)

@@ -81,7 +81,7 @@ func test_every_achievement_unlocks_a_real_character_or_player_and_can_be_counte
 		assert_ne(a.description, "", "%s says what to do" % a.id)
 		assert_gt(a.goal, 0, "%s has a goal" % a.id)
 		assert_true(["tagged_held", "perfects", "games_beaten", "escape_streak", "level",
-				"runs_won", "donated", "loot_uses", "effect_charges"].has(a.metric),
+				"runs_won", "donated", "loot_uses", "effect_charges", "evolved"].has(a.metric),
 			"%s is counted a way Achievements.measure knows" % a.id)
 
 func test_the_tabs_are_read_off_the_achievements() -> void:
@@ -358,7 +358,8 @@ func test_the_stats_tab_shows_the_meter_and_every_section() -> void:
 	var text: String = _texts(s)
 	for section in CompletionStats.sections():
 		assert_true(text.contains(String(section["title"])), "%s is on the page" % section["title"])
-	assert_true(text.contains("1 / 3"), "achievements unlocked out of how many there are")
+	assert_true(text.contains("1 / %d" % Achievements.in_tab("Characters").size()),
+		"achievements unlocked out of how many there are")
 	assert_true(text.contains("0 / %s" % AchievementsScreen._number(Data.all_games().size())))
 	assert_not_null(s.find_child("CharacterTable", true, false), "a line per character")
 
