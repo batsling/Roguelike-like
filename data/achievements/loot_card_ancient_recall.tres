@@ -6,7 +6,7 @@
 script = ExtResource("1_ach")
 id = &"loot_card_ancient_recall"
 tab = "Loot"
-order = 70
+order = 80
 unlocks_character = &""
 unlocks_player = &""
 unlocks_cosmetic = ""

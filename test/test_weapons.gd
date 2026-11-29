@@ -48,10 +48,15 @@ func test_every_weapon_loads_with_art_a_goal_and_a_swing() -> void:
 		"Size is rows first: Hero Longsword's 3x1 stands three tall")
 
 func test_the_evolutions_name_real_weapons() -> void:
-	assert_eq(Data.all_evolutions().size(), 6)
+	assert_eq(Data.all_evolutions().size(), Fixtures.tres_count("res://data/evolutions2.0"))
 	for e in Data.all_evolutions():
 		var evo: EvolutionData = e
-		assert_not_null(Data.get_weapon(evo.base), "%s evolves from a weapon" % evo.id)
+		# A TAG base (Soul Eater: anything with "garlic") names no one weapon.
+		if evo.base_tag != "":
+			assert_eq(evo.base, &"", "%s names a tag or a weapon, not both" % evo.id)
+			assert_not_null(WeaponSystem.base_example(evo), "%s has a weapon to evolve" % evo.id)
+		else:
+			assert_not_null(Data.get_weapon(evo.base), "%s evolves from a weapon" % evo.id)
 		assert_not_null(Data.get_weapon(evo.result), "%s evolves into a weapon" % evo.id)
 	var king: EvolutionData = Data.evolutions_from(&"lil_bomber")[0]
 	assert_eq(king.need_tag, "crown")

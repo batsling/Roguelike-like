@@ -3473,12 +3473,12 @@ func _populate_evolutions() -> void:
 	var term: String = _search["evolutions"].to_lower()
 	var evos: Array = Data.all_evolutions().filter(func(e): return e is EvolutionData)
 	evos.sort_custom(func(a, b):
-		var ka: String = "%s %s" % [_weapon_name(a.base), _weapon_name(a.result)]
-		var kb: String = "%s %s" % [_weapon_name(b.base), _weapon_name(b.result)]
+		var ka: String = "%s %s" % [WeaponSystem.base_words(a), _weapon_name(a.result)]
+		var kb: String = "%s %s" % [WeaponSystem.base_words(b), _weapon_name(b.result)]
 		return ka.to_lower() < kb.to_lower())
 	var shown: int = 0
 	for evo in evos:
-		var hay: String = "%s %s %s" % [_weapon_name(evo.base), _weapon_name(evo.result),
+		var hay: String = "%s %s %s" % [WeaponSystem.base_words(evo), _weapon_name(evo.result),
 			WeaponSystem.need_words(evo)]
 		# A hidden entry is not found by what it hides, nor listed under Hide unseen.
 		if (term != "" or _hide_unseen) and not GameStats.is_seen("evolution", evo.id):
@@ -3536,9 +3536,9 @@ func _weapon_cell(w: WeaponData) -> Control:
 			_body_text(vb, LootSystem.weapon_description({"type": "weapon", "id": w.id}))
 			for evo in Data.all_evolutions():
 				if evo is EvolutionData and evo.result == w.id:
-					vb.add_child(_label("Evolves from %s" % _weapon_name(evo.base),
+					vb.add_child(_label("Evolves from %s" % WeaponSystem.base_words(evo),
 						Color(0.95, 0.82, 0.55), 12, false, true))
-			for evo in Data.evolutions_from(w.id):
+			for evo in WeaponSystem.evolutions_of({"type": "weapon", "id": w.id}):
 				vb.add_child(_label("⟳ Evolves into %s" % _weapon_name(evo.result),
 					Color(0.95, 0.82, 0.55), 12, false, true))
 			_source_line(vb, w.source_game)), "weapon", w.id)
@@ -3547,9 +3547,9 @@ func _weapon_cell(w: WeaponData) -> Control:
 # makes and what it asks for in the popup.
 func _evolution_cell(evo: EvolutionData) -> Control:
 	var into: WeaponData = Data.get_weapon(evo.result)
-	var from: WeaponData = Data.get_weapon(evo.base)
+	var from: WeaponData = WeaponSystem.base_example(evo)
 	var col: Color = RarityStyle.color(into.rarity_index() if into != null else 0)
-	var title := "%s  →  %s" % [_weapon_name(evo.base), _weapon_name(evo.result)]
+	var title := "%s  →  %s" % [WeaponSystem.base_words(evo), _weapon_name(evo.result)]
 	return _veil(_loot_cell(_one(LootPassives.load_weapon_art(into)), title, col, "",
 		"Evolution", func(vb: VBoxContainer):
 			var pics := HBoxContainer.new()

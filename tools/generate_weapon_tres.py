@@ -56,6 +56,9 @@ off their own goal.
 """
 
 import argparse
+import os as _os_names, sys as _sys_names
+_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
+import _names  # noqa: E402
 import os
 import re
 import sys
@@ -82,6 +85,8 @@ WEAPON_TYPES = ("melee", "ranged")
 
 
 def slugify(name: str) -> str:
+    # A name two games share carries its game (tools/_names.py); the id does not.
+    name = _names.strip_game(name)
     s = str(name).strip().lower().replace("'", "")
     s = re.sub(r"[^a-z0-9]+", "_", s)
     return s.strip("_")
@@ -128,6 +133,9 @@ def check_area(raw, name):
     can read it. Kept as text: the board it lands on is only known at runtime."""
     text = (_clean(raw) or "cell").strip()
     low = text.lower()
+    # `N columns`: the whole height of N columns (Soul Eater's `2 columns`).
+    if re.fullmatch(r"[1-9]\d* columns?", low):
+        return low
     if low in AREA_WORDS or re.fullmatch(r"\d+x\d+", low):
         if re.fullmatch(r"\d+x\d+", low) and "0" in low.split("x"):
             raise ValueError("weapon %r: Area %r has an empty side" % (name, raw))

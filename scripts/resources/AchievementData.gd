@@ -62,8 +62,10 @@ extends Resource
 #                on; the charge at the end of a game, a weapon's own goal and a
 #                defeated enemy counting toward a food are not effects (the
 #                owner, 29 Nov 2026)
+#   evolved      times the weapon whose id is in `tag` has been made by an
+#                evolution (GameStats.evolutions) — Poe Ratcho's Soul Eater
 @export_enum("tagged_held", "perfects", "games_beaten", "escape_streak", "level",
-	"runs_won", "donated", "loot_uses", "effect_charges") var metric: String = "tagged_held"
+	"runs_won", "donated", "loot_uses", "effect_charges", "evolved") var metric: String = "tagged_held"
 @export var tag: String = ""
 @export var game_type: String = ""
 

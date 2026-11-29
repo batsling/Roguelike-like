@@ -13,6 +13,7 @@ chose the layout (rows, with a meter that fits how each one is counted).
 | `manager` | Manager (Raccoin: Coin Pusher Roguelike) | in one run | Hold 3 different coin-tagged items or loot at the same time |
 | `zoe` | Zoe (Haste) | across all runs | Perfect 10 different games |
 | `rodney` | Rodney | across all runs | Beat a traditional roguelike |
+| `poe_ratcho` | Poe Ratcho (Vampire Survivors) | across all runs | Evolve a Garlic into Soul Eater (docs/loot-passives.md §13) |
 | `player_retro_bat` | the player Retro Bat (Players tab) | across all runs | Beat 20 different traditional roguelikes |
 | `hat_abandon_hat` | the Abandon Hat (Hats tab) | in one run | Escape 5 games in a row |
 | `loot_item_red_candle` | Red Candle (Loot tab) | across all runs | Donate 400 gold to the Donation Machine |
@@ -76,7 +77,12 @@ What is counted is the `metric`:
   weapon's own goal and a food's count are not effects (the owner, 29 Nov
   2026). Counted from 29 Nov 2026 on.
 
-Both new lifetime counts are saved deferred, once a frame (`_flush_counts`), and
+- `evolved` — how many times the weapon whose id is in `tag` has been MADE by an
+  evolution (`GameStats.evolutions`, written by `WeaponSystem.evolve`). Poe
+  Ratcho's is `soul_eater`, so his first Soul Eater unlocks him. Counted from 29
+  Nov 2026 on.
+
+All three new lifetime counts are saved deferred, once a frame (`_flush_counts`), and
 fire `GameStats.changed` once, which is what checks the achievement.
 
 ## Loot
@@ -137,7 +143,7 @@ row per achievement, listed on the screen in sheet order.
 | Unlocks | the character, by name or id as in the `characters` sheet (a player under `Players`, a special hat by name under `Hats`). One row per character, player or hat at most |
 | Description | the sentence the player reads |
 | Counted | `one run` or `all runs` |
-| Condition | `hold <tag>` (one run), `perfect games` (all runs), `beat games [<type>]` (all runs; type is `action`, `strategy`, `deckbuilder` or `traditional`), `escape games in a row` (one run), `reach level` (one run), `win runs`, `donate gold`, `use loot` or `charge by effects` (all runs) |
+| Condition | `hold <tag>` (one run), `perfect games` (all runs), `beat games [<type>]` (all runs; type is `action`, `strategy`, `deckbuilder` or `traditional`), `escape games in a row` (one run), `reach level` (one run), `win runs`, `donate gold`, `use loot`, `charge by effects` or `evolve <weapon>` (all runs) |
 | Goal | how many it takes |
 
 ## Adding one

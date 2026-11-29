@@ -72,6 +72,9 @@ so a blank (or `N/A`) File is expected and correct.
 """
 
 import argparse
+import os as _os_names, sys as _sys_names
+_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
+import _names  # noqa: E402
 import os
 import re
 import sys
@@ -89,6 +92,8 @@ OUT_DIR = os.path.join(PROJECT_ROOT, "data", "wands2.0")
 
 
 def slugify(name: str) -> str:
+    # A name two games share carries its game (tools/_names.py); the id does not.
+    name = _names.strip_game(name)
     s = str(name).strip().lower().replace("'", "")
     s = re.sub(r"[^a-z0-9]+", "_", s)
     return s.strip("_")

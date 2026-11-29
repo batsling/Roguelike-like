@@ -43,6 +43,8 @@ CONDITION GRAMMAR — one clause:
   use loot             pieces of loot used (a card played, a potion drunk, a
                        scroll read, a wand zapped, a weapon swung; not a relic's
                        active). `all runs` only.
+  evolve <weapon>      times that weapon has been made by an evolution
+                       (`evolve Soul Eater`). `all runs` only.
   charge by effects    times an effect charged something (a card, a pill, a
                        penny, the Camp) — one effect is one time, and the charge
                        at the end of a game, a weapon's goal and a food's count
@@ -91,7 +93,7 @@ GAME_TYPES = ("action", "strategy", "deckbuilder", "traditional")
 METRIC_SCOPE = {"tagged_held": "run", "perfects": "lifetime", "games_beaten": "lifetime",
                 "escape_streak": "run", "level": "run", "runs_won": "lifetime",
                 "donated": "lifetime", "loot_uses": "lifetime",
-                "effect_charges": "lifetime"}
+                "effect_charges": "lifetime", "evolved": "lifetime"}
 # The clauses that are a whole sentence with nothing to fill in.
 FIXED_CONDITIONS = {
     "perfect games": "perfects",
@@ -177,6 +179,12 @@ def parse_condition(raw, who: str) -> dict:
     words = _clean(raw).lower().split()
     if len(words) == 2 and words[0] == "hold":
         return {"metric": "tagged_held", "tag": words[1], "game_type": ""}
+    if len(words) >= 2 and words[0] == "evolve":
+        wid = base.slugify(_clean(raw).split(None, 1)[1])
+        if not os.path.exists(os.path.join(PROJECT_ROOT, "data", "weapons2.0", wid + ".tres")):
+            raise ValueError("achievements %s: Condition %r — no weapon %r in "
+                             "data/weapons2.0" % (who, raw, wid))
+        return {"metric": "evolved", "tag": wid, "game_type": ""}
     if " ".join(words) in FIXED_CONDITIONS:
         return {"metric": FIXED_CONDITIONS[" ".join(words)], "tag": "", "game_type": ""}
     if words[:2] == ["beat", "games"] and len(words) <= 3:
@@ -186,7 +194,7 @@ def parse_condition(raw, who: str) -> dict:
                              % (who, raw, gtype, ", ".join(GAME_TYPES)))
         return {"metric": "games_beaten", "tag": "", "game_type": gtype}
     raise ValueError("achievements %s: Condition %r must be `hold <tag>`, "
-                     "`beat games [<type>]` or one of %s"
+                     "`beat games [<type>]`, `evolve <weapon>` or one of %s"
                      % (who, raw, ", ".join("`%s`" % c for c in FIXED_CONDITIONS)))
 
 

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_bag")
 id = &"fanny_pack"
-display_name = "Fanny Pack"
+display_name = "Fanny Pack (Backpack Battles)"
 rarity = "Common"
 size = Vector2i(2, 1)
 description = "When Loot inside this bag would Gain +1 Charge, it has a +10% chance to Gain +1 Charge"

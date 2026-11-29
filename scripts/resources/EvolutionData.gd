@@ -21,6 +21,10 @@ extends Resource
 @export var result: StringName
 # The weapon that evolves.
 @export var base: StringName
+# …or, instead of one weapon, ANY piece carrying this tag — a weapon, a trinket,
+# any loot (`Any Item or Loot with "garlic"`: either Garlic becomes Soul Eater;
+# the owner, 29 Nov 2026). `base` is empty when this is set.
+@export var base_tag: String = ""
 # How many tagged things it needs, and the tag.
 @export var need_count: int = 1
 @export var need_tag: String = ""

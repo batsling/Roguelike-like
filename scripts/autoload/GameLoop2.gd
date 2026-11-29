@@ -4052,6 +4052,14 @@ func area_cells(cell: Vector2i, area: String = "cell") -> Array:
 	var rect := RegEx.create_from_string("^(\\d+)x(\\d+)$").search(area.to_lower())
 	if rect != null:
 		return rect_cells(cell, int(rect.get_string(1)), int(rect.get_string(2)))
+	# "N columns": the whole height of N columns, from `cell`'s AWAY from you
+	# (Soul Eater's front two, the owner 29 Nov 2026). Clipped like a rectangle.
+	var cols := RegEx.create_from_string("^(\\d+) columns?$").search(area.to_lower())
+	if cols != null:
+		var block: Array = []
+		for col in range(cell.x, cell.x + maxi(1, int(cols.get_string(1)))):
+			block.append_array(column_cells(col))
+		return block
 	if area.contains("O"):
 		return shape_cells(cell, area)
 	return [cell]

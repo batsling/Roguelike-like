@@ -50,6 +50,9 @@ notes) is ignored. See docs/archive/sheet-authoring-handoff.md (Target 2).
 
 import argparse
 import json
+import os as _os_names, sys as _sys_names
+_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
+import _names  # noqa: E402
 import os
 import re
 import sys
@@ -207,6 +210,8 @@ TARGET_WORDS = {"self", "enemy", "all_enemies", "random_enemies", "same"}
 # --------------------------------------------------------------------------
 
 def slugify(name: str) -> str:
+    # A name two games share carries its game (tools/_names.py); the id does not.
+    name = _names.strip_game(name)
     s = name.strip().lower().replace("'", "")
     s = re.sub(r"[^a-z0-9]+", "_", s)
     return s.strip("_")
@@ -912,7 +917,9 @@ def parse_item(row):
     iid = slugify(name)
     fields = {
         "id": iid,
-        "display_name": display_of(name),
+        # A trailing note in parentheses is dropped — but not a GAME, which is
+        # part of the name when two games share it (tools/_names.py).
+        "display_name": name if _names.game_of(name) else display_of(name),
         "kind": _kind_of(name, row.get("Type", "")),
         "rarity": RARITY.get(_rating(row), 0),
         "description": str(row.get("Description") or "").strip(),

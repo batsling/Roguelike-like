@@ -11,6 +11,25 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Garlic, Soul Eater, and Poe's unlock (29 Nov 2026).** Vampire Survivors'
+  **Garlic** is a weapon now: Common, 1x1, it aims itself and Stuns 1 across the
+  whole front column, on Poe's goal ("Beat a game while being stinky"). Poe Ratcho
+  starts with it instead of Pummarola. It evolves into **Soul Eater** (Rare, 1x1,
+  Stun 2 across the front two columns, +1 Health for each enemy hit), and so does
+  the Backpack Battles Garlic trinket: an evolution's Requirement 1 can be a TAG
+  now (`Any Item or Loot with "garlic"`), any piece carrying it is what turns, and
+  the heart it needs (Hollow Heart, Pummarola, anything with "heart") is kept.
+  Requirements count any kind of pack loot carrying their tag, not only trinkets.
+  A trinket that can evolve says Evolve in the pack. The first Soul Eater unlocks
+  **Poe Ratcho** (a new `evolve <weapon>` achievement condition,
+  `GameStats.evolutions`). The **Whip** and Bloody Tear take Antonio's goal, "Beat
+  a game while having defeated a vampire". A new area word, `N columns`. The
+  pictures are the wiki's own sprites at their native 16x16. **Names two games
+  share carry their game in parentheses**: the two Garlics and the two Fanny
+  Packs, with ids unchanged (`tools/_names.py`, checked in CI by
+  `tools/check_name_doubles.py`). `tools/oneshots/_garlic_soul_eater_setup.py`
+  made the sheet edits.
+
 - **Loot unlocks (29 Nov 2026).** Achievements can unlock a piece of **loot** now,
   under a new Loot tab. Five pieces that are unlocks in their own games are
   locked here as well, each behind something close to the original: Red Candle

@@ -6,7 +6,7 @@
 script = ExtResource("1_ach")
 id = &"loot_trinket_hairpin"
 tab = "Loot"
-order = 80
+order = 90
 unlocks_character = &""
 unlocks_player = &""
 unlocks_cosmetic = ""

@@ -789,6 +789,15 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 		else "%s and %s" % [", ".join(parts.slice(0, parts.size() - 1)), parts[-1]]
 	var swing: String = "Swing: %s to every enemy in a %s, aimed %s." % [
 		laid, WeaponSystem.area_words(WeaponSystem.area_of(entry)), WeaponSystem.aim_words(w)]
+	# A SWING THAT AIMS ITSELF AT WHOLE COLUMNS (Garlic, Soul Eater) is laid from
+	# the front, so "in the front 2 columns" says it — not "in a 2 columns, aimed at
+	# a fixed spot".
+	var area_now: String = WeaponSystem.area_of(entry).to_lower()
+	if w.aim == "none" and (area_now in ["col", "column"] \
+			or RegEx.create_from_string("^\\d+ columns?$").search(area_now) != null):
+		var cols: String = "column" if area_now in ["col", "column"] \
+			else WeaponSystem.area_words(area_now)
+		swing = "Swing: %s to every enemy in the front %s." % [laid, cols]
 	if w.aim == "ray":
 		# A ray's area is laid where the line strikes, not where it was aimed.
 		var reach: String = "it" if w.area == "cell" \

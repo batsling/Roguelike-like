@@ -1300,8 +1300,9 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 					_weapon_button(entry, use_cb, locked_now) if use_cb.is_valid() else null)
 			return col
 		if with_name:
-			var plate: Control = _passive_plate("Passive",
-				"Works while it is in your pack — never spent.") if use_cb.is_valid() else null
+			var plate: Control = (_evolve_button(entry, use_cb) if _can_evolve(entry)
+				else _passive_plate("Passive",
+					"Works while it is in your pack — never spent.")) if use_cb.is_valid() else null
 			return _overlaid(col, span, _name_label(entry, face_up), plate)
 		return col
 
@@ -1451,6 +1452,10 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 		# in the curse purple: it is the piece you did not choose and cannot bin.
 		bottom = _passive_plate("Curse", LootSystem.description(entry))
 		bottom.add_theme_color_override("font_color", UITheme.CURSE)
+	elif use_cb.is_valid() and passive and _can_evolve(entry):
+		# A PASSIVE PIECE THAT CAN EVOLVE (a Garlic trinket into Soul Eater,
+		# docs/loot-passives.md §13) says so where "Passive" would be.
+		bottom = _evolve_button(entry, use_cb)
 	elif use_cb.is_valid() and passive:
 		var dir: String = LootPassives.facing(entry, LootPassives.def_for(entry))
 		var copier: bool = dir != ""
@@ -1700,6 +1705,18 @@ static func _weapon_chip(entry: Dictionary) -> Control:
 # battery an item wears in the relic strip (PackStrip.battery): a segment per
 # charge filling left to right, and the same strip turns into Swing when the last
 # one lands — so a weapon's charge reads the way an item's does (the owner, 24 Oct).
+# Whether a piece that is NOT a weapon can evolve right now (a tag-based
+# evolution's base: either Garlic). A weapon's own button says it (_weapon_button).
+static func _can_evolve(entry: Dictionary) -> bool:
+	return not LootSystem.is_weapon(entry) and not WeaponSystem.evolutions_ready(entry).is_empty()
+
+static func _evolve_button(entry: Dictionary, use_cb: Callable) -> Button:
+	var b := UITheme.confirm_button("Evolve", Vector2(0, LootSlot.USE_H), UITheme.FONT_MICRO)
+	b.name = "EvolveButton"
+	b.tooltip_text = "It can evolve — open it to choose."
+	b.pressed.connect(use_cb)
+	return b
+
 static func _weapon_button(entry: Dictionary, use_cb: Callable, locked_now: bool) -> Button:
 	var evolvable: bool = not WeaponSystem.evolutions_ready(entry).is_empty()
 	var ready: bool = WeaponSystem.is_ready(entry)

@@ -170,6 +170,9 @@ static func measure(a: AchievementData) -> Dictionary:
 			return {"value": GameStats.loot_uses_total, "held": []}
 		"effect_charges":
 			return {"value": GameStats.effect_charges_total, "held": []}
+		"evolved":
+			# `tag` holds the weapon's id here: how many times it has been made.
+			return {"value": GameStats.evolution_count(a.tag), "held": []}
 	return {"value": 0, "held": []}
 
 # How many DIFFERENT games this profile has beaten: all of them, or only those of

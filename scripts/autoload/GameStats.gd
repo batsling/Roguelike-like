@@ -1241,7 +1241,8 @@ func save_data() -> bool:
 		 "seen": seen,
 		 "achievements": achievements,
 		 "runs_played": runs_played, "runs_won": runs_won,
-		 "loot_uses": loot_uses_total, "effect_charges": effect_charges_total}, "  "))
+		 "loot_uses": loot_uses_total, "effect_charges": effect_charges_total,
+		 "evolutions": evolutions}, "  "))
 	return true
 
 # --- the Donation Machine's bank -------------------------------------------
@@ -1306,6 +1307,19 @@ func note_effect_charge() -> void:
 	effect_charges_total += 1
 	_counts_changed()
 
+# How many times each weapon has been MADE by an evolution, by the weapon's id
+# (`soul_eater` -> 2). What "Evolve into Soul Eater" counts (Poe Ratcho's unlock,
+# the owner, 29 Nov 2026). Counted from 29 Nov 2026 on.
+var evolutions: Dictionary = {}
+
+func record_evolution(weapon_id) -> void:
+	var key := String(weapon_id)
+	evolutions[key] = int(evolutions.get(key, 0)) + 1
+	_counts_changed()
+
+func evolution_count(weapon_id) -> int:
+	return int(evolutions.get(String(weapon_id), 0))
+
 func _counts_changed() -> void:
 	if not _counts_save_due:
 		_counts_save_due = true
@@ -1360,6 +1374,7 @@ func load_data() -> void:
 	runs_won = 0
 	loot_uses_total = 0
 	effect_charges_total = 0
+	evolutions = {}
 	if not FileAccess.file_exists(save_path()):
 		return
 	var f := FileAccess.open(save_path(), FileAccess.READ)
@@ -1379,6 +1394,9 @@ func load_data() -> void:
 	# Counted from 29 Nov 2026 on: an older profile starts them at 0.
 	loot_uses_total = maxi(0, int(json.data.get("loot_uses", 0)))
 	effect_charges_total = maxi(0, int(json.data.get("effect_charges", 0)))
+	if typeof(json.data.get("evolutions")) == TYPE_DICTIONARY:
+		for wid in json.data["evolutions"].keys():
+			evolutions[String(wid)] = maxi(0, int(json.data["evolutions"][wid]))
 	if json.data.has("enemy_log") and typeof(json.data["enemy_log"]) == TYPE_DICTIONARY:
 		enemy_log = json.data["enemy_log"]
 	# Both added after the file format existed, so an older save simply has

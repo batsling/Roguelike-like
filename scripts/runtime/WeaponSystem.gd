@@ -527,6 +527,9 @@ static func area_words(area: String) -> String:
 	var m := RegEx.create_from_string("^(\\d+)x(\\d+)$").search(low)
 	if m != null:
 		return "%s-row by %s-column block" % [m.get_string(1), m.get_string(2)]
+	var cols := RegEx.create_from_string("^(\\d+) columns?$").search(low)
+	if cols != null:
+		return "column" if int(cols.get_string(1)) == 1 else "%s columns" % cols.get_string(1)
 	return "drawn shape"
 
 # WHERE A RANDOM STRIKE LANDS: the leading square (the one nearest you) of a
@@ -708,49 +711,94 @@ static func _push_all(instances: Array, dir: Vector2i, squares: int) -> void:
 # entry: Dictionary} for a trinket in the pack — by reference, so the one picked is
 # the one removed.
 
-# Every relic and pack trinket carrying `tag`, relics first.
-static func tagged_things(tag: String) -> Array:
+# Every relic and every piece of pack loot carrying `tag`, relics first — a
+# trinket, a weapon, a card or a bag (the owner, 29 Nov 2026: "any heart tagged
+# item or loot"). `except` is a pack entry left out: the piece that is evolving
+# cannot also be what it needs.
+static func tagged_things(tag: String, except = null) -> Array:
 	var out: Array = []
 	for it in GameState.inventory:
-		if it is ItemData and (it as ItemData).tags.has(tag):
+		if it is ItemData and Locations.tags_of(it).has(tag):
 			out.append({"kind": "item", "item": it})
 	for e in GameState.loot_items:
-		if e is Dictionary and String(e.get("type", "")) == "trinket":
-			var t: TrinketData = Data.get_trinket(StringName(e.get("id", "")))
-			if t != null and t.tags.has(tag):
-				out.append({"kind": "loot", "entry": e})
+		if not (e is Dictionary) or (except != null and is_same(e, except)):
+			continue
+		var d: Resource = Achievements.loot_def(e)
+		if d != null and not GameState.is_curse_entry(e) and Locations.tags_of(d).has(tag):
+			out.append({"kind": "loot", "entry": e})
 	return out
 
-# Every relic and pack trinket that answers `evo`'s Requirement 2: those carrying
+# Every relic and pack piece that answers `evo`'s Requirement 2: those carrying
 # its tag, or — for a named requirement (Thunder Loop's Duplicator) — those that
-# ARE that item or trinket.
-static func need_candidates(evo: EvolutionData) -> Array:
+# ARE that item or trinket. `except` as in `tagged_things`.
+static func need_candidates(evo: EvolutionData, except = null) -> Array:
 	if evo.need_id == &"":
-		return tagged_things(evo.need_tag)
+		return tagged_things(evo.need_tag, except)
 	var out: Array = []
 	for it in GameState.inventory:
 		if it is ItemData and (it as ItemData).id == evo.need_id:
 			out.append({"kind": "item", "item": it})
 	for e in GameState.loot_items:
 		if e is Dictionary and String(e.get("type", "")) == "trinket" \
-				and StringName(e.get("id", "")) == evo.need_id:
+				and StringName(e.get("id", "")) == evo.need_id \
+				and not (except != null and is_same(e, except)):
 			out.append({"kind": "loot", "entry": e})
 	return out
 
-# The evolutions the weapon in `entry` can take RIGHT NOW: [{evo, candidates}] for
-# every row whose base is this weapon and whose tagged things the run holds enough
-# of. Empty for anything else.
+# Whether the piece in `entry` is what `evo` evolves: THE weapon it names, or —
+# for a tag requirement (`Any Item or Loot with "garlic"`) — any piece carrying
+# the tag that is not already what it would become.
+static func is_base_of(entry, evo: EvolutionData) -> bool:
+	if not (entry is Dictionary) or evo == null:
+		return false
+	if evo.base_tag == "":
+		var w: WeaponData = def(entry)
+		return w != null and w.id == evo.base
+	if is_weapon(entry) and StringName(entry.get("id", "")) == evo.result:
+		return false
+	var d: Resource = Achievements.loot_def(entry)
+	return d != null and not GameState.is_curse_entry(entry) \
+		and Locations.tags_of(d).has(evo.base_tag)
+
+# Every evolution the piece in `entry` is the base of, ready or not, in id order.
+static func evolutions_of(entry) -> Array:
+	var out: Array = []
+	for evo in Data.all_evolutions():
+		if is_base_of(entry, evo as EvolutionData):
+			out.append(evo)
+	out.sort_custom(func(a, b): return String(a.id) < String(b.id))
+	return out
+
+# The evolutions the piece in `entry` can take RIGHT NOW: [{evo, candidates}] for
+# every row it is the base of whose tagged things the run holds enough of — a
+# weapon usually, and any tagged piece for a tag base (a Garlic trinket). Empty
+# for anything else.
 static func evolutions_ready(entry) -> Array:
 	var out: Array = []
-	var w: WeaponData = def(entry)
-	if w == null:
-		return out
-	for evo in Data.evolutions_from(w.id):
-		var cands: Array = need_candidates(evo as EvolutionData)
+	for evo in evolutions_of(entry):
+		var cands: Array = need_candidates(evo as EvolutionData, entry)
 		if cands.size() >= (evo as EvolutionData).need_count \
 				and Data.get_weapon((evo as EvolutionData).result) != null:
 			out.append({"evo": evo, "candidates": cands})
 	return out
+
+# The words for what evolves: the weapon's name, or — for a tag base — what any
+# piece of it must carry ("anything with \"garlic\"").
+static func base_words(evo: EvolutionData) -> String:
+	if evo.base_tag != "":
+		return "anything with \"%s\"" % evo.base_tag
+	var w: WeaponData = Data.get_weapon(evo.base)
+	return w.display_name if w != null else String(evo.base)
+
+# A weapon to picture as the base: the one it names, or the first weapon carrying
+# a tag base's tag (Garlic for Soul Eater). Null when there is none.
+static func base_example(evo: EvolutionData) -> WeaponData:
+	if evo.base_tag == "":
+		return Data.get_weapon(evo.base)
+	var found: Array = Data.all_weapons().filter(func(w): return w.id != evo.result \
+		and Locations.tags_of(w).has(evo.base_tag))
+	found.sort_custom(func(a, b): return String(a.id) < String(b.id))
+	return found[0] if not found.is_empty() else null
 
 # The words for a candidate, for the picker.
 static func candidate_name(c: Dictionary) -> String:
@@ -765,9 +813,10 @@ static func need_words(evo: EvolutionData) -> String:
 		var t: TrinketData = Data.get_trinket(evo.need_id)
 		return item.display_name if item != null else (t.display_name if t != null
 			else String(evo.need_id))
-	# "an item or trinket", not a bare "item or trinket" — the count reads as a word.
-	return "%s with \"%s\"" % ["an item or trinket" if evo.need_count == 1
-		else "%d items or trinkets" % evo.need_count, evo.need_tag]
+	# "an item or loot", not a bare "item or loot" — the count reads as a word. Any
+	# kind of pack loot carrying the tag counts (`tagged_things`), not only trinkets.
+	return "%s with \"%s\"" % ["an item or loot" if evo.need_count == 1
+		else "%d items or loot" % evo.need_count, evo.need_tag]
 
 # EVOLVE the weapon at pack index `index` by `evo`, using `chosen` (need_count of
 # the candidates evolutions_ready listed). Returns the new entry, or {} when it
@@ -778,11 +827,12 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 	if evo == null or index < 0 or index >= GameState.loot_items.size():
 		return {}
 	var old = GameState.loot_items[index]
-	var w: WeaponData = def(old)
 	var result: WeaponData = Data.get_weapon(evo.result)
-	if w == null or result == null or w.id != evo.base or chosen.size() != evo.need_count:
+	if result == null or not is_base_of(old, evo) or chosen.size() != evo.need_count:
 		return {}
-	var valid: Array = need_candidates(evo)
+	# What it was called, for the line: a weapon's name, or a trinket's.
+	var was: String = LootSystem.display_name(old)
+	var valid: Array = need_candidates(evo, old)
 	for c in chosen:
 		if not valid.any(func(v): return _same_candidate(v, c)):
 			return {}
@@ -790,7 +840,9 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 	var grown: Dictionary = new_entry(result)
 	grown["uid"] = uid_of(old)
 	grown["goal_game"] = int(old.get("goal_game", -1))
-	grown["charges"] = mini(charges_of(old), result.max_charges)
+	# A piece that was not a weapon (a Garlic trinket) has no charge to carry: the
+	# weapon it becomes starts empty, as every weapon found does.
+	grown["charges"] = mini(charges_of(old), result.max_charges) if is_weapon(old) else 0
 	grown["pack_slot"] = int(old.get("pack_slot", -1))
 	grown["rot"] = int(old.get("rot", 0))
 	# A weapon across two bags keeps that seat when the new one is the same shape
@@ -835,9 +887,12 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 		grown = GameState._seated(grown)
 	GameState.loot_items.append(grown)
 	GameState.emit_signal("inventory_changed")
-	GameLog.add("%s evolves into %s!" % [w.display_name, result.display_name], WEAPON_COLOR)
-	Notifications.notify("%s evolved into %s!" % [w.display_name, result.display_name],
+	GameLog.add("%s evolves into %s!" % [was, result.display_name], WEAPON_COLOR)
+	Notifications.notify("%s evolved into %s!" % [was, result.display_name],
 		WEAPON_COLOR, LootPassives.load_weapon_art(result))
+	# On record for the profile: an achievement can ask for it (Poe Ratcho
+	# unlocks on a Soul Eater; docs/achievements.md).
+	GameStats.record_evolution(result.id)
 	return grown
 
 static func _same_candidate(a: Dictionary, b: Dictionary) -> bool:

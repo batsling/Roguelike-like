@@ -102,6 +102,12 @@ func start(host: Node, loot_index: int, overworld: Node) -> void:
 	if not copied.is_empty():
 		_entry = copied
 	_loot_index = loot_index
+	# A PASSIVE PIECE THAT CAN EVOLVE (a Garlic trinket, docs/loot-passives.md §13)
+	# has nothing to spend, so its screen IS the evolve screen.
+	if copied.is_empty() and not LootSystem.is_weapon(entry) and LootPassives.is_passive(entry) \
+			and not WeaponSystem.evolutions_ready(entry).is_empty():
+		show_evolve()
+		return
 	_show_intro()
 
 # Entry point for a LOOSE piece — one that is not in the pack, which is the drop
@@ -233,7 +239,7 @@ func _show_intro() -> void:
 	actions.add_child(read_btn)
 	# EVOLVE (docs/loot-passives.md §13): offered whenever the run holds what one of
 	# this weapon's evolutions asks for, full or not.
-	if LootSystem.is_weapon(_entry) and _loot_index >= 0 \
+	if _loot_index >= 0 \
 			and not WeaponSystem.evolutions_ready(GameState.loot_items[_loot_index]).is_empty():
 		var evo_btn := UITheme.action_button("Evolve →", UITheme.GOLD, Vector2(150, 38), 15)
 		evo_btn.name = "EvolveButton"
@@ -728,8 +734,10 @@ func show_evolve() -> void:
 		go.pressed.connect(func(): _do_evolve(evo, selected.values()))
 		box.add_child(go)
 		_body.add_child(box)
-	var back := UITheme.quiet_button("Back", Vector2(120, 34))
-	back.pressed.connect(_show_intro)
+	# A passive piece has no intro to go back to: its screen was this one.
+	var passive: bool = not LootSystem.is_weapon(weapon) and LootPassives.is_passive(weapon)
+	var back := UITheme.quiet_button("Cancel" if passive else "Back", Vector2(120, 34))
+	back.pressed.connect(_finish if passive else _show_intro)
 	_body.add_child(back)
 
 func _do_evolve(evo: EvolutionData, chosen: Array) -> void:

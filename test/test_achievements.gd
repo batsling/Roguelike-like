@@ -239,7 +239,8 @@ func test_the_screen_says_how_each_is_counted_and_how_close() -> void:
 	assert_true(text.contains("So far: 4 of 10"), "Zoe's running total")
 	assert_true(text.contains("0 of %d unlocked" % Data.all_achievements().size()))
 	var tab := s.find_child("Tab0", true, false) as Button
-	assert_eq(tab.text, "Characters  0 / 3", "the Characters tab, with its count")
+	assert_eq(tab.text, "Characters  0 / %d" % Achievements.in_tab("Characters").size(),
+		"the Characters tab, with its count")
 	var sockets := s.find_child("Row_manager", true, false).find_child("Sockets", true, false)
 	assert_eq(sockets.get_child_count(), 3, "a socket per coin")
 	assert_eq(sockets.get_children().filter(func(c) -> bool: return c.get_meta("lit")).size(), 2)
@@ -317,9 +318,9 @@ func test_the_meter_is_the_average_of_the_sections_that_have_something_to_comple
 	var after: Array = CompletionStats.sections()
 	var counted: int = after.filter(func(s) -> bool: return float(s["ratio"]) >= 0.0).size()
 	assert_eq(counted, after.size() - 1, "every section but the run records is counted")
-	# A line per tab, averaged: Characters 1 of 3, Players 0 of 1, Hats 0 of 1,
+	# A line per tab, averaged: Characters 1 of 4, Players 0 of 1, Hats 0 of 1,
 	# Loot 0 of 5.
-	var ratio: float = (1.0 / 3.0 + 0.0 + 0.0 + 0.0) / 4.0
+	var ratio: float = (1.0 / float(Achievements.in_tab("Characters").size())) / 4.0
 	assert_almost_eq(CompletionStats.achievements()["ratio"], ratio, 0.0001)
 	assert_almost_eq(CompletionStats.overall(after) - before, ratio / counted, 0.0001,
 		"a share of one section, and every section weighs the same")

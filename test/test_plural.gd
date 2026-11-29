@@ -34,7 +34,7 @@ func test_a_scroll_that_forgets_one_piece_says_one() -> void:
 func test_an_evolution_that_needs_one_thing_reads_as_a_phrase() -> void:
 	for evo in Data.all_evolutions():
 		if evo is EvolutionData and evo.need_id == &"" and evo.need_count == 1:
-			assert_true(WeaponSystem.need_words(evo).begins_with("an item or trinket"),
+			assert_true(WeaponSystem.need_words(evo).begins_with("an item or loot"),
 				WeaponSystem.need_words(evo))
 			return
 	pending("no one-thing tag evolution in the data")

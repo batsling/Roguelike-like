@@ -89,6 +89,13 @@ the honour system.
   possible and then stood in the way of keeping it; the script's docstring has
   the argument. Two columns live only in `goals` + `enemies`/`bosses`: `Ticked`
   (`any time` / `game beaten`) and `Count` (blank, or 2+) — see §7.7 of the spec.
+  **A name two games share carries its game in parentheses** (the owner, 29 Nov
+  2026): `Garlic (Vampire Survivors)` the weapon, `Garlic (Backpack Battles)` the
+  trinket; both Fanny Packs. Do it in the sheet whenever a new row doubles a name
+  from another game. `tools/_names.py` strips the parenthesis before an id is
+  made, so the rename moves no id, art or save; `tools/check_name_doubles.py`
+  (CI) fails a double that has not been given its game. Doubles inside one game
+  (Isaac the character and the boss) are left alone.
   **Never edit the workbook with openpyxl** — a round-trip drops its eight charts.
   `tools/_xlsx_surgery.py` rewrites one sheet's XML and copies every other zip
   entry through byte-for-byte; the one-shots in `tools/oneshots/` are the worked
