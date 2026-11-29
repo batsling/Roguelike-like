@@ -286,3 +286,16 @@ func test_a_locked_unseen_character_has_a_lock_too() -> void:
 	assert_not_null(cell, "Zoe's cell")
 	if cell != null:
 		assert_not_null(cell.find_child("LockBadge", true, false), "Zoe is locked and unseen")
+
+# THE LOCK IS AN ICON TO EARN (the owner, 29 Nov 2026): the 🔒 is a glyph like the
+# others, so a worn lock icon stands in for it wherever it is written — the
+# silhouette's badge included, which is a 🔒 Label.
+func test_the_lock_is_an_icon_kind_and_a_worn_glyph() -> void:
+	assert_true(CosmeticCatalog.KINDS.has("lock"))
+	assert_eq(String(Cosmetics.GLYPHS.get(UITheme.LOCK_GLYPH, "")), "lock")
+	assert_true(CustomizeScreen.KIND_NAMES.has("lock") and CustomizeScreen.KIND_GLYPHS.has("lock"))
+	var art := TextureRect.new()
+	art.texture = PlaceholderTexture2D.new()
+	autofree(art)
+	var badge: Label = UITheme.lock_silhouette(art)
+	assert_eq(badge.text, UITheme.LOCK_GLYPH, "the badge is the glyph, which a worn icon swaps")

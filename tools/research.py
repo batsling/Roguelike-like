@@ -196,7 +196,13 @@ def icon_kinds():
                     if os.path.isdir(os.path.join(path, s))]
         else:
             out.append(d)
-    return out
+    # A kind the catalog knows can be researched before its first icon is in, when
+    # its folder does not exist yet (git keeps no empty folder): Locks, 29 Nov 2026.
+    import build_cosmetics_index  # noqa: E402  (here: research.py is imported by it)
+    for d in build_cosmetics_index.ICON_KINDS:
+        if d not in out:
+            out.append(d)
+    return sorted(out)
 
 
 def icon_candidate(row):
@@ -205,8 +211,9 @@ def icon_candidate(row):
 
 def icons_in_game():
     """{lower file stem: kind folder} for every icon the game ships."""
-    return {f[:-4].lower(): d for d in icon_kinds() for f in os.listdir(os.path.join(ICON_ART, d))
-            if f.endswith(".png")}
+    return {f[:-4].lower(): d for d in icon_kinds()
+            if os.path.isdir(os.path.join(ICON_ART, d))
+            for f in os.listdir(os.path.join(ICON_ART, d)) if f.endswith(".png")}
 
 # Kinds whose rows are written by hand from a game's sources, game by game.
 # `connections` is researched by tools/influence_research.py, and `tags` by

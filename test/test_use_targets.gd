@@ -164,3 +164,30 @@ func test_evolve_lights_what_it_would_use() -> void:
 	var stone: Dictionary = Fx.trinket(self, &"whetstone", 1)
 	var t: Array = UseTargets.for_evolve(sword)["targets"]
 	assert_true(_has(t, stone), "the whetstone it would use")
+
+# THE ✕ NEVER STOPS THE PRESS (the owner, 29 Nov 2026: "make sure the player can
+# still use the item if there's an X"). It is a warning, not a lock: the button
+# stays enabled and the mark takes no mouse, so a click lands on the button. (A
+# pushed click does not reach a button under headless GUT at all, ✕ or not, so the
+# click itself was checked on screen, under Xvfb.)
+func test_the_red_x_leaves_the_button_pressable() -> void:
+	var button := Button.new()
+	button.text = "Use"
+	add_child_autofree(button)
+	var presses: Array = [0]
+	button.pressed.connect(func(): presses[0] += 1)
+	UseTargets.show(button, {"applies": true, "targets": []}, null)
+	var x := button.get_node_or_null(^"NoTarget") as Control
+	assert_not_null(x, "the ✕ is up")
+	assert_eq(x.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it takes no mouse")
+	assert_false(button.disabled, "the button stays live")
+	assert_eq(button.mouse_filter, Control.MOUSE_FILTER_STOP, "and still catches the click")
+	button.pressed.emit()
+	assert_eq(presses[0], 1)
+
+func test_a_relic_with_nothing_to_upgrade_can_still_be_used() -> void:
+	var w: ItemData = Fx.give(self, &"whetstone")
+	assert_true(UseTargets.for_item(w)["targets"].is_empty(), "the ✕ case")
+	assert_true(GameState.can_fire_item(w), "and it can still fire")
+	assert_true(GameState.use_item(w), "using it works — it just upgrades nothing")
+	assert_false(GameState.inventory.has(w), "its use is spent")

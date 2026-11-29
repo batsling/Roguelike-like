@@ -260,6 +260,7 @@ def cmd_apply(args):
         if not os.path.exists(cand):
             continue
         if r["Owner"].lower() == "yes":
+            os.makedirs(os.path.join(R.ICON_ART, r["Kind"]), exist_ok=True)
             shutil.move(cand, os.path.join(R.ICON_ART, r["Kind"], r["File"] + ".png"))
             moved += 1
             print(f"in the game: {r['Kind']}/{r['File']}.png")
