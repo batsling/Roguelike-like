@@ -1,8 +1,8 @@
 # Achievements
 
 Things the player does that unlock something: **characters**, since 13 Nov
-2026 **players** (`docs/players-design.md`), and since 14 Nov a special **hat**
-(`docs/customization.md` §7). The screen has a tab per kind of
+2026 **players** (`docs/players-design.md`), since 14 Nov a special **hat**
+(`docs/customization.md` §7), and since 29 Nov a piece of **loot** (below). The screen has a tab per kind of
 unlock, so the second kind was a new tab rather than a new screen. The owner asked for it on 10 Nov 2026 and
 chose the layout (rows, with a meter that fits how each one is counted).
 
@@ -15,6 +15,11 @@ chose the layout (rows, with a meter that fits how each one is counted).
 | `rodney` | Rodney | across all runs | Beat a traditional roguelike |
 | `player_retro_bat` | the player Retro Bat (Players tab) | across all runs | Beat 20 different traditional roguelikes |
 | `hat_abandon_hat` | the Abandon Hat (Hats tab) | in one run | Escape 5 games in a row |
+| `loot_item_red_candle` | Red Candle (Loot tab) | across all runs | Donate 400 gold to the Donation Machine |
+| `loot_card_ancient_recall` | Ancient Recall | across all runs | Use 20 pieces of loot |
+| `loot_trinket_hairpin` | Hairpin | across all runs | Charge something with an effect 20 times |
+| `loot_item_crown` | Crown | in one run | Reach level 10 |
+| `loot_card_blueprint` | Blueprint | across all runs | Win a run |
 
 A character or player named by an achievement is **locked** until it is done.
 Every other one is playable from the start. A row under the `Players` tab names a
@@ -49,6 +54,58 @@ What is counted is the `metric`:
   (`GameState.escape_streak`), counted in one run; the best streak is kept.
   `Cosmetics.note_escape_streak` asks for the count after every game handed
   in, since neither the pack nor the stats move on an escape.
+- `level` — the hero's level in the run (`GameState.player_level`), counted in
+  one run. `GameState.grant_level_up` asks for the count itself, since a level
+  need not move the pack or the stats.
+- `runs_won` — runs won across all runs, **custom runs left out** (practice
+  unlocks nothing), read off every player's Fracture ladder
+  (`GameStats.runs_won_counted`), so an old profile's wins count.
+- `donated` — the most the Donation Machine's bank has ever held
+  (`GameStats.donation_best`). Bombing the bank back down takes nothing away.
+- `loot_uses` — pieces of loot used across all runs (`GameStats.loot_uses_total`):
+  a card played, a potion drunk, a scroll read, a wand zapped, a weapon swung —
+  the three doors of `LootSystem.use_loot`. **Not a relic's active** (the owner,
+  29 Nov 2026), and not an echo or copy (Echo Form, Echo Chamber). Counted from
+  29 Nov 2026 on.
+- `effect_charges` — times an **effect** charged something
+  (`GameStats.effect_charges_total`): `CardSystem.charge_chosen` (a card, the
+  Camp), EffectSystem's `charge_random` (a penny, a Hairpin), PillSystem's
+  `charge` op and the loot modal's charge picker. **One effect is one time**
+  however many charges it puts on (Bloodletting's three is one), and one that
+  landed nowhere is not counted. The charge every game hands out at its end, a
+  weapon's own goal and a food's count are not effects (the owner, 29 Nov
+  2026). Counted from 29 Nov 2026 on.
+
+Both new lifetime counts are saved deferred, once a frame (`_flush_counts`), and
+fire `GameStats.changed` once, which is what checks the achievement.
+
+## Loot
+
+A row under the `Loot` tab names a piece of loot (its `Unlocks` cell is the
+piece's name, or `<kind>/<id>` when two kinds share one — Fanny Pack is a relic
+and a bag) and writes `unlocks_loot`, the key `Achievements.loot_key` makes:
+`item/red_candle`, `card/blueprint`, `trinket/hairpin`. Its id is
+`loot_<kind>_<id>`. Each of the five is an unlock in its own game, and the
+condition is close to the original: Isaac's Red Candle (400 coins donated),
+Ancient Recall (cards or runes used 20 times), Hairpin (Lil' Batteries used 20
+times), Vampire Survivors' Crown (level 10 as any character) and Balatro's
+Blueprint (win a run).
+
+**A locked piece is never ROLLED** — no chest, shop shelf, drop, deal room,
+starting choice or "random joker card" offers it. Every random draw of a relic,
+a card or a trinket comes through `Data`'s pools: `_reward_pool` and the boss
+pool for relics, `Data.unlocked_only` in `roll_card`, `roll_trinket` and
+`GameState.roll_tagged_loot_entry`. The pools are cached, and a lock can open
+mid-run, so the cache is keyed on the locked set (`Data._lock_stamp`): the piece
+can drop the moment its achievement is done. Something that hands a piece out
+BY NAME still does; nothing in the content names one of these five.
+
+**In the Collection, a locked piece not yet seen carries a 🔒 on its silhouette**
+(the owner, 29 Nov 2026), and its "???" page adds a Locked card with the
+condition and how close the profile is. A locked character is drawn the same way
+there and in the character picker. The lock is `UITheme.lock_silhouette`, which
+blacks the picture out with `self_modulate` so the lock laid over it keeps its
+gold. Once the piece has been seen it is drawn as usual.
 
 Once done, an achievement stays done on that profile.
 
@@ -61,6 +118,7 @@ Once done, an achievement stays done on that profile.
 | What a profile has done | `GameStats.achievements` (`id -> {best, done, held}`), saved in `game_stats.json` |
 | The Stats tab's numbers | `scripts/runtime/CompletionStats.gd` |
 | The screen | `scripts/ui/AchievementsScreen.gd`, opened by ★ Achievements in the main menu's Extras list |
+| The loot lock | `Achievements.loot_locked` / `locked_loot`, read by `Data`'s pools (`unlocked_only`, `_refresh_pools_for_locks`); the 🔒 on a silhouette is `UITheme.lock_silhouette`, used by `Collection._veil` and the character picker. Tests `test/test_loot_unlocks.gd` |
 | The lock | `scripts/menu/CharacterPicker.gd`: a locked hero is a silhouette, can be looked at (the panel says what unlocks them and how close the profile is), cannot be confirmed, and is never rolled by the dice |
 | Tests | `test/test_achievements.gd` |
 
@@ -79,7 +137,7 @@ row per achievement, listed on the screen in sheet order.
 | Unlocks | the character, by name or id as in the `characters` sheet (a player under `Players`, a special hat by name under `Hats`). One row per character, player or hat at most |
 | Description | the sentence the player reads |
 | Counted | `one run` or `all runs` |
-| Condition | `hold <tag>` (one run), `perfect games` (all runs), `beat games [<type>]` (all runs; type is `action`, `strategy`, `deckbuilder` or `traditional`), or `escape games in a row` (one run) |
+| Condition | `hold <tag>` (one run), `perfect games` (all runs), `beat games [<type>]` (all runs; type is `action`, `strategy`, `deckbuilder` or `traditional`), `escape games in a row` (one run), `reach level` (one run), `win runs`, `donate gold`, `use loot` or `charge by effects` (all runs) |
 | Goal | how many it takes |
 
 ## Adding one

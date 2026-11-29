@@ -914,6 +914,10 @@ func _pick_charge(req: Dictionary) -> void:
 
 # Every charge placed, or nothing left with room for the rest: one line for the lot.
 func _finish_charges(landed: Dictionary, left: int, total: int) -> void:
+	# The whole pick is ONE effect that charged something, however many charges it
+	# placed (Hairpin's count, docs/achievements.md) — counted here, once, at the end.
+	if not landed.is_empty():
+		GameStats.note_effect_charge()
 	var parts := PackedStringArray()
 	for name in landed:
 		parts.append("%s takes %s" % [name, Plural.count(int(landed[name]), "Charge")])

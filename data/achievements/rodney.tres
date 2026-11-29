@@ -10,6 +10,7 @@ order = 30
 unlocks_character = &"rodney"
 unlocks_player = &""
 unlocks_cosmetic = ""
+unlocks_loot = ""
 description = "Beat a traditional roguelike."
 scope = "lifetime"
 metric = "games_beaten"

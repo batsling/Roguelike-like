@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_loot_card_blueprint"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"loot_card_blueprint"
+tab = "Loot"
+order = 100
+unlocks_character = &""
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = "card/blueprint"
+description = "Win a run."
+scope = "lifetime"
+metric = "runs_won"
+tag = ""
+game_type = ""
+goal = 1

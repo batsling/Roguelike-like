@@ -339,6 +339,10 @@ func _row(a: AchievementData) -> Control:
 	var tex: Texture2D = ch.shown_icon() if ch != null else (pl.portrait if pl != null else null)
 	if tex == null and not look.is_empty():
 		tex = CosmeticCatalog.texture((CosmeticCatalog.paths(look) + [""])[0])
+	# A piece of loot (the Loot tab): its own picture and name.
+	var piece: String = a.unlocks_loot
+	if tex == null and piece != "":
+		tex = Achievements.held_art(piece)
 	if tex != null:
 		var icon := UITheme.crisp_tex(tex, PORTRAIT)
 		icon.name = "Portrait"
@@ -365,7 +369,8 @@ func _row(a: AchievementData) -> Control:
 	name_lbl.name = "Name"
 	name_lbl.text = ch.display_name if ch != null else (
 		pl.display_name if pl != null else (String(look["name"])
-			if not look.is_empty() else String(a.id).capitalize()))
+			if not look.is_empty() else (Achievements.held_name(piece)
+				if piece != "" else String(a.id).capitalize())))
 	name_lbl.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
 	name_lbl.add_theme_color_override("font_color", UITheme.GOLD if done else UITheme.TEXT)
 	mid.add_child(name_lbl)
@@ -389,6 +394,16 @@ func _row(a: AchievementData) -> Control:
 		adds.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 		adds.add_theme_color_override("font_color", UITheme.GOLD.lerp(UITheme.TEXT_DIM, 0.5))
 		mid.add_child(adds)
+	elif piece != "":
+		var loot := Label.new()
+		var def: Resource = Achievements.loot_def_for(piece)
+		var src: String = String(def.get("source_game")) \
+			if def != null and "source_game" in def else ""
+		loot.text = "Unlocks %s%s · it can drop from now on" % [Achievements.held_name(piece),
+			(" · " + src) if src != "" else ""]
+		loot.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+		loot.add_theme_color_override("font_color", UITheme.GOLD.lerp(UITheme.TEXT_DIM, 0.5))
+		mid.add_child(loot)
 	elif not look.is_empty():
 		var hat := Label.new()
 		hat.text = "Unlocks a hat for your players · Customization"

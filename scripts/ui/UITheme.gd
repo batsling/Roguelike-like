@@ -863,6 +863,35 @@ static func card_art(tex: Texture2D, width: float,
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return art
 
+# A LOCKED SILHOUETTE (the owner, 29 Nov 2026: something locked and not yet seen
+# carries a lock on its silhouette). The picture is blacked out with SELF_modulate
+# rather than modulate, so the 🔒 laid over it as a child keeps its own colour —
+# a modulate would black the lock out with the picture. `color` is the
+# silhouette's (each screen has its own darkness); `big` for a detail panel's
+# portrait rather than a grid cell's.
+const LOCK_GLYPH := "🔒"
+
+static func lock_silhouette(art: TextureRect, color: Color = Color(0, 0, 0, 1),
+		big: bool = false) -> Label:
+	art.modulate = Color.WHITE
+	art.self_modulate = color
+	var old: Node = art.get_node_or_null(^"LockBadge")
+	if old != null:
+		return old as Label
+	var lock := Label.new()
+	lock.name = "LockBadge"
+	lock.text = LOCK_GLYPH
+	lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock.add_theme_font_size_override("font_size", FONT_HERO if big else FONT_DISPLAY)
+	lock.add_theme_color_override("font_color", GOLD)
+	lock.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	lock.add_theme_constant_override("outline_size", 4)
+	art.add_child(lock)
+	return lock
+
 static func crisp_tex(tex: Texture2D, size: int, force: bool = false) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = tex

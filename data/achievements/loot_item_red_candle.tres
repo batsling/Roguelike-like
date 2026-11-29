@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_loot_item_red_candle"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"loot_item_red_candle"
+tab = "Loot"
+order = 60
+unlocks_character = &""
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = "item/red_candle"
+description = "Donate 400 gold to the Donation Machine."
+scope = "lifetime"
+metric = "donated"
+tag = ""
+game_type = ""
+goal = 400

@@ -835,6 +835,7 @@ func _h_charge_random(effect: Dictionary, ctx: Dictionary) -> void:
 		else maxi(1, int(effect.get("value", 1)))
 	if GameState.charge_thing(thing, amount):
 		_did(ctx, "%s charged" % GameState.charge_thing_name(thing))
+		GameStats.note_effect_charge()
 
 # `gain_random_buff N` — N random Buffs, ONE STACK EACH, every one drawn afresh
 # from the statuses the sheet marks Buff (StatusData.kind). "Gain a random buff" is

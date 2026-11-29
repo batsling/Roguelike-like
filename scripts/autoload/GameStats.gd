@@ -1240,7 +1240,8 @@ func save_data() -> bool:
 		 "player_fracture_log": player_fracture_log, "last_player": last_player,
 		 "seen": seen,
 		 "achievements": achievements,
-		 "runs_played": runs_played, "runs_won": runs_won}, "  "))
+		 "runs_played": runs_played, "runs_won": runs_won,
+		 "loot_uses": loot_uses_total, "effect_charges": effect_charges_total}, "  "))
 	return true
 
 # --- the Donation Machine's bank -------------------------------------------
@@ -1278,6 +1279,62 @@ func add_to_donation_bank(amount: int) -> void:
 	changed.emit()
 
 
+# --- lifetime counts for the loot achievements (docs/achievements.md) ---------
+#
+# Two numbers nothing else keeps, both added for an achievement (the owner, 29 Nov
+# 2026): how many pieces of LOOT have been used (Ancient Recall), and how many times
+# an EFFECT has charged something (Hairpin). Saved deferred, once a frame, the way
+# a sighting is (`_flush_seen`): a use is a press, and a press should not write the
+# whole stats file twice.
+var loot_uses_total: int = 0
+var effect_charges_total: int = 0
+var _counts_save_due: bool = false
+
+# One piece of loot used — a card, potion, scroll, wand or weapon from the pack
+# (LootSystem.use_loot's three doors). Not a relic active, and not an echo.
+func note_loot_use() -> void:
+	loot_uses_total += 1
+	_counts_changed()
+
+# One EFFECT that charged something, however many charges it put on (the owner,
+# 29 Nov 2026: Bloodletting's three is one time). Its four doors are the effects
+# that charge a thing — CardSystem.charge_chosen (a card, the Camp),
+# EffectSystem's charge_random (a penny, a Hairpin), PillSystem's `charge` op and
+# the loot modal's charge picker. The charge every game hands out at its end, a
+# weapon's own goal and a food's count are not effects and do not come here.
+func note_effect_charge() -> void:
+	effect_charges_total += 1
+	_counts_changed()
+
+func _counts_changed() -> void:
+	if not _counts_save_due:
+		_counts_save_due = true
+		_flush_counts.call_deferred()
+
+func _flush_counts() -> void:
+	if not _counts_save_due:
+		return
+	_counts_save_due = false
+	save_data()
+	changed.emit()
+
+# Runs WON, custom runs left out — they are practice, and practice unlocks nothing
+# (the Fracture ladder's rule). Read off every player's ladder, which the basic
+# player backfills from the old per-character one, so an old profile's wins count.
+func runs_won_counted() -> int:
+	var n: int = 0
+	var ids: Array = []
+	for p in Data.all_players():
+		ids.append(String((p as PlayerData).id))
+	for p in player_fracture_log.keys():
+		if not ids.has(String(p)):
+			ids.append(String(p))
+	for p in ids:
+		for lv in player_fracture_wins(p).values():
+			n += int(lv)
+	return n
+
+
 func load_data() -> void:
 	stats = {}
 	deck_wins = {}
@@ -1301,6 +1358,8 @@ func load_data() -> void:
 	achievements = {}
 	runs_played = 0
 	runs_won = 0
+	loot_uses_total = 0
+	effect_charges_total = 0
 	if not FileAccess.file_exists(save_path()):
 		return
 	var f := FileAccess.open(save_path(), FileAccess.READ)
@@ -1317,6 +1376,9 @@ func load_data() -> void:
 	var won_in_history: int = runs.filter(func(r) -> bool:
 		return r is Dictionary and bool(r.get("won", false))).size()
 	runs_won = maxi(won_in_history, int(json.data.get("runs_won", 0)))
+	# Counted from 29 Nov 2026 on: an older profile starts them at 0.
+	loot_uses_total = maxi(0, int(json.data.get("loot_uses", 0)))
+	effect_charges_total = maxi(0, int(json.data.get("effect_charges", 0)))
 	if json.data.has("enemy_log") and typeof(json.data["enemy_log"]) == TYPE_DICTIONARY:
 		enemy_log = json.data["enemy_log"]
 	# Both added after the file format existed, so an older save simply has

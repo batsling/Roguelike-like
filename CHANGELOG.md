@@ -11,6 +11,23 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Loot unlocks (29 Nov 2026).** Achievements can unlock a piece of **loot** now,
+  under a new Loot tab. Five pieces that are unlocks in their own games are
+  locked here as well, each behind something close to the original: Red Candle
+  (donate 400 gold to the Donation Machine), Ancient Recall (use 20 pieces of
+  loot), Hairpin (charge something with an effect 20 times), Crown (reach level
+  10 in one run) and Blueprint (win a run). A locked piece is never rolled: every
+  relic, card and trinket pool leaves it out until its achievement is done, and
+  it can drop the moment it is. Two new lifetime counts came with them,
+  `GameStats.loot_uses_total` (not a relic's active, the owner said, and not an
+  echo) and `effect_charges_total` (one effect is one time; the end-of-game
+  charge, a weapon's goal and a food's count are not effects). In the
+  Collection, anything locked and not yet seen has a 🔒 on its silhouette, and
+  its "???" page says what opens it; locked heroes in the character picker have
+  it too. The owner first asked for Ironclad → Silent → Regent as well, then
+  dropped it, since the game has no Silent. `docs/achievements.md` has the
+  rules; `tools/oneshots/_achievements_loot_unlocks.py` wrote the five rows.
+
 - **28 Nov upload: 2 new games, 4 connections, 8 newly owned games.** Food
   Devils and Goobies 2 are on the chart and the drawn map with their covers,
   joined by Darkest Dungeon and Hades → Food Devils and by Goobies and Risk of

@@ -91,6 +91,7 @@ func use_loot(index: int, ctx: Dictionary = {}) -> Dictionary:
 		(entry as Dictionary)["used_once"] = true
 		GameState.emit_signal("inventory_changed")
 		GameState.note_action()
+		GameStats.note_loot_use()
 		var octx: Dictionary = ctx.duplicate()
 		octx["once_use"] = true
 		octx["card_slot"] = GameState.loot_slot_of(index)
@@ -128,7 +129,9 @@ func use_loot(index: int, ctx: Dictionary = {}) -> Dictionary:
 		(entry as Dictionary)["charges"] = 0
 		GameState.emit_signal("inventory_changed")
 		# A swing is a usable action (Normality); it does not pass through _spend.
+		# It is a use of a piece of loot as well (Ancient Recall's count).
 		GameState.note_action()
+		GameStats.note_loot_use()
 		return WeaponSystem.swing(entry, wctx)
 	# PLAYING AN UNIDENTIFIED ATTACK IDENTIFIES IT (Retro Bat, docs/players-design.md
 	# §5), the way a weapon's first swing does — on the pack's own entry, before the
@@ -240,8 +243,10 @@ func _spend(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	var extra: int = GameState.extra_loot_copies()
 	GameState.loot_uses_this_game += 1
 	# ONE USABLE ACTION (Normality, docs/loot-passives.md §18) for the piece in hand
-	# — its echoes and copies below are not actions the player took.
+	# — its echoes and copies below are not actions the player took. Nor are they
+	# uses of loot: Ancient Recall counts the piece in hand once (docs/achievements.md).
 	GameState.note_action()
+	GameStats.note_loot_use()
 	if extra > 0:
 		var echoers: Array = LootPassives.holders("echo_first_loot")
 		if not echoers.is_empty():

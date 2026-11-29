@@ -2162,7 +2162,7 @@ func _item_cell(it: ItemData) -> Control:
 func _show_item_detail(it: ItemData) -> void:
 	# Opened from a link as well as from its cell, so it checks for itself.
 	if not GameStats.is_seen("item", it.id):
-		_show_unseen_detail("item", it.image)
+		_show_unseen_detail("item", it.image, it.id)
 		return
 	_set_detail_open(true)
 	_clear_children(_detail_box)
@@ -2362,7 +2362,7 @@ const CHAR_HEADER_PORTRAIT := 136
 func _show_character_detail(ch: CharacterData) -> void:
 	# Opened from a link as well as from its cell, so it checks for itself.
 	if not GameStats.is_seen("character", ch.id):
-		_show_unseen_detail("character", ch.shown_portrait())
+		_show_unseen_detail("character", ch.shown_portrait(), ch.id)
 		return
 	_set_detail_open(true)
 	_clear_children(_detail_box)
@@ -3696,10 +3696,47 @@ func _veil(panel: Control, kind: String, id) -> Control:
 	if vb != null:
 		_veil_box(vb)
 	var art: Texture2D = _first_texture(panel)
+	# LOCKED AS WELL AS UNSEEN (the owner, 29 Nov 2026): a lock on the silhouette,
+	# so "you have not met it" and "you cannot meet it yet" read apart.
+	if _entry_locked(kind, id):
+		panel.set_meta(&"locked", true)
+		var pic: TextureRect = _first_picture(panel)
+		if pic != null:
+			UITheme.lock_silhouette(pic, UNSEEN_ART)
 	for entry in _nav:
 		if entry["panel"] == panel:
-			entry["open"] = func(): _show_unseen_detail(kind, art)
+			entry["open"] = func(): _show_unseen_detail(kind, art, id)
 	return panel
+
+# Whether an achievement still locks this entry: a character (CharacterPicker's
+# lock) or a piece of loot (Achievements.loot_locked). Nothing else is lockable.
+func _entry_locked(kind: String, id) -> bool:
+	if kind == "character":
+		return Achievements.character_locked(id)
+	if kind in ["item", "card", "trinket", "potion", "scroll", "wand", "weapon", "bag"]:
+		return Achievements.loot_locked(Achievements.loot_key(kind, id))
+	return false
+
+# The achievement that locks this entry, or null.
+func _entry_lock(kind: String, id) -> AchievementData:
+	if not _entry_locked(kind, id):
+		return null
+	if kind == "character":
+		return Achievements.for_character(id)
+	return Achievements.for_loot(Achievements.loot_key(kind, id))
+
+# The first TextureRect with a picture — the one `_silhouette` blacked out.
+func _first_picture(node: Node) -> TextureRect:
+	if node is TextureRect and (node as TextureRect).texture != null \
+			and (node as Control).visible:
+		return node as TextureRect
+	for c in node.get_children():
+		if c is CanvasItem and not (c as CanvasItem).visible:
+			continue
+		var t: TextureRect = _first_picture(c)
+		if t != null:
+			return t
+	return null
 
 # The first picture black, the first line "???", everything else hidden. Also
 # what a streamed game cell does to itself once it is filled (`_fill_cell`).
@@ -3748,7 +3785,8 @@ func _first_texture(node: Node) -> Texture2D:
 			return t
 	return null
 
-func _show_unseen_detail(kind: String, art: Texture2D = null) -> void:
+func _show_unseen_detail(kind: String, art: Texture2D = null, id = null) -> void:
+	var lock: AchievementData = _entry_lock(kind, id) if id != null else null
 	_set_detail_open(true)
 	_clear_children(_detail_box)
 	_detail_game = null
@@ -3761,6 +3799,8 @@ func _show_unseen_detail(kind: String, art: Texture2D = null) -> void:
 		tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tr.modulate = UNSEEN_ART
 		UITheme.apply_crisp(tr, art)
+		if lock != null:
+			UITheme.lock_silhouette(tr, UNSEEN_ART, true)
 		_detail_box.add_child(tr)
 	_detail_box.add_child(_label(UNSEEN_NAME, UNSEEN_TEXT, UITheme.FONT_HEAD, true))
 	_detail_box.add_child(_detail_meta(String(SEEN_KIND_NAMES.get(kind, kind.capitalize())),
@@ -3768,6 +3808,14 @@ func _show_unseen_detail(kind: String, art: Texture2D = null) -> void:
 	var card := _section_card("Not seen yet", UNSEEN_TEXT)
 	card.add_child(_prose("It shows here once you meet it in a run.", UITheme.TEXT_DIM))
 	_detail_box.add_child(card.get_meta(&"card"))
+	# A locked one says what opens it, in the Achievements screen's words.
+	if lock != null:
+		var lcard := _section_card("%s Locked" % UITheme.LOCK_GLYPH, UITheme.GOLD)
+		lcard.add_child(_prose(lock.description, UITheme.TEXT))
+		lcard.add_child(_prose(("Best in one run: %d of %d" if lock.is_run_scope()
+			else "So far: %d of %d") % [Achievements.progress(lock), lock.goal],
+			Achievements.RUN_COLOR if lock.is_run_scope() else Achievements.LIFETIME_COLOR))
+		_detail_box.add_child(lcard.get_meta(&"card"))
 	_detail_box.set_meta(&"unseen", true)
 
 # "3 of 8 seen", for the count label, or "" when everything is.

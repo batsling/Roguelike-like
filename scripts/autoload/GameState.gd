@@ -1890,6 +1890,8 @@ func roll_tagged_loot_entry(tag: String, kind: String = "loot") -> Dictionary:
 		pool.append_array(Data.all_weapons().filter(func(w): return w.is_findable()))
 	if any or kind == "bag":
 		pool.append_array(Data.all_bags())
+	# Nor a piece an achievement still locks (docs/achievements.md).
+	pool = Data.unlocked_only(pool)
 	pool = pool.filter(func(d):
 		var tags = d.get("tags")
 		return tags is PackedStringArray and (tags as PackedStringArray).has(tag))
@@ -2368,6 +2370,9 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 	if ch == null:
 		return []
 	player_level += 1
+	# A level is something an achievement counts (Crown: level 10 in one run), and
+	# a level-up need not move the pack or the stats, so it asks itself.
+	Achievements.check()
 	# History only (the owner, 18 Nov 2026): XP landing is shown by the rank bars
 	# sliding up from the corner (XpPopup), not by a toast.
 	Notifications.notify("▲  %s reached level %d" % [ch.display_name, player_level],
