@@ -18,8 +18,10 @@ For how the project is laid out and how its systems fit together, see
   (`images2.0/icons/Locks/`, `Cosmetics.GLYPHS`, `Cosmetics.lock_art()`), so a
   worn lock icon stands in for it on locked silhouettes, the "🔒 Locked" card and
   locked Radio songs. The 78 games already checked for icons were searched for
-  their own lock pictures: 13 candidates are in `research/icons.csv` (Kind
-  `Locks`) for the owner's yes or no; none is in the game until then.
+  their own lock pictures, and the owner took 9 of the 13 found: Battle
+  Brothers, Dicey Dungeons, FTL, For the King, Halls of Torment, Iratus, Rogue
+  Legacy 2, Hades and Darkest Dungeon (not Enter the Gungeon's jail lock,
+  Soulstone Survivors', Isaac's Broken Padlock or Balatro's Locked Deck).
 
 - **Whetstone, War Paint, and a Use button's targets (29 Nov 2026).** Slay the
   Spire's **Whetstone** and **War Paint** are Common relics with one use: Upgrade 2

@@ -276,9 +276,10 @@ On a 🏆, the Fracture level is written over the picture in `Fracture.COLOR`.
   (`UITheme.lock_silhouette`), on a locked page's "🔒 Locked" card and on a
   locked Radio song. A worn lock icon replaces the glyph the way every other one
   here does (`Cosmetics.GLYPHS`; `Cosmetics.lock_art()` for a site that wants the
-  picture). The candidates came from the games already checked for icons
-  (`research/icons.csv`, Kind `Locks`); until one is a yes the kind's row says
-  there is nothing to earn yet.
+  picture). To earn (the owner's yes, 29 Nov 2026, off the games already checked
+  for icons): Battle Brothers, Dicey Dungeons, FTL's Ion Lock, For the King's
+  Item Lock, Halls of Torment's Locked Item, Iratus, Rogue Legacy 2's skill-tree
+  lock, Hades' Codex lock and Darkest Dungeon's.
 - **Gold is ◉**: the purse chip, the shop's purse, prices and gold Reroll, the
   Steal action and the inventory's Gold line. A kind with nothing to earn says so
   on its row ("No icons to earn yet").
