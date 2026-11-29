@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Gigantic Vermin is 1x2, and the ice cube stretches (29 Nov 2026).** The
+  rat is two squares wide and one high (`enemies` Size `2x2` -> `1x2`), its
+  picture cropped to its drawing and padded to exactly 2:1
+  (`tools/oneshots/_gigantic_vermin_1x2.py`). A frozen body's cube is nine-sliced
+  over its block, so a long body is a long block of ice rather than a square cube
+  with board either side, and the enemy is centred in its front face with the
+  cube's black outline drawn over its edges.
+
 - **The Frozen Body is Brotato's ice cube, and Freeze has 21 icons (29 Nov
   2026).** A frozen body is drawn as Brotato's ice cube (the wiki's 128 px
   original) with the whole enemy sprite inside its front face, behind a

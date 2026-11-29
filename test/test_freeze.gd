@@ -325,7 +325,8 @@ func test_a_body_beaten_in_fire_thaws_at_once() -> void:
 func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	var real: GoalEnemyData = null
 	for e in Data.all_goal_enemies():
-		if (e as GoalEnemyData).footprint_rows() == 2 and (e as GoalEnemyData).footprint_cols() == 2:
+		if (e as GoalEnemyData).footprint_cells().size() == 4 and (e as GoalEnemyData).footprint_rows() == 2 \
+				and (e as GoalEnemyData).footprint_cols() == 2:
 			real = e
 			break
 	if real == null:
@@ -333,6 +334,9 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 		return
 	var inst: int = GameLoop2.spawn_to_stack(real)
 	Fixtures.park(inst, Vector2i(2, 0))
+	# Its abilities off: a Split's brood lands on the square it died on, which is
+	# the ice's to skip but not this test's subject.
+	GameLoop2.entry_for(inst)["abilities"] = []
 	GameLoop2.apply_status_to(inst, &"freeze", 1)
 	GameLoop2.arm_every_game(inst, &"freeze")
 	GameLoop2.fulfill(inst, true)
@@ -355,13 +359,16 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	assert_eq(hp.text, "♥1")
 	# THE WHOLE ENEMY INSIDE THE CUBE (the owner, 29 Nov 2026): its picture's box
 	# sits within the cube's front face, nothing poking out.
-	var cube: TextureRect = node.get_child(0)
 	var inside: TextureRect = node.get_node_or_null("FrozenEnemy")
 	assert_not_null(inside, "the enemy is drawn in the ice")
-	var face := Rect2(cube.position + cube.size * BattlefieldView.FROZEN_FACE.position,
-		cube.size * BattlefieldView.FROZEN_FACE.size)
-	assert_true(face.encloses(Rect2(inside.position, inside.size)),
-		"%s inside the face %s" % [Rect2(inside.position, inside.size), face])
+	var face: Rect2 = BattlefieldView.frozen_face(node.size)
+	# Centred on the face, and no bigger than the face plus the outline that
+	# covers its edges (the owner: "it's fine if the black line covers a little").
+	var pic := Rect2(inside.position, inside.size)
+	assert_almost_eq(pic.get_center().x, face.get_center().x, 0.5, "centred across")
+	assert_almost_eq(pic.get_center().y, face.get_center().y, 0.5, "and down")
+	assert_true(face.grow(face.size.x * 0.06).encloses(pic),
+		"%s within the face %s and its outline" % [pic, face])
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
 	board.toggle_frozen_target(inst)

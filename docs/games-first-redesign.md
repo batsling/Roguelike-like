@@ -3455,9 +3455,13 @@ charge; every cell it moves into must be on the board, empty of bodies and of
 other units): clicking it on the board brings up the Push verb's arrows
 (`BattlefieldView.frozen_target`, `frozen_push_requested` →
 `Overworld2.push_frozen`). The board draws it once over its footprint as
-Brotato's ice cube (the owner's pick, 29 Nov 2026) with the WHOLE enemy sprite
-fitted inside its front face (`BattlefieldView.FROZEN_FACE`), cooled blue, behind
-a see-through copy of that face (`_frozen_node`). The tick and
+Brotato's ice cube (the owner's pick, 29 Nov 2026), NINE-SLICED over the
+block's box (`FROZEN_PATCH`) so its front face stretches to the footprint while the
+outline, top and side keep their thickness — a 1x2 is a long block, a 2x1 a tall
+one. The WHOLE enemy sprite is centred in that face (`frozen_face`), cooled blue,
+a little past its edges, and the cube's front (`images2.0/units/FrozenBodyFront.png`:
+the face's glass at 40%, the rest solid; `tools/oneshots/_frozen_body_front.py`)
+is drawn over it, so the black line covers the sprite's edges (`_frozen_node`). The tick and
 the goal can come in either order, as a bonus's can (§2.1): ticked after the
 body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
 thaws (`frozen_this_game`). It wears its ♥1 in the corner as a poop wears its

@@ -2069,28 +2069,49 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		holder.add_child(art)
 	return holder
 
-# How see-through the cube's face is where it is laid back over the enemy inside:
-# enough to read the enemy through, enough to read as ice.
-const FROZEN_ICE_ALPHA: float = 0.4
+# The front of the cube, laid over the enemy inside it: FrozenBody.png with the
+# face's glass at 40% (tools/oneshots/_frozen_body_front.py).
+const FROZEN_FRONT: Texture2D = preload("res://images2.0/units/FrozenBodyFront.png")
 const FROZEN_TINT := Color(0.78, 0.9, 1.0)
-# The cube's FRONT FACE, as fractions of FrozenBody.png (Brotato's 128 px ice
-# cube: the face's inner edge runs 20..75 across and 36..98 down). The enemy is
-# fitted inside it, FROZEN_FACE_MARGIN of the face's width in from each side.
-const FROZEN_FACE := Rect2(20.0 / 128.0, 36.0 / 128.0, 56.0 / 128.0, 63.0 / 128.0)
-const FROZEN_FACE_MARGIN: float = 0.06
+# The cube's NINE-SLICE MARGINS in FrozenBody.png's own 128 px (Brotato's ice
+# cube): the front face's glass runs 20..75 across and 36..98 down, so 20 px of
+# outline to its left, 36 of top face above, 52 of side face to its right and 29
+# of outline below. Everything inside them is the face, which is what stretches.
+const FROZEN_CUBE_SIDE: float = 128.0
+const FROZEN_PATCH := {"left": 20, "top": 36, "right": 52, "bottom": 29}
+# The enemy is fitted, centred, into the face grown by this much of the face's
+# width on each side — about the outline's thickness, so the line covers its edges.
+const FROZEN_FACE_OVERLAP: float = 0.05
 
-# One picture of the frozen body at `rect` inside its holder, smoothed.
-func _frozen_layer(tex: Texture2D, rect: Rect2, alpha: float) -> TextureRect:
-	var t := TextureRect.new()
-	t.texture = tex
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE    # before the size: see _frozen_node
-	t.stretch_mode = TextureRect.STRETCH_SCALE
-	t.position = rect.position
-	t.size = rect.size
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	t.modulate = Color(1, 1, 1, alpha)
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return t
+# How big the cube's borders are drawn for a block `span` across: the scale that
+# makes the cube exactly one cell's worth on its shorter side.
+static func frozen_scale(span: Vector2) -> float:
+	return minf(span.x, span.y) / FROZEN_CUBE_SIDE
+
+# The front face of a frozen block `span` across, in the block's own coordinates.
+static func frozen_face(span: Vector2) -> Rect2:
+	var k: float = frozen_scale(span)
+	var at := Vector2(FROZEN_PATCH["left"], FROZEN_PATCH["top"]) * k
+	var trim := Vector2(FROZEN_PATCH["left"] + FROZEN_PATCH["right"],
+		FROZEN_PATCH["top"] + FROZEN_PATCH["bottom"]) * k
+	return Rect2(at, span - trim)
+
+# One layer of the cube across a block `span` across, nine-sliced. Drawn at the
+# texture's own pixel size and scaled down, so the borders shrink with the cell
+# the way the rest of the board does rather than standing at 128 px.
+func _frozen_cube(tex: Texture2D, span: Vector2) -> NinePatchRect:
+	var k: float = frozen_scale(span)
+	var n := NinePatchRect.new()
+	n.texture = tex
+	n.patch_margin_left = FROZEN_PATCH["left"]
+	n.patch_margin_top = FROZEN_PATCH["top"]
+	n.patch_margin_right = FROZEN_PATCH["right"]
+	n.patch_margin_bottom = FROZEN_PATCH["bottom"]
+	n.size = span / k
+	n.scale = Vector2(k, k)
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return n
 
 # A FROZEN BODY (Freeze): Brotato's ice cube over the box its cells cover — a
 # 2x2 frozen solid is still a 2x2 — with the WHOLE enemy inside its front face,
@@ -2111,22 +2132,21 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 	holder.set_meta("frozen_group", group)
 	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0]) if not cells.is_empty() else null
 	var portrait: Texture2D = e.image if e != null else null
-	# THE CUBE, fitted to the block and centred (Brotato's ice cube, the owner's
-	# pick, 29 Nov 2026). Painted art at 128 px, so it is smoothed rather than
-	# read as pixel art.
+	# THE CUBE, over the whole block (Brotato's ice cube, the owner's pick, 29 Nov
+	# 2026), stretched NINE-SLICE: its front face grows to the footprint while the
+	# outline, the top and the side keep their thickness, so a 1x2 is a long block
+	# of ice and a 2x1 a tall one rather than a square cube with board either side.
 	var cube_rect := Rect2(Vector2.ZERO, span)
 	if unit.image != null:
-		var tex_size: Vector2 = unit.image.get_size()
-		var scale: float = minf(span.x / tex_size.x, span.y / tex_size.y)
-		cube_rect = Rect2((span - tex_size * scale) * 0.5, tex_size * scale)
-		holder.add_child(_frozen_layer(unit.image, cube_rect, 1.0))
+		holder.add_child(_frozen_cube(unit.image, span))
 	# …and THE WHOLE ENEMY INSIDE ITS FRONT FACE (the owner: "make sure the entire
-	# enemy sprite is inside it"), fitted within the face with a margin, so no part
-	# of it pokes out of the ice whatever its shape.
-	var face := Rect2(cube_rect.position + cube_rect.size * FROZEN_FACE.position,
-		cube_rect.size * FROZEN_FACE.size)
+	# enemy sprite is inside it"), centred in it.
+	var face: Rect2 = frozen_face(span)
 	if portrait != null:
-		var inner := face.grow(-face.size.x * FROZEN_FACE_MARGIN)
+		# Grown a little PAST the face (the owner, 29 Nov 2026: "it's fine if the
+		# black line covers a little bit"), so the picture is as big as the face
+		# allows and its edges tuck under the outline drawn in front of it.
+		var inner := face.grow(face.size.x * FROZEN_FACE_OVERLAP)
 		var art := TextureRect.new()
 		art.name = "FrozenEnemy"
 		art.texture = portrait
@@ -2143,14 +2163,12 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		else:
 			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		holder.add_child(art)
-	# The face again, OVER the enemy and see-through: the frost and the drips are in
-	# front of it, which is what makes it read as inside the ice.
+	# The cube again, IN FRONT of the enemy: its face's glass see-through, its
+	# outline, top and side solid (tools/oneshots/_frozen_body_front.py). The frost
+	# and the drips are over the enemy and the black line covers its edges, which
+	# is what makes it read as inside the ice.
 	if unit.image != null:
-		var glass := AtlasTexture.new()
-		glass.atlas = unit.image
-		var tex_size: Vector2 = unit.image.get_size()
-		glass.region = Rect2(tex_size * FROZEN_FACE.position, tex_size * FROZEN_FACE.size)
-		holder.add_child(_frozen_layer(glass, face, FROZEN_ICE_ALPHA))
+		holder.add_child(_frozen_cube(FROZEN_FRONT, span))
 	# ITS HEALTH, as a poop wears it — always, though it is only ever 1: it is the
 	# number that says one enemy hit breaks it.
 	if not cells.is_empty():

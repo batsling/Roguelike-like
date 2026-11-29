@@ -464,11 +464,14 @@ func test_hades_goal_enemies_load_with_art() -> void:
 	assert_eq(Data.get_goal_enemy(&"numbskull").damage, 1, "Low tier deals 1")
 	assert_eq(Data.get_goal_enemy(&"nemean_chariot").damage, 3, "High tier deals 3")
 
-func test_gigantic_vermin_is_a_two_by_two_wall() -> void:
+func test_gigantic_vermin_is_two_wide_and_one_high() -> void:
+	# The owner, 29 Nov 2026: a rat is long, not tall (it was a 2x2).
 	var v: GoalEnemyData = Data.get_goal_enemy(&"gigantic_vermin")
-	assert_eq(v.footprint_rows(), 2)
+	assert_eq(v.footprint_rows(), 1)
 	assert_eq(v.footprint_cols(), 2)
-	assert_eq(v.footprint_cells().size(), 4, "a solid 2x2, no notch")
+	assert_eq(v.footprint_cells().size(), 2, "a solid 1x2")
+	var size: Vector2 = v.image.get_size()
+	assert_almost_eq(size.x / size.y, 2.0, 0.02, "its picture is cropped to the same 2:1")
 
 func test_ice_slime_and_spider_kitten_load() -> void:
 	var ice: GoalEnemyData = Data.get_goal_enemy(&"ice_slime")
