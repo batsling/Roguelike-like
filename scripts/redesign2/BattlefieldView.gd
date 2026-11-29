@@ -2080,6 +2080,8 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 # rim lie over the sprite's edges.
 const FROZEN_ICE := preload("res://scripts/redesign2/FrozenIce.gd")
 const FROZEN_TINT := Color(0.78, 0.9, 1.0)
+# The ice's Push button, in the blue of the ice's own fill (FrozenIce.FILL).
+const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
 const FROZEN_ICE_ALPHA: float = 0.55
 # The enemy is fitted, centred, into the glass inside the rim, grown by this much
 # of a cell under it (the owner: "it's fine if the black line covers a little").
@@ -2205,10 +2207,16 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	# THE PUSH VERB'S OWN BUTTON, look and size (_hero_verb_button): the same
 	# thing under the portrait, so it reads as the same verb — and at its size the
 	# 💨 holds its shape, where at 10 px it was a smudge.
-	var b: Button = _hero_verb_button(UITheme.ACCENT)
+	# ICE BLUE rather than the verb's orange (the owner, 29 Nov 2026: "blue to
+	# match the cube").
+	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
 	b.name = "FrozenPush"
 	b.text = "%s Push %d" % [PUSH_GLYPH, pushes]
 	b.tooltip_text = "Push this frozen body one cell, free — it can be pushed once."
+	# IN THE BUTTONS' FONT (Px437) BEFORE IT IS MEASURED: the rogue rule would set
+	# it as the button enters the tree, but by then its size and its centring had
+	# been worked out in the ordinary face.
+	UITheme.use_rogue(b)
 	b.set_meta("frozen_group", group)
 	var at: Vector2 = b.get_combined_minimum_size()
 	var inset: float = (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * _cell

@@ -15,7 +15,8 @@ For how the project is laid out and how its systems fit together, see
   carries a "💨 Push 1" button along the bottom of the ice, the same button as
   the Push verb under your portrait; pressing it brings up the arrows, and it
   goes once the push is spent. It replaces the bare 💨 in the corner. The ice's
-  ♥1 moved to its top-left to make room.
+  ♥1 moved to its top-left to make room. It is ice blue to match the block, and
+  set in Px437 before it is measured, so it is centred in the font it is drawn in.
 
 - **An L freezes into an L (29 Nov 2026).** A frozen body's ice is drawn in its
   footprint's own shape (`scripts/redesign2/FrozenIce.gd`) rather than as a

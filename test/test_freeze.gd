@@ -360,6 +360,9 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	assert_true(push.text.contains("Push") and push.text.contains(BattlefieldView.PUSH_GLYPH),
 		"which says Push, with the Push verb's icon: %s" % push.text)
 	assert_true(push.text.ends_with("1"), "and the one push it has")
+	assert_eq(push.get_theme_font("font"), UITheme.rogue_font(), "in the buttons' font, Px437")
+	var bg: StyleBoxFlat = push.get_theme_stylebox("normal")
+	assert_true(bg.border_color.b > bg.border_color.r, "and blue, to match the ice")
 	var ice_box := Rect2(node.position, node.size)
 	assert_true(ice_box.encloses(Rect2(push.position, push.size)), "inside the ice")
 	assert_true(push.position.y + push.size.y * 0.5 > ice_box.get_center().y, "at its bottom")

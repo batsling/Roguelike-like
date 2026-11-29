@@ -3452,7 +3452,8 @@ the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
 the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
 The player can push it **once, free, in any direction** (`push_frozen`: no Push
 charge; every cell it moves into must be on the board, empty of bodies and of
-other units): a **"💨 Push 1" button** along the bottom of the ice (the Push verb's own button,
+other units): a **"💨 Push 1" button** along the bottom of the ice (the Push verb's own button
+in the ice's blue, set in Px437 before it is measured,
 `_frozen_push_button`, centred on the bottom row's cells and mounted in the badge
 layer; gone once the push is spent), or a click on the ice, brings up the Push
 verb's arrows
