@@ -2115,6 +2115,21 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		ice.modulate = Color(1, 1, 1, FROZEN_ICE_ALPHA)
 		ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(ice)
+	# ITS PUSH, SAID ON THE ICE: the toolbar's Push glyph in the top corner while
+	# the one free push is left. A label only — the click is the cell's own hover
+	# box (_ground_hover), which covers the corner too, so a loot drop lying in the
+	# middle of a 1x1 block never stands between the player and the arrows.
+	if not cells.is_empty() and GameLoop2.frozen_pushes_left(cells[0]) > 0:
+		var badge := Label.new()
+		badge.name = "FrozenPush"
+		badge.text = PUSH_GLYPH
+		badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+		badge.add_theme_color_override("font_color", UITheme.ACCENT)
+		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		badge.add_theme_constant_override("outline_size", 4)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.position = Vector2(span.x - UITheme.FONT_SMALL - UITheme.GAP_SNUG, UITheme.GAP_HAIR)
+		holder.add_child(badge)
 	return holder
 
 # A unit lying on the floor: its art, centred in the cell and drawn small.

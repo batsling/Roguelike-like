@@ -284,6 +284,11 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 		if c.has_meta("frozen_group"):
 			drawn += 1
 	assert_eq(drawn, 1, "one picture for the whole block")
+	var node: Node = null
+	for c in board._ground_layer.get_children():
+		if c.has_meta("frozen_group"):
+			node = c
+	assert_not_null(node.get_node_or_null("FrozenPush"), "it says it can still be pushed")
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
 	board.toggle_frozen_target(inst)
