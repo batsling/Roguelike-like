@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_loot_item_crown"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"loot_item_crown"
+tab = "Loot"
+order = 100
+unlocks_character = &""
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = "item/crown"
+description = "Reach level 10 in one run."
+scope = "run"
+metric = "level"
+tag = ""
+game_type = ""
+goal = 10

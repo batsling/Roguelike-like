@@ -2,7 +2,7 @@ class_name Achievements
 extends RefCounted
 
 # ACHIEVEMENTS (docs/achievements.md; the owner, 10 Nov 2026): things the player
-# does that unlock something — characters, players and special hats. Each is an AchievementData in
+# does that unlock something — characters, players, special hats and loot. Each is an AchievementData in
 # data/achievements/; this is the rules over them, and the only place that knows
 # how one is counted. What a profile has done is `GameStats.achievements`.
 #
@@ -63,6 +63,59 @@ static func for_cosmetic(key: String) -> AchievementData:
 			return a
 	return null
 
+# The achievement that unlocks the piece of loot `key` ("card/blueprint"), or null.
+static func for_loot(key: String) -> AchievementData:
+	if key == "":
+		return null
+	for a in all():
+		if (a as AchievementData).unlocks_loot == key:
+			return a
+	return null
+
+# How a piece of loot is named in `unlocks_loot`: "<kind>/<id>". `kind` is the
+# word a pack entry carries in its `type` (card, trinket, potion, …), and "item"
+# for a relic — so a definition and the entry made from it give the same key.
+static func loot_key(kind: String, id) -> String:
+	return "%s/%s" % [kind, String(id)]
+
+# The key for a definition, whatever kind it is; "" for one that is not loot.
+static func def_key(def: Resource) -> String:
+	if def == null or not ("id" in def):
+		return ""
+	var kind: String = ""
+	if def is ItemData: kind = "item"
+	elif def is CardData: kind = "card"
+	elif def is TrinketData: kind = "trinket"
+	elif def is PotionData: kind = "potion"
+	elif def is ScrollData: kind = "scroll"
+	elif def is WandData: kind = "wand"
+	elif def is WeaponData: kind = "weapon"
+	elif def is BagData: kind = "bag"
+	return loot_key(kind, def.get("id")) if kind != "" else ""
+
+# LOCKED LOOT (the owner, 29 Nov 2026): a piece an open achievement names is not
+# in the game yet — no random roll offers it (Data's pools ask `locked_loot`). Off
+# under "Unlock everything" and in the suite (`bypass`), as every other lock is.
+static func loot_locked(key: String) -> bool:
+	var a: AchievementData = for_loot(key)
+	return a != null and not is_done(a)
+
+static func def_locked(def: Resource) -> bool:
+	return loot_locked(def_key(def))
+
+# Every key locked right now, as a set. Cheap — there is a handful of loot
+# achievements — so a pool can ask on every draw and still notice the moment one
+# opens.
+static func locked_loot() -> Dictionary:
+	var out: Dictionary = {}
+	if bypass or Settings.unlock_everything:
+		return out
+	for a in all():
+		var ach := a as AchievementData
+		if ach.unlocks_loot != "" and not is_done(ach):
+			out[ach.unlocks_loot] = true
+	return out
+
 static func player_locked(player_id) -> bool:
 	var a: AchievementData = for_player(player_id)
 	return a != null and not is_done(a)
@@ -105,6 +158,21 @@ static func measure(a: AchievementData) -> Dictionary:
 			return {"value": games_beaten(a.game_type), "held": []}
 		"escape_streak":
 			return {"value": GameState.escape_streak, "held": []}
+		"level":
+			# Only while a run is on: out of one, player_level is the 1 it resets to.
+			return {"value": GameState.player_level if GameState.character_id != &"" else 0,
+				"held": []}
+		"runs_won":
+			return {"value": GameStats.runs_won_counted(), "held": []}
+		"donated":
+			return {"value": GameStats.donation_best(), "held": []}
+		"loot_uses":
+			return {"value": GameStats.loot_uses_total, "held": []}
+		"effect_charges":
+			return {"value": GameStats.effect_charges_total, "held": []}
+		"evolved":
+			# `tag` holds the weapon's id here: how many times it has been made.
+			return {"value": GameStats.evolution_count(a.tag), "held": []}
 	return {"value": 0, "held": []}
 
 # How many DIFFERENT games this profile has beaten: all of them, or only those of
@@ -180,6 +248,15 @@ static func held_art(key: String) -> Texture2D:
 		return it.image if it != null else null
 	return LootPassives.art_for(loot_def({"type": parts[0], "id": id}))
 
+# The definition a "<kind>/<id>" key names — a relic or any kind of loot — or null.
+static func loot_def_for(key: String) -> Resource:
+	var parts: PackedStringArray = key.split("/")
+	if parts.size() != 2:
+		return null
+	if parts[0] == "item":
+		return Data.get_item2(StringName(parts[1]))
+	return loot_def({"type": parts[0], "id": parts[1]})
+
 static func held_name(key: String) -> String:
 	var parts: PackedStringArray = key.split("/")
 	if parts.size() != 2:
@@ -221,6 +298,12 @@ static func check(announce: bool = true) -> void:
 			_announce(ach)
 
 static func _announce(a: AchievementData) -> void:
+	if a.unlocks_loot != "":
+		var key_parts: PackedStringArray = a.unlocks_loot.split("/")
+		var shown: String = held_name(a.unlocks_loot)
+		Notifications.announce("★ New loot: %s" % shown, UITheme.GOLD,
+			held_art(a.unlocks_loot) if key_parts.size() == 2 else null, "achievement")
+		return
 	var pl: PlayerData = Data.get_player(a.unlocks_player)
 	if pl != null:
 		Notifications.announce("★ New player: %s" % pl.display_name, UITheme.GOLD,

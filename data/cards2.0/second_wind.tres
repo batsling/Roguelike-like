@@ -14,5 +14,5 @@ effect = [{"op": "destroy_row"}, {"op": "gain_stat", "stat": "shields", "value":
 file = "SecondWind"
 icon = "Slay_The_Spire_Ironclad_Uncommon"
 loot_type = "Usable"
-tags = PackedStringArray("ironclad")
+tags = PackedStringArray("ironclad", "skill")
 upgrade_types = PackedStringArray("shield")

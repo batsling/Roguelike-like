@@ -6,10 +6,11 @@
 script = ExtResource("1_ach")
 id = &"player_retro_bat"
 tab = "Players"
-order = 40
+order = 50
 unlocks_character = &""
 unlocks_player = &"retro_bat"
 unlocks_cosmetic = ""
+unlocks_loot = ""
 description = "Beat 20 different traditional roguelikes."
 scope = "lifetime"
 metric = "games_beaten"

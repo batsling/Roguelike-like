@@ -193,6 +193,9 @@ var _arts: Array = []
 var drop_slot: int = -1
 
 func _init() -> void:
+	# Every pack on screen, for a button outside one (the relic strip's Use) to
+	# light its targets in (UseTargets.show).
+	add_to_group(GROUP)
 	# The gutters are part of the drop target: a bag goes on the pack's EDGE, which
 	# is exactly where there is no slot to catch it.
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1096,6 +1099,7 @@ static func preview_cell(entry: Dictionary, face_up: bool = true,
 # ---------------------------------------------------------------------------
 
 # The two glows: GREEN on what the hovered piece works on, BLUE on what works on it.
+const GROUP := &"pack_grid"
 const GLOW_AFFECTS := Color(0.45, 0.95, 0.55)
 const GLOW_AFFECTED_BY := Color(0.45, 0.75, 1.0)
 var _glows: Array = []
@@ -1124,6 +1128,43 @@ func light_influence(index: int) -> int:
 			cell.add_child(glow)
 			_glows.append(glow)
 	return _glows.size()
+
+# Light the pack pieces in `entries` (live pack entries, by identity) in the
+# GREEN of what a hovered piece works on — UseTargets' glow for a Use button.
+# Anything that is not in the pack (a relic) is skipped. Returns how many were lit.
+func light_targets(entries: Array) -> int:
+	clear_influence()
+	for e in entries:
+		var at: int = -1
+		for i in range(GameState.loot_items.size()):
+			if is_same(GameState.loot_items[i], e):
+				at = i
+				break
+		var anchor: int = GameState.loot_slot_of(at) if at >= 0 else -1
+		if anchor < 0 or anchor >= get_child_count():
+			continue
+		var glow := Panel.new()
+		glow.name = "TargetGlow"
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.add_theme_stylebox_override("panel",
+			UITheme.flat(Color(GLOW_AFFECTS, 0.18), 6, 0, 3, GLOW_AFFECTS))
+		get_child(anchor).add_child(glow)
+		_glows.append(glow)
+	return _glows.size()
+
+# The hover on a piece's own button: its Use, or its Evolve (a weapon's button
+# says Evolve when it can, and a passive piece that can evolve has one of its own).
+func _attach_use_targets(slot: LootSlot, index: int, entry: Dictionary) -> void:
+	var use: Control = slot.find_child("UseButton", true, false)
+	if use != null:
+		UseTargets.attach(use, func(): return UseTargets.for_index(slot.loot_index), self)
+	for name in ["EvolveButton", "WeaponButton"]:
+		var evo: Control = slot.find_child(name, true, false)
+		if evo != null and not WeaponSystem.evolutions_ready(entry).is_empty():
+			UseTargets.attach(evo, func(): return UseTargets.for_evolve(
+				GameState.loot_items[slot.loot_index] if slot.loot_index >= 0
+				and slot.loot_index < GameState.loot_items.size() else {}), self)
 
 func clear_influence() -> void:
 	for g in _glows:
@@ -1216,6 +1257,11 @@ func _slot(slot_index: int, index: int, entry: Dictionary) -> LootSlot:
 	# `locked`) — so the Use buttons are greyed only by NORMALITY's action limit
 	# (docs/loot-passives.md §18), once this game's actions are spent.
 	slot.add_child(_cell_body(entry, use_cb, not GameState.can_take_action(), true, true, extras))
+	# WHAT ITS BUTTON WOULD ACT ON, LIT WHILE THE BUTTON IS HOVERED (UseTargets): a
+	# scroll's or a card's targets in green, an Evolve's ingredients — or a red ✕
+	# on the button when there is nothing for it.
+	if use_cb.is_valid():
+		_attach_use_targets(slot, index, entry)
 	add_direction_arrow(slot, entry)
 	if pick != null:
 		_dress_for_pick(slot, entry)
@@ -1300,8 +1346,9 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 					_weapon_button(entry, use_cb, locked_now) if use_cb.is_valid() else null)
 			return col
 		if with_name:
-			var plate: Control = _passive_plate("Passive",
-				"Works while it is in your pack — never spent.") if use_cb.is_valid() else null
+			var plate: Control = (_evolve_button(entry, use_cb) if _can_evolve(entry)
+				else _passive_plate("Passive",
+					"Works while it is in your pack — never spent.")) if use_cb.is_valid() else null
 			return _overlaid(col, span, _name_label(entry, face_up), plate)
 		return col
 
@@ -1451,6 +1498,10 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 		# in the curse purple: it is the piece you did not choose and cannot bin.
 		bottom = _passive_plate("Curse", LootSystem.description(entry))
 		bottom.add_theme_color_override("font_color", UITheme.CURSE)
+	elif use_cb.is_valid() and passive and _can_evolve(entry):
+		# A PASSIVE PIECE THAT CAN EVOLVE (a Garlic trinket into Soul Eater,
+		# docs/loot-passives.md §13) says so where "Passive" would be.
+		bottom = _evolve_button(entry, use_cb)
 	elif use_cb.is_valid() and passive:
 		var dir: String = LootPassives.facing(entry, LootPassives.def_for(entry))
 		var copier: bool = dir != ""
@@ -1468,6 +1519,7 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 		else:
 			var use := UITheme.confirm_button("Zap" if wand else ("Open" if chest else "Use"),
 				Vector2(0, LootSlot.USE_H), UITheme.FONT_MICRO)
+			use.name = "UseButton"
 			use.disabled = locked_now
 			# NOT "this is how an unknown one gets identified" any more: a use only
 			# identifies a piece when it actually DID something (LootSystem's spend
@@ -1700,6 +1752,18 @@ static func _weapon_chip(entry: Dictionary) -> Control:
 # battery an item wears in the relic strip (PackStrip.battery): a segment per
 # charge filling left to right, and the same strip turns into Swing when the last
 # one lands — so a weapon's charge reads the way an item's does (the owner, 24 Oct).
+# Whether a piece that is NOT a weapon can evolve right now (a tag-based
+# evolution's base: either Garlic). A weapon's own button says it (_weapon_button).
+static func _can_evolve(entry: Dictionary) -> bool:
+	return not LootSystem.is_weapon(entry) and not WeaponSystem.evolutions_ready(entry).is_empty()
+
+static func _evolve_button(entry: Dictionary, use_cb: Callable) -> Button:
+	var b := UITheme.confirm_button("Evolve", Vector2(0, LootSlot.USE_H), UITheme.FONT_MICRO)
+	b.name = "EvolveButton"
+	b.tooltip_text = "It can evolve — open it to choose."
+	b.pressed.connect(use_cb)
+	return b
+
 static func _weapon_button(entry: Dictionary, use_cb: Callable, locked_now: bool) -> Button:
 	var evolvable: bool = not WeaponSystem.evolutions_ready(entry).is_empty()
 	var ready: bool = WeaponSystem.is_ready(entry)

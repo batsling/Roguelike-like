@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_poe_ratcho"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"poe_ratcho"
+tab = "Characters"
+order = 40
+unlocks_character = &"poe_ratcho"
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = ""
+description = "Evolve a Garlic into Soul Eater."
+scope = "lifetime"
+metric = "evolved"
+tag = "soul_eater"
+game_type = ""
+goal = 1

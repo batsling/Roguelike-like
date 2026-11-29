@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_trinket")
 id = &"garlic"
-display_name = "Garlic"
+display_name = "Garlic (Backpack Battles)"
 rarity = "Common"
 size = Vector2i(1, 2)
 description = "Whenever you defeat an enemy, Gain +1 Charge. On 4 Charges, Gain +3 Temporary Shield"

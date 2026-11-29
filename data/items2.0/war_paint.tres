@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://item_war_paint"]
+
+[ext_resource type="Script" path="res://scripts/resources/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"war_paint"
+display_name = "War Paint"
+kind = 2
+rarity = 0
+description = "Upgrade 2 random skill cards"
+triggers = [{"on": "item_used", "effects": [{"type": "upgrade_loot", "value": 2, "mode": "random", "lasts": "run", "of": "skill"}]}]
+stat_bonuses = {}
+max_uses = 1
+source_game = "Slay the Spire"
+tags = PackedStringArray("paint")
+image_path = "res://images2.0/items/WarPaint.png"

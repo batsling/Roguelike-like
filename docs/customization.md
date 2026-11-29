@@ -93,6 +93,7 @@ images2.0/icons/Shields/<Name>_<Game>.png
 images2.0/icons/Hunger/<Name>_<Game>.png
 images2.0/icons/Statuses/<Status>/<Name>_<Game>.png   one kind per status, its id (§4)
 images2.0/icons/Timer/<Name>_<Game>.png              the ⏱ on anything temporary (§4)
+images2.0/icons/Locks/<Name>_<Game>.png              the 🔒 on anything locked (§4)
 images2.0/hats/<Name>_<Game>.png                  a hat, its game's rank-up reward (§7)
 images2.0/hats/Special/<Name>_<Game>.png          a hat earned some other way (§7)
 ```
@@ -270,6 +271,15 @@ On a 🏆, the Fracture level is written over the picture in `Fracture.COLOR`.
   (`UITheme.TIMER_ART`); the stopwatch it used to be is Mewgenics' unlock. **Draw
   the badge with `Cosmetics.timer_art()`.** Slay the Spire 2's own Strength and
   Dexterity are unlocks too, beside Slay the Spire's.
+- **The lock is 🔒, written** (the owner, 29 Nov 2026): over a locked, unseen
+  silhouette in the Collection and the character picker
+  (`UITheme.lock_silhouette`), on a locked page's "🔒 Locked" card and on a
+  locked Radio song. A worn lock icon replaces the glyph the way every other one
+  here does (`Cosmetics.GLYPHS`; `Cosmetics.lock_art()` for a site that wants the
+  picture). To earn (the owner's yes, 29 Nov 2026, off the games already checked
+  for icons): Battle Brothers, Dicey Dungeons, FTL's Ion Lock, For the King's
+  Item Lock, Halls of Torment's Locked Item, Iratus, Rogue Legacy 2's skill-tree
+  lock, Hades' Codex lock and Darkest Dungeon's.
 - **Gold is ◉**: the purse chip, the shop's purse, prices and gold Reroll, the
   Steal action and the inventory's Gold line. A kind with nothing to earn says so
   on its row ("No icons to earn yet").

@@ -14,5 +14,5 @@ effect = [{"op": "gain_stat", "stat": "shields", "value": 1, "per": "cards_used"
 file = "Stack"
 icon = "Slay_The_Spire_Defect_Common"
 loot_type = "Usable"
-tags = PackedStringArray("defect")
+tags = PackedStringArray("defect", "skill")
 upgrade_types = PackedStringArray("shield")

@@ -14,4 +14,4 @@ effect = [{"op": "nightmare", "value": 3}]
 file = "Nightmare"
 icon = "Slay_The_Spire_Silent_Rare"
 loot_type = "Usable"
-tags = PackedStringArray("silent")
+tags = PackedStringArray("silent", "skill")

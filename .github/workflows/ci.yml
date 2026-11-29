@@ -152,6 +152,11 @@ jobs:
       - name: data/ is what the sheet says
         run: python3 tools/check_data_sync.py
 
+      - name: No name is shared by two games without its game in parentheses
+        # The owner, 29 Nov 2026: `Garlic (Vampire Survivors)` beside `Garlic
+        # (Backpack Battles)`. tools/_names.py keeps the parenthesis out of ids.
+        run: python3 tools/check_name_doubles.py
+
       - name: What boot loads is inside its budget
         # Counted, not timed (docs/performance-backlog.md §8): the files Data
         # opens and the art they decode at boot, against tools/boot_budget.json,

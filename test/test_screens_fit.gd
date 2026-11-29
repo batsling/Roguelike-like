@@ -20,9 +20,19 @@ extends GutTest
 # So each screen is measured against `Settings.canvas_width` as it stands for that
 # screen, not against a number written down here — a screen that asks for room is
 # fitting, not overflowing.
+#
+# AND NOT ALWAYS 720 TALL, for the same reason: the stretch keeps the window's
+# aspect, so a canvas widened to 1306 is drawn 734 tall, and one widened to 1386 is
+# 779 — and every full-screen screen lays itself out in that. Measured against a
+# fixed 720, the Atlas over a run whose page asked for room (a long "▶ Play <game>"
+# on the left) read 14px and 59px "over", which is exactly 734 - 720 and 779 - 720:
+# a fit, reported as an overflow, and only on the starts with the longest game
+# names. So the box is the canvas actually drawn: the viewport's visible rect.
 
 func _canvas() -> Vector2:
-	return Vector2(float(Settings.canvas_width), float(Settings.CANVAS_BASE.y))
+	var drawn: Vector2 = get_viewport().get_visible_rect().size
+	return Vector2(maxf(float(Settings.canvas_width), drawn.x),
+		maxf(float(Settings.CANVAS_BASE.y), drawn.y))
 
 # The furthest any visible Control in `root` runs outside the canvas, as
 # (past the left/right edge, past the top/bottom edge). Zero or less is a fit.
@@ -354,6 +364,28 @@ func test_the_atlas_fits_when_a_run_opens_it() -> void:
 	var atlas := MapView.open(ow)
 	await wait_frames(8)
 	_assert_fits("the Atlas over a run", atlas)
+	atlas.free()
+
+# …and on a canvas the run's page widened. A start whose game has a long name
+# ("▶ Play Shiren the Wanderer 2: Shiren's Castle and the Oni Invasion") asks for
+# 1386px, which the stretch draws 779 tall; the Atlas over it fills that, and is
+# measured against it (`_canvas`). This is the case CI met by chance on 29 Nov 2026.
+func test_the_atlas_fits_a_canvas_the_page_widened() -> void:
+	if MapView.load_drawn_map() == null:
+		pending("no drawn map in this checkout — run tools/bake_drawio_map.py")
+		return
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	Settings.request_canvas_width(1386)
+	await wait_frames(4)
+	assert_gt(get_viewport().get_visible_rect().size.y, float(Settings.CANVAS_BASE.y),
+		"a wider canvas is drawn taller as well")
+	var atlas := MapView.open(ow)
+	await wait_frames(8)
+	_assert_fits("the Atlas over a widened run", atlas)
 	atlas.free()
 
 # The legend is the other row that can grow with what is on the sky — it gains a

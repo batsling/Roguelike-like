@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_loot_card_ancient_recall"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"loot_card_ancient_recall"
+tab = "Loot"
+order = 80
+unlocks_character = &""
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = "card/ancient_recall"
+description = "Use 20 pieces of loot."
+scope = "lifetime"
+metric = "loot_uses"
+tag = ""
+game_type = ""
+goal = 20

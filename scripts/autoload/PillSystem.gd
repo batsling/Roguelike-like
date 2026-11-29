@@ -562,6 +562,8 @@ func _charge(op: Dictionary, out: Dictionary, rng: RandomNumberGenerator) -> boo
 	if touched.is_empty():
 		out["logs"].append("Everything in the pack is already charged.")
 		return false
+	# One effect, however many things it charged (Hairpin's count).
+	GameStats.note_effect_charge()
 	out["logs"].append("%s %s charged." % [
 		", ".join(PackedStringArray(touched)), "is" if touched.size() == 1 else "are"])
 	return true

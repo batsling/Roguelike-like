@@ -14,5 +14,5 @@ effect = [{"op": "apply_status", "status": "poison", "value": 3}]
 file = "DeadlyPoison"
 icon = "Slay_The_Spire_Silent_Common"
 loot_type = "Usable"
-tags = PackedStringArray("silent")
+tags = PackedStringArray("silent", "skill")
 upgrade_types = PackedStringArray("poison")

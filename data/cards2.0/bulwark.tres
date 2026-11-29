@@ -14,5 +14,5 @@ effect = [{"op": "gain_stat", "stat": "shields", "value": 3}, {"op": "forge", "v
 file = "Bulwark"
 icon = "Slay_The_Spire_2_Regent_Uncommon"
 loot_type = "Usable"
-tags = PackedStringArray("regent")
+tags = PackedStringArray("regent", "skill")
 upgrade_types = PackedStringArray("shield")

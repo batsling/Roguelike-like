@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AchievementData" load_steps=2 format=3 uid="uid://ach_loot_trinket_hairpin"]
+
+[ext_resource type="Script" path="res://scripts/resources/AchievementData.gd" id="1_ach"]
+
+[resource]
+script = ExtResource("1_ach")
+id = &"loot_trinket_hairpin"
+tab = "Loot"
+order = 90
+unlocks_character = &""
+unlocks_player = &""
+unlocks_cosmetic = ""
+unlocks_loot = "trinket/hairpin"
+description = "Charge something with an effect 20 times."
+scope = "lifetime"
+metric = "effect_charges"
+tag = ""
+game_type = ""
+goal = 20

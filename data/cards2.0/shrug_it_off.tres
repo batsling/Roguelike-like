@@ -14,5 +14,5 @@ effect = [{"op": "gain_stat", "stat": "shields", "value": 1}, {"op": "gain_loot"
 file = "ShrugItOff"
 icon = "Slay_The_Spire_Ironclad_Common"
 loot_type = "Usable"
-tags = PackedStringArray("ironclad")
+tags = PackedStringArray("ironclad", "skill")
 upgrade_types = PackedStringArray("shield")

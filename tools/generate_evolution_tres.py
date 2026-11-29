@@ -6,7 +6,11 @@ tools/Roguelikes.xlsx into data/evolutions2.0/ (docs/loot-passives.md §13).
 
   Name           the weapon it makes (a row of `weapons`)
   Requirement 1  the weapon that evolves (a row of `weapons`); it always turns
-  Requirement 2  Any [N] Item(s) or Trinket(s) with "<tag>"
+                 — or `Any Item or Loot with "<tag>"`: ANY piece carrying the
+                 tag turns into Name, whichever game it is from (Soul Eater:
+                 either Garlic; the owner, 29 Nov 2026)
+  Requirement 2  Any [N] Item(s) or Trinket(s) with "<tag>" (or `... Item(s)
+                 or Loot with ...`: the same, any kind of loot counting)
                  — or the NAME of one item or trinket (Thunder Loop's
                  `Duplicator`), checked against `items` and `trinkets`
   Outcome        Consume All  — the N tagged things are used up
@@ -37,8 +41,10 @@ XLSX_PATH = os.environ.get(
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "evolutions2.0")
 
 NEED_RE = re.compile(
-    r'^any\s+(?:(\d+)\s+)?items?\s+or\s+trinkets?\s+with\s+["“”]([^"“”]+)["“”]$',
+    r'^any\s+(?:(\d+)\s+)?items?\s+or\s+(?:trinkets?|loot)\s+with\s+["“”]([^"“”]+)["“”]$',
     re.I)
+# Requirement 1 as a tag rather than a weapon: any one piece carrying it.
+BASE_RE = re.compile(r'^any\s+items?\s+or\s+loot\s+with\s+["“”]([^"“”]+)["“”]$', re.I)
 OUTCOMES = {"consume all": True, "consume none": False}
 
 
@@ -58,8 +64,12 @@ def evolution_tres(row, weapons, things=frozenset()) -> tuple:
     name = str(row["Name"]).strip()
     result = slugify(name)
     base_name = _clean(row.get("Requirement 1"))
-    base = slugify(base_name)
-    for label, wid, raw in (("Name", result, name), ("Requirement 1", base, base_name)):
+    tagged = BASE_RE.match(base_name)
+    base_tag = tagged.group(1).strip().lower() if tagged else ""
+    base = "" if tagged else slugify(base_name)
+    checks = (("Name", result, name),) if tagged \
+        else (("Name", result, name), ("Requirement 1", base, base_name))
+    for label, wid, raw in checks:
         if wid not in weapons:
             raise ValueError("evolution %r: %s %r is not a row of `weapons`"
                              % (name, label, raw))
@@ -81,6 +91,7 @@ def evolution_tres(row, weapons, things=frozenset()) -> tuple:
         'id = &"%s"' % result,
         'result = &"%s"' % result,
         'base = &"%s"' % base,
+        'base_tag = "%s"' % items.gd_str(base_tag),
         "need_count = %d" % count,
         'need_tag = "%s"' % items.gd_str(tag),
         'need_id = &"%s"' % need_id,

@@ -523,7 +523,7 @@ func roll_card(rng: RandomNumberGenerator = null, tag: String = "") -> CardData:
 	# Never a curse: `_cards` holds none. A curse card arrives only when something
 	# hands one out by name or at random (`add_curse`), not as loot (the owner,
 	# 14 Nov 2026).
-	var pool: Array = _cards.values()
+	var pool: Array = unlocked_only(_cards.values())
 	# A tagged draw (a starting loadout's "random joker card") picks from that
 	# family alone, on the same rarity ladder.
 	if tag != "":
@@ -540,7 +540,7 @@ func all_trinkets() -> Array:
 # One random trinket, weighted by rarity — roll_card's twin, on the same shared
 # ladder, so Luck rides a trinket drop exactly as it rides every other kind.
 func roll_trinket(rng: RandomNumberGenerator = null) -> TrinketData:
-	return _roll_by_rarity(_trinkets.values(), rng)
+	return _roll_by_rarity(unlocked_only(_trinkets.values()), rng)
 
 # --- Bags (docs/loot-passives.md §6) ---------------------------------------
 func get_bag(id: StringName) -> BagData:
@@ -901,6 +901,37 @@ var _reward_bucket_cache: Dictionary = {}  # "items2:2" -> Array[ItemData]
 func reward_item2_pool() -> Array:
 	return _reward_pool("items2", _items2)
 
+# LOCKED LOOT (docs/achievements.md, the owner, 29 Nov 2026): a piece an open
+# achievement names is never rolled. Every random draw of a relic, a card or a
+# trinket comes through the pools here, so the filter is written once — in
+# `_reward_pool` and the boss pool for relics, `unlocked_only` for the rest.
+#
+# THE POOLS ARE CACHED, and a lock can open in the middle of a run, so the cache is
+# keyed on what is locked: `_lock_stamp` names the locked set, and a pool built
+# under a different one is thrown away. A handful of achievements, so the stamp is
+# cheap enough to read on every draw.
+var _pools_lock_stamp: String = ""
+
+func _lock_stamp() -> String:
+	var keys: Array = Achievements.locked_loot().keys()
+	keys.sort()
+	return ",".join(PackedStringArray(keys))
+
+func _refresh_pools_for_locks() -> void:
+	var stamp: String = _lock_stamp()
+	if stamp != _pools_lock_stamp:
+		_pools_lock_stamp = stamp
+		_reward_pool_cache.clear()
+		_reward_bucket_cache.clear()
+
+# `pool` with every locked piece taken out — the same array back when nothing is
+# locked, so the common case costs nothing.
+func unlocked_only(pool: Array) -> Array:
+	var locked: Dictionary = Achievements.locked_loot()
+	if locked.is_empty():
+		return pool
+	return pool.filter(func(d): return not locked.has(Achievements.def_key(d)))
+
 # THE ONE CHEST ROLLER. `count` distinct items for one chest, off `rng`.
 #
 # There were two. The banked-chest screen rolled its own (RewardScreen), with the
@@ -989,9 +1020,10 @@ func orb_rarity(rarity: int, rng: RandomNumberGenerator) -> int:
 # A separate pool rather than a rarity bucket for the same reason `boss` is a flag
 # rather than a rung: nothing rolls into it, one thing rolls out of it.
 func boss_item2_pool() -> Array:
+	_refresh_pools_for_locks()
 	if not _reward_pool_cache.has("items2:boss"):
 		var out: Array = []
-		for it in _items2.values():
+		for it in unlocked_only(_items2.values()):
 			if it is ItemData and it.boss:
 				out.append(it)
 		_reward_pool_cache["items2:boss"] = out
@@ -1000,6 +1032,7 @@ func boss_item2_pool() -> Array:
 # The 2.0 pool narrowed to one ItemData.Rarity, or the whole pool when that rarity
 # has no items — the fallback every weighted draw wants.
 func reward_item2_pool_of(rarity: int) -> Array:
+	_refresh_pools_for_locks()
 	var key: String = "items2:%d" % rarity
 	if not _reward_bucket_cache.has(key):
 		var pool: Array = reward_item2_pool()
@@ -1014,15 +1047,17 @@ func reward_item2_pool_of(rarity: int) -> Array:
 # pool rather than offering nothing.
 func reward_item2_pool_tagged(word: String) -> Array:
 	var key: String = "items2:tag:%s" % word
+	_refresh_pools_for_locks()
 	if not _reward_pool_cache.has(key):
 		_reward_pool_cache[key] = reward_item2_pool().filter(
 			func(it): return (it as ItemData).tags.has(word) or (it as ItemData).pools.has(word))
 	return _reward_pool_cache[key]
 
 func _reward_pool(key: String, catalog: Dictionary) -> Array:
+	_refresh_pools_for_locks()
 	if not _reward_pool_cache.has(key):
 		var out: Array = []
-		for it in catalog.values():
+		for it in unlocked_only(catalog.values()):
 			if it is ItemData and it.is_rollable():
 				out.append(it)
 		_reward_pool_cache[key] = out

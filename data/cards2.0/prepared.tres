@@ -14,5 +14,5 @@ effect = [{"op": "destroy_pick", "value": 1}, {"op": "gain_loot", "kind": "card"
 file = "Prepared"
 icon = "Slay_The_Spire_Silent_Common"
 loot_type = "Usable"
-tags = PackedStringArray("silent")
+tags = PackedStringArray("silent", "skill")
 upgrade_types = PackedStringArray("destroy", "loot")

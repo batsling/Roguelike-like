@@ -3511,6 +3511,132 @@
 			]
 		},
 		{
+			"id": "lock/codex_lock_hades",
+			"kind": "lock",
+			"name": "Codex Lock",
+			"game": "hades",
+			"images": [
+				{
+					"name": "Codex Lock",
+					"path": "res://images2.0/icons/Locks/Codex_Lock_Hades.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/ion_lock_ftl",
+			"kind": "lock",
+			"name": "Ion Lock",
+			"game": "ftl",
+			"images": [
+				{
+					"name": "Ion Lock",
+					"path": "res://images2.0/icons/Locks/Ion_Lock_FTL.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/item_lock_for_the_king",
+			"kind": "lock",
+			"name": "Item Lock",
+			"game": "for_the_king",
+			"images": [
+				{
+					"name": "Item Lock",
+					"path": "res://images2.0/icons/Locks/Item_Lock_For_the_King.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/lock_battle_brothers",
+			"kind": "lock",
+			"name": "Lock",
+			"game": "battle_brothers",
+			"images": [
+				{
+					"name": "Lock",
+					"path": "res://images2.0/icons/Locks/Lock_Battle_Brothers.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/lock_darkest_dungeon",
+			"kind": "lock",
+			"name": "Lock",
+			"game": "darkest_dungeon",
+			"images": [
+				{
+					"name": "Lock",
+					"path": "res://images2.0/icons/Locks/Lock_Darkest_Dungeon.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/lock_dicey_dungeons",
+			"kind": "lock",
+			"name": "Lock",
+			"game": "dicey_dungeons",
+			"images": [
+				{
+					"name": "Lock",
+					"path": "res://images2.0/icons/Locks/Lock_Dicey_Dungeons.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/lock_iratus_lord_of_the_dead",
+			"kind": "lock",
+			"name": "Lock",
+			"game": "iratus_lord_of_the_dead",
+			"images": [
+				{
+					"name": "Lock",
+					"path": "res://images2.0/icons/Locks/Lock_Iratus_Lord_of_the_Dead.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/locked_item_halls_of_torment",
+			"kind": "lock",
+			"name": "Locked Item",
+			"game": "halls_of_torment",
+			"images": [
+				{
+					"name": "Locked Item",
+					"path": "res://images2.0/icons/Locks/Locked_Item_Halls_of_Torment.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
+			"id": "lock/skill_tree_lock_rogue_legacy_2",
+			"kind": "lock",
+			"name": "Skill Tree Lock",
+			"game": "rogue_legacy_2",
+			"images": [
+				{
+					"name": "Skill Tree Lock",
+					"path": "res://images2.0/icons/Locks/Skill_Tree_Lock_Rogue_Legacy_2.png",
+					"min": 0,
+					"max": 10
+				}
+			]
+		},
+		{
 			"id": "bleed/bleed_across_the_obelisk",
 			"kind": "bleed",
 			"name": "Bleed",

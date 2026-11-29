@@ -2,7 +2,8 @@ class_name AchievementData
 extends Resource
 
 # ONE ACHIEVEMENT (docs/achievements.md; the owner, 10 Nov 2026): something the
-# player does that unlocks something — a CHARACTER, a PLAYER or a special HAT.
+# player does that unlocks something — a CHARACTER, a PLAYER, a special HAT or,
+# since 29 Nov 2026, a piece of LOOT.
 # The screen files it under the tab named here, so a later kind of unlock is a new
 # tab and a new field rather than a new screen.
 #
@@ -27,6 +28,11 @@ extends Resource
 # Under the `Hats` tab: the special hat it unlocks, by its CosmeticCatalog key
 # (`hat/abandon_hat`; docs/customization.md §7). The other two are empty.
 @export var unlocks_cosmetic: String = ""
+# Under the `Loot` tab: the piece it unlocks, as "<kind>/<id>" — `item/red_candle`,
+# `card/blueprint`, `trinket/hairpin` (the kinds `Achievements.loot_key` writes).
+# A piece named here is never ROLLED until it is done (Achievements.loot_locked):
+# no chest, shelf, drop or random handout offers it. The other three are empty.
+@export var unlocks_loot: String = ""
 
 # What the player reads: the condition, in one sentence.
 @export_multiline var description: String = ""
@@ -44,7 +50,22 @@ extends Resource
 #                (GameData.GameType by name, lower case) when one is given
 #   escape_streak how many games in a row the run has escaped
 #                (GameState.escape_streak)
-@export_enum("tagged_held", "perfects", "games_beaten", "escape_streak") var metric: String = "tagged_held"
+#   level        the hero's level in this run (GameState.player_level)
+#   runs_won     runs won, custom runs left out (they are practice)
+#   donated      the most the Donation Machine's bank has ever held
+#                (GameStats.donation_best)
+#   loot_uses    pieces of loot used: a card played, a potion drunk, a scroll
+#                read, a wand zapped, a weapon swung. Relic actives are not loot
+#                (the owner, 29 Nov 2026), and an echo or copy is not a use
+#   effect_charges times an EFFECT charged something — a card, a pill, a penny,
+#                the Camp. One effect is one time however many charges it put
+#                on; the charge at the end of a game, a weapon's own goal and a
+#                defeated enemy counting toward a food are not effects (the
+#                owner, 29 Nov 2026)
+#   evolved      times the weapon whose id is in `tag` has been made by an
+#                evolution (GameStats.evolutions) — Poe Ratcho's Soul Eater
+@export_enum("tagged_held", "perfects", "games_beaten", "escape_streak", "level",
+	"runs_won", "donated", "loot_uses", "effect_charges", "evolved") var metric: String = "tagged_held"
 @export var tag: String = ""
 @export var game_type: String = ""
 

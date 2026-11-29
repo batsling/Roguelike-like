@@ -698,18 +698,50 @@ counts the unidentified pieces in its own cells.
 The `evolutions` sheet (`generate_evolution_tres.py` → `data/evolutions2.0/`,
 `EvolutionData`): **Name** (what it becomes), **Requirement 1** (the weapon that
 evolves — it always turns), **Requirement 2** (`Any [N] Item(s) or Trinket(s) with
-"tag"`, or the NAME of one item or trinket — Thunder Loop's `Duplicator`,
-`EvolutionData.need_id`), **Outcome** (`Consume All` uses the tagged things up, `Consume None` keeps
-them). Both weapon names are checked against `weapons` at generation.
+"tag"` — or `... or Loot with ...`, read the same — or the NAME of one item or
+trinket — Thunder Loop's `Duplicator`, `EvolutionData.need_id`), **Outcome**
+(`Consume All` uses the tagged things up, `Consume None` keeps them). Both weapon
+names are checked against `weapons` at generation.
 
-A requirement counts **wherever it is held** — a relic on the shelf (Crown) or a
-trinket anywhere in the pack. When one of a weapon's evolutions is met, its pack
+**A TAG CAN BE REQUIREMENT 1** (`Any Item or Loot with "garlic"`,
+`EvolutionData.base_tag`; the owner, 29 Nov 2026): ANY piece of pack loot
+carrying the tag is the base, whatever kind it is and whichever game it is from,
+and it is that piece that turns into the weapon. **Soul Eater** is the one:
+Garlic (Vampire Survivors) the weapon or Garlic (Backpack Battles) the trinket,
+plus anything with "heart" (Hollow Heart, Pummarola), the heart kept. A trinket
+that evolves becomes a weapon with no charge, as every weapon is found; a weapon
+keeps its charges. The result is never its own base (Soul Eater carries no
+`garlic`), and the piece evolving is never counted as its own requirement
+(`WeaponSystem.is_base_of`, `evolutions_of`, `need_candidates(evo, except)`). A
+passive piece that can evolve says **Evolve** where "Passive" would be
+(`LootGrid._can_evolve`), and pressing it opens the evolve screen directly. Every
+evolution is recorded on the profile (`GameStats.record_evolution`), which is
+what unlocks Poe Ratcho (docs/achievements.md).
+
+A requirement counts **wherever it is held** — a relic on the shelf (Crown) or
+ANY piece of loot in the pack carrying the tag (a trinket, a weapon, a card or a
+bag; trinkets only until 29 Nov 2026), curses aside. So Stankus' Toothpick's
+garlic can be either Garlic too. When one of a weapon's evolutions is met, its pack
 button reads **Evolve** and its card has an **Evolve →** button; with more eligible
 things than needed, the player picks which. The new weapon keeps the old one's
 charges (capped), `uid`, goal claim, Replays and place — re-seated where it fits if the
 bigger shape no longer does (`WeaponSystem.evolve`).
 
 ## 14. The hover glow
+
+**A USE BUTTON'S TARGETS GLOW TOO** (the owner, 29 Nov 2026). Hovering a Use
+button that acts on pieces of the pack lights them in the same green, and when
+there is nothing for it to act on the button's word becomes a red ✕
+(`scripts/runtime/UseTargets.gd`; `LootGrid.light_targets`). It covers the
+relic strip's Use (an `upgrade_loot` on use, narrowed by its `of`: Whetstone's
+attack cards and weapons, War Paint's skill cards; Smelter's passive pieces),
+identified scrolls (Enchant Weapon, Identify, Remove Curse — an unknown scroll
+lights nothing, or it would give itself away), cards (a charge pick, a destroy
+pick or Nightmare, Fiend Fire's row) and Evolve (the pieces it would use). A
+use that does not act on pack pieces (a potion, a wand, the D6) does nothing on
+hover. A relic among the targets has no square to light and still counts
+against the ✕. Every pack grid on screen is in the `LootGrid.GROUP` group, which
+is how a button outside one lights it.
 
 Hovering a pack piece lights the pieces it works on in **green** and the pieces
 working on it in **blue** (`LootPassives.influence`, drawn by
@@ -1022,6 +1054,12 @@ Offering's four can go 2 + 1 + 1 or all on one thing. Only things with room are
 offered; the charges land as they are picked, and one line reports them all.
 
 Tests: `test/test_loot_upgrade.gd`.
+
+**Whetstone (Slay the Spire)** and **War Paint** (Common relics, one use each):
+Upgrade 2 random DIFFERENT attacks — attack cards and weapons — or skill cards.
+`upgrade_loot`'s `of` word (`attack`, `skill`; `LootUpgrade.upgradeable_of`)
+says which; the cards the sheet tags `skill` are Slay the Spire's own Skills. The
+Whetstone is tagged `whetstone`, so it counts for the Hero swords' evolutions.
 
 ## 20. Chests — loot you open
 

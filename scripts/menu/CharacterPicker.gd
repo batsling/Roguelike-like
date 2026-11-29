@@ -327,7 +327,7 @@ func _character_tile(ch: CharacterData, state: Dictionary, select: Callable) -> 
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		# A locked hero is their silhouette, as on the Achievements screen.
 		if Achievements.character_locked(ch.id):
-			icon.modulate = Color(0, 0, 0, 0.8)
+			UITheme.lock_silhouette(icon, Color(0, 0, 0, 0.8))
 			tile.tooltip_text = "Locked. %s" % Achievements.for_character(ch.id).description
 		# kept so a costume changed in the detail panel shows on the token at once
 		(state.get_or_add("icons", {}) as Dictionary)[ch.id] = icon
@@ -497,7 +497,7 @@ func _fill_locked_detail(box: HBoxContainer, ch: CharacterData) -> void:
 	if ch.shown_portrait() != null:
 		var portrait := UITheme.crisp_tex(ch.shown_portrait(), CHAR_PORTRAIT_SIZE)
 		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		portrait.modulate = Color(0, 0, 0, 0.8)
+		UITheme.lock_silhouette(portrait, Color(0, 0, 0, 0.8), true)
 		col.add_child(portrait)
 	var lines := [
 		[ch.display_name, UITheme.FONT_TITLE_LG, UITheme.GOLD],

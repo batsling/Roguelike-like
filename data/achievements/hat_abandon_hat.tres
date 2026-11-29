@@ -6,10 +6,11 @@
 script = ExtResource("1_ach")
 id = &"hat_abandon_hat"
 tab = "Hats"
-order = 50
+order = 60
 unlocks_character = &""
 unlocks_player = &""
 unlocks_cosmetic = "hat/abandon_hat"
+unlocks_loot = ""
 description = "Escape 5 games in a row in one run."
 scope = "run"
 metric = "escape_streak"

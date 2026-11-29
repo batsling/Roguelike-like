@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_item")
 id = &"fanny_pack"
-display_name = "Fanny Pack"
+display_name = "Fanny Pack (The Binding of Isaac: Rebirth)"
 kind = 0
 rarity = 1
 description = "50% chance to spawn 1 random loot on the grid when losing health"

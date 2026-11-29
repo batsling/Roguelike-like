@@ -75,17 +75,21 @@ func test_every_achievement_unlocks_a_real_character_or_player_and_can_be_counte
 		var pl: PlayerData = Data.get_player(a.unlocks_player)
 		var hat: bool = not CosmeticCatalog.entry(a.unlocks_cosmetic).is_empty() \
 			if a.unlocks_cosmetic != "" else false
-		assert_eq(int(ch != null) + int(pl != null) + int(hat), 1,
-			"%s unlocks exactly one character, player or hat" % a.id)
+		var loot: bool = Achievements.loot_def_for(a.unlocks_loot) != null
+		assert_eq(int(ch != null) + int(pl != null) + int(hat) + int(loot), 1,
+			"%s unlocks exactly one character, player, hat or piece of loot" % a.id)
 		assert_ne(a.description, "", "%s says what to do" % a.id)
 		assert_gt(a.goal, 0, "%s has a goal" % a.id)
-		assert_true(["tagged_held", "perfects", "games_beaten", "escape_streak"].has(a.metric),
+		assert_true(["tagged_held", "perfects", "games_beaten", "escape_streak", "level",
+				"runs_won", "donated", "loot_uses", "effect_charges", "evolved"].has(a.metric),
 			"%s is counted a way Achievements.measure knows" % a.id)
 
 func test_the_tabs_are_read_off_the_achievements() -> void:
-	assert_eq(Achievements.tabs(), ["Characters", "Players", "Hats"], "three kinds of unlock so far")
+	assert_eq(Achievements.tabs(), ["Characters", "Players", "Hats", "Loot"],
+		"four kinds of unlock so far")
 	assert_eq(Achievements.in_tab("Characters").size() + Achievements.in_tab("Players").size()
-		+ Achievements.in_tab("Hats").size(), Data.all_achievements().size())
+		+ Achievements.in_tab("Hats").size() + Achievements.in_tab("Loot").size(),
+		Data.all_achievements().size())
 
 # RETRO_BAT (docs/players-design.md): locked until 20 different traditional
 # roguelikes have been beaten, across all runs.
@@ -233,9 +237,10 @@ func test_the_screen_says_how_each_is_counted_and_how_close() -> void:
 	assert_true(text.contains("IN ONE RUN") and text.contains("ACROSS ALL RUNS"))
 	assert_true(text.contains("Best in one run: 2 of 3"), "Manager's best run")
 	assert_true(text.contains("So far: 4 of 10"), "Zoe's running total")
-	assert_true(text.contains("0 of 5 unlocked"))
+	assert_true(text.contains("0 of %d unlocked" % Data.all_achievements().size()))
 	var tab := s.find_child("Tab0", true, false) as Button
-	assert_eq(tab.text, "Characters  0 / 3", "the Characters tab, with its count")
+	assert_eq(tab.text, "Characters  0 / %d" % Achievements.in_tab("Characters").size(),
+		"the Characters tab, with its count")
 	var sockets := s.find_child("Row_manager", true, false).find_child("Sockets", true, false)
 	assert_eq(sockets.get_child_count(), 3, "a socket per coin")
 	assert_eq(sockets.get_children().filter(func(c) -> bool: return c.get_meta("lit")).size(), 2)
@@ -313,8 +318,9 @@ func test_the_meter_is_the_average_of_the_sections_that_have_something_to_comple
 	var after: Array = CompletionStats.sections()
 	var counted: int = after.filter(func(s) -> bool: return float(s["ratio"]) >= 0.0).size()
 	assert_eq(counted, after.size() - 1, "every section but the run records is counted")
-	# A line per tab, averaged: Characters 1 of 3, Players 0 of 1, Hats 0 of 1.
-	var ratio: float = (1.0 / 3.0 + 0.0 + 0.0) / 3.0
+	# A line per tab, averaged: Characters 1 of 4, Players 0 of 1, Hats 0 of 1,
+	# Loot 0 of 5.
+	var ratio: float = (1.0 / float(Achievements.in_tab("Characters").size())) / 4.0
 	assert_almost_eq(CompletionStats.achievements()["ratio"], ratio, 0.0001)
 	assert_almost_eq(CompletionStats.overall(after) - before, ratio / counted, 0.0001,
 		"a share of one section, and every section weighs the same")
@@ -352,7 +358,8 @@ func test_the_stats_tab_shows_the_meter_and_every_section() -> void:
 	var text: String = _texts(s)
 	for section in CompletionStats.sections():
 		assert_true(text.contains(String(section["title"])), "%s is on the page" % section["title"])
-	assert_true(text.contains("1 / 3"), "achievements unlocked out of how many there are")
+	assert_true(text.contains("1 / %d" % Achievements.in_tab("Characters").size()),
+		"achievements unlocked out of how many there are")
 	assert_true(text.contains("0 / %s" % AchievementsScreen._number(Data.all_games().size())))
 	assert_not_null(s.find_child("CharacterTable", true, false), "a line per character")
 

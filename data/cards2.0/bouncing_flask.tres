@@ -14,5 +14,5 @@ effect = [{"op": "apply_status", "status": "poison", "value": 2, "area": "random
 file = "BouncingFlask"
 icon = "Slay_The_Spire_Silent_Uncommon"
 loot_type = "Usable"
-tags = PackedStringArray("silent")
+tags = PackedStringArray("silent", "skill")
 upgrade_types = PackedStringArray("bounce")

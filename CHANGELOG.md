@@ -11,6 +11,69 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The red ✕ never blocks a Use, and the lock is an icon to earn (29 Nov 2026).**
+  A button wearing the ✕ stays enabled and the ✕ takes no mouse, so the press
+  goes through (checked with a real click on screen: the Whetstone is used,
+  upgrading nothing). The 🔒 is a new icon kind, **Locks**
+  (`images2.0/icons/Locks/`, `Cosmetics.GLYPHS`, `Cosmetics.lock_art()`), so a
+  worn lock icon stands in for it on locked silhouettes, the "🔒 Locked" card and
+  locked Radio songs. The 78 games already checked for icons were searched for
+  their own lock pictures, and the owner took 9 of the 13 found: Battle
+  Brothers, Dicey Dungeons, FTL, For the King, Halls of Torment, Iratus, Rogue
+  Legacy 2, Hades and Darkest Dungeon (not Enter the Gungeon's jail lock,
+  Soulstone Survivors', Isaac's Broken Padlock or Balatro's Locked Deck).
+
+- **Whetstone, War Paint, and a Use button's targets (29 Nov 2026).** Slay the
+  Spire's **Whetstone** and **War Paint** are Common relics with one use: Upgrade 2
+  random different attacks (attack cards and weapons) or skill cards. Twelve Slay
+  the Spire cards that are Skills there are tagged `skill` now. The Whetstone is
+  tagged `whetstone`, so it counts for Wooden Sword → Hero Sword and Hero Sword →
+  Hero Longsword. The Backpack Battles one is renamed **Whetstone (Backpack
+  Battles)** under the double-name rule. **Hovering a Use button lights what it
+  would act on** in green, and puts a red ✕ in the button's place when there is
+  nothing: the two relics and Smelter, identified scrolls (Enchant Weapon,
+  Identify, Remove Curse), Bloodletting and Offering, Prepared and Nightmare,
+  Fiend Fire's row, and Evolve (`UseTargets.gd`). Poe's goal reads "Beat a game
+  while having been stinky", so it is not read as stinky at the moment the game
+  is won. The art is Slay the Spire's own 156px relic pictures.
+  `tools/oneshots/_whetstone_war_paint_setup.py` made the sheet edits.
+
+- **Garlic, Soul Eater, and Poe's unlock (29 Nov 2026).** Vampire Survivors'
+  **Garlic** is a weapon now: Common, 1x1, it aims itself and Stuns 1 across the
+  whole front column, on Poe's goal ("Beat a game while being stinky"). Poe Ratcho
+  starts with it instead of Pummarola. It evolves into **Soul Eater** (Rare, 1x1,
+  Stun 2 across the front two columns, +1 Health for each enemy hit), and so does
+  the Backpack Battles Garlic trinket: an evolution's Requirement 1 can be a TAG
+  now (`Any Item or Loot with "garlic"`), any piece carrying it is what turns, and
+  the heart it needs (Hollow Heart, Pummarola, anything with "heart") is kept.
+  Requirements count any kind of pack loot carrying their tag, not only trinkets.
+  A trinket that can evolve says Evolve in the pack. The first Soul Eater unlocks
+  **Poe Ratcho** (a new `evolve <weapon>` achievement condition,
+  `GameStats.evolutions`). The **Whip** and Bloody Tear take Antonio's goal, "Beat
+  a game while having defeated a vampire". A new area word, `N columns`. The
+  pictures are the wiki's own sprites at their native 16x16. **Names two games
+  share carry their game in parentheses**: the two Garlics and the two Fanny
+  Packs, with ids unchanged (`tools/_names.py`, checked in CI by
+  `tools/check_name_doubles.py`). `tools/oneshots/_garlic_soul_eater_setup.py`
+  made the sheet edits.
+
+- **Loot unlocks (29 Nov 2026).** Achievements can unlock a piece of **loot** now,
+  under a new Loot tab. Five pieces that are unlocks in their own games are
+  locked here as well, each behind something close to the original: Red Candle
+  (donate 400 gold to the Donation Machine), Ancient Recall (use 20 pieces of
+  loot), Hairpin (charge something with an effect 20 times), Crown (reach level
+  10 in one run) and Blueprint (win a run). A locked piece is never rolled: every
+  relic, card and trinket pool leaves it out until its achievement is done, and
+  it can drop the moment it is. Two new lifetime counts came with them,
+  `GameStats.loot_uses_total` (not a relic's active, the owner said, and not an
+  echo) and `effect_charges_total` (one effect is one time; the end-of-game
+  charge, a weapon's goal and a food's count are not effects). In the
+  Collection, anything locked and not yet seen has a 🔒 on its silhouette, and
+  its "???" page says what opens it; locked heroes in the character picker have
+  it too. The owner first asked for Ironclad → Silent → Regent as well, then
+  dropped it, since the game has no Silent. `docs/achievements.md` has the
+  rules; `tools/oneshots/_achievements_loot_unlocks.py` wrote the five rows.
+
 - **28 Nov upload: 2 new games, 4 connections, 8 newly owned games.** Food
   Devils and Goobies 2 are on the chart and the drawn map with their covers,
   joined by Darkest Dungeon and Hades → Food Devils and by Goobies and Risk of

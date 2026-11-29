@@ -12,8 +12,11 @@ tools/Roguelikes.xlsx into data/achievements/ (docs/achievements.md).
                player, by name or id, as in the `players` sheet
                (docs/players-design.md). Under `Hats`: a SPECIAL hat, by
                name, as data/cosmetics.json lists it (the Abandon Hat;
-               docs/customization.md §7) — a hat no rank ever draws. Required,
-               and one row per character, player or hat at most.
+               docs/customization.md §7) — a hat no rank ever draws. Under
+               `Loot`: a piece of loot, by name (`Red Candle`), or as
+               `<kind>/<id>` (`bag/fanny_pack`) when two kinds share the name;
+               until the achievement is done no random roll offers it. Required,
+               and one row per character, player, hat or piece at most.
   Description  the sentence the player reads: what to do.
   Counted      `one run`   it has to happen inside a single run; the best run
                            is remembered
@@ -33,6 +36,19 @@ CONDITION GRAMMAR — one clause:
   escape games in a row
                        how many games in a row the run has escaped, back to the
                        last one handed in any other way. `one run` only.
+  reach level          the hero's level in the run. `one run` only.
+  win runs             runs won, custom runs left out. `all runs` only.
+  donate gold          the most the Donation Machine's bank has ever held.
+                       `all runs` only.
+  use loot             pieces of loot used (a card played, a potion drunk, a
+                       scroll read, a wand zapped, a weapon swung; not a relic's
+                       active). `all runs` only.
+  evolve <weapon>      times that weapon has been made by an evolution
+                       (`evolve Soul Eater`). `all runs` only.
+  charge by effects    times an effect charged something (a card, a pill, a
+                       penny, the Camp) — one effect is one time, and the charge
+                       at the end of a game, a weapon's goal and a food's count
+                       are not effects. `all runs` only.
 
 Rows are listed on the screen in sheet order. The output folder is REWRITTEN,
 not added to: a row deleted from the sheet takes its achievement with it. Its
@@ -59,6 +75,13 @@ OUT_DIR = os.path.join(PROJECT_ROOT, "data", "achievements")
 CHARACTERS_DIR = os.path.join(PROJECT_ROOT, "data", "characters2.0")
 PLAYERS_DIR = os.path.join(PROJECT_ROOT, "data", "players")
 COSMETICS_JSON = os.path.join(PROJECT_ROOT, "data", "cosmetics.json")
+# The loot kinds a `Loot` row can name, by the word Achievements.loot_key uses, and
+# the folder each is generated into.
+LOOT_DIRS = {
+    "item": "items2.0", "card": "cards2.0", "trinket": "trinkets2.0",
+    "potion": "potions2.0", "scroll": "scrolls2.0", "wand": "wands2.0",
+    "weapon": "weapons2.0", "bag": "bags2.0",
+}
 SHEET = "achievements"
 
 HEADERS = ("Tab", "Unlocks", "Description", "Counted", "Condition", "Goal")
@@ -68,7 +91,19 @@ SCOPES = {"one run": "run", "all runs": "lifetime"}
 GAME_TYPES = ("action", "strategy", "deckbuilder", "traditional")
 # metric -> the only way it can be counted.
 METRIC_SCOPE = {"tagged_held": "run", "perfects": "lifetime", "games_beaten": "lifetime",
-                "escape_streak": "run"}
+                "escape_streak": "run", "level": "run", "runs_won": "lifetime",
+                "donated": "lifetime", "loot_uses": "lifetime",
+                "effect_charges": "lifetime", "evolved": "lifetime"}
+# The clauses that are a whole sentence with nothing to fill in.
+FIXED_CONDITIONS = {
+    "perfect games": "perfects",
+    "escape games in a row": "escape_streak",
+    "reach level": "level",
+    "win runs": "runs_won",
+    "donate gold": "donated",
+    "use loot": "loot_uses",
+    "charge by effects": "effect_charges",
+}
 
 
 def _clean(v) -> str:
@@ -104,27 +139,67 @@ def special_hats(path: str = COSMETICS_JSON) -> dict:
     return out
 
 
+def loot_ids(root: str = PROJECT_ROOT) -> dict:
+    """lower-cased display name, id AND `<kind>/<id>` -> [`<kind>/<id>`, ...] for
+    every piece of loot. A name two kinds share maps to both, and the row has to
+    say which."""
+    out = {}
+    for kind, folder in LOOT_DIRS.items():
+        for path in glob.glob(os.path.join(root, "data", folder, "*.tres")):
+            with open(path, encoding="utf-8") as f:
+                head = f.read(2048)
+            rid = re.search(r'^id = &"([^"]+)"', head, re.M)
+            if not rid:
+                continue
+            key = "%s/%s" % (kind, rid.group(1))
+            names = {rid.group(1).lower(), key.lower()}
+            nm = re.search(r'^display_name = "((?:[^"\\]|\\.)*)"', head, re.M)
+            if nm:
+                names.add(nm.group(1).lower())
+            for n in names:
+                out.setdefault(n, [])
+                if key not in out[n]:
+                    out[n].append(key)
+    return out
+
+
+def loot_key(who: str, loot: dict) -> str:
+    found = loot.get(who.lower(), [])
+    if not found:
+        raise ValueError("achievements %s: no piece of loot by that name or id "
+                         "(the kinds are %s)" % (who, ", ".join(LOOT_DIRS)))
+    if len(found) > 1:
+        raise ValueError("achievements %s: more than one kind of loot is called that "
+                         "(%s) — name it as one of those" % (who, ", ".join(sorted(found))))
+    return found[0]
+
+
 def parse_condition(raw, who: str) -> dict:
     """{"metric", "tag", "game_type"} for a Condition cell, or refused by name."""
     words = _clean(raw).lower().split()
     if len(words) == 2 and words[0] == "hold":
         return {"metric": "tagged_held", "tag": words[1], "game_type": ""}
-    if words == ["perfect", "games"]:
-        return {"metric": "perfects", "tag": "", "game_type": ""}
+    if len(words) >= 2 and words[0] == "evolve":
+        wid = base.slugify(_clean(raw).split(None, 1)[1])
+        if not os.path.exists(os.path.join(PROJECT_ROOT, "data", "weapons2.0", wid + ".tres")):
+            raise ValueError("achievements %s: Condition %r — no weapon %r in "
+                             "data/weapons2.0" % (who, raw, wid))
+        return {"metric": "evolved", "tag": wid, "game_type": ""}
+    if " ".join(words) in FIXED_CONDITIONS:
+        return {"metric": FIXED_CONDITIONS[" ".join(words)], "tag": "", "game_type": ""}
     if words[:2] == ["beat", "games"] and len(words) <= 3:
         gtype = words[2] if len(words) == 3 else ""
         if gtype and gtype not in GAME_TYPES:
             raise ValueError("achievements %s: Condition %r — %r is not a game type (%s)"
                              % (who, raw, gtype, ", ".join(GAME_TYPES)))
         return {"metric": "games_beaten", "tag": "", "game_type": gtype}
-    if words == ["escape", "games", "in", "a", "row"]:
-        return {"metric": "escape_streak", "tag": "", "game_type": ""}
     raise ValueError("achievements %s: Condition %r must be `hold <tag>`, "
-                     "`perfect games`, `beat games [<type>]` or "
-                     "`escape games in a row`" % (who, raw))
+                     "`beat games [<type>]`, `evolve <weapon>` or one of %s"
+                     % (who, raw, ", ".join("`%s`" % c for c in FIXED_CONDITIONS)))
 
 
-def achievement_tres(row: dict, order: int, characters: dict, players: dict = None) -> tuple:
+def achievement_tres(row: dict, order: int, characters: dict, players: dict = None,
+                     loot: dict = None) -> tuple:
     who = _clean(row.get("Unlocks"))
     if not who:
         raise ValueError("achievements: a row has no Unlocks")
@@ -147,8 +222,12 @@ def achievement_tres(row: dict, order: int, characters: dict, players: dict = No
         if not cosmetic:
             raise ValueError("achievements %s: no special hat by that name in "
                              "data/cosmetics.json (a hat in images2.0/hats/Special/)" % who)
+    piece = ""
+    if tab.lower() == "loot":
+        piece = loot_key(who, loot if loot is not None else loot_ids())
     aid = character or (("player_" + player) if player else "") \
-        or (("hat_" + cosmetic.split("/")[-1]) if cosmetic else base.slugify(who))
+        or (("hat_" + cosmetic.split("/")[-1]) if cosmetic else "") \
+        or (("loot_" + piece.replace("/", "_")) if piece else base.slugify(who))
     description = _clean(row.get("Description"))
     if not description:
         raise ValueError("achievements %s: no Description — it is what the player reads" % who)
@@ -181,6 +260,7 @@ def achievement_tres(row: dict, order: int, characters: dict, players: dict = No
         'unlocks_character = &"%s"' % character,
         'unlocks_player = &"%s"' % player,
         'unlocks_cosmetic = "%s"' % cosmetic,
+        'unlocks_loot = "%s"' % piece,
         'description = "%s"' % base.gd_str(description),
         'scope = "%s"' % SCOPES[counted],
         'metric = "%s"' % cond["metric"],
@@ -215,9 +295,10 @@ def main():
                          % (" and ".join(missing), " | ".join(HEADERS)))
     characters = character_ids()
     players = character_ids(PLAYERS_DIR)
+    loot = loot_ids()
     out = {}
     for i, row in enumerate(rows(wb[SHEET])):
-        aid, text = achievement_tres(row, (i + 1) * 10, characters, players)
+        aid, text = achievement_tres(row, (i + 1) * 10, characters, players, loot)
         if aid in out:
             raise ValueError("achievements: two rows unlock %r — one row each" % aid)
         out[aid] = text

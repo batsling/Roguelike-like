@@ -162,7 +162,7 @@ func look_kind(key: String) -> String:
 		else {"key": "key icon", "bomb": "bomb icon", "difficulty": "difficulty icon",
 			"luck": "Luck icon", "chest": "chest icon", "health": "Health icon",
 			"damage": "damage icon", "gold": "gold icon", "shield": "shield icon",
-			"hunger": "Hunger icon", "timer": "timer icon"}.get(
+			"hunger": "Hunger icon", "timer": "timer icon", "lock": "lock icon"}.get(
 			String(e.get("kind", "")), "look")
 	if bool(e.get("status", false)):
 		what = "%s icon" % String(e.get("kind", "")).capitalize()
@@ -400,7 +400,7 @@ func icon_of(ch: CharacterData) -> Texture2D:
 # when the default glyph is worn. `level` is the Fracture for a trophy and the
 # chest's size (0 Small … 3 Huge) for a gift.
 const GLYPHS := {"🗝": "key", "✸": "bomb", "🏆": "difficulty", "🍀": "luck", "🎁": "chest",
-	"♥": "health", "◉": "gold", "🛡": "shield", "⏱": "timer"}
+	"♥": "health", "◉": "gold", "🛡": "shield", "⏱": "timer", "🔒": "lock"}
 
 # A SHIELD IS ALSO DRAWN AS A PICTURE, not only written as 🛡: the pips over the
 # hero, the chip beside the Health, the Camp's Rest, the OBS overlay. Each asks
@@ -437,6 +437,15 @@ func timer_art() -> Texture2D:
 	var e := icon("timer")
 	var t: Texture2D = CosmeticCatalog.texture(CosmeticCatalog.image_for(e, 0)) if not e.is_empty() else null
 	return t if t != null else UITheme.TIMER_ART
+
+# THE LOCK (the owner, 29 Nov 2026): the 🔒 on anything locked — over a locked,
+# unseen silhouette (UITheme.lock_silhouette), on a locked page's heading, on a
+# locked song. Written as the glyph, so a worn lock icon replaces it wherever it
+# stands, the way every other glyph here is (GLYPHS). The worn icon's picture, or
+# null when the basic 🔒 is worn.
+func lock_art() -> Texture2D:
+	var e := icon("lock")
+	return CosmeticCatalog.texture(CosmeticCatalog.image_for(e, 0)) if not e.is_empty() else null
 
 # HUNGER IS ONLY EVER DRAWN (docs/players-design.md §4): five of these stand in
 # the header for a player with Hunger. The worn Hunger icon, else the basic 🍗

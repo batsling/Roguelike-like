@@ -326,6 +326,9 @@ func _item_fire_control(item: ItemData, ready: bool, reporting: bool) -> Control
 		btn.tooltip_text = "Use %s" % item.display_name
 		var target_item: ItemData = item
 		btn.pressed.connect(func(): _page.use_item(target_item))
+		# Hovered, it lights what it would act on in the pack, or wears a red ✕
+		# when there is nothing (UseTargets: Whetstone, War Paint, Smelter).
+		UseTargets.attach(btn, func(): return UseTargets.for_item(target_item), null)
 		return btn
 	if item.is_charged():
 		# `reporting` no longer holds a full bar back (see fires_while_reporting), so

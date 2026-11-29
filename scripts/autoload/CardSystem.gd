@@ -430,6 +430,8 @@ func charge_chosen(thing, amount: int) -> String:
 	var name: String = GameState.charge_thing_name(thing)
 	if not GameState.charge_thing(thing, amount):
 		return "%s is already full." % name
+	# One effect that charged something (Hairpin's count, docs/achievements.md).
+	GameStats.note_effect_charge()
 	return "%s takes %d Charge%s." % [name, amount, "" if amount == 1 else "s"]
 
 

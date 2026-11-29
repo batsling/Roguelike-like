@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3 uid="uid://weapon2_soul_eater"]
+
+[ext_resource type="Script" path="res://scripts/resources/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"soul_eater"
+display_name = "Soul Eater"
+rarity = "Rare"
+size = Vector2i(1, 1)
+aim = "none"
+aim_column = 0
+bounce = 0
+area = "2 columns"
+stun = 2
+push_dir = ""
+push = 0
+weapon_type = "melee"
+goal = "Beat a game while having been stinky"
+max_charges = 3
+description = "Gain +1 Health for each enemy hit"
+triggers = [{"on": "weapon_hit", "if_self": true, "effects": [{"type": "gain_hp", "value": 1}]}]
+stat_bonuses = {}
+status_bonuses = {}
+weapon_stun = {}
+stun_per_food = {}
+replay_gain = {}
+weapon_retrigger = {}
+source_game = "Vampire Survivors"
+tags = PackedStringArray()
+file = "SoulEater"
