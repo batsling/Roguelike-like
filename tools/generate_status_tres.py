@@ -1235,6 +1235,13 @@ def status_tres(row) -> tuple:
         if decays and side:
             side["decay"] = True
     max_stacks = parse_max_stacks(row.get("Stackable"), name)
+    # CANCELS (the owner, 29 Nov 2026: Burn and Freeze): the statuses this one
+    # cancels out when either lands on an ENEMY carrying the other — both come off
+    # and neither stays (GameLoop2._add_status_to). A comma list of status names;
+    # `main` checks each one is a status and that the pairing is written both ways.
+    cancels = [slugify(c.strip()) for c in _clean(row.get("Cancels")).split(",") if c.strip()]
+    if sid in cancels:
+        raise ValueError("statuses2.0 %s: a status cannot cancel itself" % name)
     file = _clean(row.get("Image"))
     img = _image_path(file)
 
@@ -1265,6 +1272,8 @@ def status_tres(row) -> tuple:
     lines.append("on_enemy = %s" % gd_value(on_enemy))
     lines.append("combat = %s" % gd_value(combat))
     lines.append("player_combat = %s" % gd_value(player_combat))
+    if cancels:
+        lines.append("cancels = PackedStringArray(%s)" % ", ".join('"%s"' % c for c in cancels))
     lines.append('file = "%s"' % gd_str(file))
     if img:
         lines.append('image = ExtResource("2_img")')
@@ -1297,6 +1306,18 @@ def main():
         if needed not in headers:
             raise SystemExit(
                 "statuses2.0 has no %r column — run tools/oneshots/%s first." % (needed, setup))
+
+    # CANCELS name real statuses, both ways round: Burn cancelling Freeze while
+    # Freeze ignores Burn would make the result depend on which landed first.
+    every = {slugify(str(r["Name"]).strip()): r for r in rows(sheet)}
+    for sid, r in every.items():
+        for c in [slugify(x.strip()) for x in _clean(r.get("Cancels")).split(",") if x.strip()]:
+            if c not in every:
+                raise SystemExit("statuses2.0 %s: Cancels names %r, which is not a status" % (sid, c))
+            back = [slugify(x.strip()) for x in _clean(every[c].get("Cancels")).split(",") if x.strip()]
+            if sid not in back:
+                raise SystemExit("statuses2.0 %s cancels %s, but %s does not cancel %s — "
+                                 "write the pairing on both rows" % (sid, c, c, sid))
 
     os.makedirs(OUT_DIR, exist_ok=True)
     written = []

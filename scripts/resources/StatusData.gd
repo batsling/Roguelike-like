@@ -61,6 +61,15 @@ const ENEMY := &"enemy"
 # collection groups them.
 @export var kind: StringName = &"buff"
 
+# The statuses this one CANCELS on an enemy (the sheet's `Cancels`; the owner,
+# 29 Nov 2026: Burn and Freeze). When either lands on a body carrying the other,
+# both come off and neither stays (GameLoop2._add_status_to). Written both ways
+# round in the sheet, which the generator checks.
+@export var cancels: PackedStringArray = PackedStringArray()
+
+func cancels_status(other: StringName) -> bool:
+	return cancels.has(String(other))
+
 # The real roguelike the status is lifted from (Slay the Spire, Mewgenics).
 # Informational, same role as GoalEnemyData.source_game.
 @export var source_game: String = ""

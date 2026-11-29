@@ -3458,7 +3458,17 @@ other units): clicking it on the board brings up the Push verb's arrows
 enemy's own picture, cooled blue, under the ice (`_frozen_node`). The tick and
 the goal can come in either order, as a bonus's can (§2.1): ticked after the
 body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
-thaws (`frozen_this_game`). Tests `test_freeze.gd`.
+thaws (`frozen_this_game`). It wears its ♥1 in the corner as a poop wears its
+Health (`BattlefieldView._unit_health_badge`). **Burn and Freeze cancel** on an
+enemy (the owner, 29 Nov 2026): the `statuses` sheet's `Cancels` column, written
+both ways round (the generator checks), so either landing on a body carrying the
+other takes that one off and does not land itself — both are gone, owned and
+borrowed stacks alike, and a Freeze row ticked against it is untied
+(`GameLoop2._add_status_to`, `_clear_status`). And a frozen body that gets Burn
+THAWS: Frozen Body's `Interactions` is `tile fire: remove_unit`, so fire laid on
+any square of it, ice pushed into fire, or a body beaten while standing in fire
+melts the whole block off the grid (`_settle_cell`); the fire stays. Tests
+`test_freeze.gd`.
 
 **SIMPLIFIED, 22 Nov 2026 (the owner).** No condition carries X any more: on
 Dexterity X is the chest's size (Strength and Speed pay only their Bash and

@@ -259,6 +259,67 @@ func test_the_ice_survives_a_save_and_load() -> void:
 	assert_eq(GameLoop2.frozen_pushes_left(ice), 1, "its push still to come")
 	assert_true(GameLoop2.every_game_armed(inst, &"freeze"), "and the tick still on")
 
+# --- Burn and Freeze cancel (the owner, 29 Nov 2026) -------------------------------
+
+func test_burn_on_a_frozen_enemy_cancels_both() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 2)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.apply_status_to(inst, &"burn", 1)
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"freeze"), 0, "Freeze goes away")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"burn"), 0, "and the Burn with it")
+	assert_false(GameLoop2.every_game_armed(inst, &"freeze"), "its tick is untied")
+	GameLoop2.fulfill(inst, true)
+	assert_false(GameLoop2.is_frozen_at(Vector2i(3, 0)), "so beating it freezes nothing")
+
+func test_freeze_on_a_burning_enemy_cancels_both() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"burn", 1)
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"burn"), 0)
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"freeze"), 0)
+
+func test_a_borrowed_freeze_cancels_too() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1, 2)
+	GameLoop2.apply_status_to(inst, &"burn", 1)
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"freeze"), 0, "a timed Freeze goes the same way")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"burn"), 0)
+
+func test_the_pairing_is_in_the_sheet_both_ways() -> void:
+	assert_true(Data.get_status(&"freeze").cancels_status(&"burn"))
+	assert_true(Data.get_status(&"burn").cancels_status(&"freeze"))
+
+func test_fire_on_the_ice_thaws_it_off_the_grid() -> void:
+	var inst: int = _frozen_at(Vector2i(2, 0), 2, 2)
+	assert_eq(GameLoop2.frozen_cells(inst).size(), 4)
+	GameLoop2.apply_tile(Vector2i(3, 1), &"fire")
+	assert_true(GameLoop2.frozen_cells(inst).is_empty(), "fire on one square melts the whole block")
+	assert_true(GameLoop2.tiles.has(Vector2i(3, 1)), "and the fire is still burning")
+
+func test_ice_pushed_into_fire_thaws() -> void:
+	var ice := Vector2i(2, 1)
+	_frozen_at(ice)
+	GameLoop2.apply_tile(ice + GameLoop2.PUSH_DOWN, &"fire")
+	assert_true(GameLoop2.push_frozen(ice, GameLoop2.PUSH_DOWN))
+	assert_false(GameLoop2.units.has(ice + GameLoop2.PUSH_DOWN), "it melted where it landed")
+
+func test_a_body_beaten_in_fire_thaws_at_once() -> void:
+	var cell := Vector2i(3, 1)
+	GameLoop2.apply_tile(cell, &"fire")
+	var inst: int = _body(cell)
+	# The fire under it Burned it, which would cancel a Freeze — so the Freeze
+	# goes on after, the way a Freeze applied to a body standing in fire would.
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	entry["statuses"] = {}
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.fulfill(inst, true)
+	assert_false(GameLoop2.units.has(cell), "ice laid on fire melts on the spot")
+
 # --- the board -------------------------------------------------------------------
 
 func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
@@ -289,6 +350,9 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 		if c.has_meta("frozen_group"):
 			node = c
 	assert_not_null(node.get_node_or_null("FrozenPush"), "it says it can still be pushed")
+	var hp: Label = node.get_node_or_null("UnitHealth")
+	assert_not_null(hp, "it wears its Health, as a poop does")
+	assert_eq(hp.text, "♥1")
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
 	board.toggle_frozen_target(inst)

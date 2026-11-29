@@ -4218,6 +4218,13 @@ func _settle_cell(cell: Vector2i) -> void:
 	if outcomes.has("remove_tile"):
 		tiles.erase(cell)
 	if outcomes.has("remove_unit"):
+		# A FROZEN BODY MELTS WHOLE (Frozen Body's `tile fire: remove_unit`): fire
+		# on any square of the block thaws all of it, and it leaves the grid.
+		if is_frozen_at(cell):
+			var e: GoalEnemyData = frozen_enemy_at(cell)
+			_shatter(frozen_group_at(cell))
+			GameLog.add("The frozen %s thaws in the fire." % (
+				e.display_name if e != null else "body"), UITheme.TEXT_DIM)
 		units.erase(cell)
 	if outcomes.has("detonate_unit"):
 		detonate_unit(cell)
@@ -6007,6 +6014,23 @@ func _add_status_to(entry: Dictionary, status_id: StringName, stacks: int,
 	# mid-game cannot strand what is already on it.
 	if stacks > 0 and resists_status(entry, status_id):
 		return
+	# BURN AND FREEZE CANCEL (the owner, 29 Nov 2026; the sheet's `Cancels`). A
+	# status landing on a body that carries one it cancels takes that one off and
+	# does not land itself: both are gone. Here, for the reason Fireproof is —
+	# every route a Burn arrives by (a fire tile, a scroll, an enemy's Infliction)
+	# comes through this one door.
+	if stacks > 0:
+		var incoming: StatusData = Data.get_status(status_id)
+		if incoming != null:
+			for other in incoming.cancels:
+				var oid := StringName(other)
+				if entry_status_stacks(entry, oid) > 0:
+					_clear_status(entry, oid)
+					var gone: StatusData = Data.get_status(oid)
+					GameLog.add("%s and %s cancel out on %s." % [incoming.display_name,
+						gone.display_name if gone != null else String(oid), _entry_name(entry)],
+						UITheme.TEXT_DIM)
+					return
 	var before: int = entry_status_stacks(entry, status_id)
 	var timed: Dictionary = {}
 	if games > 0 and stacks > 0:
@@ -6037,6 +6061,22 @@ func _add_status_to(entry: Dictionary, status_id: StringName, stacks: int,
 	# clock has to be able to take back what has not been spent (§5.5).
 	if gained > 0 and not timed.is_empty():
 		timed["shield"] = gained
+
+# Every stack of `status_id` off `entry`, owned and borrowed alike — what a cancel
+# does (Burn and Freeze). A row the player had ticked for it is untied too, so a
+# Freeze cancelled mid-game cannot still freeze the body it left.
+func _clear_status(entry: Dictionary, status_id: StringName) -> void:
+	var held: Dictionary = entry.get("statuses", {})
+	held.erase(status_id)
+	held.erase(String(status_id))
+	entry["statuses"] = held
+	var kept: Array = []
+	for row in entry.get("timed_statuses", []):
+		if StringName(row.get("id", &"")) != status_id:
+			kept.append(row)
+	entry["timed_statuses"] = kept
+	(entry.get("triggered", {}) as Dictionary).erase(String(status_id))
+	armed_every_game.erase(_bonus_key(int(entry.get("instance", 0)), status_id))
 
 # A shield-granting status (Dexterity) HANDS OUT its shield when it lands, rather
 # than being read as one. The difference is the whole of how the shield behaves:
@@ -6856,14 +6896,19 @@ func disarm_every_game(instance: int, status_id: StringName) -> void:
 		_shatter(instance)
 		loop_changed.emit()
 
-# Is any row armed on `instance` one that freezes it?
+# Is any row armed on `instance` one that freezes it — with the status still on
+# the body (or on its ghost)?
 func _freeze_armed(instance: int) -> bool:
+	var body: Dictionary = entry_for(instance)
+	if body.is_empty():
+		body = _ghosts.get(instance, {})
 	for key in armed_every_game.keys():
 		var parts: PackedStringArray = String(key).split(":")
 		if parts.size() != 2 or int(parts[0]) != instance:
 			continue
 		var sd: StatusData = Data.get_status(StringName(parts[1]))
-		if sd != null and sd.freezes_when_beaten(StatusData.ENEMY):
+		if sd != null and sd.freezes_when_beaten(StatusData.ENEMY) \
+				and entry_status_stacks(body, sd.id) > 0:
 			return true
 	return false
 
@@ -6886,12 +6931,15 @@ func _freeze_remains(instance: int) -> Array:
 			continue
 		units[cell] = {"id": FROZEN_UNIT, "health": 1, "enemy": String(enemy.id),
 			"group": instance, "pushes": 1}
-		_settle_cell(cell)
 		frozen.append(cell)
 	if frozen.is_empty():
 		return []
 	frozen_this_game[instance] = true
 	GameLog.add("%s freezes where it stood." % enemy.display_name, UITheme.ACCENT)
+	# The whole block is laid before the ground answers, so ice frozen onto fire
+	# melts whole rather than a cell at a time.
+	for cell in frozen:
+		_settle_cell(cell)
 	loop_changed.emit()
 	return frozen
 
@@ -6965,6 +7013,8 @@ func push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
 		var held: Dictionary = moving[from]
 		held["pushes"] = 0
 		units[from + dir] = held
+	# Pushed into fire, it melts — the whole block, once it has all arrived.
+	for from in moving.keys():
 		_settle_cell(from + dir)
 	# Ice moved out of a lane can open the gap a waiting enemy needs.
 	_admit_offgrid()

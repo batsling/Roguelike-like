@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Burn and Freeze cancel, fire melts the ice (29 Nov 2026).** An enemy
+  carrying Freeze that gets Burn loses both, and the same the other way round:
+  a new `Cancels` column on the `statuses` sheet, written on both rows. A frozen
+  body that gets Burn — fire on any of its squares, or pushed into fire —
+  thaws and leaves the grid (Frozen Body's `Interactions`: `tile fire:
+  remove_unit`). The frozen body now wears its ♥1 the way a poop wears its
+  Health. `tools/oneshots/_freeze_burn_cancel_setup.py` made the sheet edits.
+
 - **Freeze, a ninth status (29 Nov 2026).** On you it is a debt like Bleed's:
   don't freeze or lock anything in the game you play, or take 3 Damage, for X
   games. On an enemy it is a new kind of row, **`every_game`**, offered every

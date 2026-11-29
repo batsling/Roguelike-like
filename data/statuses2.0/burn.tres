@@ -18,5 +18,6 @@ on_player = {"mode": "demand", "condition": "beat the run while skipping or tras
 on_enemy = {"mode": "instead", "condition": "beat the run while skipping or trashing 3 items/upgrades", "reward": [], "reward_text": "", "penalty": [], "penalty_text": "", "decay": false}
 combat = {"damage_dealt_mult": 0.5}
 player_combat = {}
+cancels = PackedStringArray("freeze")
 file = "Burn"
 image = ExtResource("2_img")

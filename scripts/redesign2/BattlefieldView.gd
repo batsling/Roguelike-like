@@ -2115,6 +2115,11 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		ice.modulate = Color(1, 1, 1, FROZEN_ICE_ALPHA)
 		ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(ice)
+	# ITS HEALTH, as a poop wears it — always, though it is only ever 1: it is the
+	# number that says one enemy hit breaks it.
+	if not cells.is_empty():
+		var hp: int = int((GameLoop2.units.get(cells[0], {}) as Dictionary).get("health", 1))
+		holder.add_child(_unit_health_badge(hp, span.y))
 	# ITS PUSH, SAID ON THE ICE: the toolbar's Push glyph in the top corner while
 	# the one free push is left. A label only — the click is the cell's own hover
 	# box (_ground_hover), which covers the corner too, so a loot drop lying in the
@@ -2148,16 +2153,23 @@ func _unit_node(cell: Vector2i, unit: UnitData) -> Control:
 	# a poop is a wall the stack chews through, and how far through is the read.
 	var hp: int = int((GameLoop2.units.get(cell, {}) as Dictionary).get("health", unit.health))
 	if unit.health > 1:
-		var badge := Label.new()
-		badge.text = "♥%d" % hp
-		badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-		badge.add_theme_color_override("font_color", UITheme.TEXT)
-		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		badge.add_theme_constant_override("outline_size", 4)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.position = Vector2(UITheme.GAP_HAIR, _cell - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
-		holder.add_child(badge)
+		holder.add_child(_unit_health_badge(hp, _cell))
 	return holder
+
+# A unit's Health, in the bottom-left corner of a box `height` tall: the badge a
+# poop wears, and a frozen body wears the same one (the owner, 29 Nov 2026).
+func _unit_health_badge(hp: int, height: float) -> Label:
+	var badge := Label.new()
+	badge.name = "UnitHealth"
+	badge.text = "♥%d" % hp
+	badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	badge.add_theme_color_override("font_color", UITheme.TEXT)
+	badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	badge.add_theme_constant_override("outline_size", 4)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.position = Vector2(UITheme.GAP_HAIR, height - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
+	Cosmetics.apply_glyph(badge)
+	return badge
 
 # --- loot on the floor (§8.2) -----------------------------------------------
 
