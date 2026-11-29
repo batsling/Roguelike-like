@@ -202,6 +202,14 @@ def icon_kinds():
     for d in build_cosmetics_index.ICON_KINDS:
         if d not in out:
             out.append(d)
+    # …and so can a STATUS whose folder has no icon in it yet (Freeze, 29 Nov
+    # 2026): every status in data/statuses2.0 is a kind, `Statuses/<its name>`.
+    import glob
+    import re
+    for tres in sorted(glob.glob(os.path.join(ROOT, "data", "statuses2.0", "*.tres"))):
+        m = re.search(r'^display_name = "([^"]+)"', open(tres, encoding="utf-8").read(), re.M)
+        if m and "Statuses/" + m.group(1) not in out:
+            out.append("Statuses/" + m.group(1))
     return sorted(out)
 
 
