@@ -43,6 +43,12 @@ Side effect DSL — one clause per cell:
            ticking it switches on the status's COMBAT side on that body (Poison:
            "deals X less damage"). Until it is ticked the combat side does
            nothing. No reward of its own; never on the player.
+  every_game  an ENEMY's OPTIONAL row offered EVERY GAME the body stands (Freeze,
+           the owner, 29 Nov 2026): ticking it arms it, unticking disarms it,
+           and the report pays its reward ON THAT BODY (`target=enemy`). A
+           `freeze_body` in the reward is the other half: a body whose goal is
+           beaten while the row is ticked is frozen where it stood (a Frozen
+           Body unit) instead of coming off the board. Never on the player.
   instead  an ALTERNATIVE way to satisfy the goal it hangs off — "<goal> or
            instead <condition>". The goal counts as cleared without its own
            condition ever being set, so the engine banks no record of the beat.
@@ -325,7 +331,7 @@ def _amount(tok: str):
 
 # --- a side's effect cell -------------------------------------------------
 
-MODES = ("goal", "clause", "bonus", "demand", "instead", "trigger")
+MODES = ("goal", "clause", "bonus", "demand", "instead", "trigger", "every_game")
 # The verbs that name a REQUIREMENT rather than an offer: nothing is handed over
 # for meeting one, so a `-> reward` on either is an authoring mistake rather than
 # a payout to be silently dropped.
@@ -375,6 +381,19 @@ def parse_side(raw, where):
         raise ValueError("statuses2.0 %s: a `trigger` switches on a status's combat "
                          "side on the ENEMY it is ticked against — the player side "
                          "has no body to switch on" % where)
+    # EVERY GAME (Freeze) is the same shape for the same reason: a row on the
+    # BODY, whose reward lands on that body — the player has none to give it.
+    if mode == "every_game" and "On Player" in where:
+        raise ValueError("statuses2.0 %s: an `every_game` row pays its reward on "
+                         "the ENEMY it hangs off — the player side has no body"
+                         % where)
+    if mode == "every_game" and not reward:
+        raise ValueError("statuses2.0 %s: an `every_game` row is ticked for what "
+                         "it pays — write it after `->`" % where)
+    if any(e.get("type") == "freeze_body" for e in reward) and mode != "every_game":
+        raise ValueError("statuses2.0 %s: `freeze_body` freezes the body its row "
+                         "hangs off, so it only means something on an "
+                         "`every_game` side" % where)
     if mode in UNPAID_MODES and reward:
         raise ValueError("statuses2.0 %s: a `%s` is a requirement, not a "
                          "payout — move the reward to a `bonus` or a `goal`"
@@ -760,15 +779,26 @@ def parse_reward_clause(clause):
         if len(bare) < 2:
             raise ValueError("reward DSL: apply_status needs <status> <n> in %r" % clause)
         target = kv.get("target", "random").lower()
-        if target not in ("random", "all", "current"):
-            raise ValueError("reward DSL: apply_status target=%r is not random, all or "
-                             "current in %r" % (target, clause))
+        # `enemy` is the body the row hangs off (Freeze's every_game row): the
+        # payout rides EffectSystem's `target=enemy`, with the instance in ctx.
+        if target not in ("random", "all", "current", "enemy"):
+            raise ValueError("reward DSL: apply_status target=%r is not random, all, "
+                             "current or enemy in %r" % (target, clause))
         status = bare[0].lower()
         eff = {"type": "apply_status", "status": status, "target": target}
         put(eff, "value", bare[1])
         who = {"random": "a random enemy gains", "all": "every enemy gains",
-               "current": "the enemy gains"}[target]
+               "current": "the enemy gains", "enemy": "it gains"}[target]
         return eff, "%s %s %s" % (who, _amount_word(bare[1]), status.capitalize())
+
+    # FREEZE (the owner, 29 Nov 2026): not a payout the EffectSystem makes but a
+    # fact about the row — a body whose goal is beaten while it is ticked is
+    # frozen where it stood instead of coming off the board
+    # (GameLoop2._freeze_remains). Only on an `every_game` side (parse_side).
+    if verb == "freeze_body":
+        if rest:
+            raise ValueError("reward DSL: freeze_body takes nothing in %r" % clause)
+        return {"type": "freeze_body"}, "and if it is beaten, it freezes"
 
     if verb == "lose_stat":
         if len(rest) < 2:

@@ -730,6 +730,20 @@ var armed_bonuses: Dictionary = {}
 # reasons — a repaint must not lose a tick, and neither must a reload.
 var armed_rows: Dictionary = {}
 
+# FREEZE'S EVERY-GAME ROWS THE PLAYER HAS TICKED (the owner, 29 Nov 2026), as
+# "<instance>:<status id>" -> true. Armed like a bonus — the box goes on and off
+# freely while you play — but cashed by the REPORT rather than by the body being
+# cleared: "you didn't freeze or lock anything this game" has its answer when the
+# game is handed in (_pay_every_game_rows). And while one is armed, a body whose
+# goal is beaten freezes where it stood instead of coming off the board
+# (_freeze_remains). Saved, and cleared with the rest of the per-game record.
+var armed_every_game: Dictionary = {}
+
+# The bodies frozen THIS GAME, instance -> true: what unticking the row that
+# froze one takes back (disarm_every_game). Cleared with the per-game record, so
+# a body frozen last game stays ice whatever is ticked now.
+var frozen_this_game: Dictionary = {}
+
 # EVENT GOALS CLAIMED THIS GAME, as the handful of display fields their row is
 # drawn from: [{condition, effects_text, event}, …].
 #
@@ -1117,6 +1131,8 @@ func serialize() -> Dictionary:
 		"answered_rows": _string_keys(answered_rows),
 		"armed_bonuses": _string_keys(armed_bonuses),
 		"armed_rows": _string_keys(armed_rows),
+		"armed_every_game": _string_keys(armed_every_game),
+		"frozen_this_game": frozen_this_game.keys(),
 		"claimed_event_goals": claimed_event_goals.duplicate(true),
 		# THIS RUN'S DEAD and what Undying still owes (§7.6). Both as ids — the rows
 		# hold GoalEnemyData, which a save file cannot — and both rehydrated on load,
@@ -1342,6 +1358,12 @@ func restore(data: Dictionary) -> void:
 	armed_rows.clear()
 	for key in data.get("armed_rows", []):
 		armed_rows[String(key)] = true
+	armed_every_game.clear()
+	for key in data.get("armed_every_game", []):
+		armed_every_game[String(key)] = true
+	frozen_this_game.clear()
+	for inst in data.get("frozen_this_game", []):
+		frozen_this_game[int(inst)] = true
 	for raw in data.get("claimed_event_goals", []):
 		if raw is Dictionary:
 			claimed_event_goals.append((raw as Dictionary).duplicate(true))
@@ -1552,11 +1574,17 @@ func _serialize_cells(cells: Dictionary, count_key: String) -> Array:
 	var out: Array = []
 	for cell in cells.keys():
 		var held: Dictionary = cells[cell]
-		out.append({
+		var row := {
 			"col": int(cell.x), "row": int(cell.y),
 			"id": String(held.get("id", "")),
 			count_key: int(held.get(count_key, 0)),
-		})
+		}
+		# A FROZEN BODY's own fields (_freeze_remains): which enemy it was, the
+		# group its cells share, and whether its one push is spent.
+		for key in FROZEN_KEYS:
+			if held.has(key):
+				row[key] = held[key]
+		out.append(row)
 	return out
 
 func _deserialize_cells(raw, count_key: String, known: Callable) -> Dictionary:
@@ -1573,6 +1601,9 @@ func _deserialize_cells(raw, count_key: String, known: Callable) -> Dictionary:
 		if not _on_board(cell.x, cell.y):
 			continue
 		out[cell] = {"id": id, count_key: int(row.get(count_key, 0))}
+		for key in FROZEN_KEYS:
+			if row.has(key):
+				out[cell][key] = String(row[key]) if key == "enemy" else int(row[key])
 	return out
 
 # A body's statuses as JSON-safe String -> int, and back. A status id the catalog
@@ -2678,6 +2709,9 @@ func _clear_game_record() -> void:
 	# already read and cashed whatever was armed (_resolve_status_claims). A tick
 	# is a claim about the game just handed in; the next game asks again.
 	armed_rows.clear()
+	# Freeze's rows were paid at step 1b; the ice they left stays.
+	armed_every_game.clear()
+	frozen_this_game.clear()
 	claimed_event_goals.clear()
 	_ghosts.clear()
 
@@ -2791,7 +2825,7 @@ func beat_game(clear_advertised: bool = false, fulfilled_instances: Array = [],
 		"damage_taken": 0, "blocked": 0, "hp": GameState.hp,
 		"shields": GameState.shields, "shields_expired": 0, "shields_left": 0,
 		"attempts": attempts(), "stack_size": stack.size(),
-		"status_rewards": 0, "statuses_ticked": [],
+		"status_rewards": 0, "statuses_ticked": [], "every_game_paid": [],
 		"instead_cleared": [], "status_penalties": [], "tiles_expired": [],
 		"statuses_worn": [],
 		"statuses_expired": [],
@@ -2870,8 +2904,16 @@ func beat_game(clear_advertised: bool = false, fulfilled_instances: Array = [],
 		var rift: bool = is_rift_body(stack[idx])
 		if _damage_enemy(idx, GOAL_HIT):
 			_defeat(e, true, res, fell, true, rift)
+			# Its goal BEATEN — not cleared Burn's way, which is not a beat — with
+			# Freeze's row ticked: it freezes where it stood.
+			if fulfilled_instances.has(inst) or not instead_cleared.has(inst):
+				_freeze_remains(int(inst))
 		else:
 			_stun_survivor(int(inst))
+	# 1b. FREEZE'S EVERY-GAME ROWS PAY (the owner, 29 Nov 2026): each body still
+	#     standing with its row ticked takes its Stun now, in time to sit out any
+	#     extra turn below (2a, 2a').
+	_pay_every_game_rows(res)
 	# WHAT THE END OF THIS GAME STANDS UP (§19.5), priced HERE and paid at step 5.
 	# Here because it is the last moment the game is still in play —
 	# `end_of_game_price` answers 0 for a game that is not, and the line below is
@@ -3248,6 +3290,11 @@ func fulfill(instance: int, record: bool = false) -> bool:
 	if _damage_enemy(idx, GOAL_HIT):
 		var res := {"defeats": [], "drops": 0}
 		_defeat(e, true, res, fell, record, rift)
+		# BEATEN WHILE FREEZE'S ROW IS TICKED, it freezes where it stood (the
+		# owner, 29 Nov 2026). Only on the player's own answer: a goal hit an
+		# effect fired is not the player beating it.
+		if record:
+			_freeze_remains(instance)
 		_admit_offgrid()
 	else:
 		# A COUNTED GOAL STARTS ITS TALLY OVER (§7.7). `health` is how many more
@@ -4226,6 +4273,11 @@ func damage_unit(cell: Vector2i, amount: int = 1) -> bool:
 	# Spent either way. A unit whose Health ran out and whose list did NOT take it
 	# off the board is still destroyed — the Health column is what it takes to
 	# break the thing, and a `damaged:` list is what breaking it sets off.
+	#
+	# A FROZEN BODY BREAKS WHOLE: a 2x2 enemy frozen solid is one block of ice
+	# across four cells, and one blow on any of them shatters all four.
+	if held.has("group"):
+		_shatter(int(held["group"]))
 	units.erase(cell)
 	if unit != null:
 		_unit_destroyed(unit, cell)
@@ -4309,6 +4361,11 @@ func _loot_entry_for(kind: String, id: StringName) -> Dictionary:
 func damage_ground(cells: Array, amount: int = 1) -> int:
 	var spent: int = 0
 	for cell in cells.duplicate():
+		# ONLY ENEMIES CAN DAMAGE A FROZEN BODY (the owner, 29 Nov 2026). This is
+		# the player's way of hitting ground — a bomb, a thrown potion, a wand —
+		# so it passes the ice by; an enemy's swing comes through damage_unit.
+		if is_frozen_at(cell):
+			continue
 		if damage_unit(cell, amount):
 			spent += 1
 	return spent
@@ -6212,7 +6269,7 @@ static func answered_any_time(entry: Dictionary) -> bool:
 #
 #   {status, stacks, games, kind, source, required, joiner, text}
 #
-# `kind` is &"clause" / &"instead" / &"bonus"; `required` is the one bit the
+# `kind` is &"clause" / &"instead" / &"trigger" / &"every_game" / &"bonus"; `required` is the one bit the
 # screens colour on — a clause is a condition ADDED to the goal (red: the goal got
 # harder), an `instead` or a `bonus` is something OFFERED (green: a way out, or a
 # free reward). `joiner` is the word the sentence form uses, so a screen drawing
@@ -6255,6 +6312,18 @@ func goal_addons_for(entry: Dictionary) -> Array:
 			"kind": "trigger", "source": "enemy", "required": false,
 			"joiner": "",
 			"text": tsd.objective_text(StatusData.ENEMY, int(trig["stacks"]), any_time),
+		})
+	# FREEZE'S EVERY-GAME ROW (the owner, 29 Nov 2026), offered like a bonus and
+	# coloured like one: it is something the player is glad to tick.
+	for eg in every_game_objectives_for(entry):
+		var esd: StatusData = eg["status"]
+		out.append({
+			"status": esd, "stacks": int(eg["stacks"]),
+			"games": int(eg.get("games", 0)),
+			"kind": "every_game", "source": "enemy", "required": false,
+			"joiner": "",
+			"text": "%s%s" % [esd.objective_text(StatusData.ENEMY, int(eg["stacks"]), any_time),
+				StatusData.clock_suffix(int(eg.get("games", 0)))],
 		})
 	for bonus in bonus_objectives_for(entry):
 		var bsd: StatusData = bonus["status"]
@@ -6733,6 +6802,197 @@ func claim_armed_bonuses(instance: int) -> Array:
 		if claim_enemy_bonus(instance, sid):
 			paid.append({"status": sid, "stacks": maxi(1, stacks)})
 	return paid
+
+# --- Freeze: the every-game row and the frozen body (the owner, 29 Nov 2026) ---
+#
+# Freeze on an enemy is a row offered EVERY GAME the body stands: "Tick if you
+# didn't freeze or lock anything this game: it gains 1 Stun, and if it is beaten,
+# it freezes". Two things ride the one tick:
+#
+#   * the STUN, paid by the report (step 1b of beat_game) to the body if it is
+#     still standing — the condition is about the whole game, so the game being
+#     handed in is when it has an answer;
+#   * the FREEZE: a body whose goal is BEATEN while the row is ticked does not
+#     come off the board. Its kill pays as any kill does (loot, gold, the goal
+#     counted), and what is left where it stood is a FROZEN BODY unit — the
+#     enemy's own picture in ice, over its whole footprint: 1 Health, blocks the
+#     lane like a poop, only enemies can damage it (damage_ground passes it by),
+#     and the player can push it once, free, in any direction (push_frozen).
+#
+# The tick and the goal can come in either order, as a bonus's can (§2.1): a
+# body cleared first and the row ticked after freezes from its ghost, and
+# unticking a row that froze something this game thaws it again.
+
+const FROZEN_UNIT := &"frozen_body"
+# The fields a frozen body's cells carry beyond a unit's id and Health:
+#   enemy   the GoalEnemyData id it was (the board draws its picture)
+#   group   the instance it was — every cell of one body shares it, so one blow
+#           shatters them all and one push moves them all
+#   pushes  pushes left (1, then 0)
+const FROZEN_KEYS := ["enemy", "group", "pushes"]
+
+func every_game_objectives_for(entry: Dictionary) -> Array:
+	var out: Array = []
+	for row in enemy_statuses(entry):
+		if (row["status"] as StatusData).is_every_game(StatusData.ENEMY):
+			out.append(row)
+	return out
+
+func every_game_armed(instance: int, status_id: StringName) -> bool:
+	return armed_every_game.has(_bonus_key(instance, status_id))
+
+# Ticked. A body already BEATEN this game freezes from its ghost on the spot.
+func arm_every_game(instance: int, status_id: StringName) -> void:
+	armed_every_game[_bonus_key(instance, status_id)] = true
+	if cleared_this_game.has(instance) and _index_of(instance) < 0:
+		_freeze_remains(instance)
+
+# Unticked: nothing is paid, and a body this row froze THIS GAME thaws — the ice
+# was what the tick bought, and the tick is being taken back.
+func disarm_every_game(instance: int, status_id: StringName) -> void:
+	armed_every_game.erase(_bonus_key(instance, status_id))
+	if frozen_this_game.has(instance) and not _freeze_armed(instance):
+		frozen_this_game.erase(instance)
+		_shatter(instance)
+		loop_changed.emit()
+
+# Is any row armed on `instance` one that freezes it?
+func _freeze_armed(instance: int) -> bool:
+	for key in armed_every_game.keys():
+		var parts: PackedStringArray = String(key).split(":")
+		if parts.size() != 2 or int(parts[0]) != instance:
+			continue
+		var sd: StatusData = Data.get_status(StringName(parts[1]))
+		if sd != null and sd.freezes_when_beaten(StatusData.ENEMY):
+			return true
+	return false
+
+# BEATEN, so if a freezing row is armed on it, it freezes where it stood. Reads
+# the GHOST (the copy `_take_off_board` keeps), so it is the same call whether the
+# goal or the row came second. Each cell of its footprint that is still free —
+# on the board, no body, no unit — takes a Frozen Body cell; one the kill's own
+# aftermath has filled (a Split's brood) is skipped. Returns the cells frozen.
+func _freeze_remains(instance: int) -> Array:
+	if frozen_this_game.has(instance) or not _freeze_armed(instance):
+		return []
+	var ghost: Dictionary = _ghosts.get(instance, {})
+	var enemy: GoalEnemyData = ghost.get("enemy") as GoalEnemyData
+	if enemy == null or Data.get_unit(FROZEN_UNIT) == null:
+		return []
+	var taken: Dictionary = occupancy()
+	var frozen: Array = []
+	for cell in entry_cells(ghost):
+		if not _on_board(cell.x, cell.y) or taken.has(cell) or units.has(cell):
+			continue
+		units[cell] = {"id": FROZEN_UNIT, "health": 1, "enemy": String(enemy.id),
+			"group": instance, "pushes": 1}
+		_settle_cell(cell)
+		frozen.append(cell)
+	if frozen.is_empty():
+		return []
+	frozen_this_game[instance] = true
+	GameLog.add("%s freezes where it stood." % enemy.display_name, UITheme.ACCENT)
+	loop_changed.emit()
+	return frozen
+
+# Every cell of frozen body `group`, in board order.
+func frozen_cells(group: int) -> Array:
+	var out: Array = []
+	for cell in units.keys():
+		if int((units[cell] as Dictionary).get("group", 0)) == group \
+				and StringName((units[cell] as Dictionary).get("id", &"")) == FROZEN_UNIT:
+			out.append(cell)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y or (a.y == b.y and a.x < b.x))
+	return out
+
+func is_frozen_at(cell: Vector2i) -> bool:
+	var held = units.get(cell)
+	return held is Dictionary and StringName((held as Dictionary).get("id", &"")) == FROZEN_UNIT
+
+# The frozen body standing on `cell`: its group, or 0.
+func frozen_group_at(cell: Vector2i) -> int:
+	return int((units.get(cell, {}) as Dictionary).get("group", 0)) if is_frozen_at(cell) else 0
+
+# The enemy a frozen body was, or null.
+func frozen_enemy_at(cell: Vector2i) -> GoalEnemyData:
+	if not is_frozen_at(cell):
+		return null
+	return Data.get_goal_enemy_any(StringName(String((units[cell] as Dictionary).get("enemy", ""))))
+
+func frozen_pushes_left(cell: Vector2i) -> int:
+	return int((units.get(cell, {}) as Dictionary).get("pushes", 0)) if is_frozen_at(cell) else 0
+
+# Take every cell of frozen body `group` off the board.
+func _shatter(group: int) -> void:
+	for cell in frozen_cells(group):
+		units.erase(cell)
+
+# Whether the frozen body on `cell` can be pushed one cell `dir`: it has its push
+# left, and every cell it would move into is on the board, with no body on it and
+# no unit but its own ice.
+func can_push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
+	var group: int = frozen_group_at(cell)
+	if group == 0 or frozen_pushes_left(cell) <= 0 or not PUSH_DIRECTIONS.has(dir):
+		return false
+	var taken: Dictionary = occupancy()
+	for from in frozen_cells(group):
+		var to: Vector2i = from + dir
+		if not _on_board(to.x, to.y) or taken.has(to):
+			return false
+		if units.has(to) and frozen_group_at(to) != group:
+			return false
+	return true
+
+func frozen_push_directions(cell: Vector2i) -> Array:
+	var out: Array = []
+	for dir in PUSH_DIRECTIONS:
+		if can_push_frozen(cell, dir):
+			out.append(dir)
+	return out
+
+# PUSH A FROZEN BODY one cell `dir` — free, no Push charge, and once (the owner,
+# 29 Nov 2026). The whole block moves together. Returns whether it moved.
+func push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
+	if not can_push_frozen(cell, dir):
+		return false
+	var group: int = frozen_group_at(cell)
+	var moving: Dictionary = {}
+	for from in frozen_cells(group):
+		moving[from] = units[from]
+		units.erase(from)
+	for from in moving.keys():
+		var held: Dictionary = moving[from]
+		held["pushes"] = 0
+		units[from + dir] = held
+		_settle_cell(from + dir)
+	# Ice moved out of a lane can open the gap a waiting enemy needs.
+	_admit_offgrid()
+	loop_changed.emit()
+	return true
+
+# STEP 1b of the report: every armed every-game row on a body still standing pays
+# its reward on that body (Freeze's 1 Stun). A body that froze is off the board
+# and is skipped — its row bought the ice instead.
+func _pay_every_game_rows(res: Dictionary) -> void:
+	for key in armed_every_game.keys():
+		var parts: PackedStringArray = String(key).split(":")
+		if parts.size() != 2:
+			continue
+		var inst: int = int(parts[0])
+		var entry: Dictionary = entry_for(inst)
+		var sd: StatusData = Data.get_status(StringName(parts[1]))
+		if entry.is_empty() or sd == null or not sd.is_every_game(StatusData.ENEMY):
+			continue
+		var stacks: int = entry_status_stacks(entry, sd.id)
+		if stacks <= 0:
+			continue
+		EffectSystem.apply_all(sd.payable_reward_effects(StatusData.ENEMY, stacks),
+			{"status": sd, "target": inst})
+		(res["every_game_paid"] as Array).append({"instance": inst, "status": sd.id})
+		GameLog.add("%s on %s: %s." % [sd.display_name, _entry_name(entry),
+			sd.reward_at(StatusData.ENEMY, stacks).get_slice(",", 0)], UITheme.GOLD)
+
 
 # A body's goal was met THE OTHER WAY (§13): the player did the `instead` side's
 # condition — skipped the items Burn asked for — rather than the goal itself. Sheds

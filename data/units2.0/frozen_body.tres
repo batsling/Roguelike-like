@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=3 format=3 uid="uid://unit2_frozen_body"]
+
+[ext_resource type="Script" path="res://scripts/resources/UnitData.gd" id="1_unit"]
+[ext_resource type="Texture2D" path="res://images2.0/units/FrozenBody.png" id="2_img"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"frozen_body"
+display_name = "Frozen Body"
+unit_type = "Inanimate"
+description = "A beaten enemy, frozen where it stood. Blocks the enemy's path and only enemies can damage it. You can push it once, for free, in any direction"
+health = 1
+blocks = true
+triggers = {}
+on_destruction = {"always": [], "one_of": []}
+tags = PackedStringArray("frozen")
+interactions = {}
+file = "FrozenBody"
+image = ExtResource("2_img")

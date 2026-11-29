@@ -18,11 +18,13 @@ text, so they are drawn from the full Noto families, fetched from the same
 @fontsource packages tools/build_glyph_font.py uses. Needs Pillow, fonttools,
 brotli and network access:
 
-  python3 tools/build_status_art.py
+  python3 tools/build_status_art.py            # all of them
+  python3 tools/build_status_art.py Freeze     # just the ones named
 """
 import io
 import json
 import os
+import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -56,6 +58,7 @@ STATUSES = {
 	"Marked": ("\U0001F3AF", RED),        # 🎯 target
 	"Stun": ("\U0001F4AB", RED),          # 💫 dizzy star
 	"Poison": ("\u2623", RED),           # ☣ biohazard (22 Nov 2026)
+	"Freeze": ("\u2744", RED),           # ❄ snowflake (29 Nov 2026)
 }
 
 # Where a glyph is looked for, best first (the same priority as the UI's chain).
@@ -100,7 +103,13 @@ def main():
 	os.makedirs(OUT_DIR, exist_ok=True)
 	with tempfile.TemporaryDirectory() as tmp:
 		fonts = [fetch_font(pkg, fn, tmp) for pkg, fn in FONTS]
+		only = set(sys.argv[1:])
+		unknown = only - set(STATUSES)
+		if unknown:
+			raise SystemExit("no status called %s" % ", ".join(sorted(unknown)))
 		for name, (glyph, colour) in STATUSES.items():
+			if only and name not in only:
+				continue
 			path = next((p for p, cmap in fonts if ord(glyph) in cmap), None)
 			if path is None:
 				raise SystemExit("%s: no font has U+%04X" % (name, ord(glyph)))

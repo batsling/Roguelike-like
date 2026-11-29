@@ -3415,6 +3415,7 @@ where `<verb>` is one of the five modes above. So the current roster reads:
 | Dexterity | `goal "a boss was beaten without getting hit" -> gain_chest reward {X}` | `clause "you must beat a boss without getting hit"` |
 | Burn | `demand "beat the run while skipping or trashing 3 items/upgrades" else -> take_damage 3` | `instead "beat the run while skipping or trashing 3 items/upgrades"` |
 | Poison | `demand "defeat an enemy using a status effect" else -> take_damage {X}` | `trigger "you defeat an enemy using a status effect"` (combat: `damage_dealt -{X}`) |
+| Freeze | `demand "not freeze or lock anything" else -> take_damage 3` | `every_game "you didn't freeze or lock anything this game" -> apply_status stun 1 target=enemy; freeze_body` |
 
 **POISON, and the sixth mode, `trigger`** (the owner, 22 Nov 2026). On you,
 Poison is a demand whose bill is its stacks. On an enemy it is a row the player
@@ -3425,6 +3426,39 @@ Poison makes the enemy deal X less damage, down to 0; unticking switches it off,
 and the status wearing away clears it. `Each Turn`: a stack a turn on an enemy,
 a game on you. Statuses carry no game credit any more: the sheet's `Game` column
 is empty and unread, and a status's games are the icons you can earn for it.
+
+**FREEZE, and the seventh mode, `every_game`** (the owner, 29 Nov 2026). On
+you, Freeze is a demand like Bleed's: don't freeze or lock anything in the game
+you play, or take 3 Damage, for X games (`Each Game`). On an enemy it is a row
+offered **every game the body stands** (an enemy's Freeze never wears off by
+itself): "Tick if you didn't freeze or lock anything this game: it gains 1 Stun,
+and if it is beaten, it freezes". The tick ARMS like a bonus's — on and off
+freely, no confirm (`GameLoop2.arm_every_game` / `disarm_every_game`,
+`armed_every_game`, saved) — and the report pays it at step 1b of `beat_game`
+(`_pay_every_game_rows`): every armed body still standing takes the reward,
+EffectSystem's `apply_status … target=enemy` with the body as `ctx.target`
+(Strength on you adds to it, as to any stun you cause). `freeze_body` in the
+reward is not a payout but a fact about the row
+(`StatusData.freezes_when_beaten`; `payable_reward_effects` leaves it out): a
+body whose GOAL IS BEATEN while the row is armed — ticked mid-game (`fulfill`
+with `record`) or at the report, never a Burn `instead` clear — freezes where it
+stood (`GameLoop2._freeze_remains`). Its kill pays exactly as any kill does; what
+is left is a **Frozen Body** unit (`units` sheet, `frozen_body`) on every free
+cell of its footprint, the cells sharing a `group` (the dead body's instance)
+and carrying its `enemy` id and `pushes` left (`FROZEN_KEYS`, saved with the
+unit). It has 1 Health and blocks like a poop, so a body walking into it or
+shooting down its row hits it (`damage_unit`) — one blow on any cell shatters
+the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
+the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
+The player can push it **once, free, in any direction** (`push_frozen`: no Push
+charge; every cell it moves into must be on the board, empty of bodies and of
+other units): clicking it on the board brings up the Push verb's arrows
+(`BattlefieldView.frozen_target`, `frozen_push_requested` →
+`Overworld2.push_frozen`). The board draws it once over its footprint as the
+enemy's own picture, cooled blue, under the ice (`_frozen_node`). The tick and
+the goal can come in either order, as a bonus's can (§2.1): ticked after the
+body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
+thaws (`frozen_this_game`). Tests `test_freeze.gd`.
 
 **SIMPLIFIED, 22 Nov 2026 (the owner).** No condition carries X any more: on
 Dexterity X is the chest's size (Strength and Speed pay only their Bash and
@@ -3517,6 +3551,7 @@ would only make it a worse item.
 | **Poison** | Debuff | — | defeat an enemy using a status effect; lasts X games | *nothing* on you — it charges X Damage for being missed; on an enemy a tick-any-time row | once ticked, deals X less damage (to 0) |
 | **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls of 1 damage **to itself** when it attacks |
 | **Stun** | Debuff | Slay the Spire | *none — no goal side on either end* | *none* | loses its turn |
+| **Freeze** | Debuff | — | don't freeze or lock anything; lasts X games | *nothing* on you — it charges 3 Damage for being missed; on an enemy an every-game row: 1 Stun, and beaten while ticked it freezes (a 1-Health block only enemies can break, pushable once) | — |
 
 **Bleed and Stun are the first two statuses whose clock is the BOARD.** Every
 status above them either never depletes or depletes by having a side *completed*

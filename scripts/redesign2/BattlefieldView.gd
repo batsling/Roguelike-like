@@ -23,6 +23,9 @@ extends PanelContainer
 # The player picked a direction arrow on `instance` (Push), or clicked Bomb for
 # it. The host owns the charge, so it decides whether the verb actually happens.
 signal push_requested(instance: int, dir: Vector2i)
+# A FROZEN BODY's one free push (Freeze, GameLoop2.push_frozen): the cell clicked
+# and the way it was pushed. Not a Push charge, so not `push_requested`.
+signal frozen_push_requested(cell: Vector2i, dir: Vector2i)
 signal bomb_requested(instance: int)
 # An AIMED ITEM was pointed at a body (Staff of Flame). The item is handed back
 # with it because the board is only holding it while the aiming lasts — what to do
@@ -197,6 +200,9 @@ const HERO_BADGE_MIN := 30
 # thing a verb does after it is armed now; the rest of the time a click on a body
 # is a click on a body, and opens its card.
 var push_target: int = 0
+# The FROZEN BODY whose push arrows are showing (its group, GameLoop2.frozen_cells),
+# or 0. Picked by clicking the ice, outside the Push verb: its push is free.
+var frozen_target: int = 0
 var push_btn: Button
 var bomb_btn: Button
 var _toolbar: Control                # the hint + Cancel bar; hidden when empty
@@ -2015,10 +2021,19 @@ func _rebuild_ground() -> void:
 		var tile: TileEffectData = GameLoop2.tile_at(cell)
 		if tile != null:
 			_tile_layer.add_child(_tile_strip(cell, tile))
+	var frozen_drawn: Dictionary = {}
 	for cell in GameLoop2.units.keys():
 		var unit: UnitData = GameLoop2.unit_at(cell)
-		if unit != null:
-			_ground_layer.add_child(_unit_node(cell, unit))
+		if unit == null:
+			continue
+		# A FROZEN BODY is drawn ONCE, over its whole footprint, as the enemy it was.
+		if GameLoop2.is_frozen_at(cell):
+			var group: int = GameLoop2.frozen_group_at(cell)
+			if not frozen_drawn.has(group):
+				frozen_drawn[group] = true
+				_ground_layer.add_child(_frozen_node(group, unit))
+			continue
+		_ground_layer.add_child(_unit_node(cell, unit))
 	for cell in furnished.keys():
 		_ground_layer.add_child(_ground_hover(cell))
 	# The drops LAST, so they take the press on a square that also has ground under
@@ -2052,6 +2067,54 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(art)
+	return holder
+
+# How see-through the ice drawn over a frozen body is: enough to read the enemy
+# through, enough to read as ice.
+const FROZEN_ICE_ALPHA: float = 0.6
+const FROZEN_TINT := Color(0.62, 0.84, 1.0)
+
+# A FROZEN BODY (Freeze): the enemy's own picture, cooled blue, under a block of
+# ice, across the box its cells cover — a 2x2 frozen solid is still a 2x2.
+func _frozen_node(group: int, unit: UnitData) -> Control:
+	var cells: Array = GameLoop2.frozen_cells(group)
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var span: Vector2 = _span_size(hi.y - lo.y + 1, hi.x - lo.x + 1)
+	var holder := Control.new()
+	holder.name = "Frozen%d" % group
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = _cell_pos(lo.y, lo.x)
+	holder.size = span
+	holder.set_meta("frozen_group", group)
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0]) if not cells.is_empty() else null
+	var portrait: Texture2D = e.image if e != null else null
+	if portrait != null:
+		var art := TextureRect.new()
+		art.texture = portrait
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.modulate = FROZEN_TINT
+		if UITheme.is_pixel_art(portrait, span) or UITheme.is_small_art(portrait):
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		else:
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		holder.add_child(art)
+	if unit.image != null:
+		var ice := TextureRect.new()
+		ice.texture = unit.image
+		ice.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ice.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ice.stretch_mode = TextureRect.STRETCH_SCALE
+		ice.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		ice.modulate = Color(1, 1, 1, FROZEN_ICE_ALPHA)
+		ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(ice)
 	return holder
 
 # A unit lying on the floor: its art, centred in the cell and drawn small.
@@ -2209,7 +2272,20 @@ func _ground_hover(cell: Vector2i) -> Control:
 	hot.position = _cell_pos(cell.y, cell.x)
 	hot.size = Vector2(_cell, _cell)
 	HoverCard.attach(hot, ground_hover(cell))
+	# A FROZEN BODY WITH ITS PUSH LEFT answers a click: its arrows come up.
+	if GameLoop2.frozen_pushes_left(cell) > 0:
+		var group: int = GameLoop2.frozen_group_at(cell)
+		hot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hot.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
+					and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				toggle_frozen_target(group))
 	return hot
+
+# Show (or hide) the push arrows around frozen body `group`.
+func toggle_frozen_target(group: int) -> void:
+	frozen_target = 0 if frozen_target == group else group
+	refresh()
 
 # The hover model for whatever is on `cell`. Public, so a test can ask what a
 # square would say without going near the mouse.
@@ -2226,11 +2302,27 @@ func ground_hover(cell: Vector2i) -> Dictionary:
 		return tile.hover_card(GameLoop2.tile_games_left(cell)) if tile != null else {}
 	var held = GameLoop2.units.get(cell, {})
 	var card: Dictionary = unit.hover_card(int(held.get("health", unit.health)))
+	if GameLoop2.is_frozen_at(cell):
+		card = frozen_hover(cell, card)
 	if tile != null:
 		var ground: Dictionary = tile.hover_card(GameLoop2.tile_games_left(cell))
 		card["pips"] = (card.get("pips", []) as Array) + (ground.get("pips", []) as Array)
 		card["lines"] = (card.get("lines", []) as Array) + [
 			"Standing on %s." % tile.display_name] + (ground.get("lines", []) as Array)
+	return card
+
+# A frozen body's card: the enemy it was, in ice, and what can still be done with
+# it. Built on the unit's own card so its Health and art stay the unit's.
+func frozen_hover(cell: Vector2i, card: Dictionary) -> Dictionary:
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cell)
+	card = card.duplicate(true)
+	card["title"] = "Frozen %s" % (e.display_name if e != null else "body")
+	var lines: Array = ["Beaten, and frozen where it stood. It blocks the lane, and only enemies can damage it — one hit breaks it."]
+	if GameLoop2.frozen_pushes_left(cell) > 0:
+		lines.append("Click it to push it once, for free, in any direction.")
+	else:
+		lines.append("Its one push is spent.")
+	card["lines"] = lines
 	return card
 
 # What an armed verb's legal targets are ringed in. Deliberately the ACCENT the
@@ -2742,6 +2834,7 @@ const ARROW_GAP: int = 3
 func _refresh_push_arrows() -> void:
 	if _arrow_layer == null:
 		return
+	_refresh_frozen_arrows()
 	if not push_mode or push_target <= 0:
 		return
 	var entry: Dictionary = _stack_entry(push_target)
@@ -2810,6 +2903,44 @@ func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData) -> Button:
 		_take_aim()
 		push_requested.emit(inst, dir))
 	return b
+
+# The arrows round the frozen body picked by a click (`frozen_target`), one per
+# direction it can go. The same buttons as Push's, pressing a different signal.
+func _refresh_frozen_arrows() -> void:
+	if frozen_target <= 0:
+		return
+	var cells: Array = GameLoop2.frozen_cells(frozen_target)
+	if cells.is_empty() or GameLoop2.frozen_pushes_left(cells[0]) <= 0:
+		frozen_target = 0
+		return
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var span: Vector2 = _span_size(hi.y - lo.y + 1, hi.x - lo.x + 1)
+	var centre: Vector2 = _cell_pos(lo.y, lo.x) + span * 0.5
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0])
+	var dirs: Array = GameLoop2.frozen_push_directions(cells[0])
+	if dirs.is_empty():
+		if e != null:
+			_arrow_layer.add_child(_no_room_note(centre, e))
+		return
+	var anchor: Vector2i = cells[0]
+	for dir: Vector2i in dirs:
+		var at := Vector2(
+			centre.x + float(dir.x) * (span.x * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP),
+			centre.y + float(dir.y) * (span.y * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP))
+		var b: Button = _push_arrow(dir, at, e)
+		for c in b.pressed.get_connections():
+			b.pressed.disconnect(c["callable"])
+		b.tooltip_text = "Push the frozen %s one cell — free, and only once." % (
+			e.display_name if e != null else "body")
+		b.set_meta("frozen_group", frozen_target)
+		b.pressed.connect(func():
+			frozen_target = 0
+			frozen_push_requested.emit(anchor, dir))
+		_arrow_layer.add_child(b)
 
 func _no_room_note(centre: Vector2, e: GoalEnemyData) -> Control:
 	var l := Label.new()
@@ -3383,7 +3514,8 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 		pips.append({
 			"art": Cosmetics.status_art(status),
 			"text": "%s %d" % [status.display_name, int(row["stacks"])],
-			"good": status.is_bonus(StatusData.ENEMY) or status.is_goal(StatusData.ENEMY),
+			"good": status.is_bonus(StatusData.ENEMY) or status.is_goal(StatusData.ENEMY) \
+				or status.is_every_game(StatusData.ENEMY),
 		})
 	# Stun needs no pip of its own: the loop above draws every status the body is
 	# carrying, and Stun has been one of them since §13.2.
@@ -3698,7 +3830,7 @@ static func status_arrows(rows: Array) -> Dictionary:
 # reads gold, anything that taxes reads red.
 func _status_pip(status: StatusData, stacks: int, which: StringName, size: int,
 		nullified: bool = false, games: int = 0, any_time: bool = false) -> Control:
-	var good: bool = status.is_bonus(which) or status.is_goal(which)
+	var good: bool = status.is_bonus(which) or status.is_goal(which) or status.is_every_game(which)
 	var tint: Color = UITheme.GOLD if good else UITheme.DANGER
 	var chip := HoverPanel.new()
 	chip.add_theme_stylebox_override("panel",

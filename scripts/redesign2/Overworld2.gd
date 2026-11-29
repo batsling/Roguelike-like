@@ -5725,6 +5725,11 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 		if _board != null:
 			_board.animate_push(before)
 
+# Push a FROZEN BODY (Freeze): its one push, free — no Push charge is spent.
+func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
+	if GameLoop2.push_frozen(cell, dir):
+		_refresh()
+
 # Bomb a following enemy (§4): spend a Bomb charge to deal it 1 damage (no drop
 # when that kills it). A boss can be bombed but takes none of the damage, so the
 # charge only buys Sticky Bombs' stun there. GameLoop2.bomb guards the charge.
@@ -8751,6 +8756,7 @@ func _build_ui() -> void:
 	# with their reach on them. The board is the summary.
 	_board = BattlefieldView.new()
 	_board.push_requested.connect(push_follower)
+	_board.frozen_push_requested.connect(push_frozen)
 	_board.bomb_requested.connect(bomb_follower)
 	_board.bomb_cell_requested.connect(bomb_cell)
 	_board.item_aimed.connect(_on_item_aimed)

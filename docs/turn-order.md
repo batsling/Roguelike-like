@@ -154,7 +154,12 @@ All player-driven, any order, any number of times; each press resolves fully
 before the next can happen.
 
 - **Tick a goal (Yes)** — one hit on that body (`GameLoop2.fulfill`) → the kill
-  chain (§6). A survivor with Health left is **stunned** instead.
+  chain (§6). A survivor with Health left is **stunned** instead. A body it
+  kills with **Freeze**'s every-game row ticked then **freezes** where it stood
+  (`_freeze_remains`), after its kill has paid.
+- **Tick Freeze's every-game row** — arms it; nothing pays until the report
+  (step 1b). On a body already beaten this game it freezes it on the spot, and
+  unticking thaws a body it froze this game.
 - **Tick a bonus / status goal** — pays through `EffectSystem` at once.
 - **Use loot** — signal `loot_used` plus the kind's own (`card_used`,
   `potion_used`, `bomb_used`, `wand_used`) → items.
@@ -182,6 +187,7 @@ scripts/autoload/GameLoop2.gd :: fulfill
 cleared_this_game[instance] = true
 _damage_enemy(idx, GOAL_HIT)
 _defeat(e, true, res, fell, record, rift)
+_freeze_remains(instance)
 _stun_survivor(instance)
 ```
 
@@ -282,7 +288,10 @@ The report button — beaten, missed and escaped all come through here.
 - **0.** Status payouts (enemy bonuses, your status goals), while every body
   they're claimed against is still on the board.
 - **1.** Goals ticked *on the report* take their hit, all at once → kill chain;
-  survivors are stunned. (Goals ticked earlier resolved in §2.) Burn's `instead`
+  survivors are stunned. A body a goal kills with Freeze's row ticked freezes
+  where it stood (not one cleared Burn's way).
+- **1b.** **Freeze's every-game rows** pay: each armed body still standing takes
+  its 1 Stun, in time to sit out the extra turns of 2a / 2a′. (Goals ticked earlier resolved in §2.) Burn's `instead`
   clears count as hits but not as goals met. Then the **end-of-game bill** is
   priced (Amulet pressure, +1 if nothing died, +1 always on an escape), and the
   game stops being in play.
@@ -345,7 +354,9 @@ scripts/autoload/GameLoop2.gd :: beat_game
 _resolve_status_claims(claims)
 _resolve_instead_claims(claims)
 _damage_enemy(idx, GOAL_HIT)
+_freeze_remains(int(inst))
 _stun_survivor(int(inst))
+_pay_every_game_rows(res)
 end_of_game_price(escaped)
 game_in_play = false
 _predators(claims)

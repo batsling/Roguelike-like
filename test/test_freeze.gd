@@ -1,0 +1,319 @@
+extends GutTest
+
+const Fixtures := preload("res://test/helpers/fixtures.gd")
+
+# FREEZE (the owner, 29 Nov 2026) — docs/games-first-redesign.md §13.1 (FREEZE, and the seventh mode).
+#
+#   On the player   "You must not freeze or lock anything, or take 3 Damage",
+#                   lasting X games, like Burn and Bleed.
+#   On an enemy     a row offered EVERY GAME it stands: ticked, the report gives
+#                   it 1 Stun; and a body whose goal is beaten while it is ticked
+#                   freezes where it stood instead of coming off the board.
+#   Frozen Body     1 Health, blocks the lane, only enemies can damage it, and the
+#                   player can push it once, free, in any direction.
+
+func before_each() -> void:
+	GameState.reset_run()
+	GameLoop2.reset()
+	GameState.max_hp = 20
+	GameState.hp = 20
+	GameState.shields = 0
+	GameState.push = 0
+
+func after_each() -> void:
+	GameState.reset_run()
+	GameLoop2.reset()
+
+# A synthetic 1-Health body with a goal, `rows` x `cols`, parked at `cell`.
+func _body(cell: Vector2i, rows: int = 1, cols: int = 1) -> int:
+	var e := GoalEnemyData.new()
+	e.id = &"synthetic"
+	e.display_name = "Synthetic"
+	e.goal = "Beat it"
+	e.health = 1
+	e.damage = 1
+	e.difficulty = GoalEnemyData.Difficulty.LOW
+	if rows > 1 or cols > 1:
+		e.shape_rows = rows
+		e.shape_cols = cols
+		var mask: Array = []
+		for _r in range(rows):
+			mask.append((1 << cols) - 1)
+		e.shape_mask = PackedInt32Array(mask)
+	var inst: int = GameLoop2.spawn_to_stack(e)
+	Fixtures.park(inst, cell)
+	return inst
+
+# A body at `cell` wearing Freeze, its row ticked, then beaten: the ice it leaves.
+func _frozen_at(cell: Vector2i, rows: int = 1, cols: int = 1) -> int:
+	var inst: int = _body(cell, rows, cols)
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	assert_true(GameLoop2.fulfill(inst, true), "its goal ticked")
+	return inst
+
+# --- the content ---------------------------------------------------------------
+
+func test_freeze_reads_as_the_owner_wrote_it() -> void:
+	var f: StatusData = Data.get_status(&"freeze")
+	assert_not_null(f, "Freeze is in the catalog")
+	assert_true(f.is_demand(StatusData.PLAYER))
+	assert_eq(f.objective_text(StatusData.PLAYER, 2),
+		"You must not freeze or lock anything, or take 3 Damage")
+	assert_true(f.is_every_game(StatusData.ENEMY))
+	assert_true(f.freezes_when_beaten(StatusData.ENEMY))
+	assert_eq(f.objective_text(StatusData.ENEMY, 1),
+		"Tick if you didn't freeze or lock anything this game: it gains 1 Stun, and if it is beaten, it freezes")
+	assert_eq(f.decrease, "Each Game", "lasts X games on you")
+	assert_not_null(f.image, "it has its icon")
+
+func test_the_frozen_body_unit_is_a_one_health_wall() -> void:
+	var u: UnitData = Data.get_unit(&"frozen_body")
+	assert_not_null(u)
+	assert_eq(u.health, 1)
+	assert_true(u.blocks, "it blocks the lane")
+
+func test_the_payout_leaves_freeze_body_out() -> void:
+	var f: StatusData = Data.get_status(&"freeze")
+	var paid: Array = f.payable_reward_effects(StatusData.ENEMY, 1)
+	assert_eq(paid.size(), 1, "the Stun alone")
+	assert_eq(String(paid[0]["type"]), "apply_status")
+	assert_eq(String(paid[0]["target"]), "enemy")
+
+# --- on the player ---------------------------------------------------------------
+
+func test_freeze_on_you_bills_3_damage_when_unanswered() -> void:
+	GameState.apply_status(&"freeze", 2)
+	Fixtures.choose_solo(_enemy_def())
+	GameLoop2.beat_game(true)
+	assert_eq(GameState.hp, 17, "3 Damage")
+	assert_eq(GameState.status_stacks(&"freeze"), 1, "and a game off it")
+
+func test_answering_freeze_on_you_costs_nothing() -> void:
+	GameState.apply_status(&"freeze", 1)
+	Fixtures.choose_solo(_enemy_def())
+	GameLoop2.beat_game(true, [], {"status_goals": [&"freeze"]})
+	assert_eq(GameState.hp, 20)
+
+func _enemy_def() -> GoalEnemyData:
+	var e := GoalEnemyData.new()
+	e.id = &"synthetic"
+	e.display_name = "Synthetic"
+	e.goal = "Beat it"
+	e.health = 1
+	e.damage = 1
+	e.difficulty = GoalEnemyData.Difficulty.LOW
+	return e
+
+# --- the every-game row ------------------------------------------------------------
+
+func test_the_row_is_offered_on_a_body_wearing_freeze() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(GameLoop2.every_game_objectives_for(entry).size(), 0, "nothing without it")
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	assert_eq(GameLoop2.every_game_objectives_for(entry).size(), 1, "a row to tick")
+	var kinds: Array = GameLoop2.goal_addons_for(entry).map(func(a): return String(a["kind"]))
+	assert_true(kinds.has("every_game"), "and it is one of the goal's add-ons")
+
+func test_a_ticked_row_stuns_the_body_when_the_game_is_handed_in() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"stun"), 0,
+		"nothing paid while the game is on")
+	Fixtures.shut_failure_tap()
+	var res: Dictionary = GameLoop2.beat_game(false)
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"stun"), 1, "1 Stun")
+	assert_eq((res["every_game_paid"] as Array).size(), 1, "and the report says so")
+	assert_false(GameLoop2.every_game_armed(inst, &"freeze"), "the tick is spent with the game")
+
+func test_an_unticked_row_pays_nothing() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.disarm_every_game(inst, &"freeze")
+	Fixtures.shut_failure_tap()
+	GameLoop2.beat_game(false)
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"stun"), 0)
+
+func test_the_row_comes_back_every_game() -> void:
+	var inst: int = _body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	Fixtures.shut_failure_tap()
+	GameLoop2.beat_game(false)
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_false(entry.is_empty(), "still standing")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"freeze"), 1,
+		"an enemy's Freeze does not wear off by the game")
+	assert_eq(GameLoop2.every_game_objectives_for(entry).size(), 1, "so the row is there again")
+
+# --- freezing ------------------------------------------------------------------
+
+func test_beaten_with_the_row_ticked_it_freezes_where_it_stood() -> void:
+	var cell := Vector2i(3, 0)
+	var defeated_before: int = GameLoop2.defeated_count
+	var inst: int = _frozen_at(cell)
+	assert_true(GameLoop2.entry_for(inst).is_empty(), "the body is off the board")
+	assert_true(GameLoop2.is_frozen_at(cell), "and its ice is where it stood")
+	assert_eq(GameLoop2.frozen_group_at(cell), inst)
+	assert_eq(GameLoop2.frozen_pushes_left(cell), 1, "with its one push")
+	assert_eq(int(GameLoop2.units[cell]["health"]), 1, "and 1 Health")
+	assert_eq(GameLoop2.defeated_count, defeated_before + 1, "the kill counts as a kill")
+	assert_true(GameLoop2.blocks_at(cell), "it blocks the lane")
+
+func test_beaten_without_the_row_it_does_not_freeze() -> void:
+	var cell := Vector2i(3, 0)
+	var inst: int = _body(cell)
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.fulfill(inst, true)
+	assert_false(GameLoop2.is_frozen_at(cell))
+
+func test_ticking_the_row_after_the_goal_freezes_it_from_its_ghost() -> void:
+	var cell := Vector2i(3, 1)
+	var inst: int = _body(cell)
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.fulfill(inst, true)
+	assert_false(GameLoop2.is_frozen_at(cell), "not yet")
+	GameLoop2.arm_every_game(inst, &"freeze")
+	assert_true(GameLoop2.is_frozen_at(cell), "frozen once the row is ticked")
+
+func test_unticking_the_row_thaws_what_it_froze_this_game() -> void:
+	var cell := Vector2i(3, 0)
+	var inst: int = _frozen_at(cell)
+	GameLoop2.disarm_every_game(inst, &"freeze")
+	assert_false(GameLoop2.is_frozen_at(cell), "taken back with the tick")
+	GameLoop2.arm_every_game(inst, &"freeze")
+	assert_true(GameLoop2.is_frozen_at(cell), "and ticked again, frozen again")
+
+func test_a_goal_beaten_at_the_report_freezes_too() -> void:
+	var cell := Vector2i(3, 0)
+	var inst: int = _body(cell)
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.beat_game(false, [inst])
+	assert_true(GameLoop2.is_frozen_at(cell), "frozen by the report's own goal hit")
+	assert_true(GameLoop2.is_frozen_at(cell), "and the ice outlasts the game")
+
+func test_a_big_body_freezes_across_its_whole_footprint() -> void:
+	var inst: int = _frozen_at(Vector2i(2, 0), 2, 2)
+	var cells: Array = GameLoop2.frozen_cells(inst)
+	assert_eq(cells.size(), 4, "a 2x2 is four cells of ice")
+	assert_true(GameLoop2.damage_unit(cells[3], 1), "one blow on any of them")
+	assert_true(GameLoop2.frozen_cells(inst).is_empty(), "shatters all four")
+
+# --- the ice -------------------------------------------------------------------
+
+func test_an_enemy_walking_into_the_ice_breaks_it() -> void:
+	var ice := Vector2i(2, 0)
+	_frozen_at(ice)
+	var walker: int = Fixtures.body(Vector2i(3, 0))
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(walker), 3, "it could not step into the ice")
+	assert_false(GameLoop2.units.has(ice), "and its blow broke it")
+
+func test_the_players_blows_pass_the_ice_by() -> void:
+	var ice := Vector2i(2, 0)
+	_frozen_at(ice)
+	assert_eq(GameLoop2.damage_ground([ice], 5), 0, "a bomb's or a potion's damage")
+	assert_true(GameLoop2.is_frozen_at(ice), "leaves it standing")
+	GameState.bombs = 1
+	GameLoop2.bomb_cell(ice)
+	assert_true(GameLoop2.is_frozen_at(ice), "a bomb on its square too")
+
+func test_the_ice_can_be_pushed_once_for_free() -> void:
+	var ice := Vector2i(2, 1)
+	_frozen_at(ice)
+	assert_eq(GameState.push, 0, "no Push charge to spend")
+	assert_true(GameLoop2.frozen_push_directions(ice).size() > 0, "and still it has somewhere to go")
+	assert_true(GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP), "pushed up")
+	var moved := ice + GameLoop2.PUSH_UP
+	assert_true(GameLoop2.is_frozen_at(moved), "it moved")
+	assert_false(GameLoop2.units.has(ice), "and left its square")
+	assert_eq(GameLoop2.frozen_pushes_left(moved), 0, "its push is spent")
+	assert_false(GameLoop2.push_frozen(moved, GameLoop2.PUSH_DOWN), "so a second is refused")
+	assert_eq(GameState.push, 0)
+
+func test_the_ice_cannot_be_pushed_into_a_body_or_off_the_board() -> void:
+	var ice := Vector2i(2, 0)
+	_frozen_at(ice)
+	assert_false(GameLoop2.can_push_frozen(ice, GameLoop2.PUSH_UP), "row 0 is the top edge")
+	Fixtures.body(Vector2i(3, 0))
+	assert_false(GameLoop2.can_push_frozen(ice, GameLoop2.PUSH_BACK), "a body stands there")
+
+func test_a_big_block_pushes_as_one() -> void:
+	var inst: int = _frozen_at(Vector2i(2, 0), 2, 2)
+	assert_true(GameLoop2.push_frozen(Vector2i(2, 0), GameLoop2.PUSH_BACK))
+	var cells: Array = GameLoop2.frozen_cells(inst)
+	assert_eq(cells.size(), 4)
+	assert_eq(cells[0], Vector2i(3, 0), "all four moved a column back")
+
+func test_the_ice_survives_a_save_and_load() -> void:
+	var ice := Vector2i(2, 1)
+	var inst: int = _frozen_at(ice)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(GameLoop2.serialize()))
+	GameLoop2.reset()
+	GameLoop2.restore(saved)
+	assert_true(GameLoop2.is_frozen_at(ice))
+	assert_eq(GameLoop2.frozen_group_at(ice), inst, "the same group")
+	assert_eq(GameLoop2.frozen_pushes_left(ice), 1, "its push still to come")
+	assert_true(GameLoop2.every_game_armed(inst, &"freeze"), "and the tick still on")
+
+# --- the board -------------------------------------------------------------------
+
+func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
+	var real: GoalEnemyData = null
+	for e in Data.all_goal_enemies():
+		if (e as GoalEnemyData).footprint_rows() == 2 and (e as GoalEnemyData).footprint_cols() == 2:
+			real = e
+			break
+	if real == null:
+		pending("no 2x2 enemy on the roster")
+		return
+	var inst: int = GameLoop2.spawn_to_stack(real)
+	Fixtures.park(inst, Vector2i(2, 0))
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	GameLoop2.arm_every_game(inst, &"freeze")
+	GameLoop2.fulfill(inst, true)
+	assert_eq(GameLoop2.frozen_cells(inst).size(), 4, "frozen across its footprint")
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	var drawn: int = 0
+	for c in board._ground_layer.get_children():
+		if c.has_meta("frozen_group"):
+			drawn += 1
+	assert_eq(drawn, 1, "one picture for the whole block")
+	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
+	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
+	board.toggle_frozen_target(inst)
+	var arrows: int = 0
+	for c in board._arrow_layer.get_children():
+		if c.has_meta("frozen_group"):
+			arrows += 1
+	assert_true(arrows > 0, "a click brings up its push arrows")
+
+# --- the checklist ---------------------------------------------------------------
+
+const OVERWORLD := preload("res://scenes/redesign2/Overworld2.tscn")
+
+func test_the_checklist_offers_the_row_and_its_tick_arms_it() -> void:
+	var ui = OVERWORLD.instantiate()
+	add_child_autofree(ui)
+	ui.choose_start(0)
+	if GameLoop2.second_body_instance() > 0:
+		GameLoop2.despawn(GameLoop2.second_body_instance())
+	var inst: int = int(GameLoop2.arrival().get("instance", 0))
+	if inst <= 0:
+		pending("the opening game stood no body")
+		return
+	GameLoop2.apply_status_to(inst, &"freeze", 1)
+	ui._refresh()
+	var rows: Array = ui._checklist.every_game_checks.filter(
+		func(r): return int(r["instance"]) == inst)
+	assert_eq(rows.size(), 1, "one Freeze row under the body")
+	var cb: CheckBox = rows[0]["check"]
+	cb.button_pressed = true
+	assert_true(GameLoop2.every_game_armed(inst, &"freeze"), "ticking it arms it")
+	cb.button_pressed = false
+	assert_false(GameLoop2.every_game_armed(inst, &"freeze"), "and unticking disarms it")

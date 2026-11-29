@@ -45,6 +45,7 @@ var fulfil_checks: Array = []        # [{check: CheckBox, instance: int}]
 var status_goal_checks: Array = []   # [{check: CheckBox, status: String}]
 var bonus_checks: Array = []         # [{check: CheckBox, instance: int, status: StringName}]
 var trigger_checks: Array = []       # the same, for Poison's tick-any-time rows
+var every_game_checks: Array = []    # the same, for Freeze's every-game rows
 var instead_checks: Array = []       # [{check: CheckBox, instance: int, status: StringName}]
 # Bindings for the event-goal section, cleared with the rest in reset_state.
 # Each entry is {check, index into GameState's array}.
@@ -602,6 +603,7 @@ func _add_body_rows(entry: Dictionary) -> void:
 	_add_clause_rows(entry)
 	_add_instead_rows(entry)
 	_add_trigger_rows(entry)
+	_add_every_game_rows(entry)
 	_add_bonus_rows(entry)
 
 # The pennant a `game beaten` body's row leads with, sized and boxed like the
@@ -635,6 +637,9 @@ func _add_ghost_rows(instance: int) -> void:
 	# behind on its own, because a bonus with no body above it names nothing.
 	_add_row(row["row"], true)
 	_lock_row(row["check"])
+	# Freeze's row stays open on a body beaten mid-game: ticking it now freezes
+	# what is left of it (GameLoop2.arm_every_game).
+	_add_every_game_rows(entry, true)
 	_add_bonus_rows(entry, true)
 
 # One enemy's goal row. Confirming it deals the goal's hit THERE AND THEN — the
@@ -1108,6 +1113,49 @@ func _add_trigger_rows(entry: Dictionary) -> void:
 			if GameLoop2.set_triggered(instance, sd.id, on) and on:
 				_announce("%s on %s: it deals %d less damage." % [sd.display_name,
 					enemy_name_of(instance), stacks], UITheme.GOLD))
+
+# FREEZE'S EVERY-GAME ROW (the owner, 29 Nov 2026): "Tick if you didn't freeze or
+# lock anything this game: it gains 1 Stun, and if it is beaten, it freezes".
+# Offered every game the body stands. It ARMS like a bonus — on and off freely,
+# no confirm — and the report pays the Stun (GameLoop2._pay_every_game_rows).
+# While it is ticked, beating the body's goal freezes it where it stood; ticked
+# after the body was beaten, it freezes it then; unticked, a body it froze this
+# game thaws.
+func _add_every_game_rows(entry: Dictionary, sunk: bool = false) -> void:
+	if entry.is_empty():
+		return
+	var instance: int = int(entry.get("instance", 0))
+	var any_time: bool = GameLoop2.answered_any_time(entry)
+	for row in GameLoop2.every_game_objectives_for(entry):
+		var sd: StatusData = row["status"]
+		var stacks: int = int(row["stacks"])
+		var games: int = int(row.get("games", 0))
+		var erow := verify_row(
+			"%s %s%s" % [_status_prefix(sd, stacks),
+				sd.objective_text(StatusData.ENEMY, stacks, any_time),
+				StatusData.clock_suffix(games)],
+			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), false, null, null, instance,
+			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time))
+		_add_row(erow["row"], sunk, true)
+		var cb: CheckBox = erow["check"]
+		if cb == null:
+			continue
+		every_game_checks.append({"check": cb, "instance": instance, "status": sd.id})
+		if GameLoop2.every_game_armed(instance, sd.id):
+			cb.set_pressed_no_signal(true)
+		cb.toggled.connect(func(on: bool) -> void:
+			if cb.disabled:
+				return
+			if not on:
+				GameLoop2.disarm_every_game(instance, sd.id)
+				return
+			GameLoop2.arm_every_game(instance, sd.id)
+			if GameLoop2.frozen_this_game.has(instance):
+				_announce("%s is frozen where it stood." % enemy_name_of(instance),
+					UITheme.ACCENT)
+			else:
+				_announce("%s is ticked — it pays when you complete the game." % [
+					sd.display_name], UITheme.TEXT_DIM))
 
 func _add_bonus_rows(entry: Dictionary, sunk: bool = false) -> void:
 	if entry.is_empty():
@@ -1770,6 +1818,7 @@ func reset_state() -> void:
 	winning_rows.clear()
 	bonus_checks.clear()
 	trigger_checks.clear()
+	every_game_checks.clear()
 	instead_checks.clear()
 	event_goal_checks.clear()
 	# Rows held back for the bottom belong to ONE build. A build that never reached

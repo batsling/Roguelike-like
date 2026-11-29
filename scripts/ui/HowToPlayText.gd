@@ -975,6 +975,15 @@ static func _ch_pack() -> Dictionary:
 				+ "defeat an enemy using a status effect, tick it and that enemy "
 				+ "deals 1 less damage per stack, down to 0. It loses a stack every "
 				+ "turn it takes."),
+			_kv("Freeze", "On YOU it is a debt: every game, don't freeze or lock "
+				+ "anything — or take 3 damage. It lasts a game per stack. On an "
+				+ "ENEMY it is a box you can tick every game it is on the board: "
+				+ "tick it if you didn't freeze or lock anything, and when you "
+				+ "complete the game it gains 1 Stun. Beat its goal while the box "
+				+ "is ticked and it FREEZES where it stood instead of leaving the "
+				+ "board — its kill still pays. A frozen body has 1 Health and "
+				+ "blocks its lane like a poop: only enemies can damage it, and "
+				+ "you can click it to push it once, for free, in any direction."),
 			_b("A piece's text shows its Stun and Shield numbers as they will land — "
 				+ "GREEN when Strength, Dexterity or an upgrade raised them, RED when a "
 				+ "downgrade lowered them. On a \"for each\" piece the bonus is on "

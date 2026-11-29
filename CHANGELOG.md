@@ -11,6 +11,23 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Freeze, a ninth status (29 Nov 2026).** On you it is a debt like Bleed's:
+  don't freeze or lock anything in the game you play, or take 3 Damage, for X
+  games. On an enemy it is a new kind of row, **`every_game`**, offered every
+  game the body stands: tick it if you didn't freeze or lock anything, and when
+  the game is handed in the body gains 1 Stun. Beat its goal while the row is
+  ticked and it **freezes** where it stood instead of leaving the board. The kill
+  pays as usual, and what is left is a **Frozen Body** unit over its whole
+  footprint: 1 Health, it blocks the lane like a poop, only enemies can damage
+  it (your bombs, potions and wands pass it by), and clicking it brings up
+  arrows to push it once, free, in any direction. The board draws it as the
+  enemy's own picture under ice. The tick and the goal can come in either
+  order, and unticking thaws what the row froze that game. The icon is ❄
+  (`tools/build_status_art.py`, which now takes names to redraw just those).
+  `tools/oneshots/_freeze_status_setup.py` added the `statuses`, `units` and
+  `goals` rows; `docs/games-first-redesign.md` §13.1 has the rules, tests
+  `test_freeze.gd`.
+
 - **The red ✕ never blocks a Use, and the lock is an icon to earn (29 Nov 2026).**
   A button wearing the ✕ stays enabled and the ✕ takes no mouse, so the press
   goes through (checked with a real click on screen: the Whetstone is used,

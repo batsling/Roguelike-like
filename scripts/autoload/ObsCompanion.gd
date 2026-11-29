@@ -650,7 +650,10 @@ func _goals(threat: Dictionary) -> Array:
 				"addon": true,
 				"boss": false,
 				"front": false,
-				"done": GameLoop2.row_answered(key),
+				# Freeze's every-game row is never "answered" — it arms until the
+				# report — so the overlay calls it done while it is ticked.
+				"done": GameLoop2.every_game_armed(instance, StringName(sid))
+					if kind == "every_game" else GameLoop2.row_answered(key),
 			})
 	for row in GameState.status_objectives():
 		var sd2: StatusData = row.get("status")
