@@ -367,7 +367,7 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	var pic := Rect2(inside.position, inside.size)
 	assert_almost_eq(pic.get_center().x, face.get_center().x, 0.5, "centred across")
 	assert_almost_eq(pic.get_center().y, face.get_center().y, 0.5, "and down")
-	assert_true(face.grow(face.size.x * 0.06).encloses(pic),
+	assert_true(face.grow(BattlefieldView.FROZEN_OVERLAP * BattlefieldView.frozen_scale(node.size) + 0.5).encloses(pic),
 		"%s within the face %s and its outline" % [pic, face])
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)

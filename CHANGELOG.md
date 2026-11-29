@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Back to the stand-in ice (29 Nov 2026).** The owner set Brotato's ice cube
+  aside: a frozen body is drawn with the pale ice block of `_freeze_art.py`
+  again, as a stand-in until one is drawn for it. It keeps what came with the
+  cube: nine-sliced to the footprint (rounded corners stay round on a long
+  block), the whole enemy centred inside, and the ice laid over it again at 55%
+  so the frost and outline lie over the sprite's edges. The Freeze status icons
+  are unaffected.
+
 - **The Gigantic Vermin is 1x2, and the ice cube stretches (29 Nov 2026).** The
   rat is two squares wide and one high (`enemies` Size `2x2` -> `1x2`), its
   picture cropped to its drawing and padded to exactly 2:1
