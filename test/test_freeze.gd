@@ -353,6 +353,15 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	var hp: Label = node.get_node_or_null("UnitHealth")
 	assert_not_null(hp, "it wears its Health, as a poop does")
 	assert_eq(hp.text, "♥1")
+	# THE WHOLE ENEMY INSIDE THE CUBE (the owner, 29 Nov 2026): its picture's box
+	# sits within the cube's front face, nothing poking out.
+	var cube: TextureRect = node.get_child(0)
+	var inside: TextureRect = node.get_node_or_null("FrozenEnemy")
+	assert_not_null(inside, "the enemy is drawn in the ice")
+	var face := Rect2(cube.position + cube.size * BattlefieldView.FROZEN_FACE.position,
+		cube.size * BattlefieldView.FROZEN_FACE.size)
+	assert_true(face.encloses(Rect2(inside.position, inside.size)),
+		"%s inside the face %s" % [Rect2(inside.position, inside.size), face])
 	var card: Dictionary = board.ground_hover(Vector2i(2, 0))
 	assert_eq(String(card["title"]), "Frozen %s" % real.display_name)
 	board.toggle_frozen_target(inst)

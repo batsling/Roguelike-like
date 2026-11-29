@@ -3454,8 +3454,10 @@ The player can push it **once, free, in any direction** (`push_frozen`: no Push
 charge; every cell it moves into must be on the board, empty of bodies and of
 other units): clicking it on the board brings up the Push verb's arrows
 (`BattlefieldView.frozen_target`, `frozen_push_requested` →
-`Overworld2.push_frozen`). The board draws it once over its footprint as the
-enemy's own picture, cooled blue, under the ice (`_frozen_node`). The tick and
+`Overworld2.push_frozen`). The board draws it once over its footprint as
+Brotato's ice cube (the owner's pick, 29 Nov 2026) with the WHOLE enemy sprite
+fitted inside its front face (`BattlefieldView.FROZEN_FACE`), cooled blue, behind
+a see-through copy of that face (`_frozen_node`). The tick and
 the goal can come in either order, as a bonus's can (§2.1): ticked after the
 body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
 thaws (`frozen_this_game`). It wears its ♥1 in the corner as a poop wears its

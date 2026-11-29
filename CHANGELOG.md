@@ -11,6 +11,19 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Frozen Body is Brotato's ice cube, and Freeze has 21 icons (29 Nov
+  2026).** A frozen body is drawn as Brotato's ice cube (the wiki's 128 px
+  original) with the whole enemy sprite inside its front face, behind a
+  see-through copy of the face, its ♥1 and push badge on the cube's corners.
+  The owner took all 21 Freeze status icons found on the wikis of the 78 games
+  already searched for icons (`images2.0/icons/Statuses/Freeze/`): Across the
+  Obelisk's Chill and Cold, Dead Cells, Dicey Dungeons, Don't Starve, Elden Ring
+  Nightreign, Enter the Gungeon, For the King, Halls of Torment, Inkbound's
+  Frozen and Frostbite, Mewgenics (its SVG drawn at 256 px), Noita, One Step From
+  Eden, Path of Achra, Ravenswatch, Ring of Pain, Risk of Rain 2, Rogue Legacy 2,
+  Super Auto Pets and Backpack Battles. `research.py` now treats every status as
+  an icon kind before its folder exists.
+
 - **Burn and Freeze cancel, fire melts the ice (29 Nov 2026).** An enemy
   carrying Freeze that gets Burn loses both, and the same the other way round:
   a new `Cancels` column on the `statuses` sheet, written on both rows. A frozen

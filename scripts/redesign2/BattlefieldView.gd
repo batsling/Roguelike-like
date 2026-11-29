@@ -2069,13 +2069,32 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		holder.add_child(art)
 	return holder
 
-# How see-through the ice drawn over a frozen body is: enough to read the enemy
-# through, enough to read as ice.
-const FROZEN_ICE_ALPHA: float = 0.6
-const FROZEN_TINT := Color(0.62, 0.84, 1.0)
+# How see-through the cube's face is where it is laid back over the enemy inside:
+# enough to read the enemy through, enough to read as ice.
+const FROZEN_ICE_ALPHA: float = 0.4
+const FROZEN_TINT := Color(0.78, 0.9, 1.0)
+# The cube's FRONT FACE, as fractions of FrozenBody.png (Brotato's 128 px ice
+# cube: the face's inner edge runs 20..75 across and 36..98 down). The enemy is
+# fitted inside it, FROZEN_FACE_MARGIN of the face's width in from each side.
+const FROZEN_FACE := Rect2(20.0 / 128.0, 36.0 / 128.0, 56.0 / 128.0, 63.0 / 128.0)
+const FROZEN_FACE_MARGIN: float = 0.06
 
-# A FROZEN BODY (Freeze): the enemy's own picture, cooled blue, under a block of
-# ice, across the box its cells cover — a 2x2 frozen solid is still a 2x2.
+# One picture of the frozen body at `rect` inside its holder, smoothed.
+func _frozen_layer(tex: Texture2D, rect: Rect2, alpha: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE    # before the size: see _frozen_node
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.position = rect.position
+	t.size = rect.size
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.modulate = Color(1, 1, 1, alpha)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+# A FROZEN BODY (Freeze): Brotato's ice cube over the box its cells cover — a
+# 2x2 frozen solid is still a 2x2 — with the WHOLE enemy inside its front face,
+# cooled blue, behind a see-through copy of that face.
 func _frozen_node(group: int, unit: UnitData) -> Control:
 	var cells: Array = GameLoop2.frozen_cells(group)
 	var lo := Vector2i(1 << 20, 1 << 20)
@@ -2092,34 +2111,56 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 	holder.set_meta("frozen_group", group)
 	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0]) if not cells.is_empty() else null
 	var portrait: Texture2D = e.image if e != null else null
+	# THE CUBE, fitted to the block and centred (Brotato's ice cube, the owner's
+	# pick, 29 Nov 2026). Painted art at 128 px, so it is smoothed rather than
+	# read as pixel art.
+	var cube_rect := Rect2(Vector2.ZERO, span)
+	if unit.image != null:
+		var tex_size: Vector2 = unit.image.get_size()
+		var scale: float = minf(span.x / tex_size.x, span.y / tex_size.y)
+		cube_rect = Rect2((span - tex_size * scale) * 0.5, tex_size * scale)
+		holder.add_child(_frozen_layer(unit.image, cube_rect, 1.0))
+	# …and THE WHOLE ENEMY INSIDE ITS FRONT FACE (the owner: "make sure the entire
+	# enemy sprite is inside it"), fitted within the face with a margin, so no part
+	# of it pokes out of the ice whatever its shape.
+	var face := Rect2(cube_rect.position + cube_rect.size * FROZEN_FACE.position,
+		cube_rect.size * FROZEN_FACE.size)
 	if portrait != null:
+		var inner := face.grow(-face.size.x * FROZEN_FACE_MARGIN)
 		var art := TextureRect.new()
+		art.name = "FrozenEnemy"
 		art.texture = portrait
-		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# IGNORE_SIZE FIRST: until it is set, the texture's own size is the
+		# minimum, and a size assigned before it snaps back up to the picture's.
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.position = inner.position
+		art.size = inner.size
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.modulate = FROZEN_TINT
-		if UITheme.is_pixel_art(portrait, span) or UITheme.is_small_art(portrait):
+		if UITheme.is_pixel_art(portrait, inner.size) or UITheme.is_small_art(portrait):
 			art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		else:
 			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		holder.add_child(art)
+	# The face again, OVER the enemy and see-through: the frost and the drips are in
+	# front of it, which is what makes it read as inside the ice.
 	if unit.image != null:
-		var ice := TextureRect.new()
-		ice.texture = unit.image
-		ice.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ice.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ice.stretch_mode = TextureRect.STRETCH_SCALE
-		ice.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		ice.modulate = Color(1, 1, 1, FROZEN_ICE_ALPHA)
-		ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(ice)
+		var glass := AtlasTexture.new()
+		glass.atlas = unit.image
+		var tex_size: Vector2 = unit.image.get_size()
+		glass.region = Rect2(tex_size * FROZEN_FACE.position, tex_size * FROZEN_FACE.size)
+		holder.add_child(_frozen_layer(glass, face, FROZEN_ICE_ALPHA))
 	# ITS HEALTH, as a poop wears it — always, though it is only ever 1: it is the
 	# number that says one enemy hit breaks it.
 	if not cells.is_empty():
 		var hp: int = int((GameLoop2.units.get(cells[0], {}) as Dictionary).get("health", 1))
-		holder.add_child(_unit_health_badge(hp, span.y))
+		var hp_badge: Label = _unit_health_badge(hp, span.y)
+		# On the cube's own corner rather than the block's: a 2x2's cube is
+		# narrower than its footprint, and a badge out in the gap reads as nobody's.
+		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR,
+			cube_rect.end.y - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
+		holder.add_child(hp_badge)
 	# ITS PUSH, SAID ON THE ICE: the toolbar's Push glyph in the top corner while
 	# the one free push is left. A label only — the click is the cell's own hover
 	# box (_ground_hover), which covers the corner too, so a loot drop lying in the
@@ -2133,7 +2174,8 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		badge.add_theme_constant_override("outline_size", 4)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.position = Vector2(span.x - UITheme.FONT_SMALL - UITheme.GAP_SNUG, UITheme.GAP_HAIR)
+		badge.position = Vector2(cube_rect.end.x - UITheme.FONT_SMALL - UITheme.GAP_SNUG,
+			cube_rect.position.y + UITheme.GAP_HAIR)
 		holder.add_child(badge)
 	return holder
 
