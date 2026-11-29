@@ -11,6 +11,21 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Whetstone, War Paint, and a Use button's targets (29 Nov 2026).** Slay the
+  Spire's **Whetstone** and **War Paint** are Common relics with one use: Upgrade 2
+  random different attacks (attack cards and weapons) or skill cards. Twelve Slay
+  the Spire cards that are Skills there are tagged `skill` now. The Whetstone is
+  tagged `whetstone`, so it counts for Wooden Sword → Hero Sword and Hero Sword →
+  Hero Longsword. The Backpack Battles one is renamed **Whetstone (Backpack
+  Battles)** under the double-name rule. **Hovering a Use button lights what it
+  would act on** in green, and puts a red ✕ in the button's place when there is
+  nothing: the two relics and Smelter, identified scrolls (Enchant Weapon,
+  Identify, Remove Curse), Bloodletting and Offering, Prepared and Nightmare,
+  Fiend Fire's row, and Evolve (`UseTargets.gd`). Poe's goal reads "Beat a game
+  while having been stinky", so it is not read as stinky at the moment the game
+  is won. The art is Slay the Spire's own 156px relic pictures.
+  `tools/oneshots/_whetstone_war_paint_setup.py` made the sheet edits.
+
 - **Garlic, Soul Eater, and Poe's unlock (29 Nov 2026).** Vampire Survivors'
   **Garlic** is a weapon now: Common, 1x1, it aims itself and Stuns 1 across the
   whole front column, on Poe's goal ("Beat a game while being stinky"). Poe Ratcho

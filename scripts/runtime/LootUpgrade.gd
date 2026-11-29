@@ -163,6 +163,23 @@ static func upgradeable() -> Array:
 			out.append(entry)
 	return out
 
+# The same, narrowed by an `upgrade_loot` effect's `of` (the owner, 29 Nov 2026):
+#   attack  attack cards AND weapons (Slay the Spire's Whetstone)
+#   skill   cards the sheet tags `skill` (War Paint)
+#   ""      anything that can be upgraded
+static func upgradeable_of(of: String) -> Array:
+	match of:
+		"attack":
+			return upgradeable().filter(func(e): return WeaponSystem.is_weapon(e) or is_attack(e))
+		"skill":
+			return upgradeable().filter(func(e): return is_skill(e))
+	return upgradeable()
+
+# A card the `cards` sheet tags `skill` — Slay the Spire's own card type.
+static func is_skill(entry) -> bool:
+	var card: CardData = _card(entry)
+	return card != null and card.tags.has("skill")
+
 
 # --- how much it has ---------------------------------------------------------
 

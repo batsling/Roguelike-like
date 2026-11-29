@@ -14,5 +14,5 @@ effect = [{"op": "gain_loot", "kind": "potion", "count": 1, "identify": true}]
 file = "Alchemize"
 icon = "Slay_The_Spire_Silent_Rare"
 loot_type = "Usable"
-tags = PackedStringArray("silent")
+tags = PackedStringArray("silent", "skill")
 upgrade_types = PackedStringArray("potion")

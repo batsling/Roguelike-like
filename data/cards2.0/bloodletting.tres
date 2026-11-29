@@ -14,5 +14,5 @@ effect = [{"op": "lose_hp", "value": 2}, {"op": "charge_pick", "value": 2}]
 file = "Bloodletting"
 icon = "Slay_The_Spire_Ironclad_Uncommon"
 loot_type = "Usable"
-tags = PackedStringArray("ironclad")
+tags = PackedStringArray("ironclad", "skill")
 upgrade_types = PackedStringArray("charge")

@@ -14,4 +14,4 @@ effect = [{"op": "exhume"}]
 file = "Exhume"
 icon = "Slay_the_Spire_Ironclad_Rare"
 loot_type = "Usable"
-tags = PackedStringArray("ironclad")
+tags = PackedStringArray("ironclad", "skill")

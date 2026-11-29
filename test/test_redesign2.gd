@@ -104,7 +104,7 @@ func test_poe_ratcho_starting_loadout_and_reward() -> void:
 	assert_eq(String(poe.level_up_reward_type), "random_sized_chest",
 		"Random Sized Chest -> random_sized_chest reward")
 	assert_eq(poe.level_up_reward_amount, 1)
-	assert_eq(poe.level_up_condition, "Beat a game while being stinky")
+	assert_eq(poe.level_up_condition, "Beat a game while having been stinky")
 
 func test_antonio_belpaese_starting_loadout_and_reward() -> void:
 	var antonio: CharacterData = Data.get_character2(&"antonio_belpaese")

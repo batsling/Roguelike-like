@@ -343,7 +343,7 @@ def _upgrade_loot(args, default_mode, raw):
     """`upgrade_loot` in either grammar -> {type, value, mode, lasts}. Shared with
     the reward DSL (generate_status_tres.py), so an event and a relic that upgrade
     write the same effect."""
-    value, mode, lasts = 1, default_mode, "run"
+    value, mode, lasts, of = 1, default_mode, "run", ""
     for tok in args:
         low = tok.lower()
         if re.fullmatch(r"\d+", low):
@@ -352,12 +352,20 @@ def _upgrade_loot(args, default_mode, raw):
             mode = low
         elif low in ("game", "run"):
             lasts = low
+        # WHICH loot (LootUpgrade.upgradeable_of): `attack` — attack cards and
+        # weapons (Whetstone) — or `skill`, the skill cards (War Paint). Left out,
+        # anything that can be upgraded.
+        elif low in ("attack", "skill"):
+            of = low
         else:
             raise ValueError("upgrade_loot: unknown word %r in %r (want a count, "
-                             "random|pick, game|run)" % (tok, raw))
+                             "random|pick, game|run, attack|skill)" % (tok, raw))
     if value < 1:
         raise ValueError("upgrade_loot: count must be 1 or more in %r" % raw)
-    return {"type": "upgrade_loot", "value": value, "mode": mode, "lasts": lasts}
+    out = {"type": "upgrade_loot", "value": value, "mode": mode, "lasts": lasts}
+    if of:
+        out["of"] = of
+    return out
 
 
 def parse_one_effect(raw, default_target="enemy", in_grant=False):

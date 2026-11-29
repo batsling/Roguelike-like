@@ -553,9 +553,13 @@ func _h_upgrade_loot(effect: Dictionary, ctx: Dictionary) -> void:
 		for c in ctx.get("upgrade_chosen", []):
 			if LootUpgrade.can_upgrade(c) and targets.size() < count:
 				targets.append(c)
-	var pool: Array = LootUpgrade.upgradeable()
+	# `of` narrows what it lands on: Whetstone's attacks, War Paint's skills.
+	# DIFFERENT pieces, as Slay the Spire's "2 random Attacks" are two cards: a
+	# pool of one is one upgrade, not the same card twice.
+	var pool: Array = LootUpgrade.upgradeable_of(String(effect.get("of", ""))).filter(
+		func(e): return not targets.any(func(t): return is_same(t, e)))
 	while targets.size() < count and not pool.is_empty():
-		targets.append(pool[_rng.randi_range(0, pool.size() - 1)])
+		targets.append(pool.pop_at(_rng.randi_range(0, pool.size() - 1)))
 	for entry in targets:
 		LootUpgrade.upgrade(entry, 1, lasts)
 		var line: String = LootUpgrade.did_line(entry, lasts)

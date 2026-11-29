@@ -259,7 +259,7 @@ made every goal say when it is answered (§7.7):
 | Manager | Beat a game while having collected 3 different types of currency | +1 Gold, +1 Push |
 | Regent | Beat a game while having made a friend | +1 Small Chest |
 | Zagreus | Beat a game with the help of a God | +1 Large Chest |
-| Poe Ratcho | Beat a game while being stinky | +1 Random Sized Chest |
+| Poe Ratcho | Beat a game while having been stinky | +1 Random Sized Chest |
 | Antonio Belpaese | Beat a game while having used a whip as a weapon | +1 Random Sized Chest |
 | Erratic Deck | Beat a game while having selected a random starting build | +1 Random Card |
 

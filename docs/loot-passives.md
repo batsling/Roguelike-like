@@ -729,6 +729,20 @@ bigger shape no longer does (`WeaponSystem.evolve`).
 
 ## 14. The hover glow
 
+**A USE BUTTON'S TARGETS GLOW TOO** (the owner, 29 Nov 2026). Hovering a Use
+button that acts on pieces of the pack lights them in the same green, and when
+there is nothing for it to act on the button's word becomes a red ✕
+(`scripts/runtime/UseTargets.gd`; `LootGrid.light_targets`). It covers the
+relic strip's Use (an `upgrade_loot` on use, narrowed by its `of`: Whetstone's
+attack cards and weapons, War Paint's skill cards; Smelter's passive pieces),
+identified scrolls (Enchant Weapon, Identify, Remove Curse — an unknown scroll
+lights nothing, or it would give itself away), cards (a charge pick, a destroy
+pick or Nightmare, Fiend Fire's row) and Evolve (the pieces it would use). A
+use that does not act on pack pieces (a potion, a wand, the D6) does nothing on
+hover. A relic among the targets has no square to light and still counts
+against the ✕. Every pack grid on screen is in the `LootGrid.GROUP` group, which
+is how a button outside one lights it.
+
 Hovering a pack piece lights the pieces it works on in **green** and the pieces
 working on it in **blue** (`LootPassives.influence`, drawn by
 `LootGrid.light_influence`). One answer for every neighbour rule: a copier and its
@@ -1040,6 +1054,12 @@ Offering's four can go 2 + 1 + 1 or all on one thing. Only things with room are
 offered; the charges land as they are picked, and one line reports them all.
 
 Tests: `test/test_loot_upgrade.gd`.
+
+**Whetstone (Slay the Spire)** and **War Paint** (Common relics, one use each):
+Upgrade 2 random DIFFERENT attacks — attack cards and weapons — or skill cards.
+`upgrade_loot`'s `of` word (`attack`, `skill`; `LootUpgrade.upgradeable_of`)
+says which; the cards the sheet tags `skill` are Slay the Spire's own Skills. The
+Whetstone is tagged `whetstone`, so it counts for the Hero swords' evolutions.
 
 ## 20. Chests — loot you open
 

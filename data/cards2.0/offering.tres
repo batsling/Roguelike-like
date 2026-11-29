@@ -14,5 +14,5 @@ effect = [{"op": "lose_hp", "value": 6}, {"op": "charge_pick", "value": 4}, {"op
 file = "Offering"
 icon = "Slay_the_Spire_Ironclad_Rare"
 loot_type = "Usable"
-tags = PackedStringArray("ironclad")
+tags = PackedStringArray("ironclad", "skill")
 upgrade_types = PackedStringArray("charge")
