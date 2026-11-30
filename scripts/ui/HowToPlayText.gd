@@ -1010,6 +1010,11 @@ static func _ch_pack() -> Dictionary:
 				+ "wherever it is lit. Scroll of Fire lights the whole front "
 				+ "column, Red Candle lights one square you pick in columns 2-3, "
 				+ "and Hot Bombs leaves it on every square a bomb went off over."),
+			_kv("Ice (a tile effect)", "Anything that walks onto it, or is pushed "
+				+ "onto it, gains +1 Freeze and SLIDES on the way it came until "
+				+ "something stops it or it is off the ice — and every square of "
+				+ "ice it slides onto adds another Freeze. A frozen body pushed onto "
+				+ "ice slides on past its 3 squares. It lasts 3 GAMES."),
 			_kv("Landmine (a unit)", "Steps on it, and it explodes: no Bomb of "
 				+ "yours is spent, but it counts as one, so every bomb relic in "
 				+ "your pack reads it — Brimstone widens the blast, Blood Bombs "

@@ -11,6 +11,18 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Ice: a tile that freezes and slides (30 Nov 2026).** A second way to freeze.
+  Crypt of the NecroDancer's floor ice is a new `tiles` row: anything that enters
+  it — walking, pushed, shoved — gains +1 Freeze and slides on the way it came
+  until something blocks it or it is off the ice, each square of ice adding
+  another Freeze; a frozen body pushed onto ice slides on past its 3 squares. It
+  lasts 3 games. It is drawn as NecroDancer draws its floors: the whole square,
+  UNDER the body (a new `Draw` column, `Floor`), its 24 px art at a whole
+  multiple of the square. Frozen bodies are drawn in the same ice now — one tile
+  per square, behind the enemy and again over it at 45% (the owner's pick of two
+  mock-ups). Nothing lays ice yet. `tools/oneshots/_ice_tile_setup.py`; tests
+  `test_ice_tile.gd`.
+
 - **A frozen body's push slides it up to 3 squares (30 Nov 2026).** Still one
   push, still free, but the block slides up to 3 squares in the direction picked
   (`GameLoop2.FROZEN_PUSH_TILES`), stopping at the first square with no room —

@@ -213,8 +213,9 @@ everything in it is put back by Undo.
      whatever is in the way, the rest wait for the step; **in reach** → an
      invisible body is revealed, then it swings → the hit chain (§7) ☠.
    - **b. The step.** Every body that hasn't acted closes a column, into free rows
-     only. Entering a tile fires its on-enter effect (a mine goes off); loot lying
-     there is pushed aside; the off-grid queue slides in as cells free. A body
+     only. Entering a tile fires its on-enter effect (a mine goes off; ice adds
+     Freeze and then slides the body on the way it came, square by square, each
+     square entered firing again); loot lying there is pushed aside; the off-grid queue slides in as cells free. A body
      whose way is blocked tries Trample, then Agile's diagonal, and only then, if
      a **blocking unit** (a poop) is in the way, strikes it for its own damage instead of
      stepping. A unit that breaks pays its On Destruction there and then.

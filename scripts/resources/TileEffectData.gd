@@ -76,6 +76,22 @@ extends Resource
 @export var interactions: Dictionary = {}
 
 # Art base name under res://images2.0/tiles/ (the sheet's Img column).
+# HOW THE BOARD DRAWS IT (the sheet's `Draw`): "strip", a band across the bottom
+# of the square laid OVER the body standing there (Fire, Web), or "floor", the
+# whole square UNDER the body, as Crypt of the NecroDancer draws its floors (Ice,
+# the owner, 30 Nov 2026). A floor tile is pixel art drawn at a whole multiple.
+@export var draw: String = "strip"
+
+func is_floor() -> bool:
+	return draw == "floor"
+
+# Does a body that enters this tile SLIDE on the way it came (Ice's `slide`)?
+func slides() -> bool:
+	for eff in effects_for(&"enemy_enters"):
+		if String((eff as Dictionary).get("op", "")) == "slide":
+			return true
+	return false
+
 @export var file: String = ""
 # Loaded eagerly — there is a handful of tile effects, unlike the 854 game covers
 # that forced GameData's lazy path.

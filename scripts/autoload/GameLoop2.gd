@@ -4425,6 +4425,11 @@ func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int) -> void
 				maxi(1, int(effect.get("value", 1))))
 		"detonate":
 			detonate_unit(cell)
+		"slide":
+			# Read by `_move_entry` once the square's effects are done: the slide
+			# needs the way the body came, which only the move knows.
+			if instance > 0:
+				_slide_wanted[instance] = true
 		_:
 			push_warning("GameLoop2: unknown tile/unit effect %s" % effect)
 
@@ -4454,6 +4459,7 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 	var before: Dictionary = {}
 	for cell in entry_cells(entry):
 		before[cell] = true
+	var from := Vector2i(int(entry.get("col", offgrid_col())), int(entry.get("row", 0)))
 	entry["row"] = row
 	entry["col"] = col
 	var entered: Array = []
@@ -4468,7 +4474,48 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 	for cell in entered:
 		if drops.has(cell):
 			_displace_drop(cell)
-	return _fire_cell_triggers(entry, entered, ON_ENTER)
+	var inst: int = int(entry.get("instance", 0))
+	_slide_wanted.erase(inst)
+	var alive: bool = _fire_cell_triggers(entry, entered, ON_ENTER)
+	# ICE (the owner, 30 Nov 2026): a square it entered said `slide`, so it carries
+	# on the way it came — a square at a time, each an arrival of its own (so the
+	# next square of ice adds its Freeze and says `slide` again) — until something
+	# is in the way or the square it lands on does not slide it. Only a STEP has a
+	# way it came: a body arriving from the off-grid queue or put down somewhere
+	# (a teleport, a spawn) does not slide.
+	if alive and _slide_wanted.has(inst):
+		_slide_wanted.erase(inst)
+		var dir := Vector2i(col, row) - from
+		if from.x <= grid_cols() and absi(dir.x) <= 1 and absi(dir.y) <= 1 \
+				and dir != Vector2i.ZERO and _slide_depth < MAX_SLIDE \
+				and _slide_fits(entry, row + dir.y, col + dir.x):
+			_slide_depth += 1
+			alive = _move_entry(entry, row + dir.y, col + dir.x)
+			_slide_depth -= 1
+	return alive
+
+# The bodies a square they just entered told to SLIDE (`slide`, Ice), read by
+# `_move_entry` once that square's effects have run. And how deep a slide is
+# running, so a board paved with ice cannot slide a body round forever.
+var _slide_wanted: Dictionary = {}
+var _slide_depth: int = 0
+const MAX_SLIDE := 32
+
+# Whether `entry` could slide to (row, col): every cell of it on the board, none
+# of them taken by another body or a blocking unit.
+func _slide_fits(entry: Dictionary, row: int, col: int) -> bool:
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if enemy == null:
+		return false
+	for c in footprint_at(enemy, row, col):
+		if not _on_board(c.x, c.y):
+			return false
+	return fits_at(enemy, row, col, int(entry.get("instance", 0)))
+
+# Does the ground on `cell` slide what enters it (a tile with `slide`, Ice)?
+func slides_at(cell: Vector2i) -> bool:
+	var tile: TileEffectData = tile_at(cell)
+	return tile != null and tile.slides()
 
 # The tile effects burn down by one GAME. Called once from beat_game, when the
 # game the player reported is finished with — beaten or not, since the ground
@@ -7004,6 +7051,13 @@ func _frozen_step_fits(group: int, dir: Vector2i) -> bool:
 			return false
 	return true
 
+# Is any cell of frozen body `group` on a square that slides (Ice)?
+func _frozen_on_slide(group: int) -> bool:
+	for c in frozen_cells(group):
+		if slides_at(c):
+			return true
+	return false
+
 # How many cells a push `dir` would slide the block on `cell` (0 when it cannot
 # go that way) — what its arrow promises.
 func frozen_push_reach(cell: Vector2i, dir: Vector2i) -> int:
@@ -7015,7 +7069,15 @@ func frozen_push_reach(cell: Vector2i, dir: Vector2i) -> int:
 	# about how far it would go must not move it.
 	var at: Array = frozen_cells(group)
 	var taken: Dictionary = occupancy()
-	while n < FROZEN_PUSH_TILES:
+	while n < FROZEN_PUSH_TILES + MAX_SLIDE:
+		# Past its own three squares it goes on only while it stands on ice.
+		if n >= FROZEN_PUSH_TILES:
+			var on_ice: bool = false
+			for c: Vector2i in at:
+				if slides_at(c):
+					on_ice = true
+			if not on_ice:
+				break
 		var next: Array = []
 		var ok: bool = true
 		for c: Vector2i in at:
@@ -7048,7 +7110,11 @@ func push_frozen(cell: Vector2i, dir: Vector2i) -> int:
 		return 0
 	var group: int = frozen_group_at(cell)
 	var moved: int = 0
-	while moved < FROZEN_PUSH_TILES and _frozen_step_fits(group, dir):
+	# Up to FROZEN_PUSH_TILES — and ON ICE, further (the owner, 30 Nov 2026): a
+	# block that has slid onto a square that slides keeps going until something is
+	# in the way or it is off the ice, as a body walking onto it does.
+	while _frozen_step_fits(group, dir) and (moved < FROZEN_PUSH_TILES \
+			or _frozen_on_slide(group)) and moved < FROZEN_PUSH_TILES + MAX_SLIDE:
 		var moving: Dictionary = {}
 		for from in frozen_cells(group):
 			moving[from] = units[from]

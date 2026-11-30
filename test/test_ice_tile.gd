@@ -1,0 +1,143 @@
+extends GutTest
+
+const Fixtures := preload("res://test/helpers/fixtures.gd")
+
+# THE ICE TILE (the owner, 30 Nov 2026) — docs/games-first-redesign.md §17 and
+# §13.1 (Freeze). A second way to freeze: an enemy that ENTERS ice — walking, a
+# push, a shove — gains 1 Freeze and slides on the way it came until something
+# blocks it or it is off the ice. A frozen body pushed onto ice slides too.
+# Drawn as Crypt of the NecroDancer draws its floors: the whole square, under the
+# body.
+
+const ICE := &"ice"
+
+func before_each() -> void:
+	GameState.reset_run()
+	GameLoop2.reset()
+	GameState.max_hp = 20
+	GameState.hp = 20
+	GameState.push = 0
+
+func after_each() -> void:
+	GameState.reset_run()
+	GameLoop2.reset()
+
+func _ice(cells: Array) -> void:
+	for c in cells:
+		assert_true(GameLoop2.apply_tile(c, ICE), "ice on %s" % c)
+
+func _freeze_of(inst: int) -> int:
+	return GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"freeze")
+
+# --- the content -----------------------------------------------------------------
+
+func test_the_ice_tile_reads_as_authored() -> void:
+	var t: TileEffectData = Data.get_tile(ICE)
+	assert_not_null(t, "Ice is in the catalog")
+	assert_true(t.is_floor(), "drawn as the floor, under the body")
+	assert_true(t.slides(), "it slides what enters it")
+	assert_eq(t.decay_games, 3, "it lasts 3 games, as fire does")
+	assert_not_null(t.image)
+	assert_eq(t.image.get_width(), 24, "NecroDancer's ice at its native 24 px")
+	assert_false(Data.get_tile(&"fire").is_floor(), "fire is still a strip over the body")
+
+# --- a body walking onto it --------------------------------------------------------
+
+func test_a_body_stepping_onto_ice_gains_freeze_and_slides_on() -> void:
+	_ice([Vector2i(2, 0)])
+	var inst: int = Fixtures.body(Vector2i(3, 0))
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(inst), 1, "onto the ice at 2, and slid on to 1")
+	assert_eq(_freeze_of(inst), 1, "+1 Freeze for the ice it entered")
+
+func test_each_square_of_ice_it_slides_onto_adds_freeze() -> void:
+	_ice([Vector2i(2, 1), Vector2i(1, 1)])
+	var inst: int = Fixtures.body(Vector2i(3, 1))
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(inst), 1, "to the front, where the board ends")
+	assert_eq(_freeze_of(inst), 2, "two squares of ice entered, two Freeze")
+
+func test_the_slide_stops_at_a_body() -> void:
+	_ice([Vector2i(2, 2)])
+	var blocker: int = Fixtures.body(Vector2i(1, 2))
+	GameLoop2.entry_for(blocker)["abilities"] = []
+	var inst: int = Fixtures.body(Vector2i(3, 2))
+	# Only the walker moves: park the blocker where nothing walks it.
+	GameLoop2.stun(blocker, 5, false)
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(inst), 2, "it slid nowhere: the square ahead is taken")
+	assert_eq(_freeze_of(inst), 1, "but it still entered the ice")
+
+func test_the_slide_stops_at_a_blocking_unit() -> void:
+	_ice([Vector2i(2, 3)])
+	GameLoop2.apply_unit(Vector2i(1, 3), &"poop")
+	var inst: int = Fixtures.body(Vector2i(3, 3))
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(inst), 2, "a poop ahead stops the slide")
+
+# --- pushed onto it ----------------------------------------------------------------
+
+func test_a_body_pushed_onto_ice_slides_the_way_it_was_pushed() -> void:
+	_ice([Vector2i(2, 1)])
+	var inst: int = Fixtures.body(Vector2i(2, 0))
+	GameState.push = 1
+	assert_true(GameLoop2.push(inst, GameLoop2.PUSH_DOWN), "pushed down onto the ice")
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(int(entry["row"]), 2, "and slid on down a lane, off the ice")
+	assert_eq(_freeze_of(inst), 1)
+
+func test_a_body_arriving_from_the_queue_does_not_slide() -> void:
+	# Only a STEP has a way it came. A body put down on ice freezes, nothing more.
+	var e := GoalEnemyData.new()
+	e.id = &"synthetic"
+	e.display_name = "Synthetic"
+	e.health = 3
+	var inst: int = GameLoop2.spawn_to_stack(e)
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	_ice([Vector2i(int(entry["col"]), int(entry["row"]))])
+	var at := Vector2i(int(entry["col"]), int(entry["row"]))
+	GameLoop2._move_entry(entry, at.y, at.x)        # no movement: nothing entered
+	assert_eq(Vector2i(int(entry["col"]), int(entry["row"])), at)
+
+# --- a frozen body pushed onto it --------------------------------------------------
+
+func test_a_frozen_body_slides_past_its_three_squares_on_ice() -> void:
+	# A longer board, so there is room past three.
+	for _i in range(3):
+		var stretch := ItemData.new()
+		stretch.grid_length_grow = true
+		GameState.inventory.append(stretch)
+	assert_gte(GameLoop2.grid_cols(), 7, "seven columns")
+	var b: int = Fixtures.body(Vector2i(1, 0))
+	GameLoop2.entry_for(b)["health"] = 1
+	GameLoop2.apply_status_to(b, &"freeze", 1)
+	GameLoop2.arm_every_game(b, &"freeze")
+	GameLoop2.fulfill(b, true)
+	assert_true(GameLoop2.is_frozen_at(Vector2i(1, 0)), "frozen at column 1")
+	_ice([Vector2i(4, 0), Vector2i(5, 0)])
+	assert_eq(GameLoop2.frozen_push_reach(Vector2i(1, 0), GameLoop2.PUSH_BACK), 5,
+		"its three squares, then on across the ice and one off it")
+	assert_eq(GameLoop2.push_frozen(Vector2i(1, 0), GameLoop2.PUSH_BACK), 5)
+	assert_true(GameLoop2.is_frozen_at(Vector2i(6, 0)), "column 6, the first square off the ice")
+
+# --- the board ---------------------------------------------------------------------
+
+func test_ice_is_drawn_under_the_body_standing_on_it() -> void:
+	_ice([Vector2i(2, 0), Vector2i(3, 3)])
+	var inst: int = Fixtures.body(Vector2i(2, 0))
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	var floors: int = 0
+	for c in board._ground_layer.get_children():
+		if c.has_meta("floor_tile"):
+			floors += 1
+	assert_eq(floors, 2, "both squares of ice in the ground, under everything")
+	var strips: int = board._tile_layer.get_child_count()
+	assert_eq(strips, 0, "and no strip laid over the bodies")
+	var node: Control = board._enemy_nodes[inst]
+	var own: Node = node.find_child("Floor", false, false)
+	assert_not_null(own, "the body draws the ice it stands on, over its panel")
+	var art: TextureRect = own.get_child(0)
+	assert_eq(art.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "as pixel art")
+	assert_eq(int(art.size.x) % 24, 0, "at a whole multiple of its 24 px")
