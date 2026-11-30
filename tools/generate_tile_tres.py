@@ -236,10 +236,14 @@ def parse_decay(cell, what: str):
     # three games later, and a fire nobody steps in is not.
     if raw.strip().lower() in ("until triggered", "on trigger", "once"):
         return 0, True, raw.strip()
+    # UNTIL REMOVED: no clock at all — it stays until something takes it off the
+    # board (fire on ice, a burning body melting it). Ice, the owner, 30 Nov 2026.
+    if raw.strip().lower() in ("until removed", "never", "permanent"):
+        return 0, False, raw.strip()
     m = re.match(r"^(\d+)\s*(game|games|turn|turns)?$", raw.strip().lower())
     if not m:
-        raise ValueError("%s: cannot read Decay %r — write `3 Games` or "
-                         "`Until Triggered`" % (what, raw))
+        raise ValueError("%s: cannot read Decay %r — write `3 Games`, "
+                         "`Until Triggered` or `Until Removed`" % (what, raw))
     unit = m.group(2) or "games"
     if unit.startswith("turn"):
         raise ValueError(

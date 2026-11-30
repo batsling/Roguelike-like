@@ -4502,12 +4502,16 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 	# on the way it came — a square at a time, each an arrival of its own (so the
 	# next square of ice adds its Freeze and says `slide` again) — until something
 	# is in the way or the square it lands on does not slide it. Only a STEP has a
-	# way it came: a body arriving from the off-grid queue or put down somewhere
-	# (a teleport, a spawn) does not slide.
+	# way it came: a body put down somewhere (a teleport, a split's brood landing
+	# where its parent fell) does not slide. A body WALKING ONTO THE BOARD does (the
+	# owner, 30 Nov 2026): it comes on from beyond the back column, whatever lane it
+	# waited beside, so its way is forward.
 	if alive and _slide_wanted.has(inst):
 		_slide_wanted.erase(inst)
 		var dir := Vector2i(col, row) - from
-		if from.x <= grid_cols() and absi(dir.x) <= 1 and absi(dir.y) <= 1 \
+		if from.x > grid_cols():
+			dir = PUSH_FORWARD
+		if absi(dir.x) <= 1 and absi(dir.y) <= 1 \
 				and dir != Vector2i.ZERO and _slide_depth < MAX_SLIDE \
 				and _slide_fits(entry, row + dir.y, col + dir.x):
 			_slide_depth += 1

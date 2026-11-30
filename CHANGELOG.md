@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Ice stays, and catches what walks on (30 Nov 2026).** Ice has no clock now
+  (`Decay: Until Removed`, a new value for the `tiles` sheet's `Decay`): it stays
+  until fire or a burning body melts it. A body walking onto the board onto ice
+  slides on forward, as one stepping onto it does. A clockless tile's hover reads
+  "until something clears it". `tools/oneshots/_ice_until_removed.py`.
+
 - **Ice meets fire, and the ice is joined up (30 Nov 2026).** A burning enemy
   entering ice loses 1 Burn instead of gaining Freeze, and the square melts away
   — one Burn a square as it slides across — and a frozen one walking into fire

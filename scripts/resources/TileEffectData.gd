@@ -129,7 +129,7 @@ func tooltip_for(games_left: int = -1) -> String:
 		lines.append(description)
 	if decay_on_trigger:
 		lines.append("Goes out the moment it catches something.")
-	elif games_left >= 0:
+	elif games_left >= 0 and decay_games > 0:
 		lines.append("Burns out in %d more %s." % [
 			games_left, "game" if games_left == 1 else "games"])
 	elif decay_games > 0:
@@ -160,7 +160,7 @@ func hover_card(games_left: int = -1) -> Dictionary:
 	# A tile authored with no decay reads "never burns out" whatever clock the
 	# board hands it: `tile_games_left` answers 0 both for a tile that has one game
 	# left and for one that never had a clock, and only the content knows which.
-	var clock: String = "⏱ never burns out"
+	var clock: String = "⏱ until something clears it"
 	if decay_on_trigger:
 		clock = "⏱ until it catches something"
 	elif decay_games > 0:

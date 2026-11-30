@@ -36,7 +36,8 @@ func test_the_ice_tile_reads_as_authored() -> void:
 	assert_not_null(t, "Ice is in the catalog")
 	assert_true(t.is_floor(), "drawn as the floor, under the body")
 	assert_true(t.slides(), "it slides what enters it")
-	assert_eq(t.decay_games, 3, "it lasts 3 games, as fire does")
+	assert_eq(t.decay_games, 0, "no clock: it stays until something removes it")
+	assert_false(t.decay_on_trigger, "and catching something does not spend it")
 	assert_not_null(t.image)
 	assert_eq(t.image.get_width(), 24, "NecroDancer's ice at its native 24 px")
 	assert_false(Data.get_tile(&"fire").is_floor(), "fire is still a strip over the body")
@@ -86,18 +87,35 @@ func test_a_body_pushed_onto_ice_slides_the_way_it_was_pushed() -> void:
 	assert_eq(int(entry["row"]), 2, "and slid on down a lane, off the ice")
 	assert_eq(_freeze_of(inst), 1)
 
-func test_a_body_arriving_from_the_queue_does_not_slide() -> void:
-	# Only a STEP has a way it came. A body put down on ice freezes, nothing more.
+func test_a_body_walking_onto_the_board_onto_ice_slides_forward() -> void:
+	# The owner, 30 Nov 2026: walking onto the board into ice still moves it.
+	var back: int = GameLoop2.grid_cols()
+	for r in range(GameLoop2.grid_rows()):
+		_ice([Vector2i(back, r)])
 	var e := GoalEnemyData.new()
 	e.id = &"synthetic"
 	e.display_name = "Synthetic"
 	e.health = 3
 	var inst: int = GameLoop2.spawn_to_stack(e)
+	assert_eq(Fixtures.col_of(inst), back - 1, "onto the ice at the back, and slid on one")
+	assert_eq(_freeze_of(inst), 1)
+
+func test_a_body_put_down_on_ice_does_not_slide() -> void:
+	# A teleport has no way it came.
+	var inst: int = Fixtures.body(Vector2i(3, 1))
+	_ice([Vector2i(1, 3)])
 	var entry: Dictionary = GameLoop2.entry_for(inst)
-	_ice([Vector2i(int(entry["col"]), int(entry["row"]))])
-	var at := Vector2i(int(entry["col"]), int(entry["row"]))
-	GameLoop2._move_entry(entry, at.y, at.x)        # no movement: nothing entered
-	assert_eq(Vector2i(int(entry["col"]), int(entry["row"])), at)
+	GameLoop2._move_entry(entry, 3, 1)
+	assert_eq(Vector2i(int(entry["col"]), int(entry["row"])), Vector2i(1, 3), "it stays where it was put")
+	assert_eq(_freeze_of(inst), 1, "frozen, all the same")
+
+func test_ice_outlasts_any_number_of_games() -> void:
+	_ice([Vector2i(2, 2)])
+	for _i in range(6):
+		Fixtures.shut_failure_tap()
+		GameLoop2.beat_game(false)
+	assert_true(GameLoop2.tiles.has(Vector2i(2, 2)), "still there six games on")
+	assert_true(String(Data.get_tile(ICE).hover_card(0)["pips"][0]["text"]).contains("until something clears it"))
 
 # --- a frozen body pushed onto it --------------------------------------------------
 

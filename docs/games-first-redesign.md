@@ -4500,14 +4500,16 @@ time spent, not for the result.
 | Meeting a Landmine | the mine goes off and the fire goes out | *(nothing authored)* | — |
 
 **ICE** (the owner, 30 Nov 2026; Crypt of the NecroDancer's floor ice) is a second
-way to freeze: `enemy_enters: apply_status freeze 1; slide`, 3 games. A body that
+way to freeze: `enemy_enters: apply_status freeze 1; slide`, lasting until something
+removes it (`Decay: Until Removed`, the owner, 30 Nov 2026). A body that
 ENTERS it — a step, a Push, a shove, a slide — gains 1 Freeze, and `slide` carries
 it on the way it came, a square at a time, each square an arrival of its own (so
 the next square of ice adds its Freeze and slides it again), until something is in
 the way (a body, a blocking unit, the board's edge) or the square it lands on is
 not ice (`GameLoop2._move_entry`, `_slide_wanted`, `_slide_fits`). Only a step has
-a way it came: a body arriving from the off-grid queue or put down somewhere does
-not slide. A frozen body pushed onto ice slides on past its three squares while it
+a way it came — a body put down somewhere (a teleport) does not slide — and a body
+WALKING ONTO THE BOARD from beyond the back column comes forward, whatever lane it
+waited beside, so ice at the back slides it on toward you. A frozen body pushed onto ice slides on past its three squares while it
 stands on ice (`push_frozen`, `_frozen_on_slide`). It is the first tile drawn as a
 **floor** (the sheet's `Draw` column: blank is the strip over the body, `Floor` the
 whole square UNDER it, `TileEffectData.is_floor`): its 24 px pixel art at the whole
