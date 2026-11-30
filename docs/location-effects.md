@@ -1,6 +1,6 @@
 # Location effects — ideas to match to locations
 
-106 things a location could DO, each built from content the game already has.
+107 things a location could DO, each built from content the game already has.
 They are the `location_effects` sheet of `tools/Research.xlsx` (write `yes` /
 `no` in its Owner column, and which location each one goes on in Owner Notes);
 this page is the same list grouped, to read. The source of truth is
@@ -16,7 +16,7 @@ An effect marked *on the sheet already* is one a location on the `locations`
 sheet already does all of; `research.py build` sets its Status to `on sheet` by
 itself (§6.7 of research.md), so it drops out of what is left to review.
 
-## When entered (51)
+## When entered (52)
 
 | effect | tier | what it does | lean | ready? |
 |---|---|---|---|---|
@@ -24,7 +24,8 @@ itself (§6.7 of research.md), so it drops out of what is left to review.
 | **Wall of Flame** | High | When entered, the whole back column catches Fire — everything that walks on starts burning. | fire +30% | needs a place_tile target of a whole column (`back`) |
 | **Burning Approach** | Medium | When entered, the front column catches Fire, as a Scroll of Fire would — and you with it. | fire +20% | needs Scroll of Fire's effect as a location verb (`read_scroll scroll_of_fire`) |
 | **Cobwebs** *(on the sheet already: Caves does it)* | Low | When entered, 3 random tiles are covered in Web. | spider +20% | ✓ `arrive: place_tile web 3` |
-| **Frozen Floor** | Medium | When entered, 4 random tiles freeze into Web: whatever walks in loses its next step. | ice +30% | ✓ `arrive: place_tile web 4` |
+| **Frozen Floor** | Medium | When entered, 4 random tiles freeze into Ice: whatever walks onto them gains +1 Freeze and slides. | ice +30% | ✓ `arrive: place_tile ice 4` |
+| **Cold Snap** | Medium | When entered, every enemy on the board gains +1 Freeze. | ice +20% | ✓ `arrive: apply_status freeze 1 target=all` |
 | **Minefield** | Low | When entered, place 2 Landmines on random tiles. | bomb +20% | ✓ `arrive: apply_unit landmine random_empty; apply_unit landmine random_empty` |
 | **Poop Room** | Low | When entered, place 3 random poop tagged objects on random tiles. | poop +20% | ✓ `arrive: place_unit poop 3` |
 | **Golden Cache** | Medium | When entered, place 2 Golden Poops on random tiles. Break them for gold before the enemies do. | gold +30% | ✓ `arrive: apply_unit golden_poop random_empty; apply_unit golden_poop random_empty` |
