@@ -12,7 +12,9 @@ For how the project is laid out and how its systems fit together, see
 ---
 
 - **A Push button on the ice (29 Nov 2026).** A frozen body with its push left
-  carries a "💨 Push 1" button along the bottom of the ice, the same button as
+  carries a "➜ Push 1" button (the arrow the owner picked, 30 Nov, off a sheet of
+  21 icons drawn on the pill: the 💨 was a smudge at that size; ➜ is new in
+  `fonts/NotoSansSymbols2-Subset.ttf`) along the bottom of the ice, the same button as
   the Push verb under your portrait; pressing it brings up the arrows, and it
   goes once the push is spent. It replaces the bare 💨 in the corner. The ice's
   ♥1 moved to its top-left to make room. It is ice blue to match the block, and

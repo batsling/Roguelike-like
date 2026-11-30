@@ -359,7 +359,7 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	assert_not_null(push, "it has a Push button")
 	var glyph: Label = push.find_child("Glyph", true, false)
 	var word: Label = push.find_child("Word", true, false)
-	assert_eq(glyph.text, BattlefieldView.PUSH_GLYPH, "it carries the Push verb's icon")
+	assert_eq(glyph.text, BattlefieldView.FROZEN_PUSH_GLYPH, "it carries an arrow, since it is a push")
 	assert_eq(word.text, "Push 1", "and says Push, with the one push it has")
 	assert_eq(word.get_theme_font("font"), UITheme.tight_font(),
 		"in the face for a small button over a picture, as a pack cell's Use is")

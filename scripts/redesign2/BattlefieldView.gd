@@ -2082,6 +2082,10 @@ const FROZEN_ICE := preload("res://scripts/redesign2/FrozenIce.gd")
 const FROZEN_TINT := Color(0.78, 0.9, 1.0)
 # The ice's Push button, in the blue of the ice's own fill (FrozenIce.FILL).
 const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
+# The pill's icon: an ARROW (the owner, 30 Nov 2026, off a sheet of 21 drawn on the
+# pill), since it is a push. The Push verb under the portrait keeps its 💨, which
+# at this size was a smudge.
+const FROZEN_PUSH_GLYPH := "➜"
 const FROZEN_ICE_ALPHA: float = 0.55
 # The enemy is fitted, centred, into the glass inside the rim, grown by this much
 # of a cell under it (the owner: "it's fine if the black line covers a little").
@@ -2230,9 +2234,9 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glyph := Label.new()
 	glyph.name = "Glyph"
-	glyph.text = PUSH_GLYPH
+	glyph.text = FROZEN_PUSH_GLYPH
 	glyph.add_theme_font_override("font", UITheme.glyph_font())
-	# A step bigger than the words: at the micro size the 💨 is a smudge. It may
+	# A step bigger than the words, which is where the arrow reads cleanly. It may
 	# stand a hair proud of the pill; it is centred on it.
 	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	var word := Label.new()
