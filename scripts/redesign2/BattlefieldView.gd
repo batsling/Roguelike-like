@@ -2204,25 +2204,60 @@ func _frozen_bottom(cells: Array, lo: Vector2i, span: Vector2) -> Rect2:
 # (`ice`), inside its rim, in the holder's coordinates (the caller moves it to
 # the board's).
 func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
-	# THE PUSH VERB'S OWN BUTTON, look and size (_hero_verb_button): the same
-	# thing under the portrait, so it reads as the same verb — and at its size the
-	# 💨 holds its shape, where at 10 px it was a smudge.
-	# ICE BLUE rather than the verb's orange (the owner, 29 Nov 2026: "blue to
-	# match the cube").
+	# A PILL, the size of a pack cell's Use button (LootGrid._tighten): the micro
+	# size in the tight face — the font for a small button laid over a picture —
+	# no padding above or below, 3 px either side, and the pack's button height.
+	# Ice blue (the owner: "blue to match the cube"), on the Push verb's plates.
 	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
 	b.name = "FrozenPush"
-	b.text = "%s Push %d" % [PUSH_GLYPH, pushes]
 	b.tooltip_text = "Push this frozen body one cell, free — it can be pushed once."
-	# IN THE BUTTONS' FONT (Px437) BEFORE IT IS MEASURED: the rogue rule would set
-	# it as the button enters the tree, but by then its size and its centring had
-	# been worked out in the ordinary face.
-	UITheme.use_rogue(b)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var box: StyleBox = b.get_theme_stylebox(state).duplicate()
+		box.content_margin_top = 0
+		box.content_margin_bottom = 0
+		box.content_margin_left = 3
+		box.content_margin_right = 3
+		if box is StyleBoxFlat:
+			(box as StyleBoxFlat).set_corner_radius_all(4)
+		b.add_theme_stylebox_override(state, box)
+	# The tight face carries no symbols, so the 💨 is a label of its own in the
+	# glyph chain beside the words, and the button's own text stays empty (which
+	# also keeps the rogue rule's Px437 off it).
+	b.add_theme_font_override("font", UITheme.tight_font())
+	b.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glyph := Label.new()
+	glyph.name = "Glyph"
+	glyph.text = PUSH_GLYPH
+	glyph.add_theme_font_override("font", UITheme.glyph_font())
+	# A step bigger than the words: at the micro size the 💨 is a smudge. It may
+	# stand a hair proud of the pill; it is centred on it.
+	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+	var word := Label.new()
+	word.name = "Word"
+	word.text = "Push %d" % pushes
+	word.add_theme_font_override("font", UITheme.tight_font())
+	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	for l: Label in [glyph, word]:
+		l.add_theme_color_override("font_color", FROZEN_PUSH_TINT.lerp(Color.WHITE, 0.55))
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+	b.add_child(row)
 	b.set_meta("frozen_group", group)
-	var at: Vector2 = b.get_combined_minimum_size()
-	var inset: float = (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * _cell
+	var inner: Vector2 = row.get_combined_minimum_size()
+	var at := Vector2(inner.x + 6, LootSlot.USE_H)
+	# The row is centred on the pill even where the glyph's line is taller.
+	b.custom_minimum_size = at
 	b.size = at
-	b.position = Vector2(ice.get_center().x - at.x * 0.5,
-		ice.end.y - inset - at.y - UITheme.GAP_HAIR)
+	row.position = Vector2(3, (at.y - inner.y) * 0.5)
+	row.size = inner
+	# ON THE BOTTOM LINE (the owner, 30 Nov 2026): centred on the ice's rim along
+	# the bottom of its bottom row, straddling it.
+	var rim_y: float = ice.end.y - (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM * 0.5) * _cell
+	b.position = Vector2(ice.get_center().x - at.x * 0.5, rim_y - at.y * 0.5)
 	b.pressed.connect(func(): toggle_frozen_target(group))
 	return b
 

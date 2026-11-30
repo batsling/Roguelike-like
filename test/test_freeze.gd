@@ -357,15 +357,21 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	# ground's hover boxes so it takes its own press.
 	var push: Button = board._badge_layer.find_child("FrozenPush", true, false)
 	assert_not_null(push, "it has a Push button")
-	assert_true(push.text.contains("Push") and push.text.contains(BattlefieldView.PUSH_GLYPH),
-		"which says Push, with the Push verb's icon: %s" % push.text)
-	assert_true(push.text.ends_with("1"), "and the one push it has")
-	assert_eq(push.get_theme_font("font"), UITheme.rogue_font(), "in the buttons' font, Px437")
+	var glyph: Label = push.find_child("Glyph", true, false)
+	var word: Label = push.find_child("Word", true, false)
+	assert_eq(glyph.text, BattlefieldView.PUSH_GLYPH, "it carries the Push verb's icon")
+	assert_eq(word.text, "Push 1", "and says Push, with the one push it has")
+	assert_eq(word.get_theme_font("font"), UITheme.tight_font(),
+		"in the face for a small button over a picture, as a pack cell's Use is")
+	assert_eq(push.size.y, float(LootSlot.USE_H), "at a pack button's height")
 	var bg: StyleBoxFlat = push.get_theme_stylebox("normal")
 	assert_true(bg.border_color.b > bg.border_color.r, "and blue, to match the ice")
-	var ice_box := Rect2(node.position, node.size)
-	assert_true(ice_box.encloses(Rect2(push.position, push.size)), "inside the ice")
-	assert_true(push.position.y + push.size.y * 0.5 > ice_box.get_center().y, "at its bottom")
+	# Centred on the bottom line of the ice.
+	var rim_y: float = node.position.y + node.size.y \
+		- (BattlefieldView.FROZEN_ICE.MARGIN + BattlefieldView.FROZEN_ICE.RIM * 0.5) * board._cell
+	assert_almost_eq(push.position.y + push.size.y * 0.5, rim_y, 0.6, "straddling the bottom rim")
+	assert_almost_eq(push.position.x + push.size.x * 0.5, node.position.x + node.size.x * 0.5, 0.6,
+		"in the middle of it")
 	var hp: Label = node.get_node_or_null("UnitHealth")
 	assert_not_null(hp, "it wears its Health, as a poop does")
 	assert_eq(hp.text, "♥1")
