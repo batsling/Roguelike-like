@@ -2226,7 +2226,7 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	b.add_theme_font_override("font", UITheme.tight_font())
 	b.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glyph := Label.new()
 	glyph.name = "Glyph"
