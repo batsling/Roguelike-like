@@ -6976,21 +6976,60 @@ func _shatter(group: int) -> void:
 	for cell in frozen_cells(group):
 		units.erase(cell)
 
-# Whether the frozen body on `cell` can be pushed one cell `dir`: it has its push
-# left, and every cell it would move into is on the board, with no body on it and
-# no unit but its own ice.
+# HOW FAR ITS ONE PUSH SLIDES IT (the owner, 30 Nov 2026: "Push 3, meaning it goes
+# up to 3 tiles"): the block slides this many cells in the direction chosen, or
+# until the next cell has no room — whichever comes first.
+const FROZEN_PUSH_TILES := 3
+
+# Whether the frozen body on `cell` can be pushed `dir` at all: it has its push
+# left, and it can take at least the first step.
 func can_push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
 	var group: int = frozen_group_at(cell)
 	if group == 0 or frozen_pushes_left(cell) <= 0 or not PUSH_DIRECTIONS.has(dir):
 		return false
+	return _frozen_step_fits(group, dir)
+
+# Whether frozen body `group` can move one cell `dir`: every cell it would move
+# into is on the board, with no body on it and no unit but its own ice.
+func _frozen_step_fits(group: int, dir: Vector2i) -> bool:
+	var cells: Array = frozen_cells(group)
+	if cells.is_empty():
+		return false
 	var taken: Dictionary = occupancy()
-	for from in frozen_cells(group):
+	for from in cells:
 		var to: Vector2i = from + dir
 		if not _on_board(to.x, to.y) or taken.has(to):
 			return false
 		if units.has(to) and frozen_group_at(to) != group:
 			return false
 	return true
+
+# How many cells a push `dir` would slide the block on `cell` (0 when it cannot
+# go that way) — what its arrow promises.
+func frozen_push_reach(cell: Vector2i, dir: Vector2i) -> int:
+	if not can_push_frozen(cell, dir):
+		return 0
+	var group: int = frozen_group_at(cell)
+	var n: int = 0
+	# Walked on a copy of the block's cells rather than on the board: a question
+	# about how far it would go must not move it.
+	var at: Array = frozen_cells(group)
+	var taken: Dictionary = occupancy()
+	while n < FROZEN_PUSH_TILES:
+		var next: Array = []
+		var ok: bool = true
+		for c: Vector2i in at:
+			var to: Vector2i = c + dir
+			if not _on_board(to.x, to.y) or taken.has(to) \
+					or (units.has(to) and frozen_group_at(to) != group):
+				ok = false
+				break
+			next.append(to)
+		if not ok:
+			break
+		at = next
+		n += 1
+	return n
 
 func frozen_push_directions(cell: Vector2i) -> Array:
 	var out: Array = []
@@ -6999,27 +7038,35 @@ func frozen_push_directions(cell: Vector2i) -> Array:
 			out.append(dir)
 	return out
 
-# PUSH A FROZEN BODY one cell `dir` — free, no Push charge, and once (the owner,
-# 29 Nov 2026). The whole block moves together. Returns whether it moved.
-func push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
+# PUSH A FROZEN BODY `dir` — free, no Push charge, once (the owner, 29 Nov 2026),
+# sliding up to FROZEN_PUSH_TILES cells and stopping at the first that has no
+# room. The whole block moves together, a cell at a time, and each cell is an
+# arrival: slid into fire it melts there and goes no further. Returns how many
+# cells it moved (0: it did not).
+func push_frozen(cell: Vector2i, dir: Vector2i) -> int:
 	if not can_push_frozen(cell, dir):
-		return false
+		return 0
 	var group: int = frozen_group_at(cell)
-	var moving: Dictionary = {}
-	for from in frozen_cells(group):
-		moving[from] = units[from]
-		units.erase(from)
-	for from in moving.keys():
-		var held: Dictionary = moving[from]
-		held["pushes"] = 0
-		units[from + dir] = held
-	# Pushed into fire, it melts — the whole block, once it has all arrived.
-	for from in moving.keys():
-		_settle_cell(from + dir)
+	var moved: int = 0
+	while moved < FROZEN_PUSH_TILES and _frozen_step_fits(group, dir):
+		var moving: Dictionary = {}
+		for from in frozen_cells(group):
+			moving[from] = units[from]
+			units.erase(from)
+		for from in moving.keys():
+			var held: Dictionary = moving[from]
+			held["pushes"] = 0
+			units[from + dir] = held
+		moved += 1
+		# Into fire, it melts — the whole block, once it has all arrived.
+		for from in moving.keys():
+			_settle_cell(from + dir)
+		if frozen_cells(group).is_empty():
+			break
 	# Ice moved out of a lane can open the gap a waiting enemy needs.
 	_admit_offgrid()
 	loop_changed.emit()
-	return true
+	return moved
 
 # STEP 1b of the report: every armed every-game row on a body still standing pays
 # its reward on that body (Freeze's 1 Stun). A body that froze is off the board

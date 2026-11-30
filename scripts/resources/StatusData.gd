@@ -280,7 +280,7 @@ func is_capped() -> bool:
 
 # What a frozen body IS, in the one place the hover card and the tooltip take it
 # from (GameLoop2._freeze_remains does it, the board draws it).
-const FROZEN_NOTE := "A frozen body has 1 Health, blocks the lane, only enemies can damage it, and you can push it once in any direction for free."
+const FROZEN_NOTE := "A frozen body has 1 Health, blocks the lane, only enemies can damage it, and you can push it once for free, sliding it up to 3 squares in any direction."
 
 # One side's condition clause at `stacks`, every {expr} hole resolved:
 #   Marked / enemy    at 3 -> "you get 3 achievements"

@@ -5725,9 +5725,10 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 		if _board != null:
 			_board.animate_push(before)
 
-# Push a FROZEN BODY (Freeze): its one push, free — no Push charge is spent.
+# Push a FROZEN BODY (Freeze): its one push, free — no Push charge is spent — up
+# to GameLoop2.FROZEN_PUSH_TILES cells.
 func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
-	if GameLoop2.push_frozen(cell, dir):
+	if GameLoop2.push_frozen(cell, dir) > 0:
 		_refresh()
 
 # Bomb a following enemy (§4): spend a Bomb charge to deal it 1 damage (no drop

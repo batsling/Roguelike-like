@@ -3450,9 +3450,11 @@ unit). It has 1 Health and blocks like a poop, so a body walking into it or
 shooting down its row hits it (`damage_unit`) — one blow on any cell shatters
 the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
 the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
-The player can push it **once, free, in any direction** (`push_frozen`: no Push
+The player can push it **once, free, in any direction**, and the push SLIDES it
+up to 3 squares (`FROZEN_PUSH_TILES`, the owner, 30 Nov 2026), stopping early at
+the first square with no room or in fire, where it melts (`push_frozen`: no Push
 charge; every cell it moves into must be on the board, empty of bodies and of
-other units): a small **"➜ Push 1" pill** centred on the ice's bottom rim (a pack cell's Use
+other units): a small **"➜ Push 3" pill** (the 3 is how far it slides) centred on the ice's bottom rim (a pack cell's Use
 button in size and face — the tight font at the micro size, the arrow a label of
 its own in the glyph chain, `FROZEN_PUSH_GLYPH`, the owner's pick off a sheet of
 21 — on the Push verb's plates in the ice's blue,

@@ -2214,7 +2214,8 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	# Ice blue (the owner: "blue to match the cube"), on the Push verb's plates.
 	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
 	b.name = "FrozenPush"
-	b.tooltip_text = "Push this frozen body one cell, free — it can be pushed once."
+	b.tooltip_text = "Push this frozen body up to %d cells, free — it can be pushed once." \
+		% GameLoop2.FROZEN_PUSH_TILES
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var box: StyleBox = b.get_theme_stylebox(state).duplicate()
 		box.content_margin_top = 0
@@ -2241,7 +2242,9 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	var word := Label.new()
 	word.name = "Word"
-	word.text = "Push %d" % pushes
+	# How FAR its push goes (the owner, 30 Nov 2026: "Push 3, meaning it goes up
+	# to 3 tiles"); the button is there only while its one push is left.
+	word.text = "Push %d" % GameLoop2.FROZEN_PUSH_TILES
 	word.add_theme_font_override("font", UITheme.tight_font())
 	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
 	for l: Label in [glyph, word]:
@@ -2474,7 +2477,8 @@ func frozen_hover(cell: Vector2i, card: Dictionary) -> Dictionary:
 	card["title"] = "Frozen %s" % (e.display_name if e != null else "body")
 	var lines: Array = ["Beaten, and frozen where it stood. It blocks the lane, and only enemies can damage it — one hit breaks it."]
 	if GameLoop2.frozen_pushes_left(cell) > 0:
-		lines.append("Click it to push it once, for free, in any direction.")
+		lines.append("Push it once, for free: it slides up to %d cells in any direction." \
+			% GameLoop2.FROZEN_PUSH_TILES)
 	else:
 		lines.append("Its one push is spent.")
 	card["lines"] = lines
@@ -3089,8 +3093,9 @@ func _refresh_frozen_arrows() -> void:
 		var b: Button = _push_arrow(dir, at, e)
 		for c in b.pressed.get_connections():
 			b.pressed.disconnect(c["callable"])
-		b.tooltip_text = "Push the frozen %s one cell — free, and only once." % (
-			e.display_name if e != null else "body")
+		var reach: int = GameLoop2.frozen_push_reach(anchor, dir)
+		b.tooltip_text = "Slide the frozen %s %d cell%s this way — free, and only once." % [
+			e.display_name if e != null else "body", reach, "" if reach == 1 else "s"]
 		b.set_meta("frozen_group", frozen_target)
 		b.pressed.connect(func():
 			frozen_target = 0

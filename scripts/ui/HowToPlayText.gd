@@ -983,7 +983,8 @@ static func _ch_pack() -> Dictionary:
 				+ "is ticked and it FREEZES where it stood instead of leaving the "
 				+ "board — its kill still pays. A frozen body has 1 Health and "
 				+ "blocks its lane like a poop: only enemies can damage it, and "
-				+ "you can click it to push it once, for free, in any direction. "
+				+ "you can push it once, for free, sliding it up to 3 squares in "
+				+ "any direction. "
 				+ "Fire melts it off the board. Burn and Freeze cancel each other "
 				+ "out: an enemy carrying one that gets the other loses both."),
 			_b("A piece's text shows its Stun and Shield numbers as they will land — "

@@ -11,6 +11,13 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A frozen body's push slides it up to 3 squares (30 Nov 2026).** Still one
+  push, still free, but the block slides up to 3 squares in the direction picked
+  (`GameLoop2.FROZEN_PUSH_TILES`), stopping at the first square with no room —
+  or in fire, where it melts. The pill reads "➜ Push 3", and each arrow's
+  tooltip says how far that way goes. The sheet's wording for the Frozen Body
+  and Freeze's enemy side says so (`tools/oneshots/_frozen_push_three_tiles.py`).
+
 - **A Push button on the ice (29 Nov 2026).** A frozen body with its push left
   carries a "➜ Push 1" button (the arrow the owner picked, 30 Nov, off a sheet of
   21 icons drawn on the pill: the 💨 was a smudge at that size; ➜ is new in

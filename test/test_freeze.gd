@@ -226,12 +226,12 @@ func test_the_ice_can_be_pushed_once_for_free() -> void:
 	_frozen_at(ice)
 	assert_eq(GameState.push, 0, "no Push charge to spend")
 	assert_true(GameLoop2.frozen_push_directions(ice).size() > 0, "and still it has somewhere to go")
-	assert_true(GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP), "pushed up")
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP), 1, "pushed up, as far as the top edge")
 	var moved := ice + GameLoop2.PUSH_UP
 	assert_true(GameLoop2.is_frozen_at(moved), "it moved")
 	assert_false(GameLoop2.units.has(ice), "and left its square")
 	assert_eq(GameLoop2.frozen_pushes_left(moved), 0, "its push is spent")
-	assert_false(GameLoop2.push_frozen(moved, GameLoop2.PUSH_DOWN), "so a second is refused")
+	assert_eq(GameLoop2.push_frozen(moved, GameLoop2.PUSH_DOWN), 0, "so a second is refused")
 	assert_eq(GameState.push, 0)
 
 func test_the_ice_cannot_be_pushed_into_a_body_or_off_the_board() -> void:
@@ -243,10 +243,45 @@ func test_the_ice_cannot_be_pushed_into_a_body_or_off_the_board() -> void:
 
 func test_a_big_block_pushes_as_one() -> void:
 	var inst: int = _frozen_at(Vector2i(2, 0), 2, 2)
-	assert_true(GameLoop2.push_frozen(Vector2i(2, 0), GameLoop2.PUSH_BACK))
+	assert_eq(GameLoop2.push_frozen(Vector2i(2, 0), GameLoop2.PUSH_BACK), 1,
+		"one column back, to the board's edge")
 	var cells: Array = GameLoop2.frozen_cells(inst)
 	assert_eq(cells.size(), 4)
-	assert_eq(cells[0], Vector2i(3, 0), "all four moved a column back")
+	assert_eq(cells[0], Vector2i(3, 0), "all four moved together")
+
+# --- its push slides up to 3 squares (the owner, 30 Nov 2026) -------------------
+
+func test_one_push_slides_the_ice_up_to_three_squares() -> void:
+	var ice := Vector2i(1, 0)
+	_frozen_at(ice)
+	assert_gte(GameLoop2.grid_cols(), 4, "a board wide enough to slide three")
+	assert_eq(GameLoop2.frozen_push_reach(ice, GameLoop2.PUSH_BACK), 3, "its arrow promises three")
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), 3, "and it slides three")
+	assert_true(GameLoop2.is_frozen_at(Vector2i(4, 0)), "to column 4")
+	assert_eq(GameLoop2.units.size(), 1, "one square of ice, not a trail of it")
+
+func test_the_slide_stops_at_a_body() -> void:
+	var ice := Vector2i(1, 1)
+	_frozen_at(ice)
+	Fixtures.body(Vector2i(4, 1))
+	assert_eq(GameLoop2.frozen_push_reach(ice, GameLoop2.PUSH_BACK), 2)
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), 2, "two, and the body stops it")
+	assert_true(GameLoop2.is_frozen_at(Vector2i(3, 1)))
+
+func test_the_slide_stops_in_fire_and_melts() -> void:
+	var ice := Vector2i(1, 2)
+	_frozen_at(ice)
+	GameLoop2.apply_tile(Vector2i(2, 2), &"fire")
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), 1, "one square, into the fire")
+	assert_true(GameLoop2.units.is_empty(), "where it melted, going no further")
+
+func test_the_push_button_says_how_far() -> void:
+	_frozen_at(Vector2i(2, 1))
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	var word: Label = board._badge_layer.find_child("Word", true, false)
+	assert_eq(word.text, "Push %d" % GameLoop2.FROZEN_PUSH_TILES, "Push 3")
 
 func test_the_ice_survives_a_save_and_load() -> void:
 	var ice := Vector2i(2, 1)
@@ -304,7 +339,7 @@ func test_ice_pushed_into_fire_thaws() -> void:
 	var ice := Vector2i(2, 1)
 	_frozen_at(ice)
 	GameLoop2.apply_tile(ice + GameLoop2.PUSH_DOWN, &"fire")
-	assert_true(GameLoop2.push_frozen(ice, GameLoop2.PUSH_DOWN))
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_DOWN), 1)
 	assert_false(GameLoop2.units.has(ice + GameLoop2.PUSH_DOWN), "it melted where it landed")
 
 func test_a_body_beaten_in_fire_thaws_at_once() -> void:
@@ -360,7 +395,7 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	var glyph: Label = push.find_child("Glyph", true, false)
 	var word: Label = push.find_child("Word", true, false)
 	assert_eq(glyph.text, BattlefieldView.FROZEN_PUSH_GLYPH, "it carries an arrow, since it is a push")
-	assert_eq(word.text, "Push 1", "and says Push, with the one push it has")
+	assert_eq(word.text, "Push 3", "and says Push, with how far it goes")
 	assert_eq(word.get_theme_font("font"), UITheme.tight_font(),
 		"in the face for a small button over a picture, as a pack cell's Use is")
 	assert_eq(push.size.y, float(LootSlot.USE_H), "at a pack button's height")
