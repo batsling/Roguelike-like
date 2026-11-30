@@ -1014,7 +1014,9 @@ static func _ch_pack() -> Dictionary:
 				+ "onto it, gains +1 Freeze and SLIDES on the way it came until "
 				+ "something stops it or it is off the ice — and every square of "
 				+ "ice it slides onto adds another Freeze. A frozen body pushed onto "
-				+ "ice slides on past its 3 squares. It lasts 3 GAMES."),
+				+ "ice slides on past its 3 squares. It lasts 3 GAMES. A BURNING "
+				+ "enemy loses 1 Burn instead of freezing, and the square melts; "
+				+ "fire laid on ice melts it and leaves nothing there."),
 			_kv("Landmine (a unit)", "Steps on it, and it explodes: no Bomb of "
 				+ "yours is spent, but it counts as one, so every bomb relic in "
 				+ "your pack reads it — Brimstone widens the blast, Blood Bombs "

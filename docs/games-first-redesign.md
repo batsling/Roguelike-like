@@ -4511,10 +4511,23 @@ not slide. A frozen body pushed onto ice slides on past its three squares while 
 stands on ice (`push_frozen`, `_frozen_on_slide`). It is the first tile drawn as a
 **floor** (the sheet's `Draw` column: blank is the strip over the body, `Floor` the
 whole square UNDER it, `TileEffectData.is_floor`): its 24 px pixel art at the whole
-multiple nearest the square, clipped to it (`BattlefieldView._floor_tile`), in the
-ground layer and again inside a standing body's node between its panel and its
-picture. Fire laid on ice replaces it (one tile to a square). Tests
-`test_ice_tile.gd`.
+multiple nearest the square (`BattlefieldView._floor_tile`), in the ground layer
+and again inside a standing body's node between its panel and its picture. The
+squares are JOINED (the owner, 30 Nov 2026: "make sure the ice is together"):
+each reaches over the gap to a neighbouring square of the same ice, and its art is
+one pattern tiled from the board's origin, so the stripes run on from square to
+square (`_ice_patch`, which a frozen body's ice uses too).
+
+**Ice and fire cancel** (the owner, 30 Nov 2026). On the ground: fire laid on ice,
+or ice on fire, leaves the square BARE — the two rows name each other in the
+sheet's tile-to-tile `Interactions` (`tile ice: remove_tile`, `tile fire:
+remove_tile`), read by `apply_tile`. On a body: a tile's status landing on a body
+that carries one it cancels takes ONE stack off it, lands nothing, and the tile is
+spent (`GameLoop2._ground_cancels`) — a burning body sliding across ice loses 1
+Burn a square and melts each square it crosses (it still slides on), and a
+frozen body walking into fire spends 1 Freeze and puts it out. Stack for stack
+only here: a Burn or Freeze given any other way still clears the whole of the
+other (`_add_status_to`). Tests `test_ice_tile.gd`.
 
 **WEB IS THE FIRST TILE WHOSE CLOCK IS MEASURED IN BITES**, and that is why
 `decay_on_trigger` is a field rather than "1 Game" written differently. A web

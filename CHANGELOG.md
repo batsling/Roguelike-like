@@ -11,6 +11,15 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Ice meets fire, and the ice is joined up (30 Nov 2026).** A burning enemy
+  entering ice loses 1 Burn instead of gaining Freeze, and the square melts away
+  — one Burn a square as it slides across — and a frozen one walking into fire
+  spends 1 Freeze and puts it out. Fire laid on ice, or ice on fire, leaves the
+  square bare (Fire's and Ice's tile-to-tile `Interactions`,
+  `tools/oneshots/_ice_fire_cancel_setup.py`). Neighbouring squares of ice now
+  join over the gaps between squares, the pattern running on from one to the
+  next, on the floor and in frozen bodies alike.
+
 - **Ice: a tile that freezes and slides (30 Nov 2026).** A second way to freeze.
   Crypt of the NecroDancer's floor ice is a new `tiles` row: anything that enters
   it — walking, pushed, shoved — gains +1 Freeze and slides on the way it came

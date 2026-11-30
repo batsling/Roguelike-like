@@ -140,4 +140,72 @@ func test_ice_is_drawn_under_the_body_standing_on_it() -> void:
 	assert_not_null(own, "the body draws the ice it stands on, over its panel")
 	var art: TextureRect = own.get_child(0)
 	assert_eq(art.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "as pixel art")
-	assert_eq(int(art.size.x) % 24, 0, "at a whole multiple of its 24 px")
+	assert_eq(art.stretch_mode, TextureRect.STRETCH_TILE, "one pattern, tiled")
+	assert_eq(art.scale.x, roundf(art.scale.x), "at a whole multiple of its 24 px")
+
+func test_neighbouring_squares_of_ice_join_over_the_gap() -> void:
+	# The owner, 30 Nov 2026: "make sure the ice is together".
+	_ice([Vector2i(1, 0), Vector2i(2, 0), Vector2i(4, 0)])
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	var widths: Dictionary = {}
+	for c in board._ground_layer.get_children():
+		if c.has_meta("floor_tile"):
+			widths[int(round(c.position.x / board._cell_step)) + 1] = c.size.x
+	assert_eq(widths[1], float(board._cell + BattlefieldView.CELL_SEP),
+		"column 1 reaches over the gap to the ice beside it")
+	assert_eq(widths[2], float(board._cell), "column 2 has no ice to its right")
+	assert_eq(widths[4], float(board._cell), "and column 4 stands alone")
+	# One pattern: each patch shows its own part of it, counted from the board's corner.
+	var art: TextureRect = null
+	for c in board._ground_layer.get_children():
+		if c.has_meta("floor_tile") and is_equal_approx(c.position.x, float(board._cell_step)):
+			art = c.get_child(0)
+	assert_almost_eq(art.position.x, -float(board._cell_step), 0.01,
+		"column 2's pattern starts where the board's does")
+
+# --- burning bodies, and fire (the owner, 30 Nov 2026) --------------------------
+
+func test_a_burning_body_entering_ice_loses_one_burn_and_melts_it() -> void:
+	_ice([Vector2i(2, 0), Vector2i(1, 0)])
+	var inst: int = Fixtures.body(Vector2i(3, 0))
+	GameLoop2.apply_status_to(inst, &"burn", 2)
+	GameLoop2._advance_stack()
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"burn"), 0,
+		"two squares of ice, one Burn each")
+	assert_eq(_freeze_of(inst), 0, "and no Freeze: the ice spent itself on the Burn")
+	assert_false(GameLoop2.tiles.has(Vector2i(2, 0)), "the first square melted")
+	assert_false(GameLoop2.tiles.has(Vector2i(1, 0)), "and the second")
+	assert_eq(Fixtures.col_of(inst), 1, "it still slid on across them")
+
+func test_once_its_burn_is_spent_the_next_ice_freezes_it() -> void:
+	_ice([Vector2i(2, 1), Vector2i(1, 1)])
+	var inst: int = Fixtures.body(Vector2i(3, 1))
+	GameLoop2.apply_status_to(inst, &"burn", 1)
+	GameLoop2._advance_stack()
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"burn"), 0)
+	assert_eq(_freeze_of(inst), 1, "the second square of ice found no Burn left")
+	assert_false(GameLoop2.tiles.has(Vector2i(2, 1)), "the first melted")
+	assert_true(GameLoop2.tiles.has(Vector2i(1, 1)), "the second is still ice")
+
+func test_fire_laid_on_ice_leaves_nothing() -> void:
+	_ice([Vector2i(2, 2)])
+	assert_false(GameLoop2.apply_tile(Vector2i(2, 2), &"fire"), "fire is not laid")
+	assert_false(GameLoop2.tiles.has(Vector2i(2, 2)), "and the ice is gone: a bare square")
+
+func test_ice_laid_on_fire_leaves_nothing() -> void:
+	GameLoop2.apply_tile(Vector2i(3, 2), &"fire")
+	assert_false(GameLoop2.apply_tile(Vector2i(3, 2), ICE))
+	assert_false(GameLoop2.tiles.has(Vector2i(3, 2)))
+
+func test_a_frozen_body_walking_into_fire_puts_it_out() -> void:
+	# The same rule the other way round: the fire's Burn meets a Freeze.
+	GameLoop2.apply_tile(Vector2i(2, 3), &"fire")
+	var inst: int = Fixtures.body(Vector2i(3, 3))
+	GameLoop2.apply_status_to(inst, &"freeze", 2)
+	GameLoop2._advance_stack()
+	assert_eq(_freeze_of(inst), 1, "one Freeze spent on the fire")
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"burn"), 0)
+	assert_false(GameLoop2.tiles.has(Vector2i(2, 3)), "and the fire is out")

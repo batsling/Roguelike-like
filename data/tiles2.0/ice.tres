@@ -7,12 +7,12 @@
 script = ExtResource("1_tile")
 id = &"ice"
 display_name = "Ice"
-description = "Enemies who enter this tile gain +1 Freeze and slide the way they came until something stops them or they leave the ice. A frozen body pushed onto it slides too"
+description = "Enemies who enter this tile gain +1 Freeze and slide the way they came until something stops them or they leave the ice. A frozen body pushed onto it slides too. A burning enemy loses 1 Burn instead and melts it; fire melts it too, leaving nothing"
 decay_games = 3
 decay_on_trigger = false
 decay_text = "3 Games"
 triggers = {"enemy_enters": [{"op": "apply_status", "status": "freeze", "value": 1}, {"op": "slide"}]}
-interactions = {}
+interactions = {"tile:fire": ["remove_tile"]}
 draw = "floor"
 file = "Ice"
 image = ExtResource("2_img")

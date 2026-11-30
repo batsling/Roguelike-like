@@ -2026,7 +2026,7 @@ func _rebuild_ground() -> void:
 		# on it draws its own copy between its panel and its picture
 		# (_add_enemy_node), since the panel would hide this one.
 		if tile.is_floor():
-			_ground_layer.add_child(_floor_tile(tile, _cell_pos(cell.y, cell.x)))
+			_ground_layer.add_child(_floor_tile(tile, cell))
 		else:
 			_tile_layer.add_child(_tile_strip(cell, tile))
 	var frozen_drawn: Dictionary = {}
@@ -2057,35 +2057,58 @@ func _rebuild_ground() -> void:
 	for cell in GameLoop2.drop_cells():
 		_ground_layer.add_child(_drop_node(cell))
 
-# A FLOOR tile (TileEffectData.is_floor — Ice): the whole square at `at`, its pixel
-# art drawn at the whole multiple of its own size nearest the square and clipped
-# to it, so every art pixel is the same number of screen pixels (Crypt of the
-# NecroDancer's 24 px ice at 4x is 96 px, trimmed to a 94 px square).
-func _floor_tile(tile: TileEffectData, at: Vector2) -> Control:
-	var holder := Control.new()
-	holder.name = "Floor"
-	holder.set_meta("floor_tile", tile.id)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.position = at
-	holder.size = Vector2(_cell, _cell)
-	holder.clip_contents = true
-	if tile.image != null:
-		holder.add_child(_floor_art(tile.image))
-	return holder
+# A FLOOR tile (TileEffectData.is_floor — Ice) on `cell`, in coordinates relative to
+# `origin` (where its parent stands on the board): the whole square, JOINED to every
+# neighbouring square of the same floor (the owner, 30 Nov 2026: "make sure the ice
+# is together"). See _ice_patch.
+func _floor_tile(tile: TileEffectData, cell: Vector2i, origin: Vector2 = Vector2.ZERO) -> Control:
+	var patch: Control = _ice_patch(tile.image, cell,
+		func(c: Vector2i) -> bool:
+			var t: TileEffectData = GameLoop2.tile_at(c)
+			return t != null and t.id == tile.id,
+		origin, 1.0)
+	patch.name = "Floor"
+	patch.set_meta("floor_tile", tile.id)
+	return patch
 
-# The floor art for one square, at a whole multiple of its texture, centred.
-func _floor_art(tex: Texture2D) -> TextureRect:
-	var side: float = float(tex.get_width())
-	var k: int = maxi(1, int(round(float(_cell) / side)))
-	var art := TextureRect.new()
-	art.texture = tex
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE    # before the size
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.size = Vector2(side * k, side * k)
-	art.position = (Vector2(_cell, _cell) - art.size) * 0.5
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return art
+# ONE SQUARE OF A JOINED-UP SURFACE OF ICE — the floor (Ice) or a frozen body's ice.
+# The square on `cell`, reaching over the gap to its right and below it when
+# `joined` says the square there is the same ice (and so over the corner between
+# four), so neighbouring squares run into one another rather than standing apart
+# on the board's gaps. Filled with `tex` TILED FROM THE BOARD'S ORIGIN at the whole
+# multiple of its size nearest a square (Crypt of the NecroDancer's 24 px ice at 4x
+# on a 94 px square): every patch reads its part of one pattern, so the stripes
+# carry on from square to square, and every art pixel is the same size on screen.
+# In coordinates relative to `origin`, the board position of the patch's parent.
+func _ice_patch(tex: Texture2D, cell: Vector2i, joined: Callable, origin: Vector2,
+		alpha: float) -> Control:
+	var at: Vector2 = _cell_pos(cell.y, cell.x)
+	var size := Vector2(_cell, _cell)
+	if joined.call(cell + Vector2i(1, 0)):
+		size.x += CELL_SEP
+	if joined.call(cell + Vector2i(0, 1)):
+		size.y += CELL_SEP
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = at - origin
+	holder.size = size
+	holder.clip_contents = true
+	holder.modulate = Color(1, 1, 1, alpha)
+	if tex != null:
+		var side: float = float(tex.get_width())
+		var k: int = maxi(1, int(round(float(_cell) / side)))
+		var art := TextureRect.new()
+		art.texture = tex
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE    # before the size
+		art.stretch_mode = TextureRect.STRETCH_TILE
+		art.scale = Vector2(k, k)
+		# Anchored at the board's origin: this patch shows its own part of it.
+		art.position = -at
+		art.size = (at + size) / float(k) + Vector2(side, side)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(art)
+	return holder
 
 # The tile's art, sitting on the bottom half of its cell. THE ART AND NOTHING
 # ELSE — no panel behind it and no outline around it, so whatever the art doesn't
@@ -2137,19 +2160,6 @@ const FROZEN_OVERLAP: float = 0.03
 # wide — what the enemy is centred in.
 static func frozen_face(span: Vector2, cell: float) -> Rect2:
 	return Rect2(Vector2.ZERO, span).grow(-(FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * cell)
-
-# One square of a frozen body's ice: the Ice floor art at `at` (holder coordinates),
-# clipped to the square, at `alpha`.
-func _frozen_floor(tex: Texture2D, at: Vector2, alpha: float) -> Control:
-	var sq := Control.new()
-	sq.name = "FrozenFloor"
-	sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sq.position = at
-	sq.size = Vector2(_cell, _cell)
-	sq.clip_contents = true
-	sq.modulate = Color(1, 1, 1, alpha)
-	sq.add_child(_floor_art(tex))
-	return sq
 
 # One layer of the ice over frozen `cells` (board cells), its box starting at `lo`.
 func _frozen_ice(cells: Array, lo: Vector2i, span: Vector2, alpha: float) -> Control:
@@ -2224,14 +2234,21 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 	# and an ice tile are plainly the same ice.
 	var ice_tile: TileEffectData = Data.get_tile(FROZEN_ICE_TILE)
 	if ice_tile != null and ice_tile.image != null:
+		var own: Dictionary = {}
+		for c in cells:
+			own[c] = true
+		var in_block := func(c: Vector2i) -> bool: return own.has(c)
+		var origin: Vector2 = _cell_pos(lo.y, lo.x)
 		var behind_at: int = 0
 		for c: Vector2i in cells:
-			var at := Vector2(c - lo) * float(_cell_step)
-			var back := _frozen_floor(ice_tile.image, at, 1.0)
+			var back: Control = _ice_patch(ice_tile.image, c, in_block, origin, 1.0)
+			back.name = "FrozenFloor"
 			mask.add_child(back)
 			mask.move_child(back, behind_at)
 			behind_at += 1
-			mask.add_child(_frozen_floor(ice_tile.image, at, FROZEN_ICE_OVER))
+			var over: Control = _ice_patch(ice_tile.image, c, in_block, origin, FROZEN_ICE_OVER)
+			over.name = "FrozenFloor"
+			mask.add_child(over)
 	# The ice again, IN FRONT of the enemy and see-through: the frost, the shine
 	# and the outline lie over it, which is what makes it read as inside the ice.
 	holder.add_child(_frozen_ice(cells, lo, span, FROZEN_ICE_ALPHA))
@@ -3283,7 +3300,8 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 	for off in cells:
 		var under: TileEffectData = GameLoop2.tile_at(Vector2i(col + off.x, row + off.y))
 		if under != null and under.is_floor():
-			node.add_child(_floor_tile(under, Vector2(off.x, off.y) * float(_cell_step)))
+			node.add_child(_floor_tile(under, Vector2i(col + off.x, row + off.y),
+				_cell_pos(row, col)))
 
 	# Repainting this body is one callable, registered by instance, because the
 	# board is no longer the only thing that lights an enemy up: the checklist

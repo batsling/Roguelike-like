@@ -3951,6 +3951,17 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 	var tile: TileEffectData = Data.get_tile(tile_id)
 	if tile == null or not _on_board(cell.x, cell.y):
 		return false
+	# TWO TILES THAT CANCEL (the sheet's tile-to-tile `Interactions`: Fire and Ice,
+	# the owner, 30 Nov 2026 — "putting a fire tile on top of an ice tile will melt
+	# the ice and leave nothing there"): either naming the other with `remove_tile`
+	# leaves the square bare.
+	var old: TileEffectData = tile_at(cell)
+	if old != null and old.id != tile_id and (
+			old.interaction_with(&"tile", tile_id).has("remove_tile")
+			or tile.interaction_with(&"tile", old.id).has("remove_tile")):
+		tiles.erase(cell)
+		loop_changed.emit()
+		return false
 	tiles[cell] = {"id": tile_id, "games": tile.starting_life()}
 	_settle_cell(cell)
 	# The ground arriving UNDER a body bites it now (see _fire_tile_on_standing).
@@ -4421,8 +4432,18 @@ func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -
 func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int) -> void:
 	match String(effect.get("op", "")):
 		"apply_status":
-			apply_status_to(instance, StringName(effect.get("status", "")),
-				maxi(1, int(effect.get("value", 1))))
+			# THE GROUND MEETING THE STATUS IT CANCELS (the owner, 30 Nov 2026: "an
+			# enemy with burn will [lose] 1 Burn for each tile they go over, since
+			# freeze cancels out burn, and that will also melt away the ice, leaving
+			# nothing"). A tile's status landing on a body that carries one it cancels
+			# (the sheet's `Cancels`: Freeze and Burn) takes ONE stack off it, lands
+			# nothing, and the tile is spent — ice melts under a burning body, fire
+			# goes out under a frozen one. Stack for stack here, where a status given
+			# any other way clears the whole of the other (_add_status_to).
+			var sid := StringName(effect.get("status", ""))
+			if _ground_cancels(sid, cell, instance):
+				return
+			apply_status_to(instance, sid, maxi(1, int(effect.get("value", 1))))
 		"detonate":
 			detonate_unit(cell)
 		"slide":
@@ -4493,6 +4514,46 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 			alive = _move_entry(entry, row + dir.y, col + dir.x)
 			_slide_depth -= 1
 	return alive
+
+# A tile's `status_id` meeting, on body `instance`, a status it cancels: one stack
+# of that comes off, and the tile on `cell` is spent. Whether that happened.
+func _ground_cancels(status_id: StringName, cell: Vector2i, instance: int) -> bool:
+	var incoming: StatusData = Data.get_status(status_id)
+	var entry: Dictionary = entry_for(instance)
+	if incoming == null or entry.is_empty():
+		return false
+	for other in incoming.cancels:
+		var oid := StringName(other)
+		if entry_status_stacks(entry, oid) <= 0:
+			continue
+		_spend_one_stack(entry, oid)
+		var tile: TileEffectData = tile_at(cell)
+		var gone: StatusData = Data.get_status(oid)
+		if tiles.has(cell):
+			tiles.erase(cell)
+		GameLog.add("%s on %s: -1 %s, and the %s is gone." % [
+			incoming.display_name, _entry_name(entry),
+			gone.display_name if gone != null else String(oid),
+			tile.display_name.to_lower() if tile != null else "tile"], UITheme.TEXT_DIM)
+		loop_changed.emit()
+		return true
+	return false
+
+# One stack of `status_id` off `entry`: an owned one first, else a borrowed one.
+func _spend_one_stack(entry: Dictionary, status_id: StringName) -> void:
+	if int((entry.get("statuses", {}) as Dictionary).get(status_id, 0)) > 0:
+		_add_status_to(entry, status_id, -1)
+		return
+	var rows: Array = entry.get("timed_statuses", [])
+	for i in range(rows.size()):
+		var row: Dictionary = rows[i]
+		if StringName(row.get("id", &"")) != status_id:
+			continue
+		row["stacks"] = int(row.get("stacks", 0)) - 1
+		if int(row["stacks"]) <= 0:
+			rows.remove_at(i)
+		entry["timed_statuses"] = rows
+		return
 
 # The bodies a square they just entered told to SLIDE (`slide`, Ice), read by
 # `_move_entry` once that square's effects have run. And how deep a slide is
