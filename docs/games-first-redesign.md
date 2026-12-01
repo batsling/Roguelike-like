@@ -334,9 +334,9 @@ of a game.
   leaning on this roll, and a free first rung was the one lost run Luck could do
   nothing about; starting at 25% gives every point of Luck work on every lost run.
   **Luck lowers each rung** the way it lowers every roll whose success is the bad
-  outcome (`Stats.roll_chance`, `Favour.LOW`): a coin per point of Luck, each
-  heads one more roll, and the body walks on only if every roll hits — so 2 Luck
-  makes the 50% rung about 28% and the opening 25% about 10%, and negative Luck
+  outcome (`Stats.roll_chance`, `Favour.LOW`): every 2 Luck is one more roll, an
+  odd point a coin for one more, and the body walks on only if every roll hits — so 2 Luck
+  makes the 50% rung 25% and the opening 25% about 6%, and negative Luck
   pushes them up. The certain last rung stays certain, so Luck shortens the
   streak rather than removing the ceiling. The chance quoted on screen is the
   Luck-adjusted one (`lost_run_spawn_chance`, through `Stats.effective_chance`). The body

@@ -41,7 +41,7 @@ Thirty forks were settled before any code, in the same discovery-pass style as t
 |---|---|---|
 | 1 | **What a quaffed buff IS** | **The status's own player side, with a clock.** Strength / Dexterity / Speed already hand their holder a standing goal (§13); a potion grants that goal for one game. No new combat side, no `EnemyOnly` changes (§5.2). |
 | 2 | **What a throw is aimed at** | **A cell.** Red Candle's ground picker (`BattlefieldView.aim_cells`), every square legal, empty ground included — areas centre on the cell (§4.2). |
-| 3 | **Bottle art** | **All 37 colours, both sets mixed.** 15 potions bound per run, 22 sitting out (§6). |
+| 3 | **Bottle art** | **All 37 colours, both sets mixed.** 16 potions bound per run, 21 sitting out (§6; 15 and 22 until Potion of Frost, 1 Dec 2026). |
 | 4 | **Loot income** | **Three-way split.** Beating a game pays 1 piece: ⅓ scroll, ⅓ pill, ⅓ potion (§8). |
 | 5 | **Throwing a Positive potion** | **It helps them.** A thrown Block Potion shields the body it lands on. That is what makes quaff-or-throw a second gamble on an unknown bottle (§2). |
 | 6 | **How long "until the end of the next combat" is** | **Until the next game is resolved**, whichever game that is — it dies in `GameLoop2.beat_game` beside the tiles (§5.1). |
@@ -129,7 +129,8 @@ one-decision consumable wearing two verbs.
 
 Four things the table says out loud:
 
-- **9 Common / 3 Uncommon / 3 Rare** sits cleanly on the shared 75/20/4/1 ladder
+- **9 Common / 3 Uncommon / 3 Rare** (now 4 Rare with Potion of Frost, 1 Dec 2026 —
+  the ladder picks the rung and then evenly inside it, so nothing reweights) sits cleanly on the shared 75/20/4/1 ladder
   (`Data.roll_rarity_step`), so the roller needs no potion-specific weighting.
   Uselessness moved up a rung (decision #28): at one of ten Commons it was ~7.5% of
   potion drops and, once potions take their third of the payout, ~2.5% of **all**
@@ -521,7 +522,7 @@ rule rather than a rewrite of shields.
 
 ---
 
-## 6. Identification — 37 bottles, 15 potions, 22 sitting out
+## 6. Identification — 37 bottles, 16 potions, 21 sitting out
 
 The pill pattern (spec §4.3) transplanted, and it is a better fit here than it was there:
 a potion has a colour *and* a real identity behind it, which is the classic
@@ -531,9 +532,10 @@ roguelike shape the pills were an adaptation of.
 
 `images2.0/potions_unidentified/` ships **37** vials — 25 from NetHack (16×16) and
 12 from Shattered Pixel Dungeon (48×42), named `<Colour>_<Game>.png`. A run binds
-**15** of them to the 15 potions and leaves **22 meaning nothing**, redealt next run.
-The spare pile is what stops deduction: knowing fourteen colours tells you nothing
-about the fifteenth, because it may well be one of the twenty-two that never drop.
+**16** of them to the 16 potions and leaves **21 meaning nothing**, redealt next run.
+The spare pile is what stops deduction: knowing fifteen colours tells you nothing
+about the sixteenth, because it may well be one of the twenty-one that never drop.
+(It was 15 and 22 until Potion of Frost, the sixteenth, on 1 Dec 2026.)
 
 That is `PillSystem.ensure_colors` almost verbatim, with one change worth making
 while transplanting it: pills hold their alphabet in a **`const COLORS` list** so a

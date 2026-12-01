@@ -13,10 +13,10 @@ extends Node
 #
 # It is PillSystem's shape with three differences, all of them from §6:
 #
-#   * THE ALPHABET IS DEALT FROM A MUCH BIGGER BAG. 37 vials on disk, 15 potions,
-#     so a run binds 15 and leaves 22 meaning nothing. That spare pile is what
-#     stops deduction: knowing fourteen colours tells you nothing about the
-#     fifteenth, because it may well be one of the twenty-two that never drop.
+#   * THE ALPHABET IS DEALT FROM A MUCH BIGGER BAG. 37 vials on disk, 16 potions,
+#     so a run binds 16 and leaves 21 meaning nothing. That spare pile is what
+#     stops deduction: knowing fifteen colours tells you nothing about the
+#     sixteenth, because it may well be one of the twenty-one that never drop.
 #   * AN UNKNOWN BOTTLE NAMES ITS COLOUR (§6.4, decision #18) — "Swirly Potion",
 #     "Ruby Potion". A pill never spells its capsule out, because a game that
 #     wrote "green is Bad Trip" would hand back the deduction the spare capsules
@@ -86,7 +86,7 @@ func color_source(base: String) -> String:
 # The run's alphabet: which vial means which potion
 # ===========================================================================
 
-# Deal every potion a distinct vial, once per run. 37 vials and 15 potions, so 22
+# Deal every potion a distinct vial, once per run. 37 vials and 16 potions, so 21
 # are left over — and unlike the pills' three, that leftover pile is most of the
 # bag, which is exactly what makes the last potion undeducible.
 #
@@ -141,7 +141,7 @@ func potion_for_color(base: String) -> PotionData:
 			return Data.get_potion(StringName(id))
 	return null
 
-# The vials this run dealt to nothing — 22 of them, and the fact the whole
+# The vials this run dealt to nothing — 21 of them, and the fact the whole
 # identification design rests on, so a test can assert it rather than trusting the
 # arithmetic.
 func unused_colors() -> Array:
