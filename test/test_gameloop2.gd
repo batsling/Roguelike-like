@@ -3069,15 +3069,15 @@ func test_luck_lowers_the_lost_run_spawn_chance() -> void:
 	GameState.luck = 0
 	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.5, 0.0001, "0 Luck is the ladder")
 	GameState.luck = 2
-	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.28125, 0.0001,
-		"2 Luck: 0.5 x 0.75^2")
+	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.25, 0.0001,
+		"2 Luck is one sure reroll, keep the better: 0.5^2")
 	GameState.luck = -2
-	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.71875, 0.0001,
-		"negative Luck pushes it the other way")
+	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.75, 0.0001,
+		"negative Luck pushes it the other way: 1 - 0.5^2")
 	GameState.luck = 2
 	GameLoop2.lost_run_spawn_step = 0
-	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.09765625, 0.0001,
-		"the first lost run is not free, but Luck shaves it: 0.25 x 0.625^2")
+	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 0.0625, 0.0001,
+		"the first lost run is not free, but Luck shaves it: 0.25^2")
 	GameState.luck = 5
 	GameLoop2.lost_run_spawn_step = 3
 	assert_almost_eq(GameLoop2.lost_run_spawn_chance(), 1.0, 0.0001,

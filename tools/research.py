@@ -1366,8 +1366,8 @@ def check_loot_extra(rows, where_of):
         if missing:
             bad.append(f"{where}: {r['Name']} ({sheet}) has no {', '.join(missing)} in Extra")
         if sheet == "weapons" and ex.get("Aim") and ex["Aim"] not in WEAPON_AIMS \
-                and not re.fullmatch(r"column \d", ex["Aim"]):
-            bad.append(f"{where}: {r['Name']} Aim {ex['Aim']!r} is not one of {sorted(WEAPON_AIMS)} or `column N`")
+                and not re.fullmatch(r"(column|enemy) \d", ex["Aim"]):
+            bad.append(f"{where}: {r['Name']} Aim {ex['Aim']!r} is not one of {sorted(WEAPON_AIMS)}, `column N` or `enemy N`")
         if sheet == "evolutions":
             if ex.get("Outcome") and ex["Outcome"] not in EVOLUTION_OUTCOMES:
                 bad.append(f"{where}: {r['Name']} Outcome {ex['Outcome']!r} should be Consume All or Consume None")

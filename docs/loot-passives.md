@@ -538,6 +538,7 @@ are covered. The swing spends every charge and the weapon stays in its slot.
 | `front` / `back` | column 1 (next to you) / the spawn column |
 | `column N` | that column |
 | `enemy` | a square an enemy stands on |
+| `enemy N` | a square an enemy stands on in the front N columns (Ice Cubes, `enemy 3`) |
 | `none` | nothing — laid from the front column's middle row |
 | `random` | nothing — each strike lands on a random enemy standing on the board (its square nearest you), and whiffs on an empty board |
 | `ray` (`bounce N`) | every square — the click is a **direction**: see §12.1 |
@@ -680,6 +681,14 @@ WEAPON or an ATTACK card stuns, with that body as `target`, so a held piece's
 `target` on when it names a body). A Stun from a scroll, a bomb or an item is not
 it. Its sibling **`enemy_turn_started`** fires at every enemy turn's start, after the
 ground (Noxious Fumes, `target=front2`: the two columns nearest you).
+
+**`enemy_hit_you`** (1 Dec 2026, Ring of Frost) fires once per enemy swing that
+reaches you, shields or not, with the body that swung as `target`
+(`GameLoop2._enemy_hit_you`): `enemy_hit_you: 25% chance apply_status freeze 1
+target=enemy`. **`game_started`** (Ice Cube) fires once a picked game's board is
+set (`Overworld2._begin_game`), after its bodies have walked on — `game_selected`
+fires BEFORE the board, for the shields, when this game's enemies are not there
+yet.
 
 **It stands outside the copies.** A swing is three games of goals, so Echo Form,
 Echo Chamber and Endless Nameless do not see it (`LootSystem.use_loot`), and a

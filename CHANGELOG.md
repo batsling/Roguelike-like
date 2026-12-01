@@ -11,6 +11,21 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Four freeze pieces from research (1 Dec 2026).** The owner took four of the
+  freeze candidates:
+  **Ice Cube** (The Binding of Isaac: Rebirth, trinket) — when a game is chosen,
+  20% that a random enemy gains +1 Freeze, rolled through Luck;
+  **Ring of Frost** (Mewgenics, trinket) — when an enemy hits you, 25% that it
+  gains +1 Freeze, rolled through Luck;
+  **Ice Cubes** (Mewgenics, weapon) — at an enemy in the front 3 columns, Stun 1
+  and +1 Freeze, charged by "Use an ice cube";
+  **Potion of Frost** (Shattered Pixel Dungeon, Rare) — drunk, +5 Freeze on you;
+  thrown, +5 Freeze to the enemy on the square, THEN the Ice tile there, so the
+  Freeze cancels any Burn first and the ice stays.
+  New for them: the `enemy_hit_you` and `game_started` item triggers (the second
+  because `game_selected` fires before a game's bodies walk on) and the weapon aim
+  `enemy N`. `tools/oneshots/_freeze_loot_setup.py`; tests `test_freeze_loot.gd`.
+
 - **Luck: every 2 points a sure reroll (1 Dec 2026).** Luck was a 50% coin per
   point for a reroll; now every 2 points of Luck are one reroll for sure, and a
   point left over is a 50% chance at one more (`Stats.luck_rerolls`,

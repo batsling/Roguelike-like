@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrinketData" load_steps=2 format=3 uid="uid://trinket2_ice_cube"]
+
+[ext_resource type="Script" path="res://scripts/resources/TrinketData.gd" id="1_trinket"]
+
+[resource]
+script = ExtResource("1_trinket")
+id = &"ice_cube"
+display_name = "Ice Cube"
+rarity = "Uncommon"
+size = Vector2i(1, 1)
+description = "When a game is chosen, 20% chance a random enemy gains +1 Freeze"
+source_game = "The Binding of Isaac: Rebirth"
+tags = PackedStringArray("ice")
+file = "IceCube"
+loot_type = "Passive"
+triggers = [{"on": "game_started", "effects": [{"type": "chance", "percent": 20, "effect": {"type": "apply_status", "status": "freeze", "value": 1, "target": "random"}}]}]
+stat_bonuses = {}
+status_bonuses = {}

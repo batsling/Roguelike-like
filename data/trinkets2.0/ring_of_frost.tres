@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrinketData" load_steps=2 format=3 uid="uid://trinket2_ring_of_frost"]
+
+[ext_resource type="Script" path="res://scripts/resources/TrinketData.gd" id="1_trinket"]
+
+[resource]
+script = ExtResource("1_trinket")
+id = &"ring_of_frost"
+display_name = "Ring of Frost"
+rarity = "Rare"
+size = Vector2i(1, 1)
+description = "When an enemy hits you, 25% chance it gains +1 Freeze"
+source_game = "Mewgenics"
+tags = PackedStringArray("ring", "ice")
+file = "RingOfFrost"
+loot_type = "Passive"
+triggers = [{"on": "enemy_hit_you", "effects": [{"type": "chance", "percent": 25, "effect": {"type": "apply_status", "status": "freeze", "value": 1, "target": "enemy"}}]}]
+stat_bonuses = {}
+status_bonuses = {}

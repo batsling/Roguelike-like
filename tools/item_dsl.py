@@ -176,6 +176,14 @@ TRIGGER_SIGNALS = {
     #                  an escape. Decay, Regret.
     "action_taken": "action_taken",
     "game_ending": "game_ending",
+    # An ENEMY'S SWING REACHED YOU (Ring of Frost, the owner, 1 Dec 2026) — once
+    # per swing, shields or not, with ctx.target the body that swung, so
+    # `apply_status … target=enemy` lands on whoever hit you (GameLoop2's hit).
+    "enemy_hit_you": "enemy_hit_you",
+    # A GAME'S BOARD IS SET — its bodies have walked on (Ice Cube, 1 Dec 2026).
+    # Not `game_selected`, which fires BEFORE the board for the shields' sake
+    # (Overworld2._begin_game), when this game's bodies are not there yet.
+    "game_started": "game_started",
 }
 # Triggers whose effects default to the player (self) rather than an enemy —
 # every out-of-combat / on-self hook. game_beaten is scene-less run-scope, so

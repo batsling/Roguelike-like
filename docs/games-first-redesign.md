@@ -3427,7 +3427,11 @@ and the status wearing away clears it. `Each Turn`: a stack a turn on an enemy,
 a game on you. Statuses carry no game credit any more: the sheet's `Game` column
 is empty and unread, and a status's games are the icons you can earn for it.
 
-**FREEZE, and the seventh mode, `every_game`** (the owner, 29 Nov 2026). On
+**FREEZE, and the seventh mode, `every_game`** (the owner, 29 Nov 2026). *Where
+Freeze comes from* (1 Dec 2026): the Ice tile (§17), and four pieces of loot —
+Ice Cube and Ring of Frost (trinkets, chances rolled through Luck), Ice Cubes (a
+weapon: Stun 1 and Freeze 1 in the front 3 columns) and Potion of Frost (Rare: +5
+on you drunk; +5 and then Ice thrown). On
 you, Freeze is a demand like Bleed's: don't freeze or lock anything in the game
 you play, or take 3 Damage, for X games (`Each Game`). On an enemy it is a row
 offered **every game the body stands** (an enemy's Freeze never wears off by

@@ -3215,6 +3215,7 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 		res["attacks"].append({"instance": inst, "turn": turn,
 			"damage": int(hit["damage"]), "blocked": int(hit["blocked"])})
 		player_hit.emit(int(hit["damage"]), int(hit["blocked"]))
+		_enemy_hit_you(inst, hit)
 		# WHAT SWINGING COSTS THE BODY ITSELF — Bleed (§13.2). Rolled after the hit
 		# has landed, so a body that bleeds out on its own swing has already dealt
 		# the damage it was swinging for, which is the honest ordering: it did
@@ -4518,6 +4519,16 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 			alive = _move_entry(entry, row + dir.y, col + dir.x)
 			_slide_depth -= 1
 	return alive
+
+# AN ENEMY'S SWING REACHED YOU (the `enemy_hit_you` item trigger, Ring of Frost, the
+# owner, 1 Dec 2026): what you carry answers with the body that swung as its
+# target, so `apply_status … target=enemy` lands on whoever hit you. Once per swing,
+# whether shields took it or not; not once the run is over.
+func _enemy_hit_you(instance: int, hit: Dictionary) -> void:
+	if run_over or entry_for(instance).is_empty():
+		return
+	GameState.fire_run_item_triggers("enemy_hit_you", {"target": instance,
+		"damage": int(hit.get("damage", 0)), "blocked": int(hit.get("blocked", 0))})
 
 # A tile's `status_id` meeting, on body `instance`, a status it cancels: one stack
 # of that comes off, and the tile on `cell` is spent. Whether that happened.
@@ -8009,6 +8020,7 @@ func _crash_into_player(entry: Dictionary, col: int) -> int:
 			total += int(hit["damage"]) - int(hit["blocked"])
 			if int(hit["damage"]) > 0:
 				player_hit.emit(int(hit["damage"]), int(hit["blocked"]))
+				_enemy_hit_you(int(body), hit)
 		else:
 			row_hit["stunned"] = true
 		hits.append(row_hit)

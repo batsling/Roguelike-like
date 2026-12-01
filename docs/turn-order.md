@@ -99,6 +99,8 @@ _run_trigger(item, trig, ctx_extras, loot)
      not enter it. Nothing pops up: the run's first location was shown on the
      entrance screen, and a difficulty up's is step 5's card toast, with the
      chip glowing until it is clicked.
+4′. Signal `game_started` → items (Ice Cube's chance to Freeze a random enemy):
+   the board is set, so the bodies this game brought are there to be picked.
 5. The **difficulty step** is announced, if step 4 crossed one: a card toast of
    the new tier and the location it dealt, with its art.
 
@@ -110,6 +112,7 @@ _grant_start_gear_once(game)
 _grant_nightmare_copies()
 GameLoop2.grant_selection_shields(game)
 _commit_board(game, enemy, tier)
+GameState.fire_run_item_triggers("game_started"
 _announce_difficulty_step(tier_before, board_before)
 ```
 
@@ -266,6 +269,7 @@ can_strike(entry)
 _ruthless_strike(entry, res)
 _reveal(entry)
 _take_hit(enemy_damage(entry), res)
+_enemy_hit_you(inst, hit)
 _pay_recoil(entry, res)
 _wear_statuses(entry, &"attack")
 _attack_riders(entry, hit, res)
@@ -530,6 +534,8 @@ enemy_defeated.emit(enemy, fell)
 4. The rest comes off **Health** → `health_lost` → items (Piggy Bank), *then*
    fragile items shatter.
 5. **Health 0** → the run is over. ☠
+5′. Signal `enemy_hit_you` → items, with the body that swung as the target
+   (Ring of Frost's chance to Freeze it), whether shields took the hit or not.
 6. Back on the body: **Bleed's recoil** is rolled, then its attack-measured
    statuses wear off (§3, step a).
 7. **Riders**, only if the hit got past every shield, in the order written:

@@ -441,7 +441,8 @@ static func adjacent_food_pieces(index: int) -> Array:
 #   any        every square
 #   front      column 1, next to you        back   the spawn column
 #   column N   that column (none if the board is narrower)
-#   enemy      every square an enemy is standing on
+#   enemy      every square an enemy is standing on — within the front N columns
+#              when it carries a reach (`enemy N`, aim_column = N: Ice Cubes)
 #   none       nothing to click — see `fixed_cell`
 #   random     nothing to click — each strike picks a random enemy (`random_cell`)
 #   ray        every square: the click is a DIRECTION, and the line from you
@@ -463,7 +464,10 @@ static func cells_for_aim(aim: String, column: int = 0) -> Array:
 		"column":
 			return GameLoop2.column_cells(column)
 		"enemy":
-			return GameLoop2.occupancy().keys()
+			var cells: Array = GameLoop2.occupancy().keys()
+			if column > 0:
+				cells = cells.filter(func(c: Vector2i) -> bool: return c.x <= column)
+			return cells
 		"none", "random":
 			return []
 	return GameLoop2.target_cells("all")
@@ -498,7 +502,7 @@ static func aim_phrase(aim: String, column: int = 0, bounce: int = 0) -> String:
 		"column":
 			return "at column %d" % column
 		"enemy":
-			return "at an enemy"
+			return "at an enemy in the front %d columns" % column if column > 0 else "at an enemy"
 		"none":
 			return "at a fixed spot"
 		"random":

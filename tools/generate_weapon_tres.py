@@ -11,7 +11,9 @@ off their own goal.
 
   Size            "HxW", ROWS FIRST, as trinkets and bags write a footprint.
   Aim             where the swing may be aimed:
-                    any | front | back | column N | enemy | none | random | ray
+                    any | front | back | column N | enemy | enemy N | none | random | ray
+                  `enemy N` is an enemy standing in the front N columns (Ice
+                  Cubes' `enemy 3`, the owner, 1 Dec 2026).
                   `random` needs no click: each strike lands on a random enemy
                   standing on the board (and whiffs on an empty one).
                   `ray` fires a line from you (the left of the board) through
@@ -122,9 +124,13 @@ def parse_aim(raw, name):
     m = re.fullmatch(r"col(?:umn)?\s+(\d+)", text)
     if m:
         return "column", int(m.group(1)), bounce
+    # `enemy N`: an enemy within the front N columns — its reach rides aim_column.
+    m = re.fullmatch(r"enemy\s+(\d+)", text)
+    if m and int(m.group(1)) > 0:
+        return "enemy", int(m.group(1)), bounce
     if text not in AIM_WORDS:
         raise ValueError("weapon %r: Aim %r is not one of any, front, back, "
-                         "column N, enemy, none, random, ray" % (name, raw))
+                         "column N, enemy, enemy N, none, random, ray" % (name, raw))
     return text, 0, bounce
 
 
