@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EvolutionData" load_steps=2 format=3 uid="uid://evolution2_ice_armor"]
+
+[ext_resource type="Script" path="res://scripts/resources/EvolutionData.gd" id="1_evolution"]
+
+[resource]
+script = ExtResource("1_evolution")
+id = &"ice_armor"
+result = &"ice_armor"
+result_type = "trinket"
+base = &"leather_armor"
+base_type = "trinket"
+base_tag = ""
+need_count = 1
+need_tag = "snowball"
+need_id = &""
+consumes = true

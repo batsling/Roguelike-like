@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrinketData" load_steps=2 format=3 uid="uid://trinket2_snowball"]
+
+[ext_resource type="Script" path="res://scripts/resources/TrinketData.gd" id="1_trinket"]
+
+[resource]
+script = ExtResource("1_trinket")
+id = &"snowball"
+display_name = "Snowball (Backpack Battles)"
+rarity = "Uncommon"
+size = Vector2i(1, 1)
+description = "At the start of combat, a random enemy gains +2 Freeze"
+source_game = "Backpack Battles"
+tags = PackedStringArray("ice", "snow", "snowball")
+file = "Snowball"
+loot_type = "Passive"
+triggers = [{"on": "game_started", "effects": [{"type": "apply_status", "status": "freeze", "value": 2, "target": "random"}]}]
+stat_bonuses = {}
+status_bonuses = {}

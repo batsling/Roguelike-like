@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrinketData" load_steps=2 format=3 uid="uid://trinket2_ice_armor"]
+
+[ext_resource type="Script" path="res://scripts/resources/TrinketData.gd" id="1_trinket"]
+
+[resource]
+script = ExtResource("1_trinket")
+id = &"ice_armor"
+display_name = "Ice Armor"
+rarity = "Rare"
+size = Vector2i(2, 3)
+description = "At the start of combat, Gain +4 Temporary Shield and a random enemy gains +3 Freeze"
+source_game = "Backpack Battles"
+tags = PackedStringArray("armor", "ice")
+file = "IceArmor"
+loot_type = "Passive"
+triggers = [{"on": "game_started", "effects": [{"type": "gain_stat", "stat": "shields", "value": 4}, {"type": "apply_status", "status": "freeze", "value": 3, "target": "random"}]}]
+stat_bonuses = {}
+status_bonuses = {}

@@ -6,7 +6,9 @@
 script = ExtResource("1_evolution")
 id = &"thunder_loop"
 result = &"thunder_loop"
+result_type = "weapon"
 base = &"lightning_ring"
+base_type = "weapon"
 base_tag = ""
 need_count = 1
 need_tag = ""

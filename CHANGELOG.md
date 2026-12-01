@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Ice Armor, from Backpack Battles (1 Dec 2026).** Three trinkets and the game's
+  own recipe:
+  **Snowball (Backpack Battles)**, Uncommon 1x1 — at the start of combat a random
+  enemy gains +2 Freeze;
+  **Leather Armor**, Uncommon 3x2 (three tall, two wide, as in the game) — at the
+  start of combat, +3 Temporary Shield;
+  **Ice Armor**, Rare 3x2 — +4 Temporary Shield and a random enemy +3 Freeze.
+  Leather Armor + anything with "snowball" evolves into Ice Armor, both used up.
+  It is the first evolution that is a trinket on both sides, so `EvolutionData`
+  grew `base_type` / `result_type` and `WeaponSystem` `result_def` and friends
+  (docs/loot-passives.md §13). Brotato's Snowball is now **Snowball (Brotato)**
+  (two games share the name) and carries `snowball` too, so either Snowball
+  counts. `tools/oneshots/_ice_armor_setup.py`; tests `test_ice_armor.gd`.
+
 - **Four freeze pieces from research (1 Dec 2026).** The owner took four of the
   freeze candidates:
   **Ice Cube** (The Binding of Isaac: Rebirth, trinket) — when a game is chosen,

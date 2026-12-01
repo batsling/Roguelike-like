@@ -699,19 +699,20 @@ func show_evolve() -> void:
 		WeaponSystem.WEAPON_COLOR, 20))
 	for ready in WeaponSystem.evolutions_ready(weapon):
 		var evo: EvolutionData = ready["evo"]
-		var into: WeaponData = Data.get_weapon(evo.result)
+		# A weapon, or a trinket (Ice Armor) — WeaponSystem.result_def says which.
+		var into_name: String = WeaponSystem.result_name(evo)
 		var cands: Array = ready["candidates"]
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
-		var art := UITheme.crisp_tex(LootPassives.load_weapon_art(into), 56)
+		var art := UITheme.crisp_tex(WeaponSystem.result_art(evo), 56)
 		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(art)
-		box.add_child(_heading("→ %s" % into.display_name, UITheme.GOLD, 17))
-		box.add_child(_muted(LootSystem.weapon_description(WeaponSystem.new_entry(into, false))))
+		box.add_child(_heading("→ %s" % into_name, UITheme.GOLD, 17))
+		box.add_child(_muted(WeaponSystem.result_description(evo)))
 		box.add_child(_muted("Needs %s — %s." % [WeaponSystem.need_words(evo),
 			"used up" if evo.consumes else "kept"]))
 		var selected: Dictionary = {}
-		var go := UITheme.confirm_button("Evolve into %s" % into.display_name, Vector2(0, 34))
+		var go := UITheme.confirm_button("Evolve into %s" % into_name, Vector2(0, 34))
 		if cands.size() > evo.need_count:
 			box.add_child(_muted("Choose %d to use:" % evo.need_count))
 			var pick := HFlowContainer.new()

@@ -727,6 +727,16 @@ passive piece that can evolve says **Evolve** where "Passive" would be
 evolution is recorded on the profile (`GameStats.record_evolution`), which is
 what unlocks Poe Ratcho (docs/achievements.md).
 
+**A TRINKET CAN BE BOTH SIDES** (`EvolutionData.base_type` / `result_type`;
+the owner, 1 Dec 2026): Backpack Battles' recipe, **Leather Armor** + anything with
+"snowball" → **Ice Armor**, Consume All. The generator looks a name up in
+`weapons` and then `trinkets`, and writes which. A trinket result is a plain
+trinket entry in the old one's seat (`WeaponSystem._evolve_to_trinket`); the
+Evolve screen, the Collection and the toast ask `WeaponSystem.result_def` /
+`result_name` / `result_art` / `result_description` rather than `Data.get_weapon`.
+Either Snowball answers the tag: the Backpack Battles trinket in the pack, or
+Snowball (Brotato) on the shelf.
+
 A requirement counts **wherever it is held** — a relic on the shelf (Crown) or
 ANY piece of loot in the pack carrying the tag (a trinket, a weapon, a card or a
 bag; trinkets only until 29 Nov 2026), curses aside. So Stankus' Toothpick's

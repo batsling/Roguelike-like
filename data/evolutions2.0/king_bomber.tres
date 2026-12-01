@@ -6,7 +6,9 @@
 script = ExtResource("1_evolution")
 id = &"king_bomber"
 result = &"king_bomber"
+result_type = "weapon"
 base = &"lil_bomber"
+base_type = "weapon"
 base_tag = ""
 need_count = 1
 need_tag = "crown"
