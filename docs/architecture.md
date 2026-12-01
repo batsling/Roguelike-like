@@ -723,22 +723,24 @@ common/uncommon/rare/legendary (`Data.RARITY_WEIGHTS`, the one place to tune the
 
 ## Luck
 
-**Every point of Luck is a 50% chance of one more roll, and the better result is
-kept.**
+**Every 2 points of Luck are one more roll for sure, a point left over is a 50%
+chance at one more, and the better result is kept** (the owner, 1 Dec 2026).
 
 That is the whole model, and it applies to every random decision the run makes.
-A coin is flipped per point and every heads buys a reroll. At 1 Luck a 25% chance
-is really **34.4%** (`1 - 0.75 × 0.875`); at 3 Luck it is **49.8%**. Each point
-multiplies the chance of missing by `1 - p/2`, so it is not `p × (1 + luck)`.
+On a 25% chance: **34.4%** at 1 Luck (`1 - 0.75 × 0.875`), **43.8%** at 2
+(`1 - 0.75²`) and **50.8%** at 3 (`1 - 0.75² × 0.875`). Each sure reroll
+multiplies the chance of missing by `1 - p`, the coin by `1 - p/2`, so it is not
+`p × (1 + luck)`.
 
-Negative Luck is the same machine pointed the other way — a coin per point, each
-heads an extra roll, keep the **worse** — so a run at −2 sees that same 25% land
-at **9.8%**.
+Negative Luck is the same machine pointed the other way — the same rerolls, keep
+the **worse** — so a run at −2 sees that same 25% land at **6.25%**.
 
-> This replaced a guaranteed reroll per point, which itself replaced a
-> 10%-per-point chance of *advantage* (roll twice, sometimes). The first did
-> nothing nine times in ten at a single point; the second compounded hard, three
-> Luck being four rolls at everything. A coin per point sits between them.
+> This replaced a 50% coin per point, which replaced a guaranteed reroll per
+> point, which itself replaced a 10%-per-point chance of *advantage* (roll twice,
+> sometimes). Advantage did nothing nine times in ten at a single point; a reroll
+> per point compounded hard, three Luck being four rolls at everything; a coin per
+> point averaged half that but let 2 Luck roll no reroll at all a quarter of the
+> time. A sure reroll per pair keeps that average and takes the gamble out of it.
 
 **Which way is "better"** cannot be guessed, so every roll site declares it
 (`Stats.Favour`):

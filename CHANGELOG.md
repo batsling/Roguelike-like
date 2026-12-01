@@ -11,6 +11,13 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Luck: every 2 points a sure reroll (1 Dec 2026).** Luck was a 50% coin per
+  point for a reroll; now every 2 points of Luck are one reroll for sure, and a
+  point left over is a 50% chance at one more (`Stats.luck_rerolls`,
+  `Stats.effective_chance`). The average is the same; 2 Luck no longer rolls no
+  reroll a quarter of the time. On a 25% chance: 34.4% at 1 Luck (unchanged),
+  43.8% at 2, 50.8% at 3; −2 Luck puts it at 6.25%.
+
 - **Ice stays, and catches what walks on (30 Nov 2026).** Ice has no clock now
   (`Decay: Until Removed`, a new value for the `tiles` sheet's `Decay`): it stays
   until fire or a burning body melts it. A body walking onto the board onto ice

@@ -4316,15 +4316,14 @@ already the place it would draw.
 
 ## 16. Luck
 
-**Every point of Luck is a 50% chance of one more roll, and the better result is
-kept.**
+**Every 2 points of Luck are one more roll for sure, a point left over is a 50%
+chance at one more, and the better result is kept** (the owner, 1 Dec 2026).
 
-That is the whole model, and it reaches every random decision the run makes. A
-coin is flipped per point and every heads is a reroll, so 2 Luck is zero, one or
-two rerolls (one on average). At 1 Luck a 25% chance is really 34.4%
-(`1 - 0.75 × 0.875`); at 3 Luck, 49.8%. Negative Luck is the same machine
-reversed — a coin per point, each heads an extra roll, keep the worse — so −2
-puts that 25% at 9.8%.
+That is the whole model, and it reaches every random decision the run makes. 2
+Luck is always one reroll; 3 Luck one, and a coin for a second. A 25% chance is
+really 34.4% at 1 Luck (`1 - 0.75 × 0.875`), 43.8% at 2 and 50.8% at 3. Negative
+Luck is the same machine reversed — the same rerolls, keep the worse — so −2 puts
+that 25% at 6.25%. Before this it was a 50% coin per point.
 
 It has been two other things. First a 10%-per-point chance of *advantage*, which
 at a single point did nothing at all nine times in ten — a stat you could hold

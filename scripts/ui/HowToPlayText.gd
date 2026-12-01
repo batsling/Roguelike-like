@@ -1069,13 +1069,14 @@ static func _ch_pack() -> Dictionary:
 			_p("A cursed weapon or card (a minus one you found "
 				+ "unidentified) counts as a curse too."),
 			_h("Luck"),
-			_p("Every point of Luck is a 50% chance of one more roll, and the "
-				+ "better result is kept. It compounds rather than adding — at 1 "
-				+ "Luck a 25% chance is really 34%, and at 3 Luck it is 50%. It reaches every "
+			_p("Every 2 points of Luck are one more roll for sure, and a point left "
+				+ "over is a 50% chance at one more; the better result is kept. It "
+				+ "compounds rather than adding — a 25% chance is really 34% at 1 Luck, "
+				+ "44% at 2 and 51% at 3. It reaches every "
 				+ "random decision the run makes: item rarity, chest sizes, shop "
 				+ "stock, scrolls, machines — and the chance a lost run stands an "
 				+ "enemy up, which Luck pushes DOWN."),
-			_p("Negative Luck is the same machine backwards — a chance of extra "
+			_p("Negative Luck is the same machine backwards — the same extra "
 				+ "rolls, keep the worse. And any odds the game shows you are the odds your "
 				+ "Luck will actually roll, not the number on the sheet."),
 		],
