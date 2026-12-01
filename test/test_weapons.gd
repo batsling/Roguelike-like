@@ -55,9 +55,14 @@ func test_the_evolutions_name_real_weapons() -> void:
 		if evo.base_tag != "":
 			assert_eq(evo.base, &"", "%s names a tag or a weapon, not both" % evo.id)
 			assert_not_null(WeaponSystem.base_example(evo), "%s has a weapon to evolve" % evo.id)
+		# A TRINKET can be either side (Ice Armor: Leather Armor + a snowball).
+		elif evo.base_type == "trinket":
+			assert_not_null(Data.get_trinket(evo.base), "%s evolves from a trinket" % evo.id)
 		else:
 			assert_not_null(Data.get_weapon(evo.base), "%s evolves from a weapon" % evo.id)
-		assert_not_null(Data.get_weapon(evo.result), "%s evolves into a weapon" % evo.id)
+		assert_true(evo.result_type in ["weapon", "trinket"], "%s says what it makes" % evo.id)
+		assert_not_null(WeaponSystem.result_def(evo), "%s evolves into a %s that exists"
+			% [evo.id, evo.result_type])
 	var king: EvolutionData = Data.evolutions_from(&"lil_bomber")[0]
 	assert_eq(king.need_tag, "crown")
 	assert_false(king.consumes, "Consume None keeps the crown")
