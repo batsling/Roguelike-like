@@ -560,6 +560,16 @@ new words too). The generator refuses an Area or Aim it cannot read.
 square back — free (`GameLoop2.shove`, not the Push verb), farthest-first so a line
 moves together, as far as each fits. The **Type** column is `Melee` or `Ranged`.
 
+**`stun N on hit`** (2 Dec 2026, Ball x Pit's **Glacier**): the Stun lands only on
+the bodies the strike STRUCK — every enemy a ray's line hit, or the body on the
+aimed square (`WeaponSystem.struck_instances`) — while the Effect's statuses still
+cover the whole Area. Glacier is `ray`, `3x3`, `stun 1 on hit, freeze 1, bounce 1`:
+Stun 1 on what its ball hits and +1 Freeze on every enemy in the 3x3 round it, the
+struck one included, once (`WeaponData.stun_on_hit`). The generator refuses `on hit`
+with no status, which would only be `stun N` on a smaller Area. **Freeze Ball**, its
+base, is Earthquake's ray with no area: `stun 1, freeze 1, bounce 1`. Freeze Ball +
+anything with "rock" (Earthquake) evolves into Glacier, the rock used up (§13).
+
 **A status in the Effect cell** (22 Nov 2026, Mewgenics' Rusty Razor and Shard of
 Glass) is `<status> N` with any id from `data/statuses2.0/`: `stun 1, poison 1,
 bleed 1`. It lands on every enemy covered, once each, after the Stun and its hooks

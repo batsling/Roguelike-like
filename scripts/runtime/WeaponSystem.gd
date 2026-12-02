@@ -646,12 +646,16 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 				else:
 					cells = hit_cells(entry, cell)
 			var hit: Array = GameLoop2.area_instances(cells)
+			# STUN ON HIT (Glacier): only the bodies the strike STRUCK are stunned —
+			# the ray's impacts, or the body on the aimed square — and the rest of
+			# the area takes the statuses alone.
+			var struck: Array = struck_instances(path, cell) if w.stun_on_hit else hit
 			for inst in hit:
 				if GameLoop2.entry_for(int(inst)).is_empty():
 					continue
 				bodies[int(inst)] = true
 				TriggerBus.weapon_hit.emit({"slot": slot, "instance": int(inst), "weapon": w.id})
-				if stun > 0 and GameLoop2.stun(int(inst), stun):
+				if stun > 0 and struck.has(int(inst)) and GameLoop2.stun(int(inst), stun):
 					TriggerBus.weapon_stunned.emit({"slot": slot,
 						"instance": int(inst), "weapon": w.id})
 					TriggerBus.enemy_stunned.emit({"instance": int(inst),
@@ -686,6 +690,19 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 			"" if strikes.size() == 1 else ", %d strikes" % strikes.size()])
 	GameLoop2.loop_changed.emit()
 	return out
+
+# The bodies a strike STRUCK, as against the ones its area covers: every enemy a
+# ray's line hit, or the body standing on the aimed square.
+static func struck_instances(path: Dictionary, cell: Vector2i) -> Array:
+	var out: Array = []
+	if not path.is_empty():
+		for impact in RayAim.impacts(path):
+			if int(impact.get("instance", 0)) > 0 and not out.has(int(impact["instance"])):
+				out.append(int(impact["instance"]))
+		return out
+	if cell == GameLoop2.OFF_FIELD:
+		return out
+	return GameLoop2.area_instances([cell])
 
 # Shove every body in `instances` `squares` toward `dir`, the one farthest along
 # `dir` first, so a body is never held back by one about to move out of its way.

@@ -11,6 +11,18 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Freeze Ball and Glacier, from Ball x Pit (2 Dec 2026).** Two weapons fired as
+  Earthquake is (a ray from you, 1 bounce):
+  **Freeze Ball**, Common 1x1 — Stun 1 and +1 Freeze to what it hits; goal "Use a
+  ball of ice". Named Freeze *Ball* so it never reads as the status;
+  **Glacier**, Rare 2x2 — Earthquake's 3x3 round every enemy it hits, the 3x3
+  laying the Freeze and the hit the Stun: Stun 1 on what it struck, +1 Freeze on
+  every enemy in the 3x3; goal "Form a structure with ice". That split is a new
+  Effect word, `stun N on hit` (`WeaponData.stun_on_hit`, docs/loot-passives.md
+  §12). Freeze Ball + anything with "rock" (Earthquake) evolves into Glacier, the
+  Earthquake used up — Ball x Pit's own fusion. Glacier also drops as loot.
+  `tools/oneshots/_glacier_setup.py`; tests `test_glacier.gd`.
+
 - **Ice Armor, from Backpack Battles (1 Dec 2026).** Three trinkets and the game's
   own recipe:
   **Snowball (Backpack Battles)**, Uncommon 1x1 — at the start of combat a random

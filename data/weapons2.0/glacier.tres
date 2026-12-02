@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3 uid="uid://weapon2_glacier"]
+
+[ext_resource type="Script" path="res://scripts/resources/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"glacier"
+display_name = "Glacier"
+rarity = "Rare"
+size = Vector2i(2, 2)
+aim = "ray"
+aim_column = 0
+bounce = 1
+area = "3x3"
+stun = 1
+stun_on_hit = true
+statuses = {"freeze": 1}
+push_dir = ""
+push = 0
+weapon_type = "ranged"
+goal = "Form a structure with ice"
+max_charges = 3
+description = ""
+triggers = []
+stat_bonuses = {}
+status_bonuses = {}
+weapon_stun = {}
+stun_per_food = {}
+replay_gain = {}
+weapon_retrigger = {}
+source_game = "Ball x Pit"
+tags = PackedStringArray("ice", "ball")
+file = "Glacier"
