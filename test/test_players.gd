@@ -6,7 +6,7 @@ extends GutTest
 # behind 20 traditional roguelikes). The ladder's own tests are in
 # test_fracture.gd; this file is the players, Hunger and the weapon roll.
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 const RETRO_BAT := &"retro_bat"
 const BATSAAC := &"batsaac"
@@ -30,7 +30,7 @@ func _start(player: StringName) -> void:
 func test_the_three_players_load_basic_first() -> void:
 	var ids: Array = Data.all_players().map(func(p): return p.id)
 	assert_eq(ids, [&"basic", RETRO_BAT, BATSAAC], "the sheet's order")
-	assert_eq(Data.all_players().size(), Fx.tres_count("res://data/players/"))
+	assert_eq(Data.all_players().size(), Fixtures.tres_count("res://data/players/"))
 
 func test_basic_has_no_mechanics_and_no_art() -> void:
 	var basic: PlayerData = Data.get_player(Data.BASIC_PLAYER)
@@ -50,7 +50,7 @@ func test_retro_bat_has_hunger_and_unidentified_equipment_and_crisp_art() -> voi
 # THE `mechanics` SHEET (the owner, 14 Nov 2026): a mechanic's name and sentence
 # are a row there, and a player's Mechanics cell is a mix of those rows.
 func test_every_mechanic_is_a_row_of_the_mechanics_sheet_and_has_a_rule() -> void:
-	assert_eq(Data.all_mechanics().size(), Fx.tres_count("res://data/mechanics/"))
+	assert_eq(Data.all_mechanics().size(), Fixtures.tres_count("res://data/mechanics/"))
 	for d in Data.all_mechanics():
 		assert_ne(d.display_name, "", "%s has a name" % d.id)
 		assert_ne(d.description, "", "%s says what it does" % d.id)
@@ -160,13 +160,13 @@ func test_drinking_a_potion_feeds_one() -> void:
 	_start(RETRO_BAT)
 	GameState.hunger = 1
 	var potion: PotionData = Data.all_potions()[0]
-	PotionSystem.quaff_potion({"type": "potion", "id": potion.id}, {"rng": Fx.rng()})
+	PotionSystem.quaff_potion({"type": "potion", "id": potion.id}, {"rng": Fixtures.rng()})
 	assert_eq(GameState.hunger, 2)
 
 func test_eating_a_food_relic_destroys_it_for_one() -> void:
 	_start(RETRO_BAT)
 	GameState.hunger = 1
-	var lunch: ItemData = Fx.give(self, &"lunch")
+	var lunch: ItemData = Fixtures.give(self, &"lunch")
 	assert_true(HungerSystem.edible().has(lunch), "a food-tagged relic is edible")
 	assert_true(HungerSystem.can_eat())
 	assert_true(HungerSystem.eat(lunch))
@@ -176,7 +176,7 @@ func test_eating_a_food_relic_destroys_it_for_one() -> void:
 func test_eating_a_food_piece_destroys_it_for_one() -> void:
 	_start(RETRO_BAT)
 	GameState.hunger = 1
-	var garlic: Dictionary = Fx.trinket(self, &"garlic", 0)
+	var garlic: Dictionary = Fixtures.trinket(self, &"garlic", 0)
 	assert_true(HungerSystem.edible().any(func(e): return is_same(e, garlic)))
 	assert_true(HungerSystem.eat(garlic))
 	assert_eq(GameState.hunger, 2)
@@ -185,7 +185,7 @@ func test_eating_a_food_piece_destroys_it_for_one() -> void:
 func test_nothing_is_eaten_when_full() -> void:
 	_start(RETRO_BAT)
 	GameState.hunger = HungerSystem.MAX
-	var lunch: ItemData = Fx.give(self, &"lunch")
+	var lunch: ItemData = Fixtures.give(self, &"lunch")
 	assert_false(HungerSystem.can_eat(), "the button greys out")
 	assert_false(HungerSystem.eat(lunch))
 	assert_true(GameState.inventory.has(lunch), "the food is not wasted")
@@ -223,7 +223,7 @@ func test_a_starting_weapon_is_never_rolled() -> void:
 
 func test_the_roll_follows_the_owners_weights() -> void:
 	var counts: Dictionary = {}
-	var rng := Fx.rng(11)
+	var rng := Fixtures.rng(11)
 	for _i in range(5000):
 		var r: int = WeaponSystem.roll_modifier(rng)
 		counts[r] = int(counts.get(r, 0)) + 1
@@ -237,7 +237,7 @@ func _rolled(roll: int) -> int:
 	var w: Dictionary = GameState.add_weapon_loot(RING)
 	w["roll"] = roll
 	w["roll_known"] = false
-	return Fx.index_of(w)
+	return Fixtures.index_of(w)
 
 func test_a_hidden_roll_still_lands_on_the_swing() -> void:
 	var i: int = _rolled(2)
@@ -288,8 +288,8 @@ func test_another_piece_cannot_shove_a_cursed_one_aside() -> void:
 	var i: int = _rolled(-1)
 	var w: Dictionary = GameState.loot_items[i]
 	WeaponSystem.reveal(w)
-	var garlic: Dictionary = Fx.trinket(self, &"garlic", GameState.loot_slot_of(i) + 1)
-	assert_false(GameState.move_loot(GameState.loot_slot_of(Fx.index_of(garlic)),
+	var garlic: Dictionary = Fixtures.trinket(self, &"garlic", GameState.loot_slot_of(i) + 1)
+	assert_false(GameState.move_loot(GameState.loot_slot_of(Fixtures.index_of(garlic)),
 		GameState.loot_slot_of(i)), "a swap would move the cursed weapon")
 
 func test_remove_curse_frees_it_and_holds_its_stun_to_one() -> void:
@@ -308,7 +308,7 @@ func test_remove_curse_all_lifts_weapons_too() -> void:
 	var w: Dictionary = GameState.loot_items[i]
 	WeaponSystem.reveal(w)
 	var out := {"logs": [], "requests": []}
-	assert_true(ScrollSystem._remove_curse("all", 1, Fx.rng(), out))
+	assert_true(ScrollSystem._remove_curse("all", 1, Fixtures.rng(), out))
 	assert_false(WeaponSystem.is_cursed(w))
 
 func test_an_evolution_keeps_the_roll() -> void:
@@ -399,7 +399,7 @@ func test_the_eat_button_shows_only_with_food_and_the_basic_player_has_no_bar() 
 	var ui = Page.build(self)
 	ui.start_run(&"zagreus", RETRO_BAT)
 	assert_false(ui._eat_btn.visible, "nothing to eat yet")
-	Fx.give(self, &"lunch")
+	Fixtures.give(self, &"lunch")
 	assert_true(ui._eat_btn.visible, "food in the pack: Eat")
 	ui.start_run(&"zagreus", Data.BASIC_PLAYER)
 	assert_false(ui._hunger_chip.visible, "no Hunger, no bar")
@@ -568,7 +568,7 @@ func test_the_basic_player_finds_plain_attacks() -> void:
 
 func test_playing_an_attack_lays_its_roll_and_identifies_it() -> void:
 	var c := _rolled_attack(2)
-	var inst: int = Fx.body(Vector2i(1, 0))
+	var inst: int = Fixtures.body(Vector2i(1, 0))
 	LootSystem.use_loot(GameState.loot_items.find(c), {"target": Vector2i(1, 0)})
 	assert_true(WeaponSystem.roll_known(c), "played, it is known")
 	assert_eq(GameLoop2.stun_stacks(GameLoop2.entry_for(inst)), 3, "Cleave's 1 and the +2")

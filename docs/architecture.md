@@ -15,7 +15,7 @@ into `# --- section ---` blocks; the outline lists each block's line range.
 
 Globals are registered in `project.godot` under `[autoload]` and live in
 `scripts/autoload/`. They are always loaded and survive scene changes. There are
-29; count them with `sed -n '/^\[autoload\]/,/^\[/p' project.godot | grep -c '="\*res://'`
+31; count them with `sed -n '/^\[autoload\]/,/^\[/p' project.godot | grep -c '="\*res://'`
 rather than trusting a number in prose. (`RunDifficulty` and `BodyFacts` live in
 the same folder but are static helpers, not autoloads.)
 

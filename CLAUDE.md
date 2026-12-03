@@ -62,11 +62,11 @@ the honour system.
   Every button is spelled in logo letters like the title (`_spell_button`),
   with no box: a glow behind each letter (`LetterGlow`), the background shaded
   and the art dimmed behind it (`_fit_shade`).
-- **30 autoloads** in `scripts/autoload/`, registered in `project.godot`. The ones
+- **31 autoloads** in `scripts/autoload/`, registered in `project.godot`. The ones
   that matter most: `GameState` (run-persistent state), `Data` (loads every
   `.tres` and serves it by id), `GameLoop2` (the run loop — `Overworld2` is a view
   over it), `EffectSystem` + `TriggerBus` (effect dispatch and the signal hub).
-  `docs/architecture.md`'s "Autoload singletons" table covers all 30. Count them with
+  `docs/architecture.md`'s "Autoload singletons" table covers all 31. Count them with
   `sed -n '/^\[autoload\]/,/^\[/p' project.godot | grep -c '=\"\*res://'` rather
   than trusting this line — it has been wrong before.
 - **Content is data, never code.** Everything lives as typed `.tres` under `data/`,

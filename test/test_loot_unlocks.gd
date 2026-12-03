@@ -8,7 +8,7 @@ extends GutTest
 # The suite runs with `Achievements.bypass` ON (test/pre_run_hook.gd), which is
 # also what keeps these pieces in every other file's rolls; this file turns it off.
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 const PIECES := {
 	"item/red_candle": "donated",
@@ -103,13 +103,13 @@ func test_a_locked_relic_is_in_no_relic_pool() -> void:
 	for rarity in range(4):
 		assert_false(Data.reward_item2_pool_of(rarity).any(
 			func(it): return it.id == &"red_candle" or it.id == &"crown"))
-	var rng := Fx.rng(11)
+	var rng := Fixtures.rng(11)
 	for _i in 60:
 		for it in Data.roll_chest(rng, 3):
 			assert_false((it as ItemData).id in [&"red_candle", &"crown"], "never in a chest")
 
 func test_a_locked_card_or_trinket_never_rolls() -> void:
-	var rng := Fx.rng(5)
+	var rng := Fixtures.rng(5)
 	for _i in 400:
 		var c: CardData = Data.roll_card(rng)
 		assert_false(c.id in [&"blueprint", &"ancient_recall"], "no locked card")
@@ -162,7 +162,7 @@ func test_ancient_recall_opens_at_twenty() -> void:
 func test_hairpin_counts_an_effect_once_however_many_charges_it_puts_on() -> void:
 	assert_true(GameState.take_loot_entry_at({"type": "wand", "id": &"wand_of_nothing",
 		"charges": 0}, 0))
-	var wand: Dictionary = Fx.at(0)
+	var wand: Dictionary = Fixtures.at(0)
 	if WandSystem.max_charges(wand) < 3:
 		pending("Wand of Nothing holds fewer than 3 charges")
 		return
@@ -180,10 +180,10 @@ func test_hairpin_leaves_out_the_charges_that_are_not_effects() -> void:
 	# The charge every game hands out at its end, and the door a weapon's own goal
 	# and a food's count come through.
 	GameState.charge_all_items(1)
-	GameState.charge_loot_entry(Fx.at(0), 1)
+	GameState.charge_loot_entry(Fixtures.at(0), 1)
 	assert_eq(GameStats.effect_charges_total, 0)
 	# What does count: a random charge from an effect (a penny, a Hairpin).
-	Fx.at(0)["charges"] = 0
+	Fixtures.at(0)["charges"] = 0
 	EffectSystem._h_charge_random({"type": "charge_random", "value": 1}, {})
 	assert_eq(GameStats.effect_charges_total, 1)
 

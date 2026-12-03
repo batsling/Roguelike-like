@@ -6,7 +6,7 @@ extends GutTest
 # The suite runs with `Achievements.bypass` ON (test/pre_run_hook.gd); this file is
 # the one place it is off.
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _saved_stats: Dictionary
 var _saved_achievements: Dictionary
@@ -66,7 +66,7 @@ func _texts(root: Node) -> String:
 # --- the data -----------------------------------------------------------------------
 
 func test_every_achievement_unlocks_a_real_character_or_player_and_can_be_counted() -> void:
-	assert_eq(Data.all_achievements().size(), Fx.tres_count("res://data/achievements/"),
+	assert_eq(Data.all_achievements().size(), Fixtures.tres_count("res://data/achievements/"),
 		"every file in data/achievements loaded")
 	for a in Data.all_achievements():
 		# Exactly one: a character under Characters, a player under Players
@@ -105,35 +105,35 @@ func test_retro_bat_is_locked_until_twenty_traditional_roguelikes_are_beaten() -
 
 func test_manager_is_locked_until_three_different_coin_things_are_held() -> void:
 	assert_true(Achievements.character_locked(&"manager"), "locked on a fresh profile")
-	Fx.trinket(self, &"burnt_penny", 0)
-	Fx.give(self, &"old_coin")
+	Fixtures.trinket(self, &"burnt_penny", 0)
+	Fixtures.give(self, &"old_coin")
 	assert_eq(Achievements.progress(_manager()), 2, "a trinket and a relic are two")
 	assert_true(Achievements.character_locked(&"manager"), "two is not three")
-	Fx.trinket(self, &"flat_penny", 1)
+	Fixtures.trinket(self, &"flat_penny", 1)
 	assert_false(Achievements.character_locked(&"manager"), "three different coins unlock him")
 	assert_true(Notifications.history.any(func(n) -> bool:
 		return String(n["text"]).contains("Manager")), "and a toast says so")
 
 func test_two_copies_of_one_coin_are_one() -> void:
-	Fx.trinket(self, &"burnt_penny", 0)
-	Fx.trinket(self, &"burnt_penny", 1)
-	Fx.trinket(self, &"flat_penny", 2)
+	Fixtures.trinket(self, &"burnt_penny", 0)
+	Fixtures.trinket(self, &"burnt_penny", 1)
+	Fixtures.trinket(self, &"flat_penny", 2)
 	assert_eq(Achievements.progress(_manager()), 2, "DIFFERENT coin things are what count")
 	assert_true(Achievements.character_locked(&"manager"))
 
 func test_the_best_run_is_remembered_with_what_it_held() -> void:
-	Fx.trinket(self, &"burnt_penny", 0)
-	Fx.give(self, &"wooden_nickel")
+	Fixtures.trinket(self, &"burnt_penny", 0)
+	Fixtures.give(self, &"wooden_nickel")
 	GameState.reset_run()
 	assert_eq(Achievements.held_with_tag("coin").size(), 0, "the next run holds nothing")
 	assert_eq(Achievements.progress(_manager()), 2, "the best run's two still stand")
 	assert_eq(Achievements.best_held(_manager()), ["item/wooden_nickel", "trinket/burnt_penny"])
-	Fx.trinket(self, &"flat_penny", 0)
+	Fixtures.trinket(self, &"flat_penny", 0)
 	assert_eq(Achievements.progress(_manager()), 2, "a worse run does not lower the best")
 	assert_eq(Achievements.best_held(_manager()).size(), 2, "nor replace what it held")
 
 func test_a_thing_without_the_tag_does_not_count() -> void:
-	Fx.give(self, &"moms_coin_purse")
+	Fixtures.give(self, &"moms_coin_purse")
 	assert_eq(Achievements.progress(_manager()), 0, "named for coins, not tagged coin")
 
 # --- across all runs: Zoe -----------------------------------------------------------
@@ -189,8 +189,8 @@ func test_games_beaten_counts_different_games() -> void:
 # --- what is kept -------------------------------------------------------------------
 
 func test_progress_survives_a_save_and_a_load() -> void:
-	Fx.trinket(self, &"burnt_penny", 0)
-	Fx.give(self, &"old_coin")
+	Fixtures.trinket(self, &"burnt_penny", 0)
+	Fixtures.give(self, &"old_coin")
 	var before: Dictionary = GameStats.achievements.duplicate(true)
 	GameStats.load_data()
 	assert_eq(GameStats.achievements, before, "best and held came back from the file")
@@ -226,8 +226,8 @@ func test_a_locked_hero_can_be_looked_at_but_not_played_or_rolled() -> void:
 # --- the screen ---------------------------------------------------------------------
 
 func test_the_screen_says_how_each_is_counted_and_how_close() -> void:
-	Fx.trinket(self, &"burnt_penny", 0)
-	Fx.give(self, &"old_coin")
+	Fixtures.trinket(self, &"burnt_penny", 0)
+	Fixtures.give(self, &"old_coin")
 	for i in 4:
 		GameStats.record_perfect("game_%d" % i)
 	var s := AchievementsScreen.open(self)

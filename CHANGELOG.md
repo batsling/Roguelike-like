@@ -11,6 +11,29 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A consistency sweep: one copy of each rule (3 Dec 2026).** A pass over the
+  project for places that had stopped following its own stated rules, or that
+  carried their own copy of one.
+  **The generators share their cell helpers** (`tools/_sheet.py`): sixteen
+  scripts each carried `slugify` / `_clean` / `gd_str` / `rows`, in five
+  variants. Abilities, pills, statuses, mechanics and players never took a game's
+  name off an id (the 29 Nov rule), nor did the events, objects, curses and
+  shopkeepers that borrowed the status sheet's copy; now every content sheet
+  does. Song ids keep their own rule (`plain_slug`), since every player's unlocks
+  are keyed on them; cards keep spelling out `?`. `check_data_sync`: no drift.
+  **Every count goes through `Plural`**, as its header always said: 90 lines in
+  35 files tacked on an `s` by hand, and the wand's unit lines read "2 units dies
+  where it stands". `test_plural.gd` now reads the source and fails on a
+  hand-rolled one.
+  **The Luck chip and the full inventory described the old Luck** (a coin flip
+  per point) after the 1 Dec change to a sure reroll per two points; both now
+  quote `Stats.luck_summary`, built from the constants the roll uses.
+  **A status is drawn through `Cosmetics.status_art`** on the Goals Beaten view
+  and the report summary too, so a worn status icon shows there.
+  **Pills, potions and wands deal their looks one way**
+  (`LootSystem.deal_looks`), the same shuffle as before so a seed deals the same
+  alphabet. The docs' autoload count (29 / 30 / 30) is 31.
+
 - **Freeze Ball and Glacier, from Ball x Pit (2 Dec 2026).** Two weapons fired as
   Earthquake is (a ray from you, 1 bounce):
   **Freeze Ball**, Common 1x1 — Stun 1 and +1 Freeze to what it hits; goal "Use a
