@@ -46,28 +46,18 @@ import os
 import re
 
 import openpyxl
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    gd_str,
+    gd_value,
+    rows,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "pills2.0")
-
-
-def slugify(name: str) -> str:
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _clean(v):
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 # Which `teleport` words take a SPREAD (± this far from where the pill was taken)
@@ -151,20 +141,6 @@ def parse_clause(s):
     raise ValueError("pill effect DSL: unknown verb %r in %r" % (verb, s))
 
 
-def gd_value(v) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return str(v)
-    if isinstance(v, str):
-        return '"%s"' % gd_str(v)
-    if isinstance(v, list):
-        return "[" + ", ".join(gd_value(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{" + ", ".join('"%s": %s' % (gd_str(k), gd_value(val)) for k, val in v.items()) + "}"
-    raise TypeError(type(v))
-
-
 def pill_tres(row) -> tuple:
     name = str(row["Name"]).strip()
     pid = slugify(name)
@@ -187,14 +163,6 @@ def pill_tres(row) -> tuple:
     lines.append("horse_effect = %s" % gd_value(parse_effect(row.get("Horse Effect"))))
     lines.append('notes = "%s"' % gd_str(_clean(row.get("Notes"))))
     return pid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

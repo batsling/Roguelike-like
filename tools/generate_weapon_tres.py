@@ -63,9 +63,6 @@ off their own goal.
 """
 
 import argparse
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 import sys
@@ -74,11 +71,15 @@ import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import item_dsl as items  # noqa: E402
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    rows,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "WEAPONS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "weapons2.0")
 IMG_DIR = os.path.join(PROJECT_ROOT, "images2.0", "weapons")
 
@@ -89,19 +90,6 @@ AIM_WORDS = {"any", "front", "back", "enemy", "none", "random", "ray"}
 BOUNCE_RE = re.compile(r"bounce\s+(\d+)")
 PUSH_DIRS = ("right", "left", "up", "down")
 WEAPON_TYPES = ("melee", "ranged")
-
-
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def _clean(v):
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 def parse_size(raw, name):
@@ -293,14 +281,6 @@ def weapon_tres(row) -> tuple:
         'file = "%s"' % items.gd_str(file),
     ]
     return wid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

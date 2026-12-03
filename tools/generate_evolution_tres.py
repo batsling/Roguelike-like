@@ -36,11 +36,10 @@ import openpyxl
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import item_dsl as items  # noqa: E402
 from generate_weapon_tres import slugify, rows, _clean  # noqa: E402
+from _sheet import XLSX_PATH  # noqa: E402  (tools/_sheet.py: the generators' one copy)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "EVOLUTIONS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "evolutions2.0")
 
 NEED_RE = re.compile(

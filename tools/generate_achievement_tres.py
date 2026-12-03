@@ -67,7 +67,11 @@ import sys
 import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import generate_tile_tres as base  # noqa: E402  (slugify, gd_str, _clean)
+import generate_tile_tres as base  # noqa: E402  (PROJECT_ROOT, XLSX_PATH, slugify, gd_str)
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    filled_rows as rows,
+)
 
 PROJECT_ROOT = base.PROJECT_ROOT
 XLSX_PATH = base.XLSX_PATH
@@ -104,10 +108,6 @@ FIXED_CONDITIONS = {
     "use loot": "loot_uses",
     "charge by effects": "effect_charges",
 }
-
-
-def _clean(v) -> str:
-    return base._clean(v)
 
 
 def character_ids(folder: str = CHARACTERS_DIR) -> dict:
@@ -269,14 +269,6 @@ def achievement_tres(row: dict, order: int, characters: dict, players: dict = No
         "goal = %d" % goal,
     ]
     return aid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or all(v is None or str(v).strip() == "" for v in r):
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

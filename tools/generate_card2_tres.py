@@ -96,9 +96,6 @@ raises rather than writing a card that fizzles.
 """
 
 import argparse
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 import sys
@@ -107,12 +104,29 @@ import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import item_dsl as items  # noqa: E402
+import _sheet  # noqa: E402
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    gd_str,
+    gd_value,
+    rows,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "cards2.0")
+
+
+def slugify(name: str) -> str:
+    # The content rule (_sheet.slugify: a name two games share carries its game,
+    # the id does not), plus one of the cards' own: `?` IS SPELLED OUT, not
+    # stripped. "? Card" is a real row and the ordinary rule — drop everything
+    # that is not a letter or a digit — turns it into the id `card`, which is both
+    # meaningless and the one id most likely to collide with something added
+    # later. The art file already spells it (QuestionMarkCard), so the id follows
+    # the art.
+    return _sheet.slugify(str(name).replace("?", " question mark "))
 
 # The games the icon files are named for, longest first so the split below never
 # stops at the wrong underscore. Same shape as PotionSystem.SOURCES, and here for
@@ -123,29 +137,6 @@ ICON_SOURCES = [
     ("Balatro", "Balatro"),
     ("Isaac", "The Binding of Isaac"),
 ]
-
-
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    # `?` IS SPELLED OUT, not stripped. "? Card" is a real row and the ordinary
-    # rule — drop everything that is not a letter or a digit — turns it into the
-    # id `card`, which is both meaningless and the one id most likely to collide
-    # with something added later. The art file already spells it (QuestionMarkCard),
-    # so the id follows the art.
-    s = str(name).strip().lower().replace("'", "").replace("?", " question mark ")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _clean(v):
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 def icon_credit(icon: str) -> tuple:
@@ -336,20 +327,6 @@ def parse_effect(raw, name: str) -> list:
     return out
 
 
-def gd_value(v) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return str(v)
-    if isinstance(v, str):
-        return '"%s"' % gd_str(v)
-    if isinstance(v, list):
-        return "[" + ", ".join(gd_value(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{" + ", ".join('"%s": %s' % (gd_str(k), gd_value(val)) for k, val in v.items()) + "}"
-    raise TypeError(type(v))
-
-
 # What each Upgrade Type grows, mirrored from LootUpgrade.grows() so a typo in the
 # sheet fails here rather than as a +1 that does nothing in a run. Each answers
 # whether one clause (a card op, or a passive's relic-grammar effect) is its kind.
@@ -466,14 +443,6 @@ def card_tres(row) -> tuple:
             raise ValueError("card %r: harmless_status is a trinket's rule "
                              "(docs/loot-passives.md §17)" % name)
     return cid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

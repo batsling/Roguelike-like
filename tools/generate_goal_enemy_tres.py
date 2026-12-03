@@ -35,9 +35,6 @@ phases has to change.
 """
 
 import argparse
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 import sys
@@ -46,11 +43,17 @@ import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_ability_tres as abil  # noqa: E402  (the shared ability grammar)
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    gd_str,
+    rows,
+    slugify,
+    to_int as _int,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 # Source sheet / output / art are module-level so the boss variant
 # (tools/generate_boss_tres.py) can reuse this whole generator by repointing them
 # and flipping IS_BOSS before calling main().
@@ -106,32 +109,6 @@ def _difficulty(raw) -> int:
     if "-" in s:
         s = s.split("-", 1)[1].strip()
     return DIFFICULTY.get(s, 0)
-
-
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _int(v, default=0):
-    try:
-        return int(float(v))
-    except (TypeError, ValueError):
-        return default
-
-
-def _clean(v):
-    """Trim a cell; treat blank / N/A as empty."""
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 # --- Size column -> battlefield footprint ---------------------------------
@@ -356,14 +333,6 @@ def _abilities() -> dict:
         cache = abil.catalog(openpyxl.load_workbook(XLSX_PATH, data_only=True))
         _abilities.cache = cache
     return cache
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

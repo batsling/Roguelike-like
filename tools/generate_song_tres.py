@@ -43,7 +43,8 @@ import sys
 import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import generate_status_tres as dsl  # noqa: E402  (slugify, gd_str, rows)
+import generate_status_tres as dsl  # noqa: E402  (PROJECT_ROOT, XLSX_PATH, rows)
+from _sheet import clean as _clean, plain_slug  # noqa: E402  (tools/_sheet.py: the generators' one copy)
 
 PROJECT_ROOT = dsl.PROJECT_ROOT
 XLSX_PATH = dsl.XLSX_PATH
@@ -67,10 +68,6 @@ RETIRED = {
 # its stations and out of the `menu` rule (docs/roguelike-radio.md §3).
 HEADERS = ("Name", "Artist", "Album", "Year", "Game", "File", "Tags")
 AUDIO = (".mp3", ".ogg", ".wav")
-
-
-def _clean(v) -> str:
-    return dsl._clean(v)
 
 
 def game_index() -> dict:
@@ -107,7 +104,7 @@ def song_row(row, games: dict) -> tuple:
     artist = _clean(row.get("Artist"))
     if not name:
         raise ValueError("radio: a row has no Name")
-    sid = dsl.slugify("%s %s" % (name, artist) if artist else name)
+    sid = plain_slug("%s %s" % (name, artist) if artist else name)
 
     game_raw = _clean(row.get("Game"))
     game_id = games.get(game_raw.lower(), "") if game_raw else ""

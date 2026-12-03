@@ -55,9 +55,6 @@ Game -> source_game and music_games. One game, or several separated by `;`
 """
 
 import argparse
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 import sys
@@ -65,11 +62,17 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import openpyxl
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    gd_str,
+    rows,
+    slugify,
+    to_int as _int,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "characters2.0")
 # Portrait art lives in images2.0/characters/Full/, the round in-world token in
 # images2.0/characters/Icon/ (both keyed by the character Name).
@@ -96,32 +99,6 @@ STAT_VERBS = ["dash", "bash", "push", "transmute", "scramble", "bombs", "keys"]
 # Data.CHEST_SIZE_CHOICES; keep the two in step. Ordered biggest-word-first so
 # "Large Chest" can't be read as a bare "Chest".
 CHEST_SIZE_CHOICES = {"Small": 1, "Medium": 2, "Large": 3, "Huge": 5}
-
-
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _int(v, default=0):
-    try:
-        return int(float(v))
-    except (TypeError, ValueError):
-        return default
-
-
-def _clean(v):
-    """Trim a cell; treat blank / N/A as empty."""
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 def _find_amt(s, label):
@@ -402,14 +379,6 @@ def character_tres(row, catalog=None, games=None) -> tuple:
     if icon:
         lines.append('icon_path = "%s"' % icon)
     return cid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

@@ -50,19 +50,23 @@ notes) is ignored. See docs/archive/sheet-authoring-handoff.md (Target 2).
 
 import argparse
 import json
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 import sys
 
 import openpyxl
+import _names
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    gd_str,
+    gd_value,
+    rows,
+    slugify,
+    to_int as _int,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "ITEMS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 # Output / art paths and the source sheet are module-level, so a variant importer
 # could repoint them before calling `main`.
 SHEET_NAME = "items"
@@ -217,14 +221,6 @@ TARGET_WORDS = {"self", "enemy", "all_enemies", "random_enemies", "same"}
 # helpers
 # --------------------------------------------------------------------------
 
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    s = name.strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
 def display_of(name: str) -> str:
     return re.sub(r"\s*\([^)]*\)\s*$", "", name).strip() or name
 
@@ -270,13 +266,6 @@ def strip_notes(s: str):
         return " "
     clean = re.sub(r"\(([^()]*)\)", repl, s)
     return re.sub(r"\s+", " ", clean).strip(), target, params
-
-
-def _int(tok, default=0):
-    try:
-        return int(float(tok))
-    except (ValueError, TypeError):
-        return default
 
 
 def _rating(row) -> str:
@@ -1545,27 +1534,8 @@ def _bracket_list(payload):
 # .tres emission
 # --------------------------------------------------------------------------
 
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
 def packed(items) -> str:
     return "PackedStringArray(%s)" % ", ".join('"%s"' % gd_str(i) for i in items)
-
-
-def gd_value(v) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return str(v)
-    if isinstance(v, str):
-        return '"%s"' % gd_str(v)
-    if isinstance(v, list):
-        return "[" + ", ".join(gd_value(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{" + ", ".join('"%s": %s' % (gd_str(k), gd_value(val)) for k, val in v.items()) + "}"
-    raise TypeError(type(v))
 
 
 def _item_image_map():
@@ -1698,14 +1668,6 @@ def item_tres(row):
     if img_res:
         lines.append('image_path = "%s"' % img_res)
     return iid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():
