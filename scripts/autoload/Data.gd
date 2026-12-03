@@ -748,18 +748,15 @@ func rarity_bucket_of(pool: Array, target: int) -> Array:
 			return bucket
 	return pool
 
-# The rarity of anything that names its rarity as a STRING — events and objects
-# both do, where items carry the enum. Unknown names read as Common rather than
-# throwing: a typo in the sheet should make a thing common, not make it vanish.
-const RARITY_NAMES := ["common", "uncommon", "rare", "legendary"]
-
+# The rarity of anything: the loot kinds, events and objects name it as a STRING
+# (read by RarityStyle.index_of, which makes an unknown word Common), where items
+# carry the enum.
 func rarity_index_of(res: Resource) -> int:
 	if res == null:
 		return int(RarityStep.COMMON)
 	var named = res.get("rarity")
 	if named is String:
-		var at: int = RARITY_NAMES.find(String(named).to_lower())
-		return at if at >= 0 else int(RarityStep.COMMON)
+		return RarityStyle.index_of(named)
 	return int(named) if named != null else int(RarityStep.COMMON)
 
 # The CURSE CARDS (docs/loot-passives.md §18). They are in `_cards` as well, so

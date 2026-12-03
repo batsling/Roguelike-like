@@ -1,5 +1,5 @@
 class_name TileEffectData
-extends Resource
+extends ContentData
 
 # Static definition of a TILE EFFECT — something that sits on ONE CELL of the
 # battlefield and acts on whatever stands in it (docs/games-first-redesign.md
@@ -18,8 +18,7 @@ extends Resource
 # happens when a particular pair meets is authored in `interactions` — Fire and a
 # Landmine annihilate each other — rather than hard-coded anywhere.
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 
 # The sheet's Description column: the author's one-line wording, shown verbatim in
 # the keyword dropdown wherever an item or a scroll names this tile. The engine
@@ -75,7 +74,9 @@ extends Resource
 # side only still resolves.
 @export var interactions: Dictionary = {}
 
-# Art base name under res://images2.0/tiles/ (the sheet's Img column).
+# The art base name (`file`, ContentData) is under res://images2.0/tiles/ (the
+# sheet's Img column).
+#
 # HOW THE BOARD DRAWS IT (the sheet's `Draw`): "strip", a band across the bottom
 # of the square laid OVER the body standing there (Fire, Web), or "floor", the
 # whole square UNDER the body, as Crypt of the NecroDancer draws its floors (Ice,
@@ -92,7 +93,6 @@ func slides() -> bool:
 			return true
 	return false
 
-@export var file: String = ""
 # Loaded eagerly — there is a handful of tile effects, unlike the 854 game covers
 # that forced GameData's lazy path.
 @export var image: Texture2D
@@ -206,8 +206,3 @@ func interaction_line(pairing: String) -> String:
 		what.append("destroys it")
 	return "Meeting %s %s." % [other_name, " and ".join(what)] if not what.is_empty() \
 		else "Reacts with %s." % other_name
-
-# Art base name, falling back to the de-spaced display name when `file` is unset —
-# the same convention every other 2.0 resource uses.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")

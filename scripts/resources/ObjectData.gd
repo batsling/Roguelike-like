@@ -1,5 +1,5 @@
 class_name ObjectData
-extends Resource
+extends ContentData
 
 # An OBJECT (docs/object-sheet-authoring.md) — a machine you stand in front of.
 #
@@ -20,8 +20,8 @@ extends Resource
 # object, choices in numbered column groups), generated into data/objects2.0/*.tres
 # by tools/generate_object2_tres.py.
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file (art under res://images2.0/objects/) are
+# ContentData's.
 # The real game this is lifted from. Flavour credit only — it names the machine's
 # origin on the Collection's page and nothing routes on it. (EventData2's
 # `source_game` doubles as a placement target; this one does not.)
@@ -57,9 +57,6 @@ extends Resource
 @export var requirement: Dictionary = {}
 @export var trigger: String = "after"
 
-# Art base name under res://images2.0/objects/.
-@export var file: String = ""
-
 # --- what it says ----------------------------------------------------------
 
 # Often empty, and that is authored rather than unfinished: the Blood Donation
@@ -91,10 +88,6 @@ extends Resource
 
 func has_tag(tag: StringName) -> bool:
 	return tags.has(String(tag))
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # A choice's gate is one of three shapes, told apart by which key it carries:

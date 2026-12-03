@@ -1,5 +1,5 @@
 class_name PotionData
-extends Resource
+extends LootData
 
 # Static definition of a potion — the third games-first (2.0) loot consumable
 # (docs/potions-design.md). Source-of-truth content lives in the `potions2.0`
@@ -26,13 +26,9 @@ extends Resource
 # on this resource. Unlike a pill, an identified potion also has art of its OWN,
 # which is what `file` is for.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the sheet's string, mapped to the
-# shared 0-3 ordering by rarity_index() for the drop roller. The roster is
-# 9 Common / 3 Uncommon / 3 Rare, which sits on the shared 75/20/4/1 ladder without
-# any potion-specific weighting (§3).
-@export var rarity: String = "Common"
+# id, display_name, file and rarity are LootData's. The roster is 9 Common /
+# 3 Uncommon / 3 Rare, which sits on the shared 75/20/4/1 ladder without any
+# potion-specific weighting (§3).
 # "Positive" | "Negative" | "Neutral" — the identification gamble's flavour, and
 # what Sacred Bark does NOT read: the Bark doubles a Negative potion too (§8.2).
 # Hidden from the player until the bottle is known, exactly as a scroll's is.
@@ -72,25 +68,17 @@ extends Resource
 @export var quaff: Array = []
 @export var throw: Array = []
 
-# Art base name under res://images2.0/potions_identified/ (the sheet's File
-# column). SIX ROWS HAVE NONE AND ARE NOT WAITING FOR ONE (§6.3, decision #29): an
-# identified potion with no art of its own keeps showing the bottle it has worn
-# all run, which is honest — the colour is a real fact about that potion in that
-# run, and it is the fact the player learned it by.
-@export var file: String = ""
+# ART (`file`, ContentData) is under res://images2.0/potions_identified/. SIX
+# ROWS HAVE NONE AND ARE NOT WAITING FOR ONE (§6.3, decision #29): an identified
+# potion with no art of its own keeps showing the bottle it has worn all run,
+# which is honest — the colour is a real fact about that potion in that run, and
+# it is the fact the player learned it by. So a name that resolves to no file is
+# not an error: PotionSystem falls back to the run's own bottle.
+
 # The sheet's `Tags` column, lower-cased — what a tag-reading rule matches on
 # (an evolution's requirement, a bag's filter), exactly as a trinket's `tags`.
 @export var tags: PackedStringArray = PackedStringArray()
 
-# Shared 0-3 rarity ordering (Common/Uncommon/Rare/Legendary).
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-# A name that resolves to no file is not an error here — PotionSystem falls back
-# to the run's own bottle, which is the design (§6.3).
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 # The ops for one verb. The verb is the player's choice at the moment of spending,
 # so it is a parameter rather than two call sites.

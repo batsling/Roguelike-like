@@ -1,5 +1,5 @@
 class_name CardData
-extends Resource
+extends LootData
 
 # Static definition of a CARD — the fourth games-first (2.0) loot consumable
 # (docs/cards-design.md). Source-of-truth content lives in the `cards` sheet of
@@ -25,13 +25,9 @@ extends Resource
 # hint at, and printing "Positive" over a line that already says "Gain +2 Health"
 # would be the same fact twice.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the sheet's string, mapped to the
-# shared 0-3 ordering by rarity_index() for the drop roller. The roster is
-# 3 Common / 4 Uncommon / 6 Rare, which sits on the shared 75/20/4/1 ladder with no
+# id, display_name, file and rarity are LootData's. The roster is 3 Common /
+# 4 Uncommon / 6 Rare, which sits on the shared 75/20/4/1 ladder with no
 # card-specific weighting, exactly as potions do.
-@export var rarity: String = "Common"
 # The real game this is lifted from, and the DECK inside it — both read off the
 # icon's file name by the generator, because the icon IS the set ("Isaac_Major_
 # Arcana" is The Binding of Isaac's Major Arcana). `set_name` is what a face-down
@@ -60,9 +56,11 @@ extends Resource
 #   {"op": "copy_item"}                                      (? Card)
 @export var effect: Array = []
 
-# Art base name under res://images2.0/cards/ — the card's FACE, drawn once it is
-# in the pack.
-@export var file: String = ""
+# `file` (ContentData) is the art under res://images2.0/cards/ — the card's FACE,
+# drawn once it is in the pack. Unlike a potion's, a card with no art that
+# resolves is a hole rather than a design: there is no run-dealt back to fall
+# through to once it is in the pack.
+
 # Art base name under res://images2.0/cards_icons/ — the card's BACK, drawn while
 # it is on the floor. Shared by every card of a set, which is the point: five
 # icons cover thirteen cards, so a face-down card narrows the guess without
@@ -149,18 +147,6 @@ func is_curse() -> bool:
 # it (Curse of the Bell) only arrives when something names it.
 func is_random_curse() -> bool:
 	return is_curse() and tags.has("random")
-
-
-# Shared 0-3 rarity ordering (Common/Uncommon/Rare/Legendary).
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-
-# Face art base name, falling back to the de-spaced display name when `file` is
-# unset. Unlike a potion's, a card with no art that resolves is a hole rather than
-# a design: there is no run-dealt back to fall through to once it is in the pack.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # Back art base name. Empty is survivable — CardSystem draws the face instead,

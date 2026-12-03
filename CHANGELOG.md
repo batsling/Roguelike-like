@@ -11,6 +11,15 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **One parent for every kind with a picture (3 Dec 2026).** Fourteen resource
+  classes declared `id`, `display_name`, `file` and the same `art_file()` word for
+  word, and the seven loot kinds `rarity` and `rarity_index()` as well; they
+  extend `ContentData` and `LootData` now (`scripts/resources/`), and
+  `test_redesign2.gd` fails if a script grows its own copy back. Every rarity
+  word, a loot kind's or an event's, is read by `RarityStyle.index_of`, which
+  `Data.rarity_index_of` and the Collection had each repeated with their own name
+  list. No `.tres` and no generator changed (`check_data_sync`: no drift).
+
 - **Luck reaches four more rolls (3 Dec 2026).** The sweep below found four
   chances still rolled on a bare `randf()`, outside Luck; the owner put them in.
   **The Crown's bonus level** and **a Fanny Pack's extra Charge** are rolled

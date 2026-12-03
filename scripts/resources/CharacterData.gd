@@ -1,8 +1,7 @@
 class_name CharacterData
-extends Resource
+extends ContentData
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 @export_multiline var description: String
 # The real roguelike this character comes from (the sheet's Game column,
 # e.g. "Slay the Spire"; several are joined by ", "). Shown as a "From: <game>" line on character
@@ -91,11 +90,8 @@ extends Resource
 @export var level_up_card_tag: StringName = &""
 
 # Visuals
-# Art base name (the sheet's File column) — resolves to
+# The art base name (`file`, ContentData) resolves to
 # images2.0/characters/Full/<file>.png and images2.0/characters/Icon/<file>.png.
-# Needed because a display name and its art stem can differ (Erratic Deck ->
-# ErraticDeck); falls back to the de-spaced display name when unset.
-@export var file: String = ""
 #
 # Both LOAD ON FIRST READ, from their paths (the pattern GoalEnemyData.image
 # follows): as exported Texture2Ds every character's two pictures (24, ~1.8 MB)
@@ -153,8 +149,3 @@ func shown_icon() -> Texture2D:
 func _cosmetics() -> Node:
 	var tree := Engine.get_main_loop()
 	return (tree as SceneTree).root.get_node_or_null(^"Cosmetics") if tree is SceneTree else null
-
-# Art base name, falling back to the de-spaced display name when `file` is unset
-# (mirrors GoalEnemyData.art_file()).
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")

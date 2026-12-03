@@ -1,5 +1,5 @@
 class_name EventData2
-extends Resource
+extends ContentData
 
 # An EVENT (docs/event-sheet-authoring.md) — the payoff for walking into a corner
 # of the map. Roughly 40% of the graph's games are leaves, so visiting one is a
@@ -14,8 +14,8 @@ extends Resource
 # NOT `EventData` / data/events — that is the combat-era d20 event system this
 # replaces (§12).
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file (art under res://images2.0/events/) are
+# ContentData's.
 # The real game this is lifted from. Flavour credit, and the target when
 # `where` is "game".
 @export var source_game: String = ""
@@ -46,8 +46,6 @@ extends Resource
 # Which bag the event is drawn from. EventSystem rolls the rarity ladder on
 # arrival and then draws from that rung's unseen events; see roll_for_arrival.
 @export var rarity: String = "Common"
-# Art base name under res://images2.0/events/.
-@export var file: String = ""
 
 var _art: Texture2D = null
 var _art_loaded: bool = false            # so a missing/broken name is tried once
@@ -136,10 +134,6 @@ var image: Texture2D:
 
 func tier_allows(tier_name: String) -> bool:
 	return tier_tags.is_empty() or tier_tags.has(tier_name.to_lower())
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # A choice's gate is one of two shapes, told apart by whether it carries a

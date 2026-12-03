@@ -1,5 +1,5 @@
 class_name UnitData
-extends Resource
+extends ContentData
 
 # Static definition of a UNIT — a body of the PLAYER's that stands on one cell of
 # the battlefield (docs/games-first-redesign.md §17). Source-of-truth content
@@ -22,8 +22,7 @@ extends Resource
 # category rather than for the Landmine because the sheet is: `Type` is there so
 # an Animate unit that takes its own turn can arrive without a migration.
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 
 # The sheet's Type column — "Inanimate" for something that only reacts (the
 # Landmine), and reserved for the units that will act on their own. Nothing
@@ -67,8 +66,9 @@ extends Resource
 # author it.
 @export var interactions: Dictionary = {}
 
-# Art base name under res://images2.0/units/ (the sheet's Img column).
-@export var file: String = ""
+# The art base name (`file`, ContentData) is under res://images2.0/units/ (the
+# sheet's Img column).
+
 @export var image: Texture2D
 
 # A WALL rather than a toll (docs/locations-design.md §5). No body can step onto
@@ -164,7 +164,3 @@ func interaction_line(pairing: String) -> String:
 		what.append("destroys this")
 	return "Meeting %s %s." % [other_name, " and ".join(what)] if not what.is_empty() \
 		else "Reacts with %s." % other_name
-
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")

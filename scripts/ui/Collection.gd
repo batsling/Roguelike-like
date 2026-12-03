@@ -60,7 +60,6 @@ const GAME_STATUS_OPTIONS := [
 	["All", "all"], ["Completed", "completed"],
 	["Not Completed", "uncompleted"], ["Amulet Won", "amulet"],
 ]
-const ITEM_RARITY_NAMES := ["Common", "Uncommon", "Rare", "Legendary"]
 const ITEM_KIND_NAMES := ["Passive", "Triggered", "Usable", "Weapon", "Scaling", "Pickup", "Charged"]
 
 const RARITY_COLORS := [
@@ -3861,8 +3860,7 @@ const EVENT_WHERE_NAMES := {
 # it as an index. One lookup against the ladder both already share, so an event
 # and an item of the same rarity are the same colour.
 func _rarity_index_by_name(name: String) -> int:
-	var i: int = ITEM_RARITY_NAMES.find(name.strip_edges().capitalize())
-	return i if i >= 0 else 0
+	return RarityStyle.index_of(name)
 
 func _rarity_color_by_name(name: String) -> Color:
 	return RARITY_COLORS[clampi(_rarity_index_by_name(name), 0, RARITY_COLORS.size() - 1)]

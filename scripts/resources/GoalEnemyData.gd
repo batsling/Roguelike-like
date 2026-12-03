@@ -1,5 +1,5 @@
 class_name GoalEnemyData
-extends Resource
+extends ContentData
 
 # Static definition of a GOAL-ENEMY — the games-first redesign's replacement for
 # the combat enemy stat block (docs/games-first-redesign.md §7). One goal-enemy
@@ -16,8 +16,7 @@ extends Resource
 # EnemyData (which is slated for the archive cut, §11) so goal-enemies carry none
 # of the dead combat fields.
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 
 # The game TYPE this enemy spawns on — Action / Deckbuilder / Traditional /
 # Strategy (§6.1). Determines which type's goal pool it was rolled from. Stored
@@ -265,9 +264,9 @@ func tag_list() -> PackedStringArray:
 @export var shape_cols: int = 1
 @export var shape_mask: PackedInt32Array = PackedInt32Array([1])
 
-# Art base name under res://images2.0/enemies/ (the sheet's File column). Resolves
-# to images2.0/enemies/<file>.png; falls back to a placeholder when missing (§10.1).
-@export var file: String = ""
+# The art base name (`file`, ContentData) resolves to
+# images2.0/enemies/<file>.png; falls back to a placeholder when missing (§10.1).
+
 # THE PICTURE LOADS ON FIRST READ, from `image_path`. It used to be an exported
 # Texture2D, which Godot resolves the moment the .tres loads: every enemy's and
 # every boss's art (22 MB of PNG, bosses at up to 520x720) was decoded at boot
@@ -313,9 +312,6 @@ func tier_index() -> int:
 func is_boss() -> bool:
 	return boss
 
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 # --- footprint helpers ----------------------------------------------------
 

@@ -716,6 +716,21 @@ characters.
 for TileMaps and a `class_name` that shadows one is a parse error — the sheet, the
 data folder and the ids all stay "tile".)
 
+**Two parents carry what the art-bearing kinds share** (3 Dec 2026).
+`ContentData` (`scripts/resources/ContentData.gd`) holds `id`, `display_name`,
+`file` and `art_file()` — `file`, or the display name de-spaced when the sheet
+left File blank — for fourteen classes: `CharacterData`, `ObjectData`,
+`TileEffectData`, `EventData2`, `GoalEnemyData`, `StatusData`, `UnitData`, and
+through `LootData` the seven loot kinds that drop off the rarity ladder
+(`ScrollData`, `PotionData`, `CardData`, `WeaponData`, `WandData`, `BagData`,
+`TrinketData`), which adds `rarity` and `rarity_index()`. Each had declared the
+same fields and functions word for word. A new art-bearing kind extends one of
+them rather than declaring its own; a subclass cannot redeclare an inherited
+field (GDScript refuses), and the generators write the inherited fields into
+the `.tres` exactly as before. Code that wants "anything with a picture name"
+asks `is ContentData`, not `has_method("art_file")`. Every rarity WORD — a loot
+kind's, an event's, an object's — is read by `RarityStyle.index_of`.
+
 `Data.gd` loads them all on startup and serves them by id, so gameplay code never
 hardcodes content — it asks `Data` for it. Random draws all share one rarity
 ladder there too (`Data.roll_rarity_step` / `roll_item_rarity`): 75/20/4/1

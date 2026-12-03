@@ -14,7 +14,6 @@ signal closed
 
 const BASE_ITEM_CHOICES := 2
 
-const RARITY_NAMES := ["Common", "Uncommon", "Rare", "Legendary"]
 const RARITY_COLORS := [
 	Color(0.78, 0.78, 0.78), Color(0.45, 0.85, 0.5),
 	Color(0.4, 0.6, 1.0), Color(1.0, 0.8, 0.3),
@@ -489,7 +488,7 @@ func _build_catalog_tile(item: ItemData) -> Control:
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(art)
 
-	var rarity_idx: int = clampi(int(item.rarity), 0, RARITY_NAMES.size() - 1)
+	var rarity_idx: int = clampi(int(item.rarity), 0, RARITY_COLORS.size() - 1)
 	var name_lbl := Label.new()
 	name_lbl.text = item.display_name
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -515,7 +514,7 @@ func _build_catalog_tile(item: ItemData) -> Control:
 # this dense it has to fit on one line — so it is deliberately terser than the
 # sentence the hover card's subtitle would otherwise carry.
 func _catalog_kind_line(item: ItemData) -> String:
-	var rarity: String = RARITY_NAMES[clampi(int(item.rarity), 0, RARITY_NAMES.size() - 1)]
+	var rarity: String = UITheme.rarity_name(int(item.rarity))
 	match item.kind:
 		ItemData.ItemKind.USABLE:
 			return "%s · active" % rarity
