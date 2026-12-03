@@ -464,11 +464,14 @@ func test_hades_goal_enemies_load_with_art() -> void:
 	assert_eq(Data.get_goal_enemy(&"numbskull").damage, 1, "Low tier deals 1")
 	assert_eq(Data.get_goal_enemy(&"nemean_chariot").damage, 3, "High tier deals 3")
 
-func test_gigantic_vermin_is_a_two_by_two_wall() -> void:
+func test_gigantic_vermin_is_two_wide_and_one_high() -> void:
+	# The owner, 29 Nov 2026: a rat is long, not tall (it was a 2x2).
 	var v: GoalEnemyData = Data.get_goal_enemy(&"gigantic_vermin")
-	assert_eq(v.footprint_rows(), 2)
+	assert_eq(v.footprint_rows(), 1)
 	assert_eq(v.footprint_cols(), 2)
-	assert_eq(v.footprint_cells().size(), 4, "a solid 2x2, no notch")
+	assert_eq(v.footprint_cells().size(), 2, "a solid 1x2")
+	var size: Vector2 = v.image.get_size()
+	assert_almost_eq(size.x / size.y, 2.0, 0.02, "its picture is cropped to the same 2:1")
 
 func test_ice_slime_and_spider_kitten_load() -> void:
 	var ice: GoalEnemyData = Data.get_goal_enemy(&"ice_slime")
@@ -693,19 +696,21 @@ func test_aggravate_scroll_is_negative_buff() -> void:
 # throwing arrive with PotionSystem in steps 4 and 5, and get their own suite.
 
 func test_potions2_load() -> void:
-	assert_eq(Data.all_potions().size(), 15, "15 potions2.0 rows -> 15 .tres")
+	assert_eq(Data.all_potions().size(), 16, "16 potions2.0 rows -> 16 .tres")
 	assert_not_null(Data.get_potion(&"fire_potion"))
 	assert_not_null(Data.get_potion(&"potion_of_uselessness"))
 
 func test_the_potion_roster_sits_on_the_shared_rarity_ladder() -> void:
-	# 9/3/3 is what lets the 75/20/4/1 ladder roll potions with no potion-specific
-	# weighting (§3). Uselessness moving Common -> Uncommon is what made it 9/3/3.
+	# 9/3/3 is what let the 75/20/4/1 ladder roll potions with no potion-specific
+	# weighting (§3). Uselessness moving Common -> Uncommon is what made it 9/3/3;
+	# Potion of Frost (1 Dec 2026) is the fourth Rare — the ladder picks the rung,
+	# then evenly inside it, so a rung's size changes no weighting.
 	var counts: Dictionary = {}
 	for p in Data.all_potions():
 		counts[p.rarity] = int(counts.get(p.rarity, 0)) + 1
 	assert_eq(int(counts.get("Common", 0)), 9)
 	assert_eq(int(counts.get("Uncommon", 0)), 3)
-	assert_eq(int(counts.get("Rare", 0)), 3)
+	assert_eq(int(counts.get("Rare", 0)), 4)
 	assert_eq(Data.get_potion(&"potion_of_uselessness").rarity, "Uncommon",
 		"the joke is worth meeting less often (decision #28)")
 
@@ -820,7 +825,7 @@ func test_a_potion_hands_over_the_side_the_verb_asks_for() -> void:
 	assert_eq(fysh.ops("QUAFF"), fysh.quaff, "the verb is not case-sensitive")
 	assert_eq(fysh.quaff.size(), 2, "Fysh Oil is two clauses, and both are timed")
 
-func test_the_six_artless_potions_still_answer_with_a_name() -> void:
+func test_the_seven_artless_potions_still_answer_with_a_name() -> void:
 	# Their fallback IS the design (§6.3, decision #29) — an identified potion with
 	# no art of its own keeps wearing the run's bottle. art_file() must still answer
 	# something rather than "", so the caller falls back for the right reason.
@@ -829,7 +834,7 @@ func test_the_six_artless_potions_still_answer_with_a_name() -> void:
 		if p.file == "":
 			artless += 1
 			assert_ne(p.art_file(), "", "%s still names something" % p.display_name)
-	assert_eq(artless, 6, "six rows have no File and are not waiting for one")
+	assert_eq(artless, 7, "seven rows have no File and are not waiting for one (Potion of Frost the seventh)")
 
 func test_roll_potion_respects_the_rarity_ladder() -> void:
 	var rng := RandomNumberGenerator.new()

@@ -730,6 +730,20 @@ var armed_bonuses: Dictionary = {}
 # reasons — a repaint must not lose a tick, and neither must a reload.
 var armed_rows: Dictionary = {}
 
+# FREEZE'S EVERY-GAME ROWS THE PLAYER HAS TICKED (the owner, 29 Nov 2026), as
+# "<instance>:<status id>" -> true. Armed like a bonus — the box goes on and off
+# freely while you play — but cashed by the REPORT rather than by the body being
+# cleared: "you didn't freeze or lock anything this game" has its answer when the
+# game is handed in (_pay_every_game_rows). And while one is armed, a body whose
+# goal is beaten freezes where it stood instead of coming off the board
+# (_freeze_remains). Saved, and cleared with the rest of the per-game record.
+var armed_every_game: Dictionary = {}
+
+# The bodies frozen THIS GAME, instance -> true: what unticking the row that
+# froze one takes back (disarm_every_game). Cleared with the per-game record, so
+# a body frozen last game stays ice whatever is ticked now.
+var frozen_this_game: Dictionary = {}
+
 # EVENT GOALS CLAIMED THIS GAME, as the handful of display fields their row is
 # drawn from: [{condition, effects_text, event}, …].
 #
@@ -1117,6 +1131,8 @@ func serialize() -> Dictionary:
 		"answered_rows": _string_keys(answered_rows),
 		"armed_bonuses": _string_keys(armed_bonuses),
 		"armed_rows": _string_keys(armed_rows),
+		"armed_every_game": _string_keys(armed_every_game),
+		"frozen_this_game": frozen_this_game.keys(),
 		"claimed_event_goals": claimed_event_goals.duplicate(true),
 		# THIS RUN'S DEAD and what Undying still owes (§7.6). Both as ids — the rows
 		# hold GoalEnemyData, which a save file cannot — and both rehydrated on load,
@@ -1342,6 +1358,12 @@ func restore(data: Dictionary) -> void:
 	armed_rows.clear()
 	for key in data.get("armed_rows", []):
 		armed_rows[String(key)] = true
+	armed_every_game.clear()
+	for key in data.get("armed_every_game", []):
+		armed_every_game[String(key)] = true
+	frozen_this_game.clear()
+	for inst in data.get("frozen_this_game", []):
+		frozen_this_game[int(inst)] = true
 	for raw in data.get("claimed_event_goals", []):
 		if raw is Dictionary:
 			claimed_event_goals.append((raw as Dictionary).duplicate(true))
@@ -1552,11 +1574,17 @@ func _serialize_cells(cells: Dictionary, count_key: String) -> Array:
 	var out: Array = []
 	for cell in cells.keys():
 		var held: Dictionary = cells[cell]
-		out.append({
+		var row := {
 			"col": int(cell.x), "row": int(cell.y),
 			"id": String(held.get("id", "")),
 			count_key: int(held.get(count_key, 0)),
-		})
+		}
+		# A FROZEN BODY's own fields (_freeze_remains): which enemy it was, the
+		# group its cells share, and whether its one push is spent.
+		for key in FROZEN_KEYS:
+			if held.has(key):
+				row[key] = held[key]
+		out.append(row)
 	return out
 
 func _deserialize_cells(raw, count_key: String, known: Callable) -> Dictionary:
@@ -1573,6 +1601,9 @@ func _deserialize_cells(raw, count_key: String, known: Callable) -> Dictionary:
 		if not _on_board(cell.x, cell.y):
 			continue
 		out[cell] = {"id": id, count_key: int(row.get(count_key, 0))}
+		for key in FROZEN_KEYS:
+			if row.has(key):
+				out[cell][key] = String(row[key]) if key == "enemy" else int(row[key])
 	return out
 
 # A body's statuses as JSON-safe String -> int, and back. A status id the catalog
@@ -2678,6 +2709,9 @@ func _clear_game_record() -> void:
 	# already read and cashed whatever was armed (_resolve_status_claims). A tick
 	# is a claim about the game just handed in; the next game asks again.
 	armed_rows.clear()
+	# Freeze's rows were paid at step 1b; the ice they left stays.
+	armed_every_game.clear()
+	frozen_this_game.clear()
 	claimed_event_goals.clear()
 	_ghosts.clear()
 
@@ -2791,7 +2825,7 @@ func beat_game(clear_advertised: bool = false, fulfilled_instances: Array = [],
 		"damage_taken": 0, "blocked": 0, "hp": GameState.hp,
 		"shields": GameState.shields, "shields_expired": 0, "shields_left": 0,
 		"attempts": attempts(), "stack_size": stack.size(),
-		"status_rewards": 0, "statuses_ticked": [],
+		"status_rewards": 0, "statuses_ticked": [], "every_game_paid": [],
 		"instead_cleared": [], "status_penalties": [], "tiles_expired": [],
 		"statuses_worn": [],
 		"statuses_expired": [],
@@ -2870,8 +2904,16 @@ func beat_game(clear_advertised: bool = false, fulfilled_instances: Array = [],
 		var rift: bool = is_rift_body(stack[idx])
 		if _damage_enemy(idx, GOAL_HIT):
 			_defeat(e, true, res, fell, true, rift)
+			# Its goal BEATEN — not cleared Burn's way, which is not a beat — with
+			# Freeze's row ticked: it freezes where it stood.
+			if fulfilled_instances.has(inst) or not instead_cleared.has(inst):
+				_freeze_remains(int(inst))
 		else:
 			_stun_survivor(int(inst))
+	# 1b. FREEZE'S EVERY-GAME ROWS PAY (the owner, 29 Nov 2026): each body still
+	#     standing with its row ticked takes its Stun now, in time to sit out any
+	#     extra turn below (2a, 2a').
+	_pay_every_game_rows(res)
 	# WHAT THE END OF THIS GAME STANDS UP (§19.5), priced HERE and paid at step 5.
 	# Here because it is the last moment the game is still in play —
 	# `end_of_game_price` answers 0 for a game that is not, and the line below is
@@ -3173,6 +3215,7 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 		res["attacks"].append({"instance": inst, "turn": turn,
 			"damage": int(hit["damage"]), "blocked": int(hit["blocked"])})
 		player_hit.emit(int(hit["damage"]), int(hit["blocked"]))
+		_enemy_hit_you(inst, hit)
 		# WHAT SWINGING COSTS THE BODY ITSELF — Bleed (§13.2). Rolled after the hit
 		# has landed, so a body that bleeds out on its own swing has already dealt
 		# the damage it was swinging for, which is the honest ordering: it did
@@ -3248,6 +3291,11 @@ func fulfill(instance: int, record: bool = false) -> bool:
 	if _damage_enemy(idx, GOAL_HIT):
 		var res := {"defeats": [], "drops": 0}
 		_defeat(e, true, res, fell, record, rift)
+		# BEATEN WHILE FREEZE'S ROW IS TICKED, it freezes where it stood (the
+		# owner, 29 Nov 2026). Only on the player's own answer: a goal hit an
+		# effect fired is not the player beating it.
+		if record:
+			_freeze_remains(instance)
 		_admit_offgrid()
 	else:
 		# A COUNTED GOAL STARTS ITS TALLY OVER (§7.7). `health` is how many more
@@ -3904,6 +3952,17 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 	var tile: TileEffectData = Data.get_tile(tile_id)
 	if tile == null or not _on_board(cell.x, cell.y):
 		return false
+	# TWO TILES THAT CANCEL (the sheet's tile-to-tile `Interactions`: Fire and Ice,
+	# the owner, 30 Nov 2026 — "putting a fire tile on top of an ice tile will melt
+	# the ice and leave nothing there"): either naming the other with `remove_tile`
+	# leaves the square bare.
+	var old: TileEffectData = tile_at(cell)
+	if old != null and old.id != tile_id and (
+			old.interaction_with(&"tile", tile_id).has("remove_tile")
+			or tile.interaction_with(&"tile", old.id).has("remove_tile")):
+		tiles.erase(cell)
+		loop_changed.emit()
+		return false
 	tiles[cell] = {"id": tile_id, "games": tile.starting_life()}
 	_settle_cell(cell)
 	# The ground arriving UNDER a body bites it now (see _fire_tile_on_standing).
@@ -4171,6 +4230,13 @@ func _settle_cell(cell: Vector2i) -> void:
 	if outcomes.has("remove_tile"):
 		tiles.erase(cell)
 	if outcomes.has("remove_unit"):
+		# A FROZEN BODY MELTS WHOLE (Frozen Body's `tile fire: remove_unit`): fire
+		# on any square of the block thaws all of it, and it leaves the grid.
+		if is_frozen_at(cell):
+			var e: GoalEnemyData = frozen_enemy_at(cell)
+			_shatter(frozen_group_at(cell))
+			GameLog.add("The frozen %s thaws in the fire." % (
+				e.display_name if e != null else "body"), UITheme.TEXT_DIM)
 		units.erase(cell)
 	if outcomes.has("detonate_unit"):
 		detonate_unit(cell)
@@ -4226,6 +4292,11 @@ func damage_unit(cell: Vector2i, amount: int = 1) -> bool:
 	# Spent either way. A unit whose Health ran out and whose list did NOT take it
 	# off the board is still destroyed — the Health column is what it takes to
 	# break the thing, and a `damaged:` list is what breaking it sets off.
+	#
+	# A FROZEN BODY BREAKS WHOLE: a 2x2 enemy frozen solid is one block of ice
+	# across four cells, and one blow on any of them shatters all four.
+	if held.has("group"):
+		_shatter(int(held["group"]))
 	units.erase(cell)
 	if unit != null:
 		_unit_destroyed(unit, cell)
@@ -4309,6 +4380,11 @@ func _loot_entry_for(kind: String, id: StringName) -> Dictionary:
 func damage_ground(cells: Array, amount: int = 1) -> int:
 	var spent: int = 0
 	for cell in cells.duplicate():
+		# ONLY ENEMIES CAN DAMAGE A FROZEN BODY (the owner, 29 Nov 2026). This is
+		# the player's way of hitting ground — a bomb, a thrown potion, a wand —
+		# so it passes the ice by; an enemy's swing comes through damage_unit.
+		if is_frozen_at(cell):
+			continue
 		if damage_unit(cell, amount):
 			spent += 1
 	return spent
@@ -4357,10 +4433,25 @@ func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -
 func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int) -> void:
 	match String(effect.get("op", "")):
 		"apply_status":
-			apply_status_to(instance, StringName(effect.get("status", "")),
-				maxi(1, int(effect.get("value", 1))))
+			# THE GROUND MEETING THE STATUS IT CANCELS (the owner, 30 Nov 2026: "an
+			# enemy with burn will [lose] 1 Burn for each tile they go over, since
+			# freeze cancels out burn, and that will also melt away the ice, leaving
+			# nothing"). A tile's status landing on a body that carries one it cancels
+			# (the sheet's `Cancels`: Freeze and Burn) takes ONE stack off it, lands
+			# nothing, and the tile is spent — ice melts under a burning body, fire
+			# goes out under a frozen one. Stack for stack here, where a status given
+			# any other way clears the whole of the other (_add_status_to).
+			var sid := StringName(effect.get("status", ""))
+			if _ground_cancels(sid, cell, instance):
+				return
+			apply_status_to(instance, sid, maxi(1, int(effect.get("value", 1))))
 		"detonate":
 			detonate_unit(cell)
+		"slide":
+			# Read by `_move_entry` once the square's effects are done: the slide
+			# needs the way the body came, which only the move knows.
+			if instance > 0:
+				_slide_wanted[instance] = true
 		_:
 			push_warning("GameLoop2: unknown tile/unit effect %s" % effect)
 
@@ -4390,6 +4481,7 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 	var before: Dictionary = {}
 	for cell in entry_cells(entry):
 		before[cell] = true
+	var from := Vector2i(int(entry.get("col", offgrid_col())), int(entry.get("row", 0)))
 	entry["row"] = row
 	entry["col"] = col
 	var entered: Array = []
@@ -4404,7 +4496,102 @@ func _move_entry(entry: Dictionary, row: int, col: int) -> bool:
 	for cell in entered:
 		if drops.has(cell):
 			_displace_drop(cell)
-	return _fire_cell_triggers(entry, entered, ON_ENTER)
+	var inst: int = int(entry.get("instance", 0))
+	_slide_wanted.erase(inst)
+	var alive: bool = _fire_cell_triggers(entry, entered, ON_ENTER)
+	# ICE (the owner, 30 Nov 2026): a square it entered said `slide`, so it carries
+	# on the way it came — a square at a time, each an arrival of its own (so the
+	# next square of ice adds its Freeze and says `slide` again) — until something
+	# is in the way or the square it lands on does not slide it. Only a STEP has a
+	# way it came: a body put down somewhere (a teleport, a split's brood landing
+	# where its parent fell) does not slide. A body WALKING ONTO THE BOARD does (the
+	# owner, 30 Nov 2026): it comes on from beyond the back column, whatever lane it
+	# waited beside, so its way is forward.
+	if alive and _slide_wanted.has(inst):
+		_slide_wanted.erase(inst)
+		var dir := Vector2i(col, row) - from
+		if from.x > grid_cols():
+			dir = PUSH_FORWARD
+		if absi(dir.x) <= 1 and absi(dir.y) <= 1 \
+				and dir != Vector2i.ZERO and _slide_depth < MAX_SLIDE \
+				and _slide_fits(entry, row + dir.y, col + dir.x):
+			_slide_depth += 1
+			alive = _move_entry(entry, row + dir.y, col + dir.x)
+			_slide_depth -= 1
+	return alive
+
+# AN ENEMY'S SWING REACHED YOU (the `enemy_hit_you` item trigger, Ring of Frost, the
+# owner, 1 Dec 2026): what you carry answers with the body that swung as its
+# target, so `apply_status … target=enemy` lands on whoever hit you. Once per swing,
+# whether shields took it or not; not once the run is over.
+func _enemy_hit_you(instance: int, hit: Dictionary) -> void:
+	if run_over or entry_for(instance).is_empty():
+		return
+	GameState.fire_run_item_triggers("enemy_hit_you", {"target": instance,
+		"damage": int(hit.get("damage", 0)), "blocked": int(hit.get("blocked", 0))})
+
+# A tile's `status_id` meeting, on body `instance`, a status it cancels: one stack
+# of that comes off, and the tile on `cell` is spent. Whether that happened.
+func _ground_cancels(status_id: StringName, cell: Vector2i, instance: int) -> bool:
+	var incoming: StatusData = Data.get_status(status_id)
+	var entry: Dictionary = entry_for(instance)
+	if incoming == null or entry.is_empty():
+		return false
+	for other in incoming.cancels:
+		var oid := StringName(other)
+		if entry_status_stacks(entry, oid) <= 0:
+			continue
+		_spend_one_stack(entry, oid)
+		var tile: TileEffectData = tile_at(cell)
+		var gone: StatusData = Data.get_status(oid)
+		if tiles.has(cell):
+			tiles.erase(cell)
+		GameLog.add("%s on %s: -1 %s, and the %s is gone." % [
+			incoming.display_name, _entry_name(entry),
+			gone.display_name if gone != null else String(oid),
+			tile.display_name.to_lower() if tile != null else "tile"], UITheme.TEXT_DIM)
+		loop_changed.emit()
+		return true
+	return false
+
+# One stack of `status_id` off `entry`: an owned one first, else a borrowed one.
+func _spend_one_stack(entry: Dictionary, status_id: StringName) -> void:
+	if int((entry.get("statuses", {}) as Dictionary).get(status_id, 0)) > 0:
+		_add_status_to(entry, status_id, -1)
+		return
+	var rows: Array = entry.get("timed_statuses", [])
+	for i in range(rows.size()):
+		var row: Dictionary = rows[i]
+		if StringName(row.get("id", &"")) != status_id:
+			continue
+		row["stacks"] = int(row.get("stacks", 0)) - 1
+		if int(row["stacks"]) <= 0:
+			rows.remove_at(i)
+		entry["timed_statuses"] = rows
+		return
+
+# The bodies a square they just entered told to SLIDE (`slide`, Ice), read by
+# `_move_entry` once that square's effects have run. And how deep a slide is
+# running, so a board paved with ice cannot slide a body round forever.
+var _slide_wanted: Dictionary = {}
+var _slide_depth: int = 0
+const MAX_SLIDE := 32
+
+# Whether `entry` could slide to (row, col): every cell of it on the board, none
+# of them taken by another body or a blocking unit.
+func _slide_fits(entry: Dictionary, row: int, col: int) -> bool:
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if enemy == null:
+		return false
+	for c in footprint_at(enemy, row, col):
+		if not _on_board(c.x, c.y):
+			return false
+	return fits_at(enemy, row, col, int(entry.get("instance", 0)))
+
+# Does the ground on `cell` slide what enters it (a tile with `slide`, Ice)?
+func slides_at(cell: Vector2i) -> bool:
+	var tile: TileEffectData = tile_at(cell)
+	return tile != null and tile.slides()
 
 # The tile effects burn down by one GAME. Called once from beat_game, when the
 # game the player reported is finished with — beaten or not, since the ground
@@ -5950,6 +6137,23 @@ func _add_status_to(entry: Dictionary, status_id: StringName, stacks: int,
 	# mid-game cannot strand what is already on it.
 	if stacks > 0 and resists_status(entry, status_id):
 		return
+	# BURN AND FREEZE CANCEL (the owner, 29 Nov 2026; the sheet's `Cancels`). A
+	# status landing on a body that carries one it cancels takes that one off and
+	# does not land itself: both are gone. Here, for the reason Fireproof is —
+	# every route a Burn arrives by (a fire tile, a scroll, an enemy's Infliction)
+	# comes through this one door.
+	if stacks > 0:
+		var incoming: StatusData = Data.get_status(status_id)
+		if incoming != null:
+			for other in incoming.cancels:
+				var oid := StringName(other)
+				if entry_status_stacks(entry, oid) > 0:
+					_clear_status(entry, oid)
+					var gone: StatusData = Data.get_status(oid)
+					GameLog.add("%s and %s cancel out on %s." % [incoming.display_name,
+						gone.display_name if gone != null else String(oid), _entry_name(entry)],
+						UITheme.TEXT_DIM)
+					return
 	var before: int = entry_status_stacks(entry, status_id)
 	var timed: Dictionary = {}
 	if games > 0 and stacks > 0:
@@ -5980,6 +6184,22 @@ func _add_status_to(entry: Dictionary, status_id: StringName, stacks: int,
 	# clock has to be able to take back what has not been spent (§5.5).
 	if gained > 0 and not timed.is_empty():
 		timed["shield"] = gained
+
+# Every stack of `status_id` off `entry`, owned and borrowed alike — what a cancel
+# does (Burn and Freeze). A row the player had ticked for it is untied too, so a
+# Freeze cancelled mid-game cannot still freeze the body it left.
+func _clear_status(entry: Dictionary, status_id: StringName) -> void:
+	var held: Dictionary = entry.get("statuses", {})
+	held.erase(status_id)
+	held.erase(String(status_id))
+	entry["statuses"] = held
+	var kept: Array = []
+	for row in entry.get("timed_statuses", []):
+		if StringName(row.get("id", &"")) != status_id:
+			kept.append(row)
+	entry["timed_statuses"] = kept
+	(entry.get("triggered", {}) as Dictionary).erase(String(status_id))
+	armed_every_game.erase(_bonus_key(int(entry.get("instance", 0)), status_id))
 
 # A shield-granting status (Dexterity) HANDS OUT its shield when it lands, rather
 # than being read as one. The difference is the whole of how the shield behaves:
@@ -6212,7 +6432,7 @@ static func answered_any_time(entry: Dictionary) -> bool:
 #
 #   {status, stacks, games, kind, source, required, joiner, text}
 #
-# `kind` is &"clause" / &"instead" / &"bonus"; `required` is the one bit the
+# `kind` is &"clause" / &"instead" / &"trigger" / &"every_game" / &"bonus"; `required` is the one bit the
 # screens colour on — a clause is a condition ADDED to the goal (red: the goal got
 # harder), an `instead` or a `bonus` is something OFFERED (green: a way out, or a
 # free reward). `joiner` is the word the sentence form uses, so a screen drawing
@@ -6255,6 +6475,18 @@ func goal_addons_for(entry: Dictionary) -> Array:
 			"kind": "trigger", "source": "enemy", "required": false,
 			"joiner": "",
 			"text": tsd.objective_text(StatusData.ENEMY, int(trig["stacks"]), any_time),
+		})
+	# FREEZE'S EVERY-GAME ROW (the owner, 29 Nov 2026), offered like a bonus and
+	# coloured like one: it is something the player is glad to tick.
+	for eg in every_game_objectives_for(entry):
+		var esd: StatusData = eg["status"]
+		out.append({
+			"status": esd, "stacks": int(eg["stacks"]),
+			"games": int(eg.get("games", 0)),
+			"kind": "every_game", "source": "enemy", "required": false,
+			"joiner": "",
+			"text": "%s%s" % [esd.objective_text(StatusData.ENEMY, int(eg["stacks"]), any_time),
+				StatusData.clock_suffix(int(eg.get("games", 0)))],
 		})
 	for bonus in bonus_objectives_for(entry):
 		var bsd: StatusData = bonus["status"]
@@ -6733,6 +6965,273 @@ func claim_armed_bonuses(instance: int) -> Array:
 		if claim_enemy_bonus(instance, sid):
 			paid.append({"status": sid, "stacks": maxi(1, stacks)})
 	return paid
+
+# --- Freeze: the every-game row and the frozen body (the owner, 29 Nov 2026) ---
+#
+# Freeze on an enemy is a row offered EVERY GAME the body stands: "Tick if you
+# didn't freeze or lock anything this game: it gains 1 Stun, and if it is beaten,
+# it freezes". Two things ride the one tick:
+#
+#   * the STUN, paid by the report (step 1b of beat_game) to the body if it is
+#     still standing — the condition is about the whole game, so the game being
+#     handed in is when it has an answer;
+#   * the FREEZE: a body whose goal is BEATEN while the row is ticked does not
+#     come off the board. Its kill pays as any kill does (loot, gold, the goal
+#     counted), and what is left where it stood is a FROZEN BODY unit — the
+#     enemy's own picture in ice, over its whole footprint: 1 Health, blocks the
+#     lane like a poop, only enemies can damage it (damage_ground passes it by),
+#     and the player can push it once, free, in any direction (push_frozen).
+#
+# The tick and the goal can come in either order, as a bonus's can (§2.1): a
+# body cleared first and the row ticked after freezes from its ghost, and
+# unticking a row that froze something this game thaws it again.
+
+const FROZEN_UNIT := &"frozen_body"
+# The fields a frozen body's cells carry beyond a unit's id and Health:
+#   enemy   the GoalEnemyData id it was (the board draws its picture)
+#   group   the instance it was — every cell of one body shares it, so one blow
+#           shatters them all and one push moves them all
+#   pushes  pushes left (1, then 0)
+const FROZEN_KEYS := ["enemy", "group", "pushes"]
+
+func every_game_objectives_for(entry: Dictionary) -> Array:
+	var out: Array = []
+	for row in enemy_statuses(entry):
+		if (row["status"] as StatusData).is_every_game(StatusData.ENEMY):
+			out.append(row)
+	return out
+
+func every_game_armed(instance: int, status_id: StringName) -> bool:
+	return armed_every_game.has(_bonus_key(instance, status_id))
+
+# Ticked. A body already BEATEN this game freezes from its ghost on the spot.
+func arm_every_game(instance: int, status_id: StringName) -> void:
+	armed_every_game[_bonus_key(instance, status_id)] = true
+	if cleared_this_game.has(instance) and _index_of(instance) < 0:
+		_freeze_remains(instance)
+
+# Unticked: nothing is paid, and a body this row froze THIS GAME thaws — the ice
+# was what the tick bought, and the tick is being taken back.
+func disarm_every_game(instance: int, status_id: StringName) -> void:
+	armed_every_game.erase(_bonus_key(instance, status_id))
+	if frozen_this_game.has(instance) and not _freeze_armed(instance):
+		frozen_this_game.erase(instance)
+		_shatter(instance)
+		loop_changed.emit()
+
+# Is any row armed on `instance` one that freezes it — with the status still on
+# the body (or on its ghost)?
+func _freeze_armed(instance: int) -> bool:
+	var body: Dictionary = entry_for(instance)
+	if body.is_empty():
+		body = _ghosts.get(instance, {})
+	for key in armed_every_game.keys():
+		var parts: PackedStringArray = String(key).split(":")
+		if parts.size() != 2 or int(parts[0]) != instance:
+			continue
+		var sd: StatusData = Data.get_status(StringName(parts[1]))
+		if sd != null and sd.freezes_when_beaten(StatusData.ENEMY) \
+				and entry_status_stacks(body, sd.id) > 0:
+			return true
+	return false
+
+# BEATEN, so if a freezing row is armed on it, it freezes where it stood. Reads
+# the GHOST (the copy `_take_off_board` keeps), so it is the same call whether the
+# goal or the row came second. Each cell of its footprint that is still free —
+# on the board, no body, no unit — takes a Frozen Body cell; one the kill's own
+# aftermath has filled (a Split's brood) is skipped. Returns the cells frozen.
+func _freeze_remains(instance: int) -> Array:
+	if frozen_this_game.has(instance) or not _freeze_armed(instance):
+		return []
+	var ghost: Dictionary = _ghosts.get(instance, {})
+	var enemy: GoalEnemyData = ghost.get("enemy") as GoalEnemyData
+	if enemy == null or Data.get_unit(FROZEN_UNIT) == null:
+		return []
+	var taken: Dictionary = occupancy()
+	var frozen: Array = []
+	for cell in entry_cells(ghost):
+		if not _on_board(cell.x, cell.y) or taken.has(cell) or units.has(cell):
+			continue
+		units[cell] = {"id": FROZEN_UNIT, "health": 1, "enemy": String(enemy.id),
+			"group": instance, "pushes": 1}
+		frozen.append(cell)
+	if frozen.is_empty():
+		return []
+	frozen_this_game[instance] = true
+	GameLog.add("%s freezes where it stood." % enemy.display_name, UITheme.ACCENT)
+	# The whole block is laid before the ground answers, so ice frozen onto fire
+	# melts whole rather than a cell at a time.
+	for cell in frozen:
+		_settle_cell(cell)
+	loop_changed.emit()
+	return frozen
+
+# Every cell of frozen body `group`, in board order.
+func frozen_cells(group: int) -> Array:
+	var out: Array = []
+	for cell in units.keys():
+		if int((units[cell] as Dictionary).get("group", 0)) == group \
+				and StringName((units[cell] as Dictionary).get("id", &"")) == FROZEN_UNIT:
+			out.append(cell)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y or (a.y == b.y and a.x < b.x))
+	return out
+
+func is_frozen_at(cell: Vector2i) -> bool:
+	var held = units.get(cell)
+	return held is Dictionary and StringName((held as Dictionary).get("id", &"")) == FROZEN_UNIT
+
+# The frozen body standing on `cell`: its group, or 0.
+func frozen_group_at(cell: Vector2i) -> int:
+	return int((units.get(cell, {}) as Dictionary).get("group", 0)) if is_frozen_at(cell) else 0
+
+# The enemy a frozen body was, or null.
+func frozen_enemy_at(cell: Vector2i) -> GoalEnemyData:
+	if not is_frozen_at(cell):
+		return null
+	return Data.get_goal_enemy_any(StringName(String((units[cell] as Dictionary).get("enemy", ""))))
+
+func frozen_pushes_left(cell: Vector2i) -> int:
+	return int((units.get(cell, {}) as Dictionary).get("pushes", 0)) if is_frozen_at(cell) else 0
+
+# Take every cell of frozen body `group` off the board.
+func _shatter(group: int) -> void:
+	for cell in frozen_cells(group):
+		units.erase(cell)
+
+# HOW FAR ITS ONE PUSH SLIDES IT (the owner, 30 Nov 2026: "Push 3, meaning it goes
+# up to 3 tiles"): the block slides this many cells in the direction chosen, or
+# until the next cell has no room — whichever comes first.
+const FROZEN_PUSH_TILES := 3
+
+# Whether the frozen body on `cell` can be pushed `dir` at all: it has its push
+# left, and it can take at least the first step.
+func can_push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
+	var group: int = frozen_group_at(cell)
+	if group == 0 or frozen_pushes_left(cell) <= 0 or not PUSH_DIRECTIONS.has(dir):
+		return false
+	return _frozen_step_fits(group, dir)
+
+# Whether frozen body `group` can move one cell `dir`: every cell it would move
+# into is on the board, with no body on it and no unit but its own ice.
+func _frozen_step_fits(group: int, dir: Vector2i) -> bool:
+	var cells: Array = frozen_cells(group)
+	if cells.is_empty():
+		return false
+	var taken: Dictionary = occupancy()
+	for from in cells:
+		var to: Vector2i = from + dir
+		if not _on_board(to.x, to.y) or taken.has(to):
+			return false
+		if units.has(to) and frozen_group_at(to) != group:
+			return false
+	return true
+
+# Is any cell of frozen body `group` on a square that slides (Ice)?
+func _frozen_on_slide(group: int) -> bool:
+	for c in frozen_cells(group):
+		if slides_at(c):
+			return true
+	return false
+
+# How many cells a push `dir` would slide the block on `cell` (0 when it cannot
+# go that way) — what its arrow promises.
+func frozen_push_reach(cell: Vector2i, dir: Vector2i) -> int:
+	if not can_push_frozen(cell, dir):
+		return 0
+	var group: int = frozen_group_at(cell)
+	var n: int = 0
+	# Walked on a copy of the block's cells rather than on the board: a question
+	# about how far it would go must not move it.
+	var at: Array = frozen_cells(group)
+	var taken: Dictionary = occupancy()
+	while n < FROZEN_PUSH_TILES + MAX_SLIDE:
+		# Past its own three squares it goes on only while it stands on ice.
+		if n >= FROZEN_PUSH_TILES:
+			var on_ice: bool = false
+			for c: Vector2i in at:
+				if slides_at(c):
+					on_ice = true
+			if not on_ice:
+				break
+		var next: Array = []
+		var ok: bool = true
+		for c: Vector2i in at:
+			var to: Vector2i = c + dir
+			if not _on_board(to.x, to.y) or taken.has(to) \
+					or (units.has(to) and frozen_group_at(to) != group):
+				ok = false
+				break
+			next.append(to)
+		if not ok:
+			break
+		at = next
+		n += 1
+	return n
+
+func frozen_push_directions(cell: Vector2i) -> Array:
+	var out: Array = []
+	for dir in PUSH_DIRECTIONS:
+		if can_push_frozen(cell, dir):
+			out.append(dir)
+	return out
+
+# PUSH A FROZEN BODY `dir` — free, no Push charge, once (the owner, 29 Nov 2026),
+# sliding up to FROZEN_PUSH_TILES cells and stopping at the first that has no
+# room. The whole block moves together, a cell at a time, and each cell is an
+# arrival: slid into fire it melts there and goes no further. Returns how many
+# cells it moved (0: it did not).
+func push_frozen(cell: Vector2i, dir: Vector2i) -> int:
+	if not can_push_frozen(cell, dir):
+		return 0
+	var group: int = frozen_group_at(cell)
+	var moved: int = 0
+	# Up to FROZEN_PUSH_TILES — and ON ICE, further (the owner, 30 Nov 2026): a
+	# block that has slid onto a square that slides keeps going until something is
+	# in the way or it is off the ice, as a body walking onto it does.
+	while _frozen_step_fits(group, dir) and (moved < FROZEN_PUSH_TILES \
+			or _frozen_on_slide(group)) and moved < FROZEN_PUSH_TILES + MAX_SLIDE:
+		var moving: Dictionary = {}
+		for from in frozen_cells(group):
+			moving[from] = units[from]
+			units.erase(from)
+		for from in moving.keys():
+			var held: Dictionary = moving[from]
+			held["pushes"] = 0
+			units[from + dir] = held
+		moved += 1
+		# Into fire, it melts — the whole block, once it has all arrived.
+		for from in moving.keys():
+			_settle_cell(from + dir)
+		if frozen_cells(group).is_empty():
+			break
+	# Ice moved out of a lane can open the gap a waiting enemy needs.
+	_admit_offgrid()
+	loop_changed.emit()
+	return moved
+
+# STEP 1b of the report: every armed every-game row on a body still standing pays
+# its reward on that body (Freeze's 1 Stun). A body that froze is off the board
+# and is skipped — its row bought the ice instead.
+func _pay_every_game_rows(res: Dictionary) -> void:
+	for key in armed_every_game.keys():
+		var parts: PackedStringArray = String(key).split(":")
+		if parts.size() != 2:
+			continue
+		var inst: int = int(parts[0])
+		var entry: Dictionary = entry_for(inst)
+		var sd: StatusData = Data.get_status(StringName(parts[1]))
+		if entry.is_empty() or sd == null or not sd.is_every_game(StatusData.ENEMY):
+			continue
+		var stacks: int = entry_status_stacks(entry, sd.id)
+		if stacks <= 0:
+			continue
+		EffectSystem.apply_all(sd.payable_reward_effects(StatusData.ENEMY, stacks),
+			{"status": sd, "target": inst})
+		(res["every_game_paid"] as Array).append({"instance": inst, "status": sd.id})
+		GameLog.add("%s on %s: %s." % [sd.display_name, _entry_name(entry),
+			sd.reward_at(StatusData.ENEMY, stacks).get_slice(",", 0)], UITheme.GOLD)
+
 
 # A body's goal was met THE OTHER WAY (§13): the player did the `instead` side's
 # condition — skipped the items Burn asked for — rather than the goal itself. Sheds
@@ -7521,6 +8020,7 @@ func _crash_into_player(entry: Dictionary, col: int) -> int:
 			total += int(hit["damage"]) - int(hit["blocked"])
 			if int(hit["damage"]) > 0:
 				player_hit.emit(int(hit["damage"]), int(hit["blocked"]))
+				_enemy_hit_you(int(body), hit)
 		else:
 			row_hit["stunned"] = true
 		hits.append(row_hit)

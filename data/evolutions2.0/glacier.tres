@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EvolutionData" load_steps=2 format=3 uid="uid://evolution2_glacier"]
+
+[ext_resource type="Script" path="res://scripts/resources/EvolutionData.gd" id="1_evolution"]
+
+[resource]
+script = ExtResource("1_evolution")
+id = &"glacier"
+result = &"glacier"
+result_type = "weapon"
+base = &"freeze_ball"
+base_type = "weapon"
+base_tag = ""
+need_count = 1
+need_tag = "rock"
+need_id = &""
+consumes = true

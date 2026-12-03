@@ -1688,6 +1688,12 @@ func _begin_game(game: GameData, enemy: GoalEnemyData, tier: int,
 	var tier_before: int = _current_tier()
 	var board_before := Vector2i(GameLoop2.grid_cols(), GameLoop2.grid_rows())
 	_commit_board(game, enemy, tier)
+	# THE GAME'S BOARD IS SET: its bodies have walked on (the `game_started` item
+	# trigger, Ice Cube, the owner, 1 Dec 2026). After the board rather than with
+	# `game_selected`, which fires BEFORE it for the shields' sake — an item that
+	# acts on the enemies wants the ones this game brought.
+	if not GameLoop2.run_over:
+		GameState.fire_run_item_triggers("game_started", {"game_id": game.id})
 	if not GameLoop2.run_over:
 		_announce_difficulty_step(tier_before, board_before)
 	_log_second_body()
@@ -5725,6 +5731,12 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 		if _board != null:
 			_board.animate_push(before)
 
+# Push a FROZEN BODY (Freeze): its one push, free — no Push charge is spent — up
+# to GameLoop2.FROZEN_PUSH_TILES cells.
+func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
+	if GameLoop2.push_frozen(cell, dir) > 0:
+		_refresh()
+
 # Bomb a following enemy (§4): spend a Bomb charge to deal it 1 damage (no drop
 # when that kills it). A boss can be bombed but takes none of the damage, so the
 # charge only buys Sticky Bombs' stun there. GameLoop2.bomb guards the charge.
@@ -8751,6 +8763,7 @@ func _build_ui() -> void:
 	# with their reach on them. The board is the summary.
 	_board = BattlefieldView.new()
 	_board.push_requested.connect(push_follower)
+	_board.frozen_push_requested.connect(push_frozen)
 	_board.bomb_requested.connect(bomb_follower)
 	_board.bomb_cell_requested.connect(bomb_cell)
 	_board.item_aimed.connect(_on_item_aimed)

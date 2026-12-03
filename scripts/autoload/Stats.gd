@@ -84,21 +84,24 @@ func _natural_stat_value(stat_id: StringName) -> int:
 # Luck-weighted rolls (EffectSystem chance procs, event dice)
 # ---------------------------------------------------------------------------
 
-# LUCK — every point is a 50% CHANCE of a reroll, and you keep the better result.
+# LUCK — EVERY 2 POINTS ARE A SURE REROLL, an odd point a 50% chance at one more,
+# and you keep the better result (the owner, 1 Dec 2026).
 #
 # Every random decision in the run goes through one of the rolls below, and every
-# one of them works the same way: make the roll, then flip a coin for each point of
-# `Luck` — every heads buys one MORE roll — and keep the best of them. So 2 Luck is
-# anywhere from zero to two rerolls, one on average. At 1 Luck a 25% chance is
-# really 34.4%; at 3 Luck it is 49.8%. Negative Luck is the same machine pointed
-# the other way — a coin per point, each heads an extra roll, keep the WORST.
+# one of them works the same way: make the roll, then reroll once for every two
+# points of `Luck`, and once more on a coin if a point is left over — and keep the
+# best of them. So 1 Luck is a 50% chance at a reroll, 2 Luck one reroll for sure,
+# 3 Luck one sure and a coin for a second. On a 25% chance that is 34.4% at 1 Luck,
+# 43.8% at 2 and 50.8% at 3. Negative Luck is the same machine pointed the other
+# way — the same rerolls, keep the WORST.
 #
 # It has been two other things. First a 10%-per-point chance of ADVANTAGE (roll
 # twice, sometimes), which did nothing at all nine times in ten at a single point,
 # so Luck was a stat you could hold and never see. Then a GUARANTEED reroll per
 # point, which was visible but compounded hard: three Luck was four rolls at every
-# chest, shop and machine. A coin per point halves that on average and keeps each
-# point worth something on every roll it reaches.
+# chest, shop and machine. Then a coin per point, which halved that on average but
+# let 2 Luck land on no reroll at all a quarter of the time. Now the average is the
+# same and the luck is steadier: a pair of points always pays.
 #
 # --- which way is "better" -------------------------------------------------
 #
@@ -121,7 +124,9 @@ func _natural_stat_value(stat_id: StringName) -> int:
 # which is the outcome you were feeding it for.
 enum Favour { HIGH, LOW, NONE }
 
-# The chance EACH point of Luck buys one extra roll.
+# Two points of Luck buy one SURE extra roll; a point left over buys one more with
+# this chance.
+const LUCK_POINTS_PER_REROLL := 2
 const LUCK_REROLL_CHANCE := 0.5
 
 # How many coins Luck flips — the most extra rolls it can buy — and which way
@@ -133,13 +138,15 @@ func luck_points() -> int:
 func luck_keeps_high() -> bool:
 	return get_value(&"luck") >= 0
 
-# How many extra rolls Luck buys THIS time: one coin per point, each landing with
-# LUCK_REROLL_CHANCE. Rolled on the caller's rng so a seeded roll stays seeded.
+# How many extra rolls Luck buys THIS time: one for every two points, and one
+# more for a point left over with LUCK_REROLL_CHANCE. Rolled on the caller's rng
+# so a seeded roll stays seeded.
 func luck_rerolls(rng: RandomNumberGenerator) -> int:
-	var n: int = 0
-	for _i in range(luck_points()):
-		if rng.randf() < LUCK_REROLL_CHANCE:
-			n += 1
+	var points: int = luck_points()
+	@warning_ignore("integer_division")
+	var n: int = points / LUCK_POINTS_PER_REROLL
+	if points % LUCK_POINTS_PER_REROLL != 0 and rng.randf() < LUCK_REROLL_CHANCE:
+		n += 1
 	return n
 
 # A percentage roll. `percent` is a float because odds are the one quantity in
@@ -161,24 +168,26 @@ func roll_chance(rng: RandomNumberGenerator, percent: float, favour: int = Favou
 # The odds `roll_chance` will actually apply, as a percentage — what a button
 # quotes so the number the player reads is the number that gets rolled.
 #
-# The rerolls are themselves random (k of L coins, binomial), and averaging over
-# them has a closed form. Each point either adds a roll (half the time) or does
-# not, so each point multiplies the chance of "every roll missed" by
-# (1 + (1-p)) / 2 = 1 - p/2:
-#   any of them hit  = 1 - (1-p) * (1 - p/2)^L
-#   all of them hit  = p * ((1 + p) / 2)^L
+# With S = L / 2 sure rerolls and, for odd L, one more half the time, averaging
+# over that coin has a closed form. Each sure reroll multiplies the chance of
+# "every roll missed" by (1-p); the coin multiplies it by (1 + (1-p)) / 2 = 1 - p/2:
+#   any of them hit  = 1 - (1-p)^(1+S) * (1 - p/2 if L is odd)
+#   all of them hit  = p^(1+S) * ((1 + p) / 2 if L is odd)
 func effective_chance(percent: float, favour: int = Favour.HIGH) -> float:
 	if favour == Favour.NONE:
 		return clampf(percent, 0.0, 100.0)
 	var p: float = clampf(percent, 0.0, 100.0) / 100.0
 	var points: int = luck_points()
+	@warning_ignore("integer_division")
+	var sure: int = points / LUCK_POINTS_PER_REROLL
+	var odd: bool = points % LUCK_POINTS_PER_REROLL != 0
 	var c: float = LUCK_REROLL_CHANCE
 	var wants_hit: bool = (favour == Favour.HIGH) == luck_keeps_high()
 	var out: float
 	if wants_hit:
-		out = 1.0 - (1.0 - p) * pow(1.0 - c * p, points)
+		out = 1.0 - pow(1.0 - p, 1 + sure) * ((1.0 - c * p) if odd else 1.0)
 	else:
-		out = p * pow(1.0 - c + c * p, points)
+		out = pow(p, 1 + sure) * ((1.0 - c + c * p) if odd else 1.0)
 	return clampf(out * 100.0, 0.0, 100.0)
 
 # An integer in [lo, hi] — how many pickups a burst machine scatters, how much

@@ -4462,6 +4462,321 @@
 			"status": true
 		},
 		{
+			"id": "freeze/chill_across_the_obelisk",
+			"kind": "freeze",
+			"name": "Chill",
+			"game": "across_the_obelisk",
+			"images": [
+				{
+					"name": "Chill",
+					"path": "res://images2.0/icons/Statuses/Freeze/Chill_Across_the_Obelisk.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/chilled_ravenswatch",
+			"kind": "freeze",
+			"name": "Chilled",
+			"game": "ravenswatch",
+			"images": [
+				{
+					"name": "Chilled",
+					"path": "res://images2.0/icons/Statuses/Freeze/Chilled_Ravenswatch.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/cold_across_the_obelisk",
+			"kind": "freeze",
+			"name": "Cold",
+			"game": "across_the_obelisk",
+			"images": [
+				{
+					"name": "Cold",
+					"path": "res://images2.0/icons/Statuses/Freeze/Cold_Across_the_Obelisk.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/cold_backpack_battles",
+			"kind": "freeze",
+			"name": "Cold",
+			"game": "backpack_battles",
+			"images": [
+				{
+					"name": "Cold",
+					"path": "res://images2.0/icons/Statuses/Freeze/Cold_Backpack_Battles.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/cold_super_auto_pets",
+			"kind": "freeze",
+			"name": "Cold",
+			"game": "super_auto_pets",
+			"images": [
+				{
+					"name": "Cold",
+					"path": "res://images2.0/icons/Statuses/Freeze/Cold_Super_Auto_Pets.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freeze_enter_the_gungeon",
+			"kind": "freeze",
+			"name": "Freeze",
+			"game": "enter_the_gungeon",
+			"images": [
+				{
+					"name": "Freeze",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freeze_Enter_the_Gungeon.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freeze_mewgenics",
+			"kind": "freeze",
+			"name": "Freeze",
+			"game": "mewgenics",
+			"images": [
+				{
+					"name": "Freeze",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freeze_Mewgenics.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freeze_path_of_achra",
+			"kind": "freeze",
+			"name": "Freeze",
+			"game": "path_of_achra",
+			"images": [
+				{
+					"name": "Freeze",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freeze_Path_of_Achra.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freeze_ring_of_pain",
+			"kind": "freeze",
+			"name": "Freeze",
+			"game": "ring_of_pain",
+			"images": [
+				{
+					"name": "Freeze",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freeze_Ring_of_Pain.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freeze_rogue_legacy_2",
+			"kind": "freeze",
+			"name": "Freeze",
+			"game": "rogue_legacy_2",
+			"images": [
+				{
+					"name": "Freeze",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freeze_Rogue_Legacy_2.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/freezing_don_t_starve",
+			"kind": "freeze",
+			"name": "Freezing",
+			"game": "don_t_starve",
+			"images": [
+				{
+					"name": "Freezing",
+					"path": "res://images2.0/icons/Statuses/Freeze/Freezing_Don't_Starve.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frost_halls_of_torment",
+			"kind": "freeze",
+			"name": "Frost",
+			"game": "halls_of_torment",
+			"images": [
+				{
+					"name": "Frost",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frost_Halls_of_Torment.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frost_one_step_from_eden",
+			"kind": "freeze",
+			"name": "Frost",
+			"game": "one_step_from_eden",
+			"images": [
+				{
+					"name": "Frost",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frost_One_Step_From_Eden.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frost_risk_of_rain_2",
+			"kind": "freeze",
+			"name": "Frost",
+			"game": "risk_of_rain_2",
+			"images": [
+				{
+					"name": "Frost",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frost_Risk_of_Rain_2.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frostbite_elden_ring_nightreign",
+			"kind": "freeze",
+			"name": "Frostbite",
+			"game": "elden_ring_nightreign",
+			"images": [
+				{
+					"name": "Frostbite",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frostbite_Elden_Ring_Nightreign.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frostbite_inkbound",
+			"kind": "freeze",
+			"name": "Frostbite",
+			"game": "inkbound",
+			"images": [
+				{
+					"name": "Frostbite",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frostbite_Inkbound.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frozen_dead_cells",
+			"kind": "freeze",
+			"name": "Frozen",
+			"game": "dead_cells",
+			"images": [
+				{
+					"name": "Frozen",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frozen_Dead_Cells.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frozen_dicey_dungeons",
+			"kind": "freeze",
+			"name": "Frozen",
+			"game": "dicey_dungeons",
+			"images": [
+				{
+					"name": "Frozen",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frozen_Dicey_Dungeons.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frozen_inkbound",
+			"kind": "freeze",
+			"name": "Frozen",
+			"game": "inkbound",
+			"images": [
+				{
+					"name": "Frozen",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frozen_Inkbound.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/frozen_noita",
+			"kind": "freeze",
+			"name": "Frozen",
+			"game": "noita",
+			"images": [
+				{
+					"name": "Frozen",
+					"path": "res://images2.0/icons/Statuses/Freeze/Frozen_Noita.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
+			"id": "freeze/ice_for_the_king",
+			"kind": "freeze",
+			"name": "Ice",
+			"game": "for_the_king",
+			"images": [
+				{
+					"name": "Ice",
+					"path": "res://images2.0/icons/Statuses/Freeze/Ice_For_the_King.png",
+					"min": 0,
+					"max": 10
+				}
+			],
+			"status": true
+		},
+		{
 			"id": "marked/marked_across_the_obelisk",
 			"kind": "marked",
 			"name": "Marked",

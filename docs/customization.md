@@ -251,7 +251,7 @@ On a 🏆, the Fracture level is written over the picture in `Fracture.COLOR`.
   (under 128 px the UI would treat it as pixel art and break its outlines into
   dots), and drawn through `UITheme.timed_art`, which shrinks any big picture
   once with Lanczos to its exact screen size (💪 Strength, ✋ Dexterity, 🪽 Speed, 🔥 Burn, 🩸 Bleed,
-  🎯 Marked, 💫 Stun, ☣ Poison, the owner's picks). The game picture each status used to be
+  🎯 Marked, 💫 Stun, ☣ Poison, the owner's picks; ❄ Freeze, 29 Nov 2026). The game picture each status used to be
   is that game's unlock in `images2.0/icons/Statuses/<Status>/` (Slay the Spire's
   Strength, Dexterity and Stun; Brutal Orchestra's Burn; Mewgenics' Speed, Bleed
   and Marked; Poison's are Slay the Spire's, Slay the Spire 2's and Mewgenics'

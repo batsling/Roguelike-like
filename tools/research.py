@@ -202,6 +202,14 @@ def icon_kinds():
     for d in build_cosmetics_index.ICON_KINDS:
         if d not in out:
             out.append(d)
+    # …and so can a STATUS whose folder has no icon in it yet (Freeze, 29 Nov
+    # 2026): every status in data/statuses2.0 is a kind, `Statuses/<its name>`.
+    import glob
+    import re
+    for tres in sorted(glob.glob(os.path.join(ROOT, "data", "statuses2.0", "*.tres"))):
+        m = re.search(r'^display_name = "([^"]+)"', open(tres, encoding="utf-8").read(), re.M)
+        if m and "Statuses/" + m.group(1) not in out:
+            out.append("Statuses/" + m.group(1))
     return sorted(out)
 
 
@@ -1358,8 +1366,8 @@ def check_loot_extra(rows, where_of):
         if missing:
             bad.append(f"{where}: {r['Name']} ({sheet}) has no {', '.join(missing)} in Extra")
         if sheet == "weapons" and ex.get("Aim") and ex["Aim"] not in WEAPON_AIMS \
-                and not re.fullmatch(r"column \d", ex["Aim"]):
-            bad.append(f"{where}: {r['Name']} Aim {ex['Aim']!r} is not one of {sorted(WEAPON_AIMS)} or `column N`")
+                and not re.fullmatch(r"(column|enemy) \d", ex["Aim"]):
+            bad.append(f"{where}: {r['Name']} Aim {ex['Aim']!r} is not one of {sorted(WEAPON_AIMS)}, `column N` or `enemy N`")
         if sheet == "evolutions":
             if ex.get("Outcome") and ex["Outcome"] not in EVOLUTION_OUTCOMES:
                 bad.append(f"{where}: {r['Name']} Outcome {ex['Outcome']!r} should be Consume All or Consume None")

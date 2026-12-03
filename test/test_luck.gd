@@ -1,6 +1,7 @@
 extends GutTest
 
-# LUCK — every point is a 50% chance of a reroll, keep the better result.
+# LUCK — every 2 points a sure reroll, an odd point a 50% chance at one more, keep
+# the better result (the owner, 1 Dec 2026).
 #
 # Before this it was a GUARANTEED reroll per point, and before that a
 # 10%-per-point chance of ADVANTAGE, which at a single point did nothing at all
@@ -32,32 +33,44 @@ func test_no_luck_is_one_roll() -> void:
 		"and the odds are the authored odds")
 
 
-func test_each_point_is_a_coin_for_one_more_roll() -> void:
-	# 3 Luck is 0-3 rerolls, 1.5 on average, and every count happens.
+func test_two_points_are_a_sure_reroll_and_an_odd_one_a_coin() -> void:
+	# The owner, 1 Dec 2026: every 2 Luck is a reroll for sure; a point left over
+	# is a 50% chance at one more.
+	GameState.luck = 2
+	for _i in range(200):
+		assert_eq(Stats.luck_rerolls(_rng), 1, "2 Luck is always one reroll")
 	GameState.luck = 3
 	var seen: Dictionary = {}
 	var total: int = 0
 	for _i in range(4000):
 		var n: int = Stats.luck_rerolls(_rng)
-		assert_between(n, 0, 3)
+		assert_between(n, 1, 2, "3 Luck is one sure reroll and a coin for a second")
 		seen[n] = true
 		total += n
-	assert_eq(seen.size(), 4, "none, one, two and three rerolls all happen")
-	assert_almost_eq(float(total) / 4000.0, 1.5, 0.08, "half a reroll per point")
+	assert_eq(seen.size(), 2, "both happen")
+	assert_almost_eq(float(total) / 4000.0, 1.5, 0.08, "still half a reroll per point on average")
+	GameState.luck = 1
+	var some: int = 0
+	for _i in range(4000):
+		some += Stats.luck_rerolls(_rng)
+	assert_almost_eq(float(some) / 4000.0, 0.5, 0.05, "1 Luck is a 50% chance at a reroll")
 
 
 func test_luck_compounds_rather_than_adding() -> void:
-	# 1 - (1-p)(1-p/2)^L. At 1 Luck a 25% is 34.375%, not 37.5%.
+	# 1 - (1-p)^(1+S) * (1-p/2 for an odd point). At 1 Luck a 25% is 34.375%, not
+	# 37.5%; at 2, 1 - 0.75^2; at 3, 1 - 0.75^2 * 0.875.
 	GameState.luck = 1
 	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 34.375, 0.01)
+	GameState.luck = 2
+	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 43.75, 0.01)
 	GameState.luck = 3
-	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 49.756, 0.01)
+	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 50.781, 0.01)
 
 
 func test_negative_luck_takes_the_worse_result() -> void:
 	GameState.luck = -2
-	# p * ((1+p)/2)^2 = 0.25 * 0.625^2.
-	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 9.766, 0.01)
+	# One sure reroll, keep the worse: p^2 = 0.25^2.
+	assert_almost_eq(Stats.effective_chance(25.0, Stats.Favour.HIGH), 6.25, 0.01)
 
 
 func test_the_quoted_odds_are_the_rolled_odds() -> void:
@@ -81,20 +94,20 @@ func test_an_unwanted_outcome_is_rolled_away_from() -> void:
 	GameState.luck = 2
 	var jam: float = Stats.effective_chance(10.0, Stats.Favour.LOW)
 	assert_lt(jam, 10.0, "Luck should make a jam less likely, not more")
-	assert_almost_eq(jam, 3.025, 0.01, "0.10 * 0.55^2")
+	assert_almost_eq(jam, 1.0, 0.01, "0.10^2: the jam has to land twice")
 
 
 # --- it actually fires -------------------------------------------------------
 
 func test_luck_really_raises_the_hit_rate() -> void:
 	# The model above is arithmetic; this is the roll. 2000 trials at a 20%
-	# chance: ~400 without Luck, ~704 with 2 (1 - 0.8 * 0.9^2).
+	# chance: ~400 without Luck, ~720 with 2 (1 - 0.8^2).
 	GameState.luck = 0
 	var plain: int = _hits(2000, 20.0, Stats.Favour.HIGH)
 	GameState.luck = 2
 	var lucky: int = _hits(2000, 20.0, Stats.Favour.HIGH)
 	assert_gt(lucky, plain + 150,
-		"a coin per point has to be visible in 2000 rolls")
+		"a reroll has to be visible in 2000 rolls")
 
 
 func test_luck_really_lowers_an_unwanted_hit_rate() -> void:

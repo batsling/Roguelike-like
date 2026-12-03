@@ -762,6 +762,13 @@ func _description(entry: Dictionary, face_up: bool, rich: bool) -> String:
 			return ChestLoot.description(entry)
 	return ""
 
+# "a", "a and b", "a, b and c".
+static func _and_list(parts: Array) -> String:
+	if parts.size() <= 1:
+		return "" if parts.is_empty() else String(parts[0])
+	return "%s and %s" % [", ".join(PackedStringArray(parts.slice(0, parts.size() - 1))),
+		parts[-1]]
+
 # What a weapon says about itself: the swing, what charges it, then its passive.
 #
 # The swing's Stun is the LIVE number (WeaponSystem.shown_stun): upgrades, a known
@@ -805,6 +812,15 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 		swing = "Swing: fires %s, toward any square. %s to every enemy it hits%s." % [
 			RayAim.words(w.bounce), laid,
 			"" if w.area == "cell" else " and to every enemy in %s" % reach]
+		if w.stun_on_hit and w.area != "cell":
+			# Glacier: the Stun on what the ball hits, the statuses over the area.
+			swing = "Swing: fires %s, toward any square. %s Stun to every enemy it hits, " \
+				% [RayAim.words(w.bounce), stun] + "and %s to every enemy in %s." % [
+				_and_list(parts.slice(1)), reach]
+	elif w.stun_on_hit:
+		swing = "Swing, aimed %s: %s Stun to the enemy there, and %s to every " \
+			% [WeaponSystem.aim_words(w), stun, _and_list(parts.slice(1))] \
+			+ "enemy in a %s." % WeaponSystem.area_words(WeaponSystem.area_of(entry))
 	if w.push > 0:
 		swing += " Then pushes them %d square%s %s." % [w.push, "" if w.push == 1 else "s",
 			{"right": "back", "left": "forward", "up": "up", "down": "down"}.get(w.push_dir, "back")]

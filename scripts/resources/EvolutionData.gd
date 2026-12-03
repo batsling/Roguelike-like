@@ -8,7 +8,9 @@ extends Resource
 #
 #   evolutions: Name | Requirement 1 | Requirement 2 | Outcome
 #
-# `Requirement 1` is the weapon that evolves — it ALWAYS turns into `result`.
+# `Requirement 1` is the weapon that evolves — it ALWAYS turns into `result`. Both
+# may instead be TRINKETS (`result_type` / `base_type`): Leather Armor + a snowball
+# becomes Ice Armor (Backpack Battles' recipe; the owner, 1 Dec 2026).
 # `Requirement 2` is "Any [N] Item(s) or Trinket(s) with \"<tag>\"": N things the
 # run holds carrying the tag, whether a relic on the shelf (Crown) or a piece in
 # the pack (Garlic, Whetstone). Where they are does not matter. It may instead
@@ -19,8 +21,12 @@ extends Resource
 # The weapon it makes — also the row's id.
 @export var id: StringName
 @export var result: StringName
-# The weapon that evolves.
+# What kind of loot `result` is: "weapon" (every evolution until 1 Dec 2026) or
+# "trinket" (Ice Armor).
+@export var result_type: String = "weapon"
+# The weapon that evolves — or the trinket, when `base_type` says so.
 @export var base: StringName
+@export var base_type: String = "weapon"
 # …or, instead of one weapon, ANY piece carrying this tag — a weapon, a trinket,
 # any loot (`Any Item or Loot with "garlic"`: either Garlic becomes Soul Eater;
 # the owner, 29 Nov 2026). `base` is empty when this is set.

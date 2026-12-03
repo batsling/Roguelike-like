@@ -6,7 +6,7 @@
  },
  "data/achievements/": {
   "eager_art_kb": 0,
-  "files": 13,
+  "files": 14,
   "kb": 7
  },
  "data/bags2.0/": {
@@ -46,7 +46,7 @@
  },
  "data/evolutions2.0/": {
   "eager_art_kb": 0,
-  "files": 8,
+  "files": 9,
   "kb": 3
  },
  "data/games/": {
@@ -56,8 +56,8 @@
  },
  "data/items2.0/": {
   "eager_art_kb": 0,
-  "files": 109,
-  "kb": 68
+  "files": 112,
+  "kb": 69
  },
  "data/locations/": {
   "eager_art_kb": 0,
@@ -105,9 +105,9 @@
   "kb": 708
  },
  "data/statuses2.0/": {
-  "eager_art_kb": 103,
-  "files": 10,
-  "kb": 10
+  "eager_art_kb": 122,
+  "files": 12,
+  "kb": 12
  },
  "data/tiles2.0/": {
   "eager_art_kb": 57,
@@ -120,8 +120,8 @@
   "kb": 22
  },
  "data/units2.0/": {
-  "eager_art_kb": 10,
-  "files": 5,
+  "eager_art_kb": 24,
+  "files": 7,
   "kb": 4
  },
  "data/wands2.0/": {
@@ -131,7 +131,7 @@
  },
  "data/weapons2.0/": {
   "eager_art_kb": 0,
-  "files": 18,
-  "kb": 13
+  "files": 20,
+  "kb": 15
  }
 }

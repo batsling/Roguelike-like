@@ -37,13 +37,13 @@ func test_the_run_binds_one_vial_per_potion_and_leaves_the_rest() -> void:
 	PotionSystem.ensure_colors()
 	var bound: Array = GameState.potion_color_map.values()
 	assert_eq(bound.size(), Data.all_potions().size(), "every potion is dealt one")
-	assert_eq(bound.size(), 15)
+	assert_eq(bound.size(), 16)
 	var distinct: Dictionary = {}
 	for b in bound:
 		distinct[b] = true
 	assert_eq(distinct.size(), bound.size(), "and no two potions share a vial")
-	assert_eq(PotionSystem.unused_colors().size(), PotionSystem.COLORS.size() - 15,
-		"22 vials sit out — the pile that stops the fifteenth being deducible")
+	assert_eq(PotionSystem.unused_colors().size(), PotionSystem.COLORS.size() - 16,
+		"21 vials sit out — the pile that stops the sixteenth being deducible")
 
 func test_no_two_bound_vials_share_a_COLOUR_NAME() -> void:
 	# Golden and Magenta each ship twice (NetHack and Shattered Pixel Dungeon), and

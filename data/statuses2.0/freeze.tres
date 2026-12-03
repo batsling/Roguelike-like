@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="StatusData" load_steps=3 format=3 uid="uid://status2_freeze"]
+
+[ext_resource type="Script" path="res://scripts/resources/StatusData.gd" id="1_status"]
+[ext_resource type="Texture2D" path="res://images2.0/statuses/Freeze.png" id="2_img"]
+
+[resource]
+script = ExtResource("1_status")
+id = &"freeze"
+display_name = "Freeze"
+kind = &"debuff"
+stackable = "Intensity"
+max_stacks = 0
+decrease = "Each Game"
+wear = "game"
+combat_text = ""
+player_combat_text = ""
+on_player = {"mode": "demand", "condition": "not freeze or lock anything", "reward": [], "reward_text": "", "penalty": [{"type": "take_damage", "value": 3}], "penalty_text": "take 3 Damage", "decay": false}
+on_enemy = {"mode": "every_game", "condition": "you didn't freeze or lock anything this game", "reward": [{"type": "apply_status", "status": "stun", "target": "enemy", "value": 1}, {"type": "freeze_body"}], "reward_text": "it gains 1 Stun, and if it is beaten, it freezes", "penalty": [], "penalty_text": "", "decay": false}
+combat = {}
+player_combat = {}
+cancels = PackedStringArray("burn")
+file = "Freeze"
+image = ExtResource("2_img")

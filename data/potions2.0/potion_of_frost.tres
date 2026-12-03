@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PotionData" load_steps=2 format=3 uid="uid://potion2_potion_of_frost"]
+
+[ext_resource type="Script" path="res://scripts/resources/PotionData.gd" id="1_potion"]
+
+[resource]
+script = ExtResource("1_potion")
+id = &"potion_of_frost"
+display_name = "Potion of Frost"
+rarity = "Rare"
+preference = "Negative"
+reference = "Shattered Pixel Dungeon"
+quaff_text = "Gain +5 Freeze"
+throw_text = "Apply +5 Freeze to the enemy on this tile, then the Ice tile"
+quaff = [{"op": "apply_status", "status": "freeze", "value": 5, "target": "player"}]
+throw = [{"op": "apply_status", "status": "freeze", "value": 5, "area": "cell"}, {"op": "apply_tile", "tile": "ice", "area": "cell"}]
+file = ""
+tags = PackedStringArray("ice")

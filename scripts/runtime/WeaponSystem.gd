@@ -441,7 +441,8 @@ static func adjacent_food_pieces(index: int) -> Array:
 #   any        every square
 #   front      column 1, next to you        back   the spawn column
 #   column N   that column (none if the board is narrower)
-#   enemy      every square an enemy is standing on
+#   enemy      every square an enemy is standing on — within the front N columns
+#              when it carries a reach (`enemy N`, aim_column = N: Ice Cubes)
 #   none       nothing to click — see `fixed_cell`
 #   random     nothing to click — each strike picks a random enemy (`random_cell`)
 #   ray        every square: the click is a DIRECTION, and the line from you
@@ -463,7 +464,10 @@ static func cells_for_aim(aim: String, column: int = 0) -> Array:
 		"column":
 			return GameLoop2.column_cells(column)
 		"enemy":
-			return GameLoop2.occupancy().keys()
+			var cells: Array = GameLoop2.occupancy().keys()
+			if column > 0:
+				cells = cells.filter(func(c: Vector2i) -> bool: return c.x <= column)
+			return cells
 		"none", "random":
 			return []
 	return GameLoop2.target_cells("all")
@@ -498,7 +502,7 @@ static func aim_phrase(aim: String, column: int = 0, bounce: int = 0) -> String:
 		"column":
 			return "at column %d" % column
 		"enemy":
-			return "at an enemy"
+			return "at an enemy in the front %d columns" % column if column > 0 else "at an enemy"
 		"none":
 			return "at a fixed spot"
 		"random":
@@ -642,12 +646,16 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 				else:
 					cells = hit_cells(entry, cell)
 			var hit: Array = GameLoop2.area_instances(cells)
+			# STUN ON HIT (Glacier): only the bodies the strike STRUCK are stunned —
+			# the ray's impacts, or the body on the aimed square — and the rest of
+			# the area takes the statuses alone.
+			var struck: Array = struck_instances(path, cell) if w.stun_on_hit else hit
 			for inst in hit:
 				if GameLoop2.entry_for(int(inst)).is_empty():
 					continue
 				bodies[int(inst)] = true
 				TriggerBus.weapon_hit.emit({"slot": slot, "instance": int(inst), "weapon": w.id})
-				if stun > 0 and GameLoop2.stun(int(inst), stun):
+				if stun > 0 and struck.has(int(inst)) and GameLoop2.stun(int(inst), stun):
 					TriggerBus.weapon_stunned.emit({"slot": slot,
 						"instance": int(inst), "weapon": w.id})
 					TriggerBus.enemy_stunned.emit({"instance": int(inst),
@@ -682,6 +690,19 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 			"" if strikes.size() == 1 else ", %d strikes" % strikes.size()])
 	GameLoop2.loop_changed.emit()
 	return out
+
+# The bodies a strike STRUCK, as against the ones its area covers: every enemy a
+# ray's line hit, or the body standing on the aimed square.
+static func struck_instances(path: Dictionary, cell: Vector2i) -> Array:
+	var out: Array = []
+	if not path.is_empty():
+		for impact in RayAim.impacts(path):
+			if int(impact.get("instance", 0)) > 0 and not out.has(int(impact["instance"])):
+				out.append(int(impact["instance"]))
+		return out
+	if cell == GameLoop2.OFF_FIELD:
+		return out
+	return GameLoop2.area_instances([cell])
 
 # Shove every body in `instances` `squares` toward `dir`, the one farthest along
 # `dir` first, so a body is never held back by one about to move out of its way.
@@ -752,9 +773,14 @@ static func is_base_of(entry, evo: EvolutionData) -> bool:
 	if not (entry is Dictionary) or evo == null:
 		return false
 	if evo.base_tag == "":
+		if evo.base_type == "trinket":
+			# A trinket base (Leather Armor): that trinket, whatever else it carries.
+			return String(entry.get("type", "")) == "trinket" \
+				and StringName(entry.get("id", "")) == evo.base
 		var w: WeaponData = def(entry)
 		return w != null and w.id == evo.base
-	if is_weapon(entry) and StringName(entry.get("id", "")) == evo.result:
+	if String(entry.get("type", "")) == evo.result_type \
+			and StringName(entry.get("id", "")) == evo.result:
 		return false
 	var d: Resource = Achievements.loot_def(entry)
 	return d != null and not GameState.is_curse_entry(entry) \
@@ -778,17 +804,58 @@ static func evolutions_ready(entry) -> Array:
 	for evo in evolutions_of(entry):
 		var cands: Array = need_candidates(evo as EvolutionData, entry)
 		if cands.size() >= (evo as EvolutionData).need_count \
-				and Data.get_weapon((evo as EvolutionData).result) != null:
+				and result_def(evo as EvolutionData) != null:
 			out.append({"evo": evo, "candidates": cands})
 	return out
 
-# The words for what evolves: the weapon's name, or — for a tag base — what any
-# piece of it must carry ("anything with \"garlic\"").
+# The words for what evolves: the weapon's (or trinket's) name, or — for a tag
+# base — what any piece of it must carry ("anything with \"garlic\"").
 static func base_words(evo: EvolutionData) -> String:
 	if evo.base_tag != "":
 		return "anything with \"%s\"" % evo.base_tag
+	if evo.base_type == "trinket":
+		var t: TrinketData = Data.get_trinket(evo.base)
+		return t.display_name if t != null else String(evo.base)
 	var w: WeaponData = Data.get_weapon(evo.base)
 	return w.display_name if w != null else String(evo.base)
+
+# WHAT AN EVOLUTION MAKES, whichever kind it is: the WeaponData, or — for a
+# trinket result (Ice Armor; the owner, 1 Dec 2026) — the TrinketData. Null when
+# the sheet names something the catalog lacks.
+static func result_def(evo: EvolutionData) -> Resource:
+	if evo == null:
+		return null
+	if evo.result_type == "trinket":
+		return Data.get_trinket(evo.result)
+	return Data.get_weapon(evo.result)
+
+static func result_name(evo: EvolutionData) -> String:
+	var d: Resource = result_def(evo)
+	if d != null:
+		return String(d.get("display_name"))
+	return String(evo.result) if evo != null else ""
+
+static func result_art(evo: EvolutionData) -> Texture2D:
+	var d: Resource = result_def(evo)
+	if d is TrinketData:
+		return LootPassives.load_trinket_art(d)
+	return LootPassives.load_weapon_art(d as WeaponData)
+
+# Its line as the pack prints it: a weapon's swing, a trinket's description.
+static func result_description(evo: EvolutionData) -> String:
+	var d: Resource = result_def(evo)
+	if d is TrinketData:
+		return (d as TrinketData).description
+	if d is WeaponData:
+		return LootSystem.weapon_description(new_entry(d, false))
+	return ""
+
+# The picture of what evolves: the weapon or trinket it names, or the first weapon
+# carrying a tag base's tag.
+static func base_art(evo: EvolutionData) -> Texture2D:
+	if evo != null and evo.base_tag == "" and evo.base_type == "trinket":
+		return LootPassives.load_trinket_art(Data.get_trinket(evo.base))
+	return LootPassives.load_weapon_art(base_example(evo))
 
 # A weapon to picture as the base: the one it names, or the first weapon carrying
 # a tag base's tag (Garlic for Soul Eater). Null when there is none.
@@ -827,6 +894,8 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 	if evo == null or index < 0 or index >= GameState.loot_items.size():
 		return {}
 	var old = GameState.loot_items[index]
+	if evo.result_type == "trinket":
+		return _evolve_to_trinket(index, evo, chosen)
 	var result: WeaponData = Data.get_weapon(evo.result)
 	if result == null or not is_base_of(old, evo) or chosen.size() != evo.need_count:
 		return {}
@@ -863,6 +932,36 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 	for key in ["roll", "roll_known", "uncursed"]:
 		if (old as Dictionary).has(key):
 			grown[key] = old[key]
+	return _replace_evolved(old, grown, evo, chosen, was, result.display_name,
+		LootPassives.load_weapon_art(result), result.id)
+
+# A TRINKET RESULT (Ice Armor): the base — a trinket, or a tagged piece — becomes
+# the trinket in its place. Nothing a weapon carries rides across, as a trinket
+# has none of it; the seat and the turn do.
+static func _evolve_to_trinket(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
+	var old = GameState.loot_items[index]
+	var result: TrinketData = Data.get_trinket(evo.result)
+	if result == null or not is_base_of(old, evo) or chosen.size() != evo.need_count:
+		return {}
+	var was: String = LootSystem.display_name(old)
+	var valid: Array = need_candidates(evo, old)
+	for c in chosen:
+		if not valid.any(func(v): return _same_candidate(v, c)):
+			return {}
+	var grown: Dictionary = {"type": "trinket", "id": result.id, "rarity": result.rarity}
+	grown["pack_slot"] = int(old.get("pack_slot", -1))
+	grown["rot"] = int(old.get("rot", 0))
+	if old.get("pack_cells", null) is Array:
+		grown["pack_cells"] = (old["pack_cells"] as Array).duplicate()
+	return _replace_evolved(old, grown, evo, chosen, was, result.display_name,
+		LootPassives.load_trinket_art(result), result.id)
+
+# The half every evolution shares: use up what it needs (Consume All), take the
+# old piece out, seat the new one where the old stood if its shape fits there —
+# otherwise the first place it fits (GameState.loot_layout re-seats a piece whose
+# slot will not hold it) — and say so.
+static func _replace_evolved(old: Dictionary, grown: Dictionary, evo: EvolutionData,
+		chosen: Array, was: String, into: String, art: Texture2D, result_id) -> Dictionary:
 	if evo.consumes:
 		for c in chosen:
 			if String(c.get("kind", "")) == "item":
@@ -876,8 +975,6 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 		if is_same(GameState.loot_items[i], old):
 			GameState.loot_items.remove_at(i)
 			break
-	# Where the old one stood, if the new shape fits there; otherwise the first place
-	# it fits (GameState.loot_layout re-seats a piece whose slot will not hold it).
 	var anchor: int = int(grown["pack_slot"])
 	var cells: Array = GameState._cells_of(grown, anchor) if anchor >= 0 else []
 	if cells.is_empty() or not GameState._all_free(GameState.loot_layout(), cells):
@@ -887,12 +984,11 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 		grown = GameState._seated(grown)
 	GameState.loot_items.append(grown)
 	GameState.emit_signal("inventory_changed")
-	GameLog.add("%s evolves into %s!" % [was, result.display_name], WEAPON_COLOR)
-	Notifications.notify("%s evolved into %s!" % [was, result.display_name],
-		WEAPON_COLOR, LootPassives.load_weapon_art(result))
+	GameLog.add("%s evolves into %s!" % [was, into], WEAPON_COLOR)
+	Notifications.notify("%s evolved into %s!" % [was, into], WEAPON_COLOR, art)
 	# On record for the profile: an achievement can ask for it (Poe Ratcho
 	# unlocks on a Soul Eater; docs/achievements.md).
-	GameStats.record_evolution(result.id)
+	GameStats.record_evolution(result_id)
 	return grown
 
 static func _same_candidate(a: Dictionary, b: Dictionary) -> bool:

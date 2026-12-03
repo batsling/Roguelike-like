@@ -999,11 +999,11 @@ func see_loot(entry) -> void:
 		"wand":
 			if not WandSystem.is_identified(id):
 				return
-		"weapon":
-			# An evolved weapon is a weapon too, but it is the evolution that the
-			# Collection lists it under.
+		"weapon", "trinket":
+			# An evolved weapon (or trinket: Ice Armor) is that kind too, but it is
+			# the evolution that the Collection lists it under.
 			for evo in Data.all_evolutions():
-				if evo != null and evo.result == id:
+				if evo != null and evo.result == id and evo.result_type == t:
 					mark_seen("evolution", evo.id)
 	mark_seen(t, id)
 

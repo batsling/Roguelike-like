@@ -11,7 +11,9 @@ off their own goal.
 
   Size            "HxW", ROWS FIRST, as trinkets and bags write a footprint.
   Aim             where the swing may be aimed:
-                    any | front | back | column N | enemy | none | random | ray
+                    any | front | back | column N | enemy | enemy N | none | random | ray
+                  `enemy N` is an enemy standing in the front N columns (Ice
+                  Cubes' `enemy 3`, the owner, 1 Dec 2026).
                   `random` needs no click: each strike lands on a random enemy
                   standing on the board (and whiffs on an empty one).
                   `ray` fires a line from you (the left of the board) through
@@ -32,6 +34,11 @@ off their own goal.
                               toward you: ".#./#O#/.#." is a plus.
   Effect          comma-separated swing verbs, in the order they land:
                     stun N              N Stun on every enemy covered (required)
+                    stun N on hit       N Stun on the enemies the swing STRUCK
+                                        only (a `ray`'s impacts, or the aimed
+                                        square); its statuses still cover the
+                                        whole Area — Glacier's `stun 1 on hit,
+                                        freeze 1` freezes the 3x3, stuns the hit
                     push <dir> N        then shove each enemy covered N squares
                                         toward <dir> — right (away from you),
                                         left (toward you), up or down — free,
@@ -122,9 +129,13 @@ def parse_aim(raw, name):
     m = re.fullmatch(r"col(?:umn)?\s+(\d+)", text)
     if m:
         return "column", int(m.group(1)), bounce
+    # `enemy N`: an enemy within the front N columns — its reach rides aim_column.
+    m = re.fullmatch(r"enemy\s+(\d+)", text)
+    if m and int(m.group(1)) > 0:
+        return "enemy", int(m.group(1)), bounce
     if text not in AIM_WORDS:
         raise ValueError("weapon %r: Aim %r is not one of any, front, back, "
-                         "column N, enemy, none, random, ray" % (name, raw))
+                         "column N, enemy, enemy N, none, random, ray" % (name, raw))
     return text, 0, bounce
 
 
@@ -158,17 +169,19 @@ def status_ids():
 
 
 def parse_effect(raw, name):
-    """(stun, push_dir, push, bounce, statuses) from
-    `stun N[, <status> N...][, push <dir> N][, bounce N]`."""
+    """(stun, push_dir, push, bounce, statuses, stun_on_hit) from
+    `stun N [on hit][, <status> N...][, push <dir> N][, bounce N]`."""
     stun = None
+    on_hit = False
     push_dir, push = "", 0
     bounce = None
     statuses = {}
     known = status_ids()
     for part in [p.strip() for p in (_clean(raw) or "").lower().split(",") if p.strip()]:
-        m = re.fullmatch(r"stun\s+(\d+)", part)
+        m = re.fullmatch(r"stun\s+(\d+)(\s+on\s+hit)?", part)
         if m and stun is None:
             stun = int(m.group(1))
+            on_hit = bool(m.group(2))
             continue
         m = re.fullmatch(r"push\s+(right|left|up|down)\s+(\d+)", part)
         if m and not push:
@@ -183,11 +196,15 @@ def parse_effect(raw, name):
                 and m.group(1) not in statuses and int(m.group(2)) > 0:
             statuses[m.group(1)] = int(m.group(2))
             continue
-        raise ValueError("weapon %r: Effect %r — %r is not `stun N`, `<status> N`, "
+        raise ValueError("weapon %r: Effect %r — %r is not `stun N [on hit]`, `<status> N`, "
                          "`push right|left|up|down N` or `bounce N`" % (name, raw, part))
     if stun is None:
         raise ValueError("weapon %r: Effect %r has no `stun N`" % (name, raw))
-    return stun, push_dir, push, bounce, statuses
+    if on_hit and not statuses:
+        raise ValueError("weapon %r: Effect %r — `stun N on hit` needs a status for "
+                         "the rest of the Area, or it is just `stun N` on a smaller "
+                         "Area" % (name, raw))
+    return stun, push_dir, push, bounce, statuses, on_hit
 
 
 def parse_type(raw, name):
@@ -207,7 +224,7 @@ def weapon_tres(row) -> tuple:
     w, h = parse_size(row.get("Size"), name)
     aim, aim_col, aim_bounce = parse_aim(row.get("Aim"), name)
     area = check_area(row.get("Area"), name)
-    stun, push_dir, push, fx_bounce, statuses = parse_effect(row.get("Effect"), name)
+    stun, push_dir, push, fx_bounce, statuses, stun_on_hit = parse_effect(row.get("Effect"), name)
     if aim_bounce is not None and fx_bounce is not None and aim_bounce != fx_bounce:
         raise ValueError("weapon %r: bounce %d in Aim but bounce %d in Effect"
                          % (name, aim_bounce, fx_bounce))
@@ -256,7 +273,8 @@ def weapon_tres(row) -> tuple:
         "bounce = %d" % bounce,
         'area = "%s"' % items.gd_str(area),
         "stun = %d" % stun,
-    ] + (["statuses = %s" % gd(statuses)] if statuses else []) + [
+    ] + (["stun_on_hit = true"] if stun_on_hit else []) \
+      + (["statuses = %s" % gd(statuses)] if statuses else []) + [
         'push_dir = "%s"' % push_dir,
         "push = %d" % push,
         'weapon_type = "%s"' % wtype,

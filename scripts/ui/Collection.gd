@@ -3473,12 +3473,12 @@ func _populate_evolutions() -> void:
 	var term: String = _search["evolutions"].to_lower()
 	var evos: Array = Data.all_evolutions().filter(func(e): return e is EvolutionData)
 	evos.sort_custom(func(a, b):
-		var ka: String = "%s %s" % [WeaponSystem.base_words(a), _weapon_name(a.result)]
-		var kb: String = "%s %s" % [WeaponSystem.base_words(b), _weapon_name(b.result)]
+		var ka: String = "%s %s" % [WeaponSystem.base_words(a), WeaponSystem.result_name(a)]
+		var kb: String = "%s %s" % [WeaponSystem.base_words(b), WeaponSystem.result_name(b)]
 		return ka.to_lower() < kb.to_lower())
 	var shown: int = 0
 	for evo in evos:
-		var hay: String = "%s %s %s" % [WeaponSystem.base_words(evo), _weapon_name(evo.result),
+		var hay: String = "%s %s %s" % [WeaponSystem.base_words(evo), WeaponSystem.result_name(evo),
 			WeaponSystem.need_words(evo)]
 		# A hidden entry is not found by what it hides, nor listed under Hide unseen.
 		if (term != "" or _hide_unseen) and not GameStats.is_seen("evolution", evo.id):
@@ -3488,10 +3488,6 @@ func _populate_evolutions() -> void:
 		_grid.add_child(_evolution_cell(evo))
 		shown += 1
 	_set_count(shown, evos.size())
-
-func _weapon_name(id: StringName) -> String:
-	var w: WeaponData = Data.get_weapon(id)
-	return w.display_name if w != null else String(id)
 
 func _one(tex: Texture2D) -> Array:
 	return [tex] if tex != null else []
@@ -3513,6 +3509,7 @@ func _trinket_cell(t: TrinketData) -> Control:
 		_facts([t.rarity, t.loot_type, _footprint_words(t.size),
 			"food" if t.is_food() else ""]), func(vb: VBoxContainer):
 			_body_text(vb, t.description)
+			_evolution_lines(vb, "trinket", t.id)
 			_source_line(vb, t.source_game)), "trinket", t.id)
 
 # A bag: the room it adds, then its own rule — the line the pack prints.
@@ -3534,35 +3531,39 @@ func _weapon_cell(w: WeaponData) -> Control:
 			# off the global random stream, and the Collection can be opened mid-run
 			# — reading a page must not move a seeded run's dice.
 			_body_text(vb, LootSystem.weapon_description({"type": "weapon", "id": w.id}))
-			for evo in Data.all_evolutions():
-				if evo is EvolutionData and evo.result == w.id:
-					vb.add_child(_label("Evolves from %s" % WeaponSystem.base_words(evo),
-						Color(0.95, 0.82, 0.55), 12, false, true))
-			for evo in WeaponSystem.evolutions_of({"type": "weapon", "id": w.id}):
-				vb.add_child(_label("⟳ Evolves into %s" % _weapon_name(evo.result),
-					Color(0.95, 0.82, 0.55), 12, false, true))
+			_evolution_lines(vb, "weapon", w.id)
 			_source_line(vb, w.source_game)), "weapon", w.id)
+
+# Where a weapon or trinket sits in the evolution chart, both ways: what it is made
+# from, and what it can become.
+func _evolution_lines(vb: VBoxContainer, type: String, id: StringName) -> void:
+	for evo in Data.all_evolutions():
+		if evo is EvolutionData and evo.result == id and evo.result_type == type:
+			vb.add_child(_label("Evolves from %s" % WeaponSystem.base_words(evo),
+				Color(0.95, 0.82, 0.55), 12, false, true))
+	for evo in WeaponSystem.evolutions_of({"type": type, "id": id}):
+		vb.add_child(_label("⟳ Evolves into %s" % WeaponSystem.result_name(evo),
+			Color(0.95, 0.82, 0.55), 12, false, true))
 
 # An evolution: what it makes in the grid; the weapon it starts from, the one it
 # makes and what it asks for in the popup.
 func _evolution_cell(evo: EvolutionData) -> Control:
-	var into: WeaponData = Data.get_weapon(evo.result)
-	var from: WeaponData = WeaponSystem.base_example(evo)
-	var col: Color = RarityStyle.color(into.rarity_index() if into != null else 0)
-	var title := "%s  →  %s" % [WeaponSystem.base_words(evo), _weapon_name(evo.result)]
-	return _veil(_loot_cell(_one(LootPassives.load_weapon_art(into)), title, col, "",
+	var into: Resource = WeaponSystem.result_def(evo)
+	var col: Color = RarityStyle.color(int(into.call("rarity_index")) if into != null else 0)
+	var title := "%s  →  %s" % [WeaponSystem.base_words(evo), WeaponSystem.result_name(evo)]
+	return _veil(_loot_cell(_one(WeaponSystem.result_art(evo)), title, col, "",
 		"Evolution", func(vb: VBoxContainer):
 			var pics := HBoxContainer.new()
 			pics.add_theme_constant_override("separation", UITheme.GAP)
 			pics.alignment = BoxContainer.ALIGNMENT_CENTER
 			vb.add_child(pics)
-			var a: Texture2D = LootPassives.load_weapon_art(from)
+			var a: Texture2D = WeaponSystem.base_art(evo)
 			if a != null:
 				pics.add_child(UITheme.crisp_tex(a, 48))
 			var arrow := _label("→", Color(0.95, 0.82, 0.55), 18)
 			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			pics.add_child(arrow)
-			var b: Texture2D = LootPassives.load_weapon_art(into)
+			var b: Texture2D = WeaponSystem.result_art(evo)
 			if b != null:
 				pics.add_child(UITheme.crisp_tex(b, 48))
 			vb.add_child(_pill_dose("Needs", WeaponSystem.need_words(evo),

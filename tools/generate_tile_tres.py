@@ -172,6 +172,11 @@ def parse_one_effect(clause: str, what: str) -> dict:
     low = clause.strip().lower()
     if low == "detonate":
         return {"op": "detonate"}
+    # ICE (the owner, 30 Nov 2026): the body that entered carries on the way it
+    # came, a square at a time, until something blocks it or it is off the slide
+    # (GameLoop2._move_entry). Only an entry has a way it came.
+    if low == "slide":
+        return {"op": "slide"}
     m = re.match(r"^apply_status\s+([a-z_]+)(?:\s+(\d+))?$", low)
     if m:
         return {"op": "apply_status", "status": m.group(1), "value": int(m.group(2) or 1)}
@@ -231,10 +236,14 @@ def parse_decay(cell, what: str):
     # three games later, and a fire nobody steps in is not.
     if raw.strip().lower() in ("until triggered", "on trigger", "once"):
         return 0, True, raw.strip()
+    # UNTIL REMOVED: no clock at all — it stays until something takes it off the
+    # board (fire on ice, a burning body melting it). Ice, the owner, 30 Nov 2026.
+    if raw.strip().lower() in ("until removed", "never", "permanent"):
+        return 0, False, raw.strip()
     m = re.match(r"^(\d+)\s*(game|games|turn|turns)?$", raw.strip().lower())
     if not m:
-        raise ValueError("%s: cannot read Decay %r — write `3 Games` or "
-                         "`Until Triggered`" % (what, raw))
+        raise ValueError("%s: cannot read Decay %r — write `3 Games`, "
+                         "`Until Triggered` or `Until Removed`" % (what, raw))
     unit = m.group(2) or "games"
     if unit.startswith("turn"):
         raise ValueError(
@@ -267,6 +276,12 @@ def tile_tres(row: dict):
     interactions = parse_interactions(row.get("Interactions"), what)
     decay_games, decay_once, decay_text = parse_decay(row.get("Decay"), what)
     file = _clean(row.get("Img"))
+    # How the board draws it: a STRIP across the bottom of the square, over the
+    # body standing there (Fire, Web — blank), or the whole FLOOR of the square,
+    # under the body (Ice, as Crypt of the NecroDancer draws its floors).
+    draw = (_clean(row.get("Draw")) or "strip").lower()
+    if draw not in ("strip", "floor"):
+        raise ValueError("%s: Draw is %r — blank, Strip or Floor" % (what, draw))
     img = image_path(file, IMG_DIR, IMG_RES_PREFIX)
 
     steps = 3 if img else 2
@@ -289,6 +304,8 @@ def tile_tres(row: dict):
     lines.append('decay_text = "%s"' % gd_str(decay_text))
     lines.append("triggers = %s" % gd_value(triggers))
     lines.append("interactions = %s" % gd_value(interactions))
+    if draw != "strip":
+        lines.append('draw = "%s"' % draw)
     lines.append('file = "%s"' % gd_str(file))
     if img:
         lines.append('image = ExtResource("2_img")')

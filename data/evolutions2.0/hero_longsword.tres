@@ -6,7 +6,9 @@
 script = ExtResource("1_evolution")
 id = &"hero_longsword"
 result = &"hero_longsword"
+result_type = "weapon"
 base = &"hero_sword"
+base_type = "weapon"
 base_tag = ""
 need_count = 2
 need_tag = "whetstone"

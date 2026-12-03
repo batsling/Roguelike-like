@@ -11,6 +11,158 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Freeze Ball and Glacier, from Ball x Pit (2 Dec 2026).** Two weapons fired as
+  Earthquake is (a ray from you, 1 bounce):
+  **Freeze Ball**, Common 1x1 — Stun 1 and +1 Freeze to what it hits; goal "Use a
+  ball of ice". Named Freeze *Ball* so it never reads as the status;
+  **Glacier**, Rare 2x2 — Earthquake's 3x3 round every enemy it hits, the 3x3
+  laying the Freeze and the hit the Stun: Stun 1 on what it struck, +1 Freeze on
+  every enemy in the 3x3; goal "Form a structure with ice". That split is a new
+  Effect word, `stun N on hit` (`WeaponData.stun_on_hit`, docs/loot-passives.md
+  §12). Freeze Ball + anything with "rock" (Earthquake) evolves into Glacier, the
+  Earthquake used up — Ball x Pit's own fusion. Glacier also drops as loot.
+  `tools/oneshots/_glacier_setup.py`; tests `test_glacier.gd`.
+
+- **Ice Armor, from Backpack Battles (1 Dec 2026).** Three trinkets and the game's
+  own recipe:
+  **Snowball (Backpack Battles)**, Uncommon 1x1 — at the start of combat a random
+  enemy gains +2 Freeze;
+  **Leather Armor**, Uncommon 3x2 (three tall, two wide, as in the game) — at the
+  start of combat, +3 Temporary Shield;
+  **Ice Armor**, Rare 3x2 — +4 Temporary Shield and a random enemy +3 Freeze.
+  Leather Armor + anything with "snowball" evolves into Ice Armor, both used up.
+  It is the first evolution that is a trinket on both sides, so `EvolutionData`
+  grew `base_type` / `result_type` and `WeaponSystem` `result_def` and friends
+  (docs/loot-passives.md §13). Brotato's Snowball is now **Snowball (Brotato)**
+  (two games share the name) and carries `snowball` too, so either Snowball
+  counts. `tools/oneshots/_ice_armor_setup.py`; tests `test_ice_armor.gd`.
+
+- **Four freeze pieces from research (1 Dec 2026).** The owner took four of the
+  freeze candidates:
+  **Ice Cube** (The Binding of Isaac: Rebirth, trinket) — when a game is chosen,
+  20% that a random enemy gains +1 Freeze, rolled through Luck;
+  **Ring of Frost** (Mewgenics, trinket) — when an enemy hits you, 25% that it
+  gains +1 Freeze, rolled through Luck;
+  **Ice Cubes** (Mewgenics, weapon) — at an enemy in the front 3 columns, Stun 1
+  and +1 Freeze, charged by "Use an ice cube";
+  **Potion of Frost** (Shattered Pixel Dungeon, Rare) — drunk, +5 Freeze on you;
+  thrown, +5 Freeze to the enemy on the square, THEN the Ice tile there, so the
+  Freeze cancels any Burn first and the ice stays.
+  New for them: the `enemy_hit_you` and `game_started` item triggers (the second
+  because `game_selected` fires before a game's bodies walk on) and the weapon aim
+  `enemy N`. `tools/oneshots/_freeze_loot_setup.py`; tests `test_freeze_loot.gd`.
+
+- **Luck: every 2 points a sure reroll (1 Dec 2026).** Luck was a 50% coin per
+  point for a reroll; now every 2 points of Luck are one reroll for sure, and a
+  point left over is a 50% chance at one more (`Stats.luck_rerolls`,
+  `Stats.effective_chance`). The average is the same; 2 Luck no longer rolls no
+  reroll a quarter of the time. On a 25% chance: 34.4% at 1 Luck (unchanged),
+  43.8% at 2, 50.8% at 3; −2 Luck puts it at 6.25%.
+
+- **Ice stays, and catches what walks on (30 Nov 2026).** Ice has no clock now
+  (`Decay: Until Removed`, a new value for the `tiles` sheet's `Decay`): it stays
+  until fire or a burning body melts it. A body walking onto the board onto ice
+  slides on forward, as one stepping onto it does. A clockless tile's hover reads
+  "until something clears it". `tools/oneshots/_ice_until_removed.py`.
+
+- **Ice meets fire, and the ice is joined up (30 Nov 2026).** A burning enemy
+  entering ice loses 1 Burn instead of gaining Freeze, and the square melts away
+  — one Burn a square as it slides across — and a frozen one walking into fire
+  spends 1 Freeze and puts it out. Fire laid on ice, or ice on fire, leaves the
+  square bare (Fire's and Ice's tile-to-tile `Interactions`,
+  `tools/oneshots/_ice_fire_cancel_setup.py`). Neighbouring squares of ice now
+  join over the gaps between squares, the pattern running on from one to the
+  next, on the floor and in frozen bodies alike.
+
+- **Ice: a tile that freezes and slides (30 Nov 2026).** A second way to freeze.
+  Crypt of the NecroDancer's floor ice is a new `tiles` row: anything that enters
+  it — walking, pushed, shoved — gains +1 Freeze and slides on the way it came
+  until something blocks it or it is off the ice, each square of ice adding
+  another Freeze; a frozen body pushed onto ice slides on past its 3 squares. It
+  lasts 3 games. It is drawn as NecroDancer draws its floors: the whole square,
+  UNDER the body (a new `Draw` column, `Floor`), its 24 px art at a whole
+  multiple of the square. Frozen bodies are drawn in the same ice now — one tile
+  per square, behind the enemy and again over it at 45% (the owner's pick of two
+  mock-ups). Nothing lays ice yet. `tools/oneshots/_ice_tile_setup.py`; tests
+  `test_ice_tile.gd`.
+
+- **A frozen body's push slides it up to 3 squares (30 Nov 2026).** Still one
+  push, still free, but the block slides up to 3 squares in the direction picked
+  (`GameLoop2.FROZEN_PUSH_TILES`), stopping at the first square with no room —
+  or in fire, where it melts. The pill reads "➜ Push 3", and each arrow's
+  tooltip says how far that way goes. The sheet's wording for the Frozen Body
+  and Freeze's enemy side says so (`tools/oneshots/_frozen_push_three_tiles.py`).
+
+- **A Push button on the ice (29 Nov 2026).** A frozen body with its push left
+  carries a "➜ Push 1" button (the arrow the owner picked, 30 Nov, off a sheet of
+  21 icons drawn on the pill: the 💨 was a smudge at that size; ➜ is new in
+  `fonts/NotoSansSymbols2-Subset.ttf`) along the bottom of the ice, the same button as
+  the Push verb under your portrait; pressing it brings up the arrows, and it
+  goes once the push is spent. It replaces the bare 💨 in the corner. The ice's
+  ♥1 moved to its top-left to make room. It is ice blue to match the block, and
+  a small pill the size of a pack cell's Use button, in the same tight font,
+  centred on the ice's bottom line.
+
+- **An L freezes into an L (29 Nov 2026).** A frozen body's ice is drawn in its
+  footprint's own shape (`scripts/redesign2/FrozenIce.gd`) rather than as a
+  picture stretched over its box: Skeletal Bastion's and Gremlin Nob's L's are
+  L's of ice, the notch bare floor, and the enemy's picture is clipped to the
+  ice so none of it sits outside. Rectangles look as they did.
+
+- **Back to the stand-in ice (29 Nov 2026).** The owner set Brotato's ice cube
+  aside: a frozen body is drawn with the pale ice block of `_freeze_art.py`
+  again, as a stand-in until one is drawn for it. It keeps what came with the
+  cube: nine-sliced to the footprint (rounded corners stay round on a long
+  block), the whole enemy centred inside, and the ice laid over it again at 55%
+  so the frost and outline lie over the sprite's edges. The Freeze status icons
+  are unaffected.
+
+- **The Gigantic Vermin is 1x2, and the ice cube stretches (29 Nov 2026).** The
+  rat is two squares wide and one high (`enemies` Size `2x2` -> `1x2`), its
+  picture cropped to its drawing and padded to exactly 2:1
+  (`tools/oneshots/_gigantic_vermin_1x2.py`). A frozen body's cube is nine-sliced
+  over its block, so a long body is a long block of ice rather than a square cube
+  with board either side, and the enemy is centred in its front face with the
+  cube's black outline drawn over its edges.
+
+- **The Frozen Body is Brotato's ice cube, and Freeze has 21 icons (29 Nov
+  2026).** A frozen body is drawn as Brotato's ice cube (the wiki's 128 px
+  original) with the whole enemy sprite inside its front face, behind a
+  see-through copy of the face, its ♥1 and push badge on the cube's corners.
+  The owner took all 21 Freeze status icons found on the wikis of the 78 games
+  already searched for icons (`images2.0/icons/Statuses/Freeze/`): Across the
+  Obelisk's Chill and Cold, Dead Cells, Dicey Dungeons, Don't Starve, Elden Ring
+  Nightreign, Enter the Gungeon, For the King, Halls of Torment, Inkbound's
+  Frozen and Frostbite, Mewgenics (its SVG drawn at 256 px), Noita, One Step From
+  Eden, Path of Achra, Ravenswatch, Ring of Pain, Risk of Rain 2, Rogue Legacy 2,
+  Super Auto Pets and Backpack Battles. `research.py` now treats every status as
+  an icon kind before its folder exists.
+
+- **Burn and Freeze cancel, fire melts the ice (29 Nov 2026).** An enemy
+  carrying Freeze that gets Burn loses both, and the same the other way round:
+  a new `Cancels` column on the `statuses` sheet, written on both rows. A frozen
+  body that gets Burn — fire on any of its squares, or pushed into fire —
+  thaws and leaves the grid (Frozen Body's `Interactions`: `tile fire:
+  remove_unit`). The frozen body now wears its ♥1 the way a poop wears its
+  Health. `tools/oneshots/_freeze_burn_cancel_setup.py` made the sheet edits.
+
+- **Freeze, a ninth status (29 Nov 2026).** On you it is a debt like Bleed's:
+  don't freeze or lock anything in the game you play, or take 3 Damage, for X
+  games. On an enemy it is a new kind of row, **`every_game`**, offered every
+  game the body stands: tick it if you didn't freeze or lock anything, and when
+  the game is handed in the body gains 1 Stun. Beat its goal while the row is
+  ticked and it **freezes** where it stood instead of leaving the board. The kill
+  pays as usual, and what is left is a **Frozen Body** unit over its whole
+  footprint: 1 Health, it blocks the lane like a poop, only enemies can damage
+  it (your bombs, potions and wands pass it by), and clicking it brings up
+  arrows to push it once, free, in any direction. The board draws it as the
+  enemy's own picture under ice. The tick and the goal can come in either
+  order, and unticking thaws what the row froze that game. The icon is ❄
+  (`tools/build_status_art.py`, which now takes names to redraw just those).
+  `tools/oneshots/_freeze_status_setup.py` added the `statuses`, `units` and
+  `goals` rows; `docs/games-first-redesign.md` §13.1 has the rules, tests
+  `test_freeze.gd`.
+
 - **The red ✕ never blocks a Use, and the lock is an icon to earn (29 Nov 2026).**
   A button wearing the ✕ stays enabled and the ✕ takes no mouse, so the press
   goes through (checked with a real click on screen: the Whetstone is used,

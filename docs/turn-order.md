@@ -99,6 +99,8 @@ _run_trigger(item, trig, ctx_extras, loot)
      not enter it. Nothing pops up: the run's first location was shown on the
      entrance screen, and a difficulty up's is step 5's card toast, with the
      chip glowing until it is clicked.
+4′. Signal `game_started` → items (Ice Cube's chance to Freeze a random enemy):
+   the board is set, so the bodies this game brought are there to be picked.
 5. The **difficulty step** is announced, if step 4 crossed one: a card toast of
    the new tier and the location it dealt, with its art.
 
@@ -110,6 +112,7 @@ _grant_start_gear_once(game)
 _grant_nightmare_copies()
 GameLoop2.grant_selection_shields(game)
 _commit_board(game, enemy, tier)
+GameState.fire_run_item_triggers("game_started"
 _announce_difficulty_step(tier_before, board_before)
 ```
 
@@ -154,7 +157,12 @@ All player-driven, any order, any number of times; each press resolves fully
 before the next can happen.
 
 - **Tick a goal (Yes)** — one hit on that body (`GameLoop2.fulfill`) → the kill
-  chain (§6). A survivor with Health left is **stunned** instead.
+  chain (§6). A survivor with Health left is **stunned** instead. A body it
+  kills with **Freeze**'s every-game row ticked then **freezes** where it stood
+  (`_freeze_remains`), after its kill has paid.
+- **Tick Freeze's every-game row** — arms it; nothing pays until the report
+  (step 1b). On a body already beaten this game it freezes it on the spot, and
+  unticking thaws a body it froze this game.
 - **Tick a bonus / status goal** — pays through `EffectSystem` at once.
 - **Use loot** — signal `loot_used` plus the kind's own (`card_used`,
   `potion_used`, `bomb_used`, `wand_used`) → items.
@@ -182,6 +190,7 @@ scripts/autoload/GameLoop2.gd :: fulfill
 cleared_this_game[instance] = true
 _damage_enemy(idx, GOAL_HIT)
 _defeat(e, true, res, fell, record, rift)
+_freeze_remains(instance)
 _stun_survivor(instance)
 ```
 
@@ -207,8 +216,9 @@ everything in it is put back by Undo.
      whatever is in the way, the rest wait for the step; **in reach** → an
      invisible body is revealed, then it swings → the hit chain (§7) ☠.
    - **b. The step.** Every body that hasn't acted closes a column, into free rows
-     only. Entering a tile fires its on-enter effect (a mine goes off); loot lying
-     there is pushed aside; the off-grid queue slides in as cells free. A body
+     only. Entering a tile fires its on-enter effect (a mine goes off; ice adds
+     Freeze and then slides the body on the way it came, square by square, each
+     square entered firing again); loot lying there is pushed aside; the off-grid queue slides in as cells free. A body
      whose way is blocked tries Trample, then Agile's diagonal, and only then, if
      a **blocking unit** (a poop) is in the way, strikes it for its own damage instead of
      stepping. A unit that breaks pays its On Destruction there and then.
@@ -259,6 +269,7 @@ can_strike(entry)
 _ruthless_strike(entry, res)
 _reveal(entry)
 _take_hit(enemy_damage(entry), res)
+_enemy_hit_you(inst, hit)
 _pay_recoil(entry, res)
 _wear_statuses(entry, &"attack")
 _attack_riders(entry, hit, res)
@@ -282,7 +293,10 @@ The report button — beaten, missed and escaped all come through here.
 - **0.** Status payouts (enemy bonuses, your status goals), while every body
   they're claimed against is still on the board.
 - **1.** Goals ticked *on the report* take their hit, all at once → kill chain;
-  survivors are stunned. (Goals ticked earlier resolved in §2.) Burn's `instead`
+  survivors are stunned. A body a goal kills with Freeze's row ticked freezes
+  where it stood (not one cleared Burn's way).
+- **1b.** **Freeze's every-game rows** pay: each armed body still standing takes
+  its 1 Stun, in time to sit out the extra turns of 2a / 2a′. (Goals ticked earlier resolved in §2.) Burn's `instead`
   clears count as hits but not as goals met. Then the **end-of-game bill** is
   priced (Amulet pressure, +1 if nothing died, +1 always on an escape), and the
   game stops being in play.
@@ -345,7 +359,9 @@ scripts/autoload/GameLoop2.gd :: beat_game
 _resolve_status_claims(claims)
 _resolve_instead_claims(claims)
 _damage_enemy(idx, GOAL_HIT)
+_freeze_remains(int(inst))
 _stun_survivor(int(inst))
+_pay_every_game_rows(res)
 end_of_game_price(escaped)
 game_in_play = false
 _predators(claims)
@@ -518,6 +534,8 @@ enemy_defeated.emit(enemy, fell)
 4. The rest comes off **Health** → `health_lost` → items (Piggy Bank), *then*
    fragile items shatter.
 5. **Health 0** → the run is over. ☠
+5′. Signal `enemy_hit_you` → items, with the body that swung as the target
+   (Ring of Frost's chance to Freeze it), whether shields took the hit or not.
 6. Back on the body: **Bleed's recoil** is rolled, then its attack-measured
    statuses wear off (§3, step a).
 7. **Riders**, only if the hit got past every shield, in the order written:

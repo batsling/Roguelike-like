@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3 uid="uid://weapon2_ice_cubes"]
+
+[ext_resource type="Script" path="res://scripts/resources/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"ice_cubes"
+display_name = "Ice Cubes"
+rarity = "Uncommon"
+size = Vector2i(1, 1)
+aim = "enemy"
+aim_column = 3
+bounce = 0
+area = "1x1"
+stun = 1
+statuses = {"freeze": 1}
+push_dir = ""
+push = 0
+weapon_type = "ranged"
+goal = "Use an ice cube"
+max_charges = 3
+description = ""
+triggers = []
+stat_bonuses = {}
+status_bonuses = {}
+weapon_stun = {}
+stun_per_food = {}
+replay_gain = {}
+weapon_retrigger = {}
+source_game = "Mewgenics"
+tags = PackedStringArray("ice")
+file = "IceCubes"

@@ -538,6 +538,7 @@ are covered. The swing spends every charge and the weapon stays in its slot.
 | `front` / `back` | column 1 (next to you) / the spawn column |
 | `column N` | that column |
 | `enemy` | a square an enemy stands on |
+| `enemy N` | a square an enemy stands on in the front N columns (Ice Cubes, `enemy 3`) |
 | `none` | nothing — laid from the front column's middle row |
 | `random` | nothing — each strike lands on a random enemy standing on the board (its square nearest you), and whiffs on an empty board |
 | `ray` (`bounce N`) | every square — the click is a **direction**: see §12.1 |
@@ -558,6 +559,16 @@ new words too). The generator refuses an Area or Aim it cannot read.
 `stun 2, push right 1`: after the Stun lands, every body it covered is shoved one
 square back — free (`GameLoop2.shove`, not the Push verb), farthest-first so a line
 moves together, as far as each fits. The **Type** column is `Melee` or `Ranged`.
+
+**`stun N on hit`** (2 Dec 2026, Ball x Pit's **Glacier**): the Stun lands only on
+the bodies the strike STRUCK — every enemy a ray's line hit, or the body on the
+aimed square (`WeaponSystem.struck_instances`) — while the Effect's statuses still
+cover the whole Area. Glacier is `ray`, `3x3`, `stun 1 on hit, freeze 1, bounce 1`:
+Stun 1 on what its ball hits and +1 Freeze on every enemy in the 3x3 round it, the
+struck one included, once (`WeaponData.stun_on_hit`). The generator refuses `on hit`
+with no status, which would only be `stun N` on a smaller Area. **Freeze Ball**, its
+base, is Earthquake's ray with no area: `stun 1, freeze 1, bounce 1`. Freeze Ball +
+anything with "rock" (Earthquake) evolves into Glacier, the rock used up (§13).
 
 **A status in the Effect cell** (22 Nov 2026, Mewgenics' Rusty Razor and Shard of
 Glass) is `<status> N` with any id from `data/statuses2.0/`: `stun 1, poison 1,
@@ -681,6 +692,14 @@ WEAPON or an ATTACK card stuns, with that body as `target`, so a held piece's
 it. Its sibling **`enemy_turn_started`** fires at every enemy turn's start, after the
 ground (Noxious Fumes, `target=front2`: the two columns nearest you).
 
+**`enemy_hit_you`** (1 Dec 2026, Ring of Frost) fires once per enemy swing that
+reaches you, shields or not, with the body that swung as `target`
+(`GameLoop2._enemy_hit_you`): `enemy_hit_you: 25% chance apply_status freeze 1
+target=enemy`. **`game_started`** (Ice Cube) fires once a picked game's board is
+set (`Overworld2._begin_game`), after its bodies have walked on — `game_selected`
+fires BEFORE the board, for the shields, when this game's enemies are not there
+yet.
+
 **It stands outside the copies.** A swing is three games of goals, so Echo Form,
 Echo Chamber and Endless Nameless do not see it (`LootSystem.use_loot`), and a
 Blueprint pointed at a weapon copies its passive (a Hero sword's aura) but never
@@ -717,6 +736,16 @@ passive piece that can evolve says **Evolve** where "Passive" would be
 (`LootGrid._can_evolve`), and pressing it opens the evolve screen directly. Every
 evolution is recorded on the profile (`GameStats.record_evolution`), which is
 what unlocks Poe Ratcho (docs/achievements.md).
+
+**A TRINKET CAN BE BOTH SIDES** (`EvolutionData.base_type` / `result_type`;
+the owner, 1 Dec 2026): Backpack Battles' recipe, **Leather Armor** + anything with
+"snowball" → **Ice Armor**, Consume All. The generator looks a name up in
+`weapons` and then `trinkets`, and writes which. A trinket result is a plain
+trinket entry in the old one's seat (`WeaponSystem._evolve_to_trinket`); the
+Evolve screen, the Collection and the toast ask `WeaponSystem.result_def` /
+`result_name` / `result_art` / `result_description` rather than `Data.get_weapon`.
+Either Snowball answers the tag: the Backpack Battles trinket in the pack, or
+Snowball (Brotato) on the shelf.
 
 A requirement counts **wherever it is held** — a relic on the shelf (Crown) or
 ANY piece of loot in the pack carrying the tag (a trinket, a weapon, a card or a

@@ -23,6 +23,9 @@ extends PanelContainer
 # The player picked a direction arrow on `instance` (Push), or clicked Bomb for
 # it. The host owns the charge, so it decides whether the verb actually happens.
 signal push_requested(instance: int, dir: Vector2i)
+# A FROZEN BODY's one free push (Freeze, GameLoop2.push_frozen): the cell clicked
+# and the way it was pushed. Not a Push charge, so not `push_requested`.
+signal frozen_push_requested(cell: Vector2i, dir: Vector2i)
 signal bomb_requested(instance: int)
 # An AIMED ITEM was pointed at a body (Staff of Flame). The item is handed back
 # with it because the board is only holding it while the aiming lasts — what to do
@@ -197,6 +200,9 @@ const HERO_BADGE_MIN := 30
 # thing a verb does after it is armed now; the rest of the time a click on a body
 # is a click on a body, and opens its card.
 var push_target: int = 0
+# The FROZEN BODY whose push arrows are showing (its group, GameLoop2.frozen_cells),
+# or 0. Picked by clicking the ice, outside the Push verb: its push is free.
+var frozen_target: int = 0
 var push_btn: Button
 var bomb_btn: Button
 var _toolbar: Control                # the hint + Cancel bar; hidden when empty
@@ -2013,12 +2019,34 @@ func _rebuild_ground() -> void:
 	for cell in GameLoop2.tiles.keys():
 		furnished[cell] = true
 		var tile: TileEffectData = GameLoop2.tile_at(cell)
-		if tile != null:
+		if tile == null:
+			continue
+		# A FLOOR tile (Ice) is the whole square, UNDER the body and under a frozen
+		# block — laid first, so the units below go on top of it. A body standing
+		# on it draws its own copy between its panel and its picture
+		# (_add_enemy_node), since the panel would hide this one.
+		if tile.is_floor():
+			_ground_layer.add_child(_floor_tile(tile, cell))
+		else:
 			_tile_layer.add_child(_tile_strip(cell, tile))
+	var frozen_drawn: Dictionary = {}
 	for cell in GameLoop2.units.keys():
 		var unit: UnitData = GameLoop2.unit_at(cell)
-		if unit != null:
-			_ground_layer.add_child(_unit_node(cell, unit))
+		if unit == null:
+			continue
+		# A FROZEN BODY is drawn ONCE, over its whole footprint, as the enemy it was.
+		if GameLoop2.is_frozen_at(cell):
+			var group: int = GameLoop2.frozen_group_at(cell)
+			if not frozen_drawn.has(group):
+				frozen_drawn[group] = true
+				var node: Control = _frozen_node(group, unit)
+				_ground_layer.add_child(node)
+				if node.has_meta("push_button"):
+					var push: Button = node.get_meta("push_button")
+					push.position += node.position
+					_badge_layer.add_child(push)
+			continue
+		_ground_layer.add_child(_unit_node(cell, unit))
 	for cell in furnished.keys():
 		_ground_layer.add_child(_ground_hover(cell))
 	# The drops LAST, so they take the press on a square that also has ground under
@@ -2028,6 +2056,59 @@ func _rebuild_ground() -> void:
 	# a body moving onto a piece shoves it aside (GameLoop2._move_entry).
 	for cell in GameLoop2.drop_cells():
 		_ground_layer.add_child(_drop_node(cell))
+
+# A FLOOR tile (TileEffectData.is_floor — Ice) on `cell`, in coordinates relative to
+# `origin` (where its parent stands on the board): the whole square, JOINED to every
+# neighbouring square of the same floor (the owner, 30 Nov 2026: "make sure the ice
+# is together"). See _ice_patch.
+func _floor_tile(tile: TileEffectData, cell: Vector2i, origin: Vector2 = Vector2.ZERO) -> Control:
+	var patch: Control = _ice_patch(tile.image, cell,
+		func(c: Vector2i) -> bool:
+			var t: TileEffectData = GameLoop2.tile_at(c)
+			return t != null and t.id == tile.id,
+		origin, 1.0)
+	patch.name = "Floor"
+	patch.set_meta("floor_tile", tile.id)
+	return patch
+
+# ONE SQUARE OF A JOINED-UP SURFACE OF ICE — the floor (Ice) or a frozen body's ice.
+# The square on `cell`, reaching over the gap to its right and below it when
+# `joined` says the square there is the same ice (and so over the corner between
+# four), so neighbouring squares run into one another rather than standing apart
+# on the board's gaps. Filled with `tex` TILED FROM THE BOARD'S ORIGIN at the whole
+# multiple of its size nearest a square (Crypt of the NecroDancer's 24 px ice at 4x
+# on a 94 px square): every patch reads its part of one pattern, so the stripes
+# carry on from square to square, and every art pixel is the same size on screen.
+# In coordinates relative to `origin`, the board position of the patch's parent.
+func _ice_patch(tex: Texture2D, cell: Vector2i, joined: Callable, origin: Vector2,
+		alpha: float) -> Control:
+	var at: Vector2 = _cell_pos(cell.y, cell.x)
+	var size := Vector2(_cell, _cell)
+	if joined.call(cell + Vector2i(1, 0)):
+		size.x += CELL_SEP
+	if joined.call(cell + Vector2i(0, 1)):
+		size.y += CELL_SEP
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = at - origin
+	holder.size = size
+	holder.clip_contents = true
+	holder.modulate = Color(1, 1, 1, alpha)
+	if tex != null:
+		var side: float = float(tex.get_width())
+		var k: int = maxi(1, int(round(float(_cell) / side)))
+		var art := TextureRect.new()
+		art.texture = tex
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE    # before the size
+		art.stretch_mode = TextureRect.STRETCH_TILE
+		art.scale = Vector2(k, k)
+		# Anchored at the board's origin: this patch shows its own part of it.
+		art.position = -at
+		art.size = (at + size) / float(k) + Vector2(side, side)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(art)
+	return holder
 
 # The tile's art, sitting on the bottom half of its cell. THE ART AND NOTHING
 # ELSE — no panel behind it and no outline around it, so whatever the art doesn't
@@ -2054,6 +2135,225 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		holder.add_child(art)
 	return holder
 
+# THE ICE, drawn in the shape of the footprint (scripts/redesign2/FrozenIce.gd —
+# the stand-in look of FrozenBody.png, until the owner has the ice drawn): behind
+# the enemy, and again IN FRONT of it at FROZEN_ICE_ALPHA, so the frost and the
+# rim lie over the sprite's edges.
+const FROZEN_ICE := preload("res://scripts/redesign2/FrozenIce.gd")
+const FROZEN_TINT := Color(0.78, 0.9, 1.0)
+# The ice's Push button, in the blue of the ice's own fill (FrozenIce.FILL).
+const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
+# The ice a frozen body is drawn in: the Ice tile's floor, behind the enemy and,
+# at this much, over it.
+const FROZEN_ICE_TILE := &"ice"
+const FROZEN_ICE_OVER: float = 0.45
+# The pill's icon: an ARROW (the owner, 30 Nov 2026, off a sheet of 21 drawn on the
+# pill), since it is a push. The Push verb under the portrait keeps its 💨, which
+# at this size was a smudge.
+const FROZEN_PUSH_GLYPH := "➜"
+const FROZEN_ICE_ALPHA: float = 0.55
+# The enemy is fitted, centred, into the glass inside the rim, grown by this much
+# of a cell under it (the owner: "it's fine if the black line covers a little").
+const FROZEN_OVERLAP: float = 0.03
+
+# The glass inside the rim of a frozen block `span` across, its cells `cell`
+# wide — what the enemy is centred in.
+static func frozen_face(span: Vector2, cell: float) -> Rect2:
+	return Rect2(Vector2.ZERO, span).grow(-(FROZEN_ICE.MARGIN + FROZEN_ICE.RIM) * cell)
+
+# One layer of the ice over frozen `cells` (board cells), its box starting at `lo`.
+func _frozen_ice(cells: Array, lo: Vector2i, span: Vector2, alpha: float) -> Control:
+	var ice: Control = FROZEN_ICE.new()
+	ice.name = "FrozenIce"
+	ice.cells = cells.map(func(c: Vector2i) -> Vector2i: return c - lo)
+	ice.cell = float(_cell)
+	ice.gap = float(CELL_SEP)
+	ice.size = span
+	ice.modulate = Color(1, 1, 1, alpha)
+	ice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ice
+
+# A FROZEN BODY (Freeze): ice in the shape of the cells it covers — a 2x2 frozen
+# solid is still a 2x2, an L an L — with the WHOLE enemy centred inside it,
+# cooled blue, behind a see-through copy of the ice.
+func _frozen_node(group: int, unit: UnitData) -> Control:
+	var cells: Array = GameLoop2.frozen_cells(group)
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var span: Vector2 = _span_size(hi.y - lo.y + 1, hi.x - lo.x + 1)
+	var holder := Control.new()
+	holder.name = "Frozen%d" % group
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = _cell_pos(lo.y, lo.x)
+	holder.size = span
+	holder.set_meta("frozen_group", group)
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0]) if not cells.is_empty() else null
+	var portrait: Texture2D = e.image if e != null else null
+	# THE ICE, in the footprint's own shape: a 1x2 is a long block, a 2x1 a tall
+	# one, and an L an L (the owner, 29 Nov 2026).
+	var cube_rect := Rect2(Vector2.ZERO, span)
+	holder.add_child(_frozen_ice(cells, lo, span, 1.0))
+	# …and THE WHOLE ENEMY INSIDE IT (the owner: "make sure the entire enemy
+	# sprite is inside it"), centred in the glass.
+	var face: Rect2 = frozen_face(span, _cell)
+	# The picture goes inside a MASK in the ice's own shape, so no part of it sits
+	# outside the ice — an L-shaped enemy's sprite fills its whole box, and the
+	# notch is not ice (the owner, 29 Nov 2026).
+	var mask: Control = _frozen_ice(cells, lo, span, 1.0)
+	mask.name = "FrozenMask"
+	mask.solid = true
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	holder.add_child(mask)
+	if portrait != null:
+		# Grown a little PAST the face (the owner, 29 Nov 2026: "it's fine if the
+		# black line covers a little bit"), so the picture is as big as the face
+		# allows and its edges tuck under the outline drawn in front of it.
+		var inner := face.grow(FROZEN_OVERLAP * _cell)
+		var art := TextureRect.new()
+		art.name = "FrozenEnemy"
+		art.texture = portrait
+		# IGNORE_SIZE FIRST: until it is set, the texture's own size is the
+		# minimum, and a size assigned before it snaps back up to the picture's.
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.position = inner.position
+		art.size = inner.size
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.modulate = FROZEN_TINT
+		if UITheme.is_pixel_art(portrait, inner.size) or UITheme.is_small_art(portrait):
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		else:
+			art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mask.add_child(art)
+	# THE ICE IT IS FROZEN IN (the owner, 30 Nov 2026): the Ice tile's own floor,
+	# one tile per square and lined up with it, behind the enemy and again over it
+	# at FROZEN_ICE_OVER — Crypt of the NecroDancer's floor ice, so a frozen body
+	# and an ice tile are plainly the same ice.
+	var ice_tile: TileEffectData = Data.get_tile(FROZEN_ICE_TILE)
+	if ice_tile != null and ice_tile.image != null:
+		var own: Dictionary = {}
+		for c in cells:
+			own[c] = true
+		var in_block := func(c: Vector2i) -> bool: return own.has(c)
+		var origin: Vector2 = _cell_pos(lo.y, lo.x)
+		var behind_at: int = 0
+		for c: Vector2i in cells:
+			var back: Control = _ice_patch(ice_tile.image, c, in_block, origin, 1.0)
+			back.name = "FrozenFloor"
+			mask.add_child(back)
+			mask.move_child(back, behind_at)
+			behind_at += 1
+			var over: Control = _ice_patch(ice_tile.image, c, in_block, origin, FROZEN_ICE_OVER)
+			over.name = "FrozenFloor"
+			mask.add_child(over)
+	# The ice again, IN FRONT of the enemy and see-through: the frost, the shine
+	# and the outline lie over it, which is what makes it read as inside the ice.
+	holder.add_child(_frozen_ice(cells, lo, span, FROZEN_ICE_ALPHA))
+	# ITS HEALTH, as a poop wears it — always, though it is only ever 1: it is the
+	# number that says one enemy hit breaks it.
+	if not cells.is_empty():
+		var hp: int = int((GameLoop2.units.get(cells[0], {}) as Dictionary).get("health", 1))
+		var hp_badge: Label = _unit_health_badge(hp, span.y)
+		# TOP-LEFT on the ice, not the poop's bottom-left: the bottom of the ice is
+		# where its Push button goes, and on a one-cell-wide block the two would
+		# overlap. Same badge, same look.
+		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR, UITheme.GAP_HAIR)
+		holder.add_child(hp_badge)
+	# ITS PUSH, AS A BUTTON along the bottom of the ice (the owner, 29 Nov 2026):
+	# "💨 Push 1", the Push verb's own glyph and the one push it has, while that
+	# push is left. Pressing it brings up the arrows (toggle_frozen_target), as a
+	# click on the ice does. It rides on the holder's meta and is mounted in the
+	# BADGE layer by _rebuild_ground, above the ground's hover boxes that would
+	# otherwise take its press.
+	if not cells.is_empty() and GameLoop2.frozen_pushes_left(cells[0]) > 0:
+		holder.set_meta("push_button", _frozen_push_button(group,
+			GameLoop2.frozen_pushes_left(cells[0]), _frozen_bottom(cells, lo, span)))
+	return holder
+
+# The bottom row of a frozen block's cells, in the holder's coordinates: what its
+# Push button is centred along, so on an L whose bottom row is short the button
+# sits on ice rather than on the bare floor of the notch.
+func _frozen_bottom(cells: Array, lo: Vector2i, span: Vector2) -> Rect2:
+	var bottom: int = -1
+	for c: Vector2i in cells:
+		bottom = maxi(bottom, c.y)
+	var left: int = 1 << 20
+	var right: int = -1
+	for c: Vector2i in cells:
+		if c.y == bottom:
+			left = mini(left, c.x)
+			right = maxi(right, c.x)
+	var x0: float = (left - lo.x) * _cell_step
+	var x1: float = (right - lo.x) * _cell_step + _cell
+	return Rect2(x0, span.y - _cell, x1 - x0, _cell)
+
+# The Push button on a frozen body: centred along the bottom row of the ice
+# (`ice`), inside its rim, in the holder's coordinates (the caller moves it to
+# the board's).
+func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
+	# A PILL, the size of a pack cell's Use button (LootGrid._tighten): the micro
+	# size in the tight face — the font for a small button laid over a picture —
+	# no padding above or below, 3 px either side, and the pack's button height.
+	# Ice blue (the owner: "blue to match the cube"), on the Push verb's plates.
+	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
+	b.name = "FrozenPush"
+	b.tooltip_text = "Push this frozen body up to %d cells, free — it can be pushed once." \
+		% GameLoop2.FROZEN_PUSH_TILES
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var box: StyleBox = b.get_theme_stylebox(state).duplicate()
+		box.content_margin_top = 0
+		box.content_margin_bottom = 0
+		box.content_margin_left = 3
+		box.content_margin_right = 3
+		if box is StyleBoxFlat:
+			(box as StyleBoxFlat).set_corner_radius_all(4)
+		b.add_theme_stylebox_override(state, box)
+	# The tight face carries no symbols, so the 💨 is a label of its own in the
+	# glyph chain beside the words, and the button's own text stays empty (which
+	# also keeps the rogue rule's Px437 off it).
+	b.add_theme_font_override("font", UITheme.tight_font())
+	b.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glyph := Label.new()
+	glyph.name = "Glyph"
+	glyph.text = FROZEN_PUSH_GLYPH
+	glyph.add_theme_font_override("font", UITheme.glyph_font())
+	# A step bigger than the words, which is where the arrow reads cleanly. It may
+	# stand a hair proud of the pill; it is centred on it.
+	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+	var word := Label.new()
+	word.name = "Word"
+	# How FAR its push goes (the owner, 30 Nov 2026: "Push 3, meaning it goes up
+	# to 3 tiles"); the button is there only while its one push is left.
+	word.text = "Push %d" % GameLoop2.FROZEN_PUSH_TILES
+	word.add_theme_font_override("font", UITheme.tight_font())
+	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	for l: Label in [glyph, word]:
+		l.add_theme_color_override("font_color", FROZEN_PUSH_TINT.lerp(Color.WHITE, 0.55))
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+	b.add_child(row)
+	b.set_meta("frozen_group", group)
+	var inner: Vector2 = row.get_combined_minimum_size()
+	var at := Vector2(inner.x + 6, LootSlot.USE_H)
+	# The row is centred on the pill even where the glyph's line is taller.
+	b.custom_minimum_size = at
+	b.size = at
+	row.position = Vector2(3, (at.y - inner.y) * 0.5)
+	row.size = inner
+	# ON THE BOTTOM LINE (the owner, 30 Nov 2026): centred on the ice's rim along
+	# the bottom of its bottom row, straddling it.
+	var rim_y: float = ice.end.y - (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM * 0.5) * _cell
+	b.position = Vector2(ice.get_center().x - at.x * 0.5, rim_y - at.y * 0.5)
+	b.pressed.connect(func(): toggle_frozen_target(group))
+	return b
+
 # A unit lying on the floor: its art, centred in the cell and drawn small.
 func _unit_node(cell: Vector2i, unit: UnitData) -> Control:
 	var holder := Control.new()
@@ -2070,16 +2370,23 @@ func _unit_node(cell: Vector2i, unit: UnitData) -> Control:
 	# a poop is a wall the stack chews through, and how far through is the read.
 	var hp: int = int((GameLoop2.units.get(cell, {}) as Dictionary).get("health", unit.health))
 	if unit.health > 1:
-		var badge := Label.new()
-		badge.text = "♥%d" % hp
-		badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-		badge.add_theme_color_override("font_color", UITheme.TEXT)
-		badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		badge.add_theme_constant_override("outline_size", 4)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.position = Vector2(UITheme.GAP_HAIR, _cell - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
-		holder.add_child(badge)
+		holder.add_child(_unit_health_badge(hp, _cell))
 	return holder
+
+# A unit's Health, in the bottom-left corner of a box `height` tall: the badge a
+# poop wears, and a frozen body wears the same one (the owner, 29 Nov 2026).
+func _unit_health_badge(hp: int, height: float) -> Label:
+	var badge := Label.new()
+	badge.name = "UnitHealth"
+	badge.text = "♥%d" % hp
+	badge.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	badge.add_theme_color_override("font_color", UITheme.TEXT)
+	badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	badge.add_theme_constant_override("outline_size", 4)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.position = Vector2(UITheme.GAP_HAIR, height - UITheme.FONT_SMALL - UITheme.GAP_SNUG)
+	Cosmetics.apply_glyph(badge)
+	return badge
 
 # --- loot on the floor (§8.2) -----------------------------------------------
 
@@ -2209,7 +2516,20 @@ func _ground_hover(cell: Vector2i) -> Control:
 	hot.position = _cell_pos(cell.y, cell.x)
 	hot.size = Vector2(_cell, _cell)
 	HoverCard.attach(hot, ground_hover(cell))
+	# A FROZEN BODY WITH ITS PUSH LEFT answers a click: its arrows come up.
+	if GameLoop2.frozen_pushes_left(cell) > 0:
+		var group: int = GameLoop2.frozen_group_at(cell)
+		hot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hot.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
+					and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				toggle_frozen_target(group))
 	return hot
+
+# Show (or hide) the push arrows around frozen body `group`.
+func toggle_frozen_target(group: int) -> void:
+	frozen_target = 0 if frozen_target == group else group
+	refresh()
 
 # The hover model for whatever is on `cell`. Public, so a test can ask what a
 # square would say without going near the mouse.
@@ -2226,11 +2546,28 @@ func ground_hover(cell: Vector2i) -> Dictionary:
 		return tile.hover_card(GameLoop2.tile_games_left(cell)) if tile != null else {}
 	var held = GameLoop2.units.get(cell, {})
 	var card: Dictionary = unit.hover_card(int(held.get("health", unit.health)))
+	if GameLoop2.is_frozen_at(cell):
+		card = frozen_hover(cell, card)
 	if tile != null:
 		var ground: Dictionary = tile.hover_card(GameLoop2.tile_games_left(cell))
 		card["pips"] = (card.get("pips", []) as Array) + (ground.get("pips", []) as Array)
 		card["lines"] = (card.get("lines", []) as Array) + [
 			"Standing on %s." % tile.display_name] + (ground.get("lines", []) as Array)
+	return card
+
+# A frozen body's card: the enemy it was, in ice, and what can still be done with
+# it. Built on the unit's own card so its Health and art stay the unit's.
+func frozen_hover(cell: Vector2i, card: Dictionary) -> Dictionary:
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cell)
+	card = card.duplicate(true)
+	card["title"] = "Frozen %s" % (e.display_name if e != null else "body")
+	var lines: Array = ["Beaten, and frozen where it stood. It blocks the lane, and only enemies can damage it — one hit breaks it."]
+	if GameLoop2.frozen_pushes_left(cell) > 0:
+		lines.append("Push it once, for free: it slides up to %d cells in any direction." \
+			% GameLoop2.FROZEN_PUSH_TILES)
+	else:
+		lines.append("Its one push is spent.")
+	card["lines"] = lines
 	return card
 
 # What an armed verb's legal targets are ringed in. Deliberately the ACCENT the
@@ -2742,6 +3079,7 @@ const ARROW_GAP: int = 3
 func _refresh_push_arrows() -> void:
 	if _arrow_layer == null:
 		return
+	_refresh_frozen_arrows()
 	if not push_mode or push_target <= 0:
 		return
 	var entry: Dictionary = _stack_entry(push_target)
@@ -2810,6 +3148,45 @@ func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData) -> Button:
 		_take_aim()
 		push_requested.emit(inst, dir))
 	return b
+
+# The arrows round the frozen body picked by a click (`frozen_target`), one per
+# direction it can go. The same buttons as Push's, pressing a different signal.
+func _refresh_frozen_arrows() -> void:
+	if frozen_target <= 0:
+		return
+	var cells: Array = GameLoop2.frozen_cells(frozen_target)
+	if cells.is_empty() or GameLoop2.frozen_pushes_left(cells[0]) <= 0:
+		frozen_target = 0
+		return
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-1, -1)
+	for c: Vector2i in cells:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var span: Vector2 = _span_size(hi.y - lo.y + 1, hi.x - lo.x + 1)
+	var centre: Vector2 = _cell_pos(lo.y, lo.x) + span * 0.5
+	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cells[0])
+	var dirs: Array = GameLoop2.frozen_push_directions(cells[0])
+	if dirs.is_empty():
+		if e != null:
+			_arrow_layer.add_child(_no_room_note(centre, e))
+		return
+	var anchor: Vector2i = cells[0]
+	for dir: Vector2i in dirs:
+		var at := Vector2(
+			centre.x + float(dir.x) * (span.x * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP),
+			centre.y + float(dir.y) * (span.y * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP))
+		var b: Button = _push_arrow(dir, at, e)
+		for c in b.pressed.get_connections():
+			b.pressed.disconnect(c["callable"])
+		var reach: int = GameLoop2.frozen_push_reach(anchor, dir)
+		b.tooltip_text = "Slide the frozen %s %d cell%s this way — free, and only once." % [
+			e.display_name if e != null else "body", reach, "" if reach == 1 else "s"]
+		b.set_meta("frozen_group", frozen_target)
+		b.pressed.connect(func():
+			frozen_target = 0
+			frozen_push_requested.emit(anchor, dir))
+		_arrow_layer.add_child(b)
 
 func _no_room_note(centre: Vector2, e: GoalEnemyData) -> Control:
 	var l := Label.new()
@@ -2918,6 +3295,13 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 			frame.size = Vector2(_cell, _cell)
 			node.add_child(frame)
 			frames.append(frame)
+	# THE FLOOR IT IS STANDING ON (Ice), over its panel and under its picture —
+	# the body stands on the ice, as in Crypt of the NecroDancer.
+	for off in cells:
+		var under: TileEffectData = GameLoop2.tile_at(Vector2i(col + off.x, row + off.y))
+		if under != null and under.is_floor():
+			node.add_child(_floor_tile(under, Vector2i(col + off.x, row + off.y),
+				_cell_pos(row, col)))
 
 	# Repainting this body is one callable, registered by instance, because the
 	# board is no longer the only thing that lights an enemy up: the checklist
@@ -3383,7 +3767,8 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 		pips.append({
 			"art": Cosmetics.status_art(status),
 			"text": "%s %d" % [status.display_name, int(row["stacks"])],
-			"good": status.is_bonus(StatusData.ENEMY) or status.is_goal(StatusData.ENEMY),
+			"good": status.is_bonus(StatusData.ENEMY) or status.is_goal(StatusData.ENEMY) \
+				or status.is_every_game(StatusData.ENEMY),
 		})
 	# Stun needs no pip of its own: the loop above draws every status the body is
 	# carrying, and Stun has been one of them since §13.2.
@@ -3698,7 +4083,7 @@ static func status_arrows(rows: Array) -> Dictionary:
 # reads gold, anything that taxes reads red.
 func _status_pip(status: StatusData, stacks: int, which: StringName, size: int,
 		nullified: bool = false, games: int = 0, any_time: bool = false) -> Control:
-	var good: bool = status.is_bonus(which) or status.is_goal(which)
+	var good: bool = status.is_bonus(which) or status.is_goal(which) or status.is_every_game(which)
 	var tint: Color = UITheme.GOLD if good else UITheme.DANGER
 	var chip := HoverPanel.new()
 	chip.add_theme_stylebox_override("panel",

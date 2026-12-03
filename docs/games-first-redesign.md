@@ -334,9 +334,9 @@ of a game.
   leaning on this roll, and a free first rung was the one lost run Luck could do
   nothing about; starting at 25% gives every point of Luck work on every lost run.
   **Luck lowers each rung** the way it lowers every roll whose success is the bad
-  outcome (`Stats.roll_chance`, `Favour.LOW`): a coin per point of Luck, each
-  heads one more roll, and the body walks on only if every roll hits — so 2 Luck
-  makes the 50% rung about 28% and the opening 25% about 10%, and negative Luck
+  outcome (`Stats.roll_chance`, `Favour.LOW`): every 2 Luck is one more roll, an
+  odd point a coin for one more, and the body walks on only if every roll hits — so 2 Luck
+  makes the 50% rung 25% and the opening 25% about 6%, and negative Luck
   pushes them up. The certain last rung stays certain, so Luck shortens the
   streak rather than removing the ceiling. The chance quoted on screen is the
   Luck-adjusted one (`lost_run_spawn_chance`, through `Stats.effective_chance`). The body
@@ -3415,6 +3415,7 @@ where `<verb>` is one of the five modes above. So the current roster reads:
 | Dexterity | `goal "a boss was beaten without getting hit" -> gain_chest reward {X}` | `clause "you must beat a boss without getting hit"` |
 | Burn | `demand "beat the run while skipping or trashing 3 items/upgrades" else -> take_damage 3` | `instead "beat the run while skipping or trashing 3 items/upgrades"` |
 | Poison | `demand "defeat an enemy using a status effect" else -> take_damage {X}` | `trigger "you defeat an enemy using a status effect"` (combat: `damage_dealt -{X}`) |
+| Freeze | `demand "not freeze or lock anything" else -> take_damage 3` | `every_game "you didn't freeze or lock anything this game" -> apply_status stun 1 target=enemy; freeze_body` |
 
 **POISON, and the sixth mode, `trigger`** (the owner, 22 Nov 2026). On you,
 Poison is a demand whose bill is its stacks. On an enemy it is a row the player
@@ -3425,6 +3426,76 @@ Poison makes the enemy deal X less damage, down to 0; unticking switches it off,
 and the status wearing away clears it. `Each Turn`: a stack a turn on an enemy,
 a game on you. Statuses carry no game credit any more: the sheet's `Game` column
 is empty and unread, and a status's games are the icons you can earn for it.
+
+**FREEZE, and the seventh mode, `every_game`** (the owner, 29 Nov 2026). *Where
+Freeze comes from* (1 Dec 2026): the Ice tile (§17), and four pieces of loot —
+Ice Cube and Ring of Frost (trinkets, chances rolled through Luck), Ice Cubes (a
+weapon: Stun 1 and Freeze 1 in the front 3 columns) and Potion of Frost (Rare: +5
+on you drunk; +5 and then Ice thrown). On
+you, Freeze is a demand like Bleed's: don't freeze or lock anything in the game
+you play, or take 3 Damage, for X games (`Each Game`). On an enemy it is a row
+offered **every game the body stands** (an enemy's Freeze never wears off by
+itself): "Tick if you didn't freeze or lock anything this game: it gains 1 Stun,
+and if it is beaten, it freezes". The tick ARMS like a bonus's — on and off
+freely, no confirm (`GameLoop2.arm_every_game` / `disarm_every_game`,
+`armed_every_game`, saved) — and the report pays it at step 1b of `beat_game`
+(`_pay_every_game_rows`): every armed body still standing takes the reward,
+EffectSystem's `apply_status … target=enemy` with the body as `ctx.target`
+(Strength on you adds to it, as to any stun you cause). `freeze_body` in the
+reward is not a payout but a fact about the row
+(`StatusData.freezes_when_beaten`; `payable_reward_effects` leaves it out): a
+body whose GOAL IS BEATEN while the row is armed — ticked mid-game (`fulfill`
+with `record`) or at the report, never a Burn `instead` clear — freezes where it
+stood (`GameLoop2._freeze_remains`). Its kill pays exactly as any kill does; what
+is left is a **Frozen Body** unit (`units` sheet, `frozen_body`) on every free
+cell of its footprint, the cells sharing a `group` (the dead body's instance)
+and carrying its `enemy` id and `pushes` left (`FROZEN_KEYS`, saved with the
+unit). It has 1 Health and blocks like a poop, so a body walking into it or
+shooting down its row hits it (`damage_unit`) — one blow on any cell shatters
+the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
+the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
+The player can push it **once, free, in any direction**, and the push SLIDES it
+up to 3 squares (`FROZEN_PUSH_TILES`, the owner, 30 Nov 2026), stopping early at
+the first square with no room or in fire, where it melts (`push_frozen`: no Push
+charge; every cell it moves into must be on the board, empty of bodies and of
+other units): a small **"➜ Push 3" pill** (the 3 is how far it slides) centred on the ice's bottom rim (a pack cell's Use
+button in size and face — the tight font at the micro size, the arrow a label of
+its own in the glyph chain, `FROZEN_PUSH_GLYPH`, the owner's pick off a sheet of
+21 — on the Push verb's plates in the ice's blue,
+`_frozen_push_button`, centred on the bottom row's cells and mounted in the badge
+layer; gone once the push is spent), or a click on the ice, brings up the Push
+verb's arrows
+(`BattlefieldView.frozen_target`, `frozen_push_requested` →
+`Overworld2.push_frozen`). The board draws it once over its footprint as
+a STAND-IN block of ice (`images2.0/units/FrozenBody.png`, drawn by
+`tools/oneshots/_freeze_art.py`) until the owner has one drawn — Brotato's ice
+cube was tried and set aside, 29 Nov 2026. The board DRAWS it in the
+footprint's own shape (`scripts/redesign2/FrozenIce.gd`, in that picture's
+colours, rim, corner and shine): the cells the body filled are merged into one
+outline, pulled in from the edge with round outer corners — a 1x2 is a long
+block, a 2x1 a tall one, and an L-shaped body freezes into an L, its notch bare
+floor. The WHOLE enemy sprite is centred in the glass inside the rim
+(`frozen_face`), cooled blue and a little past its edges, CLIPPED to the ice's
+shape (a solid copy of the outline with `clip_children`) — and inside it the Ice
+tile's own floor, one tile per square lined up with it, behind the enemy and again
+over it at 45% (`FROZEN_ICE_OVER`, the owner, 30 Nov 2026), so a frozen body and an
+ice tile are the same ice — with the ice drawn
+behind it and again in front at 55% (`FROZEN_ICE_ALPHA`) so the frost and the
+rim lie over the sprite (`_frozen_node`). The tick and
+the goal can come in either order, as a bonus's can (§2.1): ticked after the
+body was beaten, it freezes from its ghost; unticked, a body it froze THIS game
+thaws (`frozen_this_game`). It wears its ♥1 as a poop wears its Health
+(`BattlefieldView._unit_health_badge`), top-left, since the bottom is the Push
+button's. **Burn and Freeze cancel** on an
+enemy (the owner, 29 Nov 2026): the `statuses` sheet's `Cancels` column, written
+both ways round (the generator checks), so either landing on a body carrying the
+other takes that one off and does not land itself — both are gone, owned and
+borrowed stacks alike, and a Freeze row ticked against it is untied
+(`GameLoop2._add_status_to`, `_clear_status`). And a frozen body that gets Burn
+THAWS: Frozen Body's `Interactions` is `tile fire: remove_unit`, so fire laid on
+any square of it, ice pushed into fire, or a body beaten while standing in fire
+melts the whole block off the grid (`_settle_cell`); the fire stays. Tests
+`test_freeze.gd`.
 
 **SIMPLIFIED, 22 Nov 2026 (the owner).** No condition carries X any more: on
 Dexterity X is the chest's size (Strength and Speed pay only their Bash and
@@ -3517,6 +3588,7 @@ would only make it a worse item.
 | **Poison** | Debuff | — | defeat an enemy using a status effect; lasts X games | *nothing* on you — it charges X Damage for being missed; on an enemy a tick-any-time row | once ticked, deals X less damage (to 0) |
 | **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls of 1 damage **to itself** when it attacks |
 | **Stun** | Debuff | Slay the Spire | *none — no goal side on either end* | *none* | loses its turn |
+| **Freeze** | Debuff | — | don't freeze or lock anything; lasts X games | *nothing* on you — it charges 3 Damage for being missed; on an enemy an every-game row: 1 Stun, and beaten while ticked it freezes (a 1-Health block only enemies can break, pushable once) | — |
 
 **Bleed and Stun are the first two statuses whose clock is the BOARD.** Every
 status above them either never depletes or depletes by having a side *completed*
@@ -4248,15 +4320,14 @@ already the place it would draw.
 
 ## 16. Luck
 
-**Every point of Luck is a 50% chance of one more roll, and the better result is
-kept.**
+**Every 2 points of Luck are one more roll for sure, a point left over is a 50%
+chance at one more, and the better result is kept** (the owner, 1 Dec 2026).
 
-That is the whole model, and it reaches every random decision the run makes. A
-coin is flipped per point and every heads is a reroll, so 2 Luck is zero, one or
-two rerolls (one on average). At 1 Luck a 25% chance is really 34.4%
-(`1 - 0.75 × 0.875`); at 3 Luck, 49.8%. Negative Luck is the same machine
-reversed — a coin per point, each heads an extra roll, keep the worse — so −2
-puts that 25% at 9.8%.
+That is the whole model, and it reaches every random decision the run makes. 2
+Luck is always one reroll; 3 Luck one, and a coin for a second. A 25% chance is
+really 34.4% at 1 Luck (`1 - 0.75 × 0.875`), 43.8% at 2 and 50.8% at 3. Negative
+Luck is the same machine reversed — the same rerolls, keep the worse — so −2 puts
+that 25% at 6.25%. Before this it was a 50% coin per point.
 
 It has been two other things. First a 10%-per-point chance of *advantage*, which
 at a single point did nothing at all nine times in ten — a stat you could hold
@@ -4342,7 +4413,7 @@ ground you cannot reach, rather than a body you have to aim at.
 
 ### 17.1 The two sheets
 
-    tiles2.0: Name | Description | Effect | Interactions | Decay | Img
+    tiles2.0: Name | Description | Effect | Interactions | Decay | Img | Draw
     units2.0: Name | Type | Description | Effect | Interactions | Health | Img
 
 Generated by `tools/generate_tile_tres.py` and `tools/generate_unit_tres.py` into
@@ -4430,6 +4501,38 @@ time spent, not for the result.
 | Does | +1 Burn to anything that enters or starts its turn on it | +1 Stun to anything that enters or starts its turn on it | on contact with an enemy, destroys itself and explodes |
 | Lasts | 3 games | **until it catches something** | Health 1 — going off spends the whole of it |
 | Meeting a Landmine | the mine goes off and the fire goes out | *(nothing authored)* | — |
+
+**ICE** (the owner, 30 Nov 2026; Crypt of the NecroDancer's floor ice) is a second
+way to freeze: `enemy_enters: apply_status freeze 1; slide`, lasting until something
+removes it (`Decay: Until Removed`, the owner, 30 Nov 2026). A body that
+ENTERS it — a step, a Push, a shove, a slide — gains 1 Freeze, and `slide` carries
+it on the way it came, a square at a time, each square an arrival of its own (so
+the next square of ice adds its Freeze and slides it again), until something is in
+the way (a body, a blocking unit, the board's edge) or the square it lands on is
+not ice (`GameLoop2._move_entry`, `_slide_wanted`, `_slide_fits`). Only a step has
+a way it came — a body put down somewhere (a teleport) does not slide — and a body
+WALKING ONTO THE BOARD from beyond the back column comes forward, whatever lane it
+waited beside, so ice at the back slides it on toward you. A frozen body pushed onto ice slides on past its three squares while it
+stands on ice (`push_frozen`, `_frozen_on_slide`). It is the first tile drawn as a
+**floor** (the sheet's `Draw` column: blank is the strip over the body, `Floor` the
+whole square UNDER it, `TileEffectData.is_floor`): its 24 px pixel art at the whole
+multiple nearest the square (`BattlefieldView._floor_tile`), in the ground layer
+and again inside a standing body's node between its panel and its picture. The
+squares are JOINED (the owner, 30 Nov 2026: "make sure the ice is together"):
+each reaches over the gap to a neighbouring square of the same ice, and its art is
+one pattern tiled from the board's origin, so the stripes run on from square to
+square (`_ice_patch`, which a frozen body's ice uses too).
+
+**Ice and fire cancel** (the owner, 30 Nov 2026). On the ground: fire laid on ice,
+or ice on fire, leaves the square BARE — the two rows name each other in the
+sheet's tile-to-tile `Interactions` (`tile ice: remove_tile`, `tile fire:
+remove_tile`), read by `apply_tile`. On a body: a tile's status landing on a body
+that carries one it cancels takes ONE stack off it, lands nothing, and the tile is
+spent (`GameLoop2._ground_cancels`) — a burning body sliding across ice loses 1
+Burn a square and melts each square it crosses (it still slides on), and a
+frozen body walking into fire spends 1 Freeze and puts it out. Stack for stack
+only here: a Burn or Freeze given any other way still clears the whole of the
+other (`_add_status_to`). Tests `test_ice_tile.gd`.
 
 **WEB IS THE FIRST TILE WHOSE CLOCK IS MEASURED IN BITES**, and that is why
 `decay_on_trigger` is a field rather than "1 Game" written differently. A web

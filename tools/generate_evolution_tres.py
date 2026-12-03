@@ -4,8 +4,10 @@ tools/Roguelikes.xlsx into data/evolutions2.0/ (docs/loot-passives.md §13).
 
   evolutions: Name | Requirement 1 | Requirement 2 | Outcome
 
-  Name           the weapon it makes (a row of `weapons`)
-  Requirement 1  the weapon that evolves (a row of `weapons`); it always turns
+  Name           the weapon it makes (a row of `weapons`) — or a row of
+                 `trinkets` (Ice Armor; the owner, 1 Dec 2026)
+  Requirement 1  the weapon that evolves (a row of `weapons`, or of `trinkets`:
+                 Leather Armor); it always turns
                  — or `Any Item or Loot with "<tag>"`: ANY piece carrying the
                  tag turns into Name, whichever game it is from (Soul Eater:
                  either Garlic; the owner, 29 Nov 2026)
@@ -16,8 +18,9 @@ tools/Roguelikes.xlsx into data/evolutions2.0/ (docs/loot-passives.md §13).
   Outcome        Consume All  — the N tagged things are used up
                  Consume None — they are kept
 
-Both weapon names are checked against the `weapons` sheet, so a typo is a
-refusal here rather than an Evolve button that never lights.
+Both names are checked against the `weapons` sheet, then `trinkets`, so a typo
+is a refusal here rather than an Evolve button that never lights. A name both
+sheets carry is read as the weapon.
 
   python3 tools/generate_evolution_tres.py            # regenerate
   python3 tools/generate_evolution_tres.py --list     # print, write nothing
@@ -60,19 +63,26 @@ def parse_need(name, need, things):
                      'or `trinkets`' % (name, need))
 
 
-def evolution_tres(row, weapons, things=frozenset()) -> tuple:
+def _kind(name, label, wid, raw, weapons, trinkets):
+    """"weapon" or "trinket": which sheet names `wid` (weapons first)."""
+    if wid in weapons:
+        return "weapon"
+    if wid in trinkets:
+        return "trinket"
+    raise ValueError("evolution %r: %s %r is not a row of `weapons` or `trinkets`"
+                     % (name, label, raw))
+
+
+def evolution_tres(row, weapons, things=frozenset(), trinkets=frozenset()) -> tuple:
     name = str(row["Name"]).strip()
     result = slugify(name)
     base_name = _clean(row.get("Requirement 1"))
     tagged = BASE_RE.match(base_name)
     base_tag = tagged.group(1).strip().lower() if tagged else ""
     base = "" if tagged else slugify(base_name)
-    checks = (("Name", result, name),) if tagged \
-        else (("Name", result, name), ("Requirement 1", base, base_name))
-    for label, wid, raw in checks:
-        if wid not in weapons:
-            raise ValueError("evolution %r: %s %r is not a row of `weapons`"
-                             % (name, label, raw))
+    result_type = _kind(name, "Name", result, name, weapons, trinkets)
+    base_type = "weapon" if tagged \
+        else _kind(name, "Requirement 1", base, base_name, weapons, trinkets)
     need = _clean(row.get("Requirement 2"))
     count, tag, need_id = parse_need(name, need, things)
     outcome = (_clean(row.get("Outcome")) or "").lower()
@@ -90,7 +100,9 @@ def evolution_tres(row, weapons, things=frozenset()) -> tuple:
         'script = ExtResource("1_evolution")',
         'id = &"%s"' % result,
         'result = &"%s"' % result,
+        'result_type = "%s"' % result_type,
         'base = &"%s"' % base,
+        'base_type = "%s"' % base_type,
         'base_tag = "%s"' % items.gd_str(base_tag),
         "need_count = %d" % count,
         'need_tag = "%s"' % items.gd_str(tag),
@@ -107,12 +119,12 @@ def main():
 
     wb = openpyxl.load_workbook(XLSX_PATH, data_only=True)
     weapons = {slugify(r["Name"]) for r in rows(wb["weapons"])}
-    things = {slugify(r["Name"]) for r in rows(wb["items"])} \
-        | {slugify(r["Name"]) for r in rows(wb["trinkets"])}
+    trinkets = {slugify(r["Name"]) for r in rows(wb["trinkets"])}
+    things = {slugify(r["Name"]) for r in rows(wb["items"])} | trinkets
     os.makedirs(OUT_DIR, exist_ok=True)
     written = []
     for row in rows(wb["evolutions"]):
-        eid, text = evolution_tres(row, weapons, things)
+        eid, text = evolution_tres(row, weapons, things, trinkets)
         if args.list:
             print("=== %s ===\n%s" % (eid, text))
             continue

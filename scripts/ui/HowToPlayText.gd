@@ -975,6 +975,18 @@ static func _ch_pack() -> Dictionary:
 				+ "defeat an enemy using a status effect, tick it and that enemy "
 				+ "deals 1 less damage per stack, down to 0. It loses a stack every "
 				+ "turn it takes."),
+			_kv("Freeze", "On YOU it is a debt: every game, don't freeze or lock "
+				+ "anything — or take 3 damage. It lasts a game per stack. On an "
+				+ "ENEMY it is a box you can tick every game it is on the board: "
+				+ "tick it if you didn't freeze or lock anything, and when you "
+				+ "complete the game it gains 1 Stun. Beat its goal while the box "
+				+ "is ticked and it FREEZES where it stood instead of leaving the "
+				+ "board — its kill still pays. A frozen body has 1 Health and "
+				+ "blocks its lane like a poop: only enemies can damage it, and "
+				+ "you can push it once, for free, sliding it up to 3 squares in "
+				+ "any direction. "
+				+ "Fire melts it off the board. Burn and Freeze cancel each other "
+				+ "out: an enemy carrying one that gets the other loses both."),
 			_b("A piece's text shows its Stun and Shield numbers as they will land — "
 				+ "GREEN when Strength, Dexterity or an upgrade raised them, RED when a "
 				+ "downgrade lowered them. On a \"for each\" piece the bonus is on "
@@ -998,6 +1010,14 @@ static func _ch_pack() -> Dictionary:
 				+ "wherever it is lit. Scroll of Fire lights the whole front "
 				+ "column, Red Candle lights one square you pick in columns 2-3, "
 				+ "and Hot Bombs leaves it on every square a bomb went off over."),
+			_kv("Ice (a tile effect)", "Anything that walks onto it, or is pushed "
+				+ "onto it, gains +1 Freeze and SLIDES on the way it came until "
+				+ "something stops it or it is off the ice — and every square of "
+				+ "ice it slides onto adds another Freeze. A frozen body pushed onto "
+				+ "ice slides on past its 3 squares. It stays until something "
+				+ "removes it. A BURNING "
+				+ "enemy loses 1 Burn instead of freezing, and the square melts; "
+				+ "fire laid on ice melts it and leaves nothing there."),
 			_kv("Landmine (a unit)", "Steps on it, and it explodes: no Bomb of "
 				+ "yours is spent, but it counts as one, so every bomb relic in "
 				+ "your pack reads it — Brimstone widens the blast, Blood Bombs "
@@ -1049,13 +1069,14 @@ static func _ch_pack() -> Dictionary:
 			_p("A cursed weapon or card (a minus one you found "
 				+ "unidentified) counts as a curse too."),
 			_h("Luck"),
-			_p("Every point of Luck is a 50% chance of one more roll, and the "
-				+ "better result is kept. It compounds rather than adding — at 1 "
-				+ "Luck a 25% chance is really 34%, and at 3 Luck it is 50%. It reaches every "
+			_p("Every 2 points of Luck are one more roll for sure, and a point left "
+				+ "over is a 50% chance at one more; the better result is kept. It "
+				+ "compounds rather than adding — a 25% chance is really 34% at 1 Luck, "
+				+ "44% at 2 and 51% at 3. It reaches every "
 				+ "random decision the run makes: item rarity, chest sizes, shop "
 				+ "stock, scrolls, machines — and the chance a lost run stands an "
 				+ "enemy up, which Luck pushes DOWN."),
-			_p("Negative Luck is the same machine backwards — a chance of extra "
+			_p("Negative Luck is the same machine backwards — the same extra "
 				+ "rolls, keep the worse. And any odds the game shows you are the odds your "
 				+ "Luck will actually roll, not the number on the sheet."),
 		],

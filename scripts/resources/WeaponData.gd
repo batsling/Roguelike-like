@@ -42,6 +42,11 @@ extends Resource
 # Stun laid on every enemy the area covers, ONCE per enemy however many of its
 # squares are covered. Before the pack's bonuses (WeaponSystem.stun_for).
 @export var stun: int = 0
+# The Stun lands only on the enemies the swing STRUCK — a ray's impacts, or the
+# body on the aimed square — while `statuses` still cover the whole area. Glacier
+# (Ball x Pit; the owner, 2 Dec 2026): `stun 1 on hit, freeze 1` stuns what its
+# ball hits and freezes the 3x3 round it.
+@export var stun_on_hit: bool = false
 # STATUSES laid with the Stun, on every enemy covered, once each — status id ->
 # stacks, in the order the sheet's Effect writes them (Rusty Razor's
 # `stun 1, poison 1, bleed 1` is {"poison": 1, "bleed": 1}). They land after the

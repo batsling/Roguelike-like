@@ -61,6 +61,15 @@ const ENEMY := &"enemy"
 # collection groups them.
 @export var kind: StringName = &"buff"
 
+# The statuses this one CANCELS on an enemy (the sheet's `Cancels`; the owner,
+# 29 Nov 2026: Burn and Freeze). When either lands on a body carrying the other,
+# both come off and neither stays (GameLoop2._add_status_to). Written both ways
+# round in the sheet, which the generator checks.
+@export var cancels: PackedStringArray = PackedStringArray()
+
+func cancels_status(other: StringName) -> bool:
+	return cancels.has(String(other))
+
 # The real roguelike the status is lifted from (Slay the Spire, Mewgenics).
 # Informational, same role as GoalEnemyData.source_game.
 @export var source_game: String = ""
@@ -227,6 +236,21 @@ func is_trigger(which: StringName) -> bool:
 func is_alternative(which: StringName) -> bool:
 	return mode_for(which) == &"instead"
 
+# A row offered on the ENEMY every game it stands (Freeze, the owner, 29 Nov 2026):
+# ticked, it arms; the report pays its reward on that body
+# (GameLoop2._pay_every_game_rows). Never on the player.
+func is_every_game(which: StringName) -> bool:
+	return mode_for(which) == &"every_game"
+
+# Does a body whose goal is beaten while this side's row is ticked FREEZE where it
+# stood (a Frozen Body unit) instead of coming off the board? The reward's
+# `freeze_body` (GameLoop2._freeze_remains).
+func freezes_when_beaten(which: StringName) -> bool:
+	for raw in side(which).get("reward", []):
+		if raw is Dictionary and String((raw as Dictionary).get("type", "")) == "freeze_body":
+			return true
+	return false
+
 # Whether completing this side sheds a stack. Set from the sheet's Decrease column
 # — see `decrease` for the prose it was read from.
 func decays(which: StringName) -> bool:
@@ -253,6 +277,10 @@ func is_capped() -> bool:
 	return max_stacks > 0
 
 # --- text -----------------------------------------------------------------
+
+# What a frozen body IS, in the one place the hover card and the tooltip take it
+# from (GameLoop2._freeze_remains does it, the board draws it).
+const FROZEN_NOTE := "A frozen body has 1 Health, blocks the lane, only enemies can damage it, and you can push it once for free, sliding it up to 3 squares in any direction."
 
 # One side's condition clause at `stacks`, every {expr} hole resolved:
 #   Marked / enemy    at 3 -> "you get 3 achievements"
@@ -314,6 +342,10 @@ func objective_text(which: StringName, stacks: int, any_time: bool = false) -> S
 		var does: String = combat_line(stacks, which)
 		return "Tick when %s%s" % [condition_text(which, stacks, any_time),
 			(": it %s" % does) if does != "" else ""]
+	if is_every_game(which):
+		var gets: String = reward_at(which, stacks)
+		return "Tick if %s%s" % [condition_text(which, stacks, any_time),
+			(": %s" % gets) if gets != "" else ""]
 	if is_demand(which):
 		var owed: String = "You must %s" % condition_text(which, stacks, any_time)
 		var price: String = penalty_at(which, stacks)
@@ -341,7 +373,8 @@ func objective_text(which: StringName, stacks: int, any_time: bool = false) -> S
 func hover_card(which: StringName, stacks: int, nullified: bool = false,
 		games: int = 0, any_time: bool = false) -> Dictionary:
 	var mode: StringName = mode_for(which)
-	var good: bool = is_bonus(which) or is_goal(which) or is_alternative(which)
+	var good: bool = is_bonus(which) or is_goal(which) or is_alternative(which) \
+		or is_every_game(which)
 	var sub: String = "%s stack%s" % [stacks, "" if stacks == 1 else "s"]
 	if is_capped():
 		sub += " of %d" % max_stacks
@@ -358,6 +391,8 @@ func hover_card(which: StringName, stacks: int, nullified: bool = false,
 			sub = "Way out  ·  " + sub
 		&"trigger":
 			sub = "Tick any time  ·  " + sub
+		&"every_game":
+			sub = "Tick every game  ·  " + sub
 	# NO GAME CREDIT (the owner, 22 Nov 2026): a status is an icon now, and the
 	# games it comes from are the icons you can earn for it (docs/customization.md).
 
@@ -365,6 +400,10 @@ func hover_card(which: StringName, stacks: int, nullified: bool = false,
 	match mode:
 		&"goal", &"bonus", &"demand", &"trigger":
 			lines.append(objective_text(which, stacks, any_time))
+		&"every_game":
+			lines.append(objective_text(which, stacks, any_time))
+			if freezes_when_beaten(which):
+				lines.append(FROZEN_NOTE)
 		&"clause":
 			lines.append(("Every enemy's goal also needs: %s" if which == PLAYER
 				else "This enemy's goal also needs: %s") % clause_text(which, stacks, any_time))
@@ -486,6 +525,10 @@ func tooltip_for(which: StringName, stacks: int, nullified: bool = false,
 			body = "Every game — %s" % objective_text(which, stacks, any_time)
 		&"trigger":
 			body = objective_text(which, stacks, any_time)
+		&"every_game":
+			body = "Every game — %s" % objective_text(which, stacks, any_time)
+			if freezes_when_beaten(which):
+				body += "\n%s" % FROZEN_NOTE
 		&"instead":
 			if nullified:
 				body = "Nullified — a boss comes off the board on its goal alone, " \
@@ -527,6 +570,15 @@ func tooltip_for(which: StringName, stacks: int, nullified: bool = false,
 #     -> {"type": "gain_chest", "choices": 1, "value": 2}
 func reward_effects(which: StringName, stacks: int) -> Array:
 	return _effects_at(which, "reward", stacks)
+
+# The reward as the EffectSystem pays it: `reward_effects` without `freeze_body`,
+# which is a fact about the row (freezes_when_beaten) rather than a payout.
+func payable_reward_effects(which: StringName, stacks: int) -> Array:
+	var out: Array = []
+	for eff in reward_effects(which, stacks):
+		if String(eff.get("type", "")) != "freeze_body":
+			out.append(eff)
+	return out
 
 # The other direction: what MISSING a `demand` costs, in the same effect-dict shape
 # (Burn's `take_damage 3`). Empty for every other mode, so a caller can ask any
