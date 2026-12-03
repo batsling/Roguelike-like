@@ -402,6 +402,25 @@ func test_crown_bonus_level_up() -> void:
 	var crown: ItemData = Data.get_item2(&"crown")
 	assert_almost_eq(crown.bonus_level_up_chance, 0.5, 0.001)
 
+# The extra level is what a Crown is held for, so Luck is for it (the owner,
+# 3 Dec 2026): 2 Luck is two rolls at the 50%, a bonus level three times in four.
+func test_luck_lands_the_crowns_bonus_level_more_often() -> void:
+	GameState.add_item(Data.get_item2(&"crown"))
+	var page = preload("res://scripts/redesign2/Overworld2.gd").new()
+	seed(20261203)
+	var plain: int = 0
+	var lucky: int = 0
+	for _i in range(400):
+		GameState.luck = 0
+		plain += int(page._roll_bonus_level_up())
+		GameState.luck = 2
+		lucky += int(page._roll_bonus_level_up())
+	GameState.luck = 0
+	randomize()
+	page.free()
+	assert_between(plain, 160, 240, "a coin with no Luck")
+	assert_between(lucky, 260, 340, "three in four at 2 Luck")
+
 func test_snowball_amplifies_transmute() -> void:
 	var snow: ItemData = Data.get_item2(&"snowball")
 	assert_eq(int(snow.stat_gain_bonus.get("transmute", 0)), 1)

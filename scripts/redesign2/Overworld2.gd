@@ -7069,10 +7069,13 @@ func _record_defeat(game: GameData, enemy: GoalEnemyData) -> void:
 	GameStats.record_enemy_beaten(game.id, enemy.id)
 	GameStats.record_character_enemy(GameState.character_id, enemy.id)
 
-# Crown (§8): true if any owned item's bonus_level_up_chance rolls a hit.
+# Crown (§8): true if any owned item's bonus_level_up_chance rolls a hit. Luck is
+# for it (Favour.HIGH, the owner, 3 Dec 2026): the extra level is what a Crown is
+# held for.
 func _roll_bonus_level_up() -> bool:
 	for it in GameState.inventory:
-		if it is ItemData and it.bonus_level_up_chance > 0.0 and randf() < it.bonus_level_up_chance:
+		if it is ItemData and it.bonus_level_up_chance > 0.0 and Stats.roll_chance(
+				Stats.run_rng(), it.bonus_level_up_chance * 100.0, Stats.Favour.HIGH):
 			return true
 	return false
 

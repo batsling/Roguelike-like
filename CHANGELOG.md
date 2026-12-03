@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Luck reaches four more rolls (3 Dec 2026).** The sweep below found four
+  chances still rolled on a bare `randf()`, outside Luck; the owner put them in.
+  **The Crown's bonus level** and **a Fanny Pack's extra Charge** are rolled
+  `Favour.HIGH` — the outcome each is carried for. **Burn setting a carried
+  scroll alight** is `Favour.LOW`: positive Luck keeps the scroll safe (at 4 Luck
+  the 25% is about 1.6%), negative Luck makes it likelier. **Bombing Isaac's
+  Shopkeeper** now rolls on one scale from worst to best — a spider on the board,
+  nothing, 1-5 gold, the Steam Sale — in the bands it always had (33 / 33 / 33 /
+  1), so Luck keeps the better roll and the gold is rolled high too; at 0 Luck
+  the odds are unchanged (`ShopSystem.bomb_outcome`). Each rolls on its own rng
+  seeded off the run's stream (`Stats.run_rng`, which the lost-run spawn already
+  did by hand), so a seeded run stays seeded. The identify drop and the enemy
+  status recoil stay outside Luck, as the owner decided.
+
 - **A consistency sweep: one copy of each rule (3 Dec 2026).** A pass over the
   project for places that had stopped following its own stated rules, or that
   carried their own copy of one.

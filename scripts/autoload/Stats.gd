@@ -149,6 +149,16 @@ func luck_rerolls(rng: RandomNumberGenerator) -> int:
 		n += 1
 	return n
 
+# A fresh generator for one Luck-aware roll, seeded off the run's global stream.
+# A roll that moves from a bare `randf()` onto `roll_chance` needs an rng to
+# reroll with; seeding one with a single `randi()` costs the global stream the same
+# one draw the `randf()` did, so every roll after it in a seeded run lands where it
+# always did, and a test that calls `seed()` still gets one answer.
+func run_rng() -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = randi()
+	return rng
+
 # What `luck` does to every roll, as the sentence a tooltip quotes. Built from the
 # two constants `luck_rerolls` rolls with, so the words cannot drift from the roll
 # again — they did once: when the coin-per-point model gave way to a sure reroll

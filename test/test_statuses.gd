@@ -551,9 +551,10 @@ func test_an_authored_cap_stops_the_climb() -> void:
 #
 # One in four every time Burn LANDS on the player, a random carried scroll goes
 # up with it. These drive the coin through `seed()` rather than asserting on a
-# quarter of a sample: GameState rolls on the global RNG (the same one
-# `roll_loot_kind` uses), so a seeded run is deterministic and the test is about
-# the RULE rather than about the odds.
+# quarter of a sample: GameState rolls on an rng seeded off the global one
+# (Stats.run_rng), so a seeded run is deterministic and the test is about the
+# RULE rather than about the odds. The roll is Luck's (Favour.LOW: Luck keeps the
+# scroll safe, test_luck), so the seeds are found through the same call.
 
 func _pack_scrolls(n: int) -> void:
 	for _i in range(n):
@@ -562,19 +563,43 @@ func _pack_scrolls(n: int) -> void:
 # The first seed in each pair burns, the second does not — found by running the
 # loop below, and asserted so a change to the roll order fails here loudly rather
 # than turning one of these tests into a tautology.
+func _burns_at(s: int) -> bool:
+	seed(s)
+	return Stats.roll_chance(Stats.run_rng(), GameState.BURN_SCROLL_CHANCE * 100.0, Stats.Favour.LOW)
+
 func _seed_that_burns() -> int:
 	for s in range(1, 400):
-		seed(s)
-		if randf() < GameState.BURN_SCROLL_CHANCE:
+		if _burns_at(s):
 			return s
 	return -1
 
 func _seed_that_spares() -> int:
 	for s in range(1, 400):
-		seed(s)
-		if randf() >= GameState.BURN_SCROLL_CHANCE:
+		if not _burns_at(s):
 			return s
 	return -1
+
+# LUCK KEEPS THE SCROLL SAFE (the owner, 3 Dec 2026): at 4 Luck a scroll burns only
+# if all three rolls say so, about 1.6% where no Luck is 25%.
+func test_luck_keeps_a_carried_scroll_out_of_the_fire() -> void:
+	seed(20261203)
+	var plain: int = _scrolls_burnt(0, 200)
+	var lucky: int = _scrolls_burnt(4, 200)
+	assert_between(plain, 30, 75, "about one in four with no Luck")
+	assert_lt(lucky, 12, "almost never at 4 Luck")
+
+func _scrolls_burnt(luck: int, trials: int) -> int:
+	GameState.luck = luck
+	var burnt: int = 0
+	for _i in range(trials):
+		if GameState.loot_scrolls().is_empty():
+			_pack_scrolls(1)
+		var before: int = GameState.loot_scrolls().size()
+		GameState.apply_status(&"burn", 1)
+		if GameState.loot_scrolls().size() < before:
+			burnt += 1
+	GameState.luck = 0
+	return burnt
 
 func test_a_burn_that_lands_can_take_a_carried_scroll_with_it() -> void:
 	_pack_scrolls(3)

@@ -2404,10 +2404,10 @@ func lost_run_spawn_rung() -> float:
 # Negative Luck points the same machine the other way. The guaranteed last rung
 # stays guaranteed — every roll of a certainty hits — so Luck shortens a bad
 # evening's streak of free losses but never removes the ladder's ceiling. The rng
-# is seeded off the global one so a test that seeds `seed()` still gets one answer.
+# is seeded off the global one so a test that seeds `seed()` still gets one answer
+# (Stats.run_rng).
 func _roll_lost_run_spawn() -> int:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = randi()
+	var rng: RandomNumberGenerator = Stats.run_rng()
 	if not Stats.roll_chance(rng, lost_run_spawn_rung() * 100.0, Stats.Favour.LOW):
 		lost_run_spawn_step = mini(lost_run_spawn_step + 1, maxi(0, lost_run_spawn_ladder.size() - 1))
 		return 0

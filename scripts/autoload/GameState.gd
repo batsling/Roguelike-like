@@ -2617,8 +2617,12 @@ func _apply_status_stacks(status_id: StringName, stacks: int, games: int) -> int
 # the same mask the pack draws (LootSystem.display_name), so an unread scroll
 # burns as "ZELGO MER" and the player is left with exactly the knowledge they had
 # before: one fewer mystery and no idea which one it was.
+#
+# LUCK KEEPS THE SCROLL SAFE (the owner, 3 Dec 2026): the burn is the bad outcome,
+# so it is rolled Favour.LOW — at positive Luck it happens only if every roll
+# says so, and negative Luck makes it likelier.
 func _burn_a_carried_scroll() -> void:
-	if randf() >= BURN_SCROLL_CHANCE:
+	if not Stats.roll_chance(Stats.run_rng(), BURN_SCROLL_CHANCE * 100.0, Stats.Favour.LOW):
 		return
 	var candidates: Array = []
 	for i in range(loot_items.size()):
@@ -3573,7 +3577,9 @@ func _bag_charge_bonus(slot: int) -> int:
 		var bdef: BagData = bag_def(pack_bags[b])
 		if bdef == null or bdef.charge_bonus_chance <= 0.0:
 			continue
-		if randf() >= bdef.charge_bonus_chance:
+		# Luck is for it (Favour.HIGH, the owner, 3 Dec 2026): the extra Charge is
+		# the outcome the bag is carried for.
+		if not Stats.roll_chance(Stats.run_rng(), bdef.charge_bonus_chance * 100.0, Stats.Favour.HIGH):
 			continue
 		for r in LootPassives.active():
 			if int(r.get("bag", -1)) == b:

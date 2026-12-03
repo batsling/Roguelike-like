@@ -4343,8 +4343,8 @@ most rolls do not say so on their own. So every call site names its direction
 
 | | |
 |---|---|
-| `HIGH` | a bigger number or a success is wanted — the rarity ladder, a chest gamble, how many pickups a bombed machine scatters |
-| `LOW` | success is the bad outcome — the Donation Machine's jam, Curse of Decay's item downgrade |
+| `HIGH` | a bigger number or a success is wanted — the rarity ladder, a chest gamble, how many pickups a bombed machine scatters, the Crown's bonus level, a Fanny Pack's extra Charge, what a bombed shopkeeper turns up |
+| `LOW` | success is the bad outcome — the Donation Machine's jam, Curse of Decay's item downgrade, Burn setting a carried scroll alight |
 | `NONE` | there is no better side — *which* of the twelve Commons you drew, whether a burst machine dropped a Blood Bag or an IV Bag |
 
 The case that reads backwards: the Blood Donation Machine's 6.7% explosion is

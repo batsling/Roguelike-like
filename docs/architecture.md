@@ -747,8 +747,8 @@ the **worse** — so a run at −2 sees that same 25% land at **6.25%**.
 
 | | |
 |---|---|
-| **`HIGH`** | a bigger number or a success is what you want — the rarity ladder, a chest gamble, how many pickups a bombed machine scatters, the Donation Machine's 5% Luck payout |
-| **`LOW`** | success is the bad outcome — the Donation Machine's jam, Curse of Decay's item downgrade |
+| **`HIGH`** | a bigger number or a success is what you want — the rarity ladder, a chest gamble, how many pickups a bombed machine scatters, the Donation Machine's 5% Luck payout, the Crown's bonus level, a Fanny Pack's extra Charge, what bombing Isaac's Shopkeeper turns up (`ShopSystem.bomb_outcome`: spider, nothing, gold, Steam Sale, worst to best) |
+| **`LOW`** | success is the bad outcome — the Donation Machine's jam, Curse of Decay's item downgrade, Burn setting a carried scroll alight |
 | **`NONE`** | there is no better side, so Luck stays out — *which* of the twelve Commons you drew, whether a burst machine dropped a Blood Bag or an IV Bag, heads-or-tails on a pickup |
 
 The one that reads backwards is worth spelling out: the Blood Donation Machine's
