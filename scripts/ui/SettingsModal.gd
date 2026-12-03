@@ -475,7 +475,7 @@ func _build_tags_section(col: VBoxContainer) -> void:
 
 	var refresh := func() -> void:
 		var n: int = GameTags.pending_count()
-		status.text = ("%d game%s %s tag edits" % [n, "" if n == 1 else "s", "has" if n == 1 else "have"]
+		status.text = ("%s %s tag edits" % [Plural.count(n, "game"), "has" if n == 1 else "have"]
 			if n > 0 else "All in the sheet")
 		status.remove_theme_color_override("font_color")
 		status.add_theme_color_override("font_color", UITheme.TEXT_FAINT)

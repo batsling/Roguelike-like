@@ -797,8 +797,8 @@ static func _badge_tip(fought: int, links: int) -> String:
 	if fought > 0:
 		lines.append("⚔ %d enem%s beaten here." % [fought, "y" if fought == 1 else "ies"])
 	if links > 0:
-		lines.append("⛓ %d connection%s — the pool the offering is drawn from here." % [
-			links, "" if links == 1 else "s"])
+		lines.append("⛓ %s — the pool the offering is drawn from here." % [
+			Plural.count(links, "connection")])
 	return "\n".join(PackedStringArray(lines))
 
 # ---------------------------------------------------------------------------
@@ -879,12 +879,10 @@ static func node_card_body(cfg: Dictionary) -> VBoxContainer:
 	# "Connections", spelled out in the same words on all three.
 	var links: int = RunGraph.open_degree(id)
 	if links > 0:
-		facts.add_child(card_fact("Connections", "%d game%s" % [
-			links, "" if links == 1 else "s"]))
+		facts.add_child(card_fact("Connections", Plural.count(links, "game")))
 	var amulet_runs: int = GameStats.amulet_wins(id)
 	if amulet_runs > 0:
-		facts.add_child(card_fact("👑 Amulet won", "%d run%s" % [amulet_runs,
-			"" if amulet_runs == 1 else "s"]))
+		facts.add_child(card_fact("👑 Amulet won", Plural.count(amulet_runs, "run")))
 	if TierList.has_rating(id):
 		var tier_i: int = TierList.tier_of(id)
 		facts.add_child(card_fact("Your rating", "%d / 10%s" % [
@@ -984,8 +982,8 @@ static func card_cover(id: StringName, game: GameData) -> Control:
 	var beaten_pill := _corner_pill("⚔ %d" % beaten,
 		UITheme.GOLD if beaten > 0 else UITheme.TEXT_DIM, UITheme.FONT_LEAD)
 	beaten_pill.name = "BeatenBadge"
-	beaten_pill.tooltip_text = ("You have beaten %s %d time%s." % [
-		game.display_name if game != null else String(id), beaten, "" if beaten == 1 else "s"]) \
+	beaten_pill.tooltip_text = ("You have beaten %s %s." % [
+		game.display_name if game != null else String(id), Plural.count(beaten, "time")]) \
 		if beaten > 0 else "You have never beaten this game."
 	beaten_pill.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	beaten_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN

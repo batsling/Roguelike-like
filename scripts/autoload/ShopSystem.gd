@@ -692,7 +692,7 @@ func headline(game_id: StringName) -> String:
 	left += remaining_loot(game_id).size() + remaining_packs(game_id).size()
 	if left == 0:
 		return "You cleared this shop out. A Scramble would restock it."
-	return "You left %d thing%s on this shelf." % [left, "" if left == 1 else "s"]
+	return "You left %s on this shelf." % [Plural.count(left, "thing")]
 
 
 # The remaining stock, one "Name — Rarity · N gold" line each. Empty until the

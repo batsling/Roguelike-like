@@ -1989,7 +1989,7 @@ func escape_hint_text() -> String:
 		# FEW WORDS (the owner, 18 Nov 2026: "the least amount of words on screen
 		# while it still making sense"): the count is the news; the gate it counts
 		# toward is on the hover (escape_hover).
-		return "Opens in %d more lost run%s" % [to_go, "" if to_go == 1 else "s"]
+		return "Opens in %s" % [Plural.count(to_go, "more lost run")]
 	var price: Dictionary = GameLoop2.end_of_game_price(true)
 	var bodies: int = int(price["bodies"])
 	if bodies <= 0:
@@ -2003,8 +2003,8 @@ func escape_hover() -> Dictionary:
 	var lines: Array = []
 	if to_go > 0:
 		var gate: int = GameLoop2.escape_after_lost_runs()
-		lines.append("Opens after %d lost run%s of this game — %d to go." % [
-			gate, "" if gate == 1 else "s", to_go])
+		lines.append("Opens after %s of this game — %d to go." % [
+			Plural.count(gate, "lost run"), to_go])
 	var owed: int = int(GameLoop2.end_of_game_price(true)["bodies"])
 	if GameLoop2.defeated_this_game > 0:
 		lines.append("You beat a goal here, so it costs only what ending the game does: %s."
@@ -2057,8 +2057,8 @@ func escape_game(force: bool = false, free_exit: bool = false) -> void:
 	var game_name: String = game.display_name if game != null else "this game"
 	var tries: int = GameLoop2.attempts()
 	var msg: String = ("Escaped %s." % game_name if tries == 0
-		else "Escaped %s after %d lost run%s." % [
-			game_name, tries, "" if tries == 1 else "s"])
+		else "Escaped %s after %s." % [
+			game_name, Plural.count(tries, "lost run")])
 	# Walking away ENDS the game, so the board fills behind you (§19.5) — the
 	# pressure's bodies and one more, kill or no kill. Said out loud, because "I
 	# escaped and then three enemies walked on" is otherwise a surprise rather than
@@ -2388,27 +2388,27 @@ func route_note(choice: Dictionary) -> Dictionary:
 			"color": UITheme.DANGER,
 			"tip": "Nothing connects this game to %s any more." % GameState.goal_word(),
 		}
-	var plural: String = "" if there == 1 else "s"
+	var steps: String = Plural.count(there, "step")
 	if here >= 0 and there < here:
 		return {
-			"text": "★ OPTIMAL — %d step%s left" % [there, plural],
+			"text": "★ OPTIMAL — %s left" % steps,
 			"color": UITheme.SUCCESS,
-			"tip": "On a shortest path: taking this leaves %d step%s to %s." % [there, plural,
+			"tip": "On a shortest path: taking this leaves %s to %s." % [steps,
 				GameState.goal_word()],
 		}
 	if here >= 0 and there == here:
 		return {
-			"text": "→ Sideways — still %d step%s" % [there, plural],
+			"text": "→ Sideways — still %s" % steps,
 			"color": UITheme.TEXT_DIM,
-			"tip": "No closer, no further: %d step%s to %s either way." % [there, plural,
+			"tip": "No closer, no further: %s to %s either way." % [steps,
 				GameState.goal_word()],
 		}
 	var lost: int = there - here if here >= 0 else 0
 	return {
-		"text": "↩ Detour +%d — %d step%s left" % [lost, there, plural],
+		"text": "↩ Detour +%d — %s left" % [lost, steps],
 		"color": UITheme.ACCENT,
-		"tip": "This walks away from %s: %d step%s left instead of %d." % [
-			GameState.goal_word(), there, plural, maxi(here - 1, 0)],
+		"tip": "This walks away from %s: %s left instead of %d." % [
+			GameState.goal_word(), steps, maxi(here - 1, 0)],
 	}
 
 # What taking this card does to the AMULET PRESSURE (§7.4). The route badge above
@@ -2608,9 +2608,9 @@ func loot_teleport(req: Dictionary) -> String:
 	# the whole op is about — `spread` keeps you about where you were and `amulet`
 	# is the one move in the game that can drop you on the doorstep — and a landing
 	# reported as a game's name alone is the half that doesn't say which happened.
-	var landed := "Teleported to %s — %d step%s from %s." % [
+	var landed := "Teleported to %s — %s from %s." % [
 		g.display_name if g != null else String(dest),
-		int(dist.get(dest, 0)), "" if int(dist.get(dest, 0)) == 1 else "s", GameState.goal_word()]
+		Plural.count(int(dist.get(dest, 0)), "step"), GameState.goal_word()]
 	# Said on the outcome screen as well as in the log, because escaping is the
 	# expensive half of what just happened and the modal only ever shows this
 	# string. escape_game's own line went to the log and the notification toast;
@@ -7733,9 +7733,7 @@ func _refresh_select_stats() -> void:
 	# every roll too, and the one the player most needs told.
 	if luck != 0:
 		_select_stats.add_child(_stat_chip("🍀 Luck %d" % luck, luck, LUCK_GREEN,
-			"Every roll in the run gets %d coin flip%s — each heads is one more roll — "
-			% [absi(luck), "" if absi(luck) == 1 else "s"]
-			+ "and the %s result is kept.\n" % ("better" if luck >= 0 else "worse")
+			Stats.luck_summary(luck) + "\n"
 			+ "Rarity ladders, event gambles, machine odds, a lost run's spawn — "
 			+ "anything with a better side to land on.\nA 25%% chance is really %s%% at this much Luck."
 			% EventSystem.percent_text(Stats.effective_chance(25.0, Stats.Favour.HIGH))))
@@ -9469,8 +9467,8 @@ func _offer_camp(dlg: ConfirmationDialog) -> void:
 	if not load(CAMP_SCRIPT).can_camp():
 		return
 	var n: int = GameState.games_beaten_since_camp.size()
-	dlg.dialog_text += "\n\nYou have a camp to make: %d game%s beaten since the last one." % [
-		n, "" if n == 1 else "s"]
+	dlg.dialog_text += "\n\nYou have a camp to make: %s beaten since the last one." % [
+		Plural.count(n, "game")]
 	dlg.add_button("Make camp first", true, "camp")
 	dlg.custom_action.connect(func(action: StringName):
 		if action == &"camp":

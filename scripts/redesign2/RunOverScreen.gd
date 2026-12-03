@@ -134,14 +134,14 @@ func subtitle() -> String:
 		return "Health hit 0 on the way home, with the Amulet in hand."
 	if won:
 		var goal: GameData = Data.get_game(_amulet)
-		return "You cleared %s — the Amulet game — in a run of %d game%s." % [
+		return "You cleared %s — the Amulet game — in a run of %s." % [
 			goal.display_name if goal != null else "the Amulet game",
-			int(_stats.get("played", 0)), "" if int(_stats.get("played", 0)) == 1 else "s"]
+			Plural.count(int(_stats.get("played", 0)), "game")]
 	var left: int = int(_stats.get("steps_left", -1))
 	if left > 0:
-		return "Health hit 0 at %s — %d step%s short of the Amulet." % [
+		return "Health hit 0 at %s — %s short of the Amulet." % [
 			here.display_name if here != null else "the last game",
-			left, "" if left == 1 else "s"]
+			Plural.count(left, "step")]
 	return "Health hit 0 at %s." % [here.display_name if here != null else "the last game"]
 
 # "⟡ Fracture 4 unlocked for Retro Bat", or "" when this run unlocked nothing: a
@@ -237,7 +237,7 @@ func _tally() -> Control:
 	row.add_child(_tile("Difficulty reached", String(_stats.get("tier", "—"))))
 	var left: int = int(_stats.get("steps_left", -1))
 	var distance: String = "reached it" if won else (
-		"unreachable" if left < 0 else "%d step%s away" % [left, "" if left == 1 else "s"])
+		"unreachable" if left < 0 else "%s away" % [Plural.count(left, "step")])
 	row.add_child(_tile("Amulet", distance, UITheme.GOLD))
 	if int(_stats.get("following", 0)) > 0:
 		row.add_child(_tile("Still following", str(_stats.get("following", 0)), UITheme.DANGER))
@@ -338,11 +338,10 @@ func _route_summary() -> String:
 		seen[id] = true
 	var games: int = seen.size()
 	var replays: int = _route.size() - games
-	var head: String = "%d game%s" % [games, "" if games == 1 else "s"]
+	var head: String = Plural.count(games, "game")
 	if replays <= 0:
 		return head
-	return "%s, %d stops — %d replay%s" % [head, _route.size(), replays,
-		"" if replays == 1 else "s"]
+	return "%s, %d stops — %s" % [head, _route.size(), Plural.count(replays, "replay")]
 
 # How many times the run had stood on _route[i] by the time it got there — 1 the
 # first time, 2 the second, and so on.

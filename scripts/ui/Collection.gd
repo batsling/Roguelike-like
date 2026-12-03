@@ -727,7 +727,7 @@ func _footprint_text(e: GoalEnemyData) -> String:
 	var box: String = "%d x %d" % [e.footprint_rows(), e.footprint_cols()]
 	var cells: int = e.footprint_cells().size()
 	if cells == e.footprint_rows() * e.footprint_cols():
-		return "%s  •  %d cell%s of the board" % [box, cells, "" if cells == 1 else "s"]
+		return "%s  •  %s of the board" % [box, Plural.count(cells, "cell")]
 	return "%s  •  %d cells, the rest is a gap" % [box, cells]
 
 func _label(text: String, color: Color, size: int = 12, bold_center: bool = false, wrap: bool = false) -> Label:
@@ -1839,8 +1839,8 @@ func _show_game_detail(g: GameData) -> void:
 	var amulets: int = GameStats.amulet_wins(g.id)
 	var record := _label("⚔ %d    👑 %d" % [beaten, amulets],
 		UITheme.GOLD if beaten > 0 or amulets > 0 else Color(0.6, 0.6, 0.65), 13)
-	record.tooltip_text = "Beaten %d time%s  ·  %d Amulet win%s" % [
-		beaten, "" if beaten == 1 else "s", amulets, "" if amulets == 1 else "s"]
+	record.tooltip_text = "Beaten %s  ·  %s" % [
+		Plural.count(beaten, "time"), Plural.count(amulets, "Amulet win")]
 	stats.add_child(record)
 	var songs := _songs_button(g)
 	if songs != null:
@@ -2036,7 +2036,7 @@ func _game_card(g: GameData, extra: String = "") -> Dictionary:
 	var lines: Array = []
 	if extra != "":
 		lines.append(extra)
-	lines.append("⚔ beaten %d    👑 %d Amulet win%s" % [beaten, amulets, "" if amulets == 1 else "s"]
+	lines.append("⚔ beaten %d    👑 %s" % [beaten, Plural.count(amulets, "Amulet win")]
 		if beaten > 0 or amulets > 0 else "Not beaten yet")
 	return {"title": g.display_name, "accent": _game_type_color(int(g.type)),
 		"art_path": g.cover_path,
@@ -2550,8 +2550,8 @@ func _loadout_pieces(ch: CharacterData) -> Array:
 			var n: int = int(spec.get("count", 1))
 			var tag: String = String(spec.get("tag", "")).replace("_", " ")
 			out.append({"kind": kind, "id": &"", "tex": null, "text": "",
-				"name": "%d random %s%s%s" % [n, (tag + " ") if tag != "" else "", kind,
-					"" if n == 1 else "s"]})
+				"name": "%d random %s%s" % [n, (tag + " ") if tag != "" else "",
+					Plural.word(n, kind)]})
 	return out
 
 # One piece of the loadout: its picture, its card on the hover, its page on a
@@ -4153,7 +4153,7 @@ func _event_choice_block(c: Dictionary, ac: Color) -> Control:
 	if not goal.is_empty():
 		var games: int = int(goal.get("games", 0))
 		vb.add_child(_label("Goal: %s%s" % [String(goal.get("condition", "")),
-			"" if games <= 0 else " (%d game%s)" % [games, "" if games == 1 else "s"]],
+			"" if games <= 0 else " (%s)" % [Plural.count(games, "game")]],
 			Color(0.95, 0.85, 0.5), 11, false, true))
 	var curse: Dictionary = c.get("curse", {}) if c.get("curse") is Dictionary else {}
 	if not curse.is_empty():
@@ -4727,14 +4727,14 @@ func _arrive_words(rule) -> String:
 	var n: int = int(rule.get("count", 1))
 	match String(rule.get("op", "")):
 		"spawn_enemy":
-			return "%d random %s-tagged %s walk%s on" % [n, String(rule.get("tag", "")),
-				"enemy" if n == 1 else "enemies", "s" if n == 1 else ""]
+			return "%d random %s-tagged %s %s on" % [n, String(rule.get("tag", "")),
+				Plural.word(n, "enemy", "enemies"), Plural.word(n, "walks", "walk")]
 		"place_tile":
-			return "%d %s tile%s on random squares" % [n, String(rule.get("tile", "")),
-				"" if n == 1 else "s"]
+			return "%d %s %s on random squares" % [n, String(rule.get("tile", "")),
+				Plural.word(n, "tile")]
 		"place_unit":
-			var s: String = "%d random %s-tagged object%s on random squares" % [n,
-				String(rule.get("tag", "")), "" if n == 1 else "s"]
+			var s: String = "%d random %s-tagged %s on random squares" % [n,
+				String(rule.get("tag", "")), Plural.word(n, "object")]
 			if String(rule.get("favour", "")) != "":
 				s += " (%d%% chance each is %s)" % [int(rule.get("favour_pct", 0)),
 					String(rule.get("favour", "")).capitalize()]
@@ -4762,5 +4762,4 @@ func _action_words(action) -> String:
 	var cut: int = t.rfind(" (")
 	if cut > 0:
 		t = t.substr(0, cut)
-	return "%s — up to %d time%s" % [t, int(action.get("limit", 1)),
-		"" if int(action.get("limit", 1)) == 1 else "s"]
+	return "%s — up to %s" % [t, Plural.count(int(action.get("limit", 1)), "time")]

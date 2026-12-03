@@ -150,7 +150,7 @@ static func goal_tile(host: Node, g: GameData, kind: String, row: Dictionary,
 		"status", "bonus":
 			var st: StatusData = Data.get_status(StringName(key))
 			if st != null:
-				tex = st.image
+				tex = Cosmetics.status_art(st)
 		"curse":
 			# A retired kind (curse GOALS ended 14 Nov 2026); an older record is
 			# still drawn, with the art of the curse card it became.

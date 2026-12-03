@@ -236,13 +236,13 @@ static func connection_text(counts: Dictionary) -> String:
 	var total: int = int(counts.get("total", 0))
 	if total <= 0:
 		return "⛓  No connections — a dead end"
-	return "⛓  %d connection%s" % [total, "" if total == 1 else "s"]
+	return "⛓  %s" % [Plural.count(total, "connection")]
 
 static func nearby_text(counts: Dictionary) -> String:
 	var parts: Array = []
 	var shops: int = int(counts.get("shops", 0))
 	if shops > 0:
-		parts.append("🛒 %d nearby shop%s" % [shops, "" if shops == 1 else "s"])
+		parts.append("🛒 %s" % [Plural.count(shops, "nearby shop")])
 	return "  ·  ".join(PackedStringArray(parts))
 
 static func connection_tip(game: GameData, counts: Dictionary) -> String:
@@ -975,9 +975,9 @@ func _build_enemy_block(game: GameData) -> Control:
 	var hp: int = GameLoop2.effective_health(enemy)
 	# A rift's bodies walk on hitting twice as hard (docs/rifts-design.md §6).
 	var dmg: int = GameLoop2.base_damage(enemy) * (GameLoop2.RIFT_MULT if _is_rift() else 1)
-	var meta: String = "%s / %s / %d goal%s to beat / dmg %d" % [
+	var meta: String = "%s / %s / %s to beat / dmg %d" % [
 		String(enemy.game_type).capitalize(), RunDifficulty.tier_name(int(enemy.difficulty)),
-		hp, "" if hp == 1 else "s", dmg]
+		Plural.count(hp, "goal"), dmg]
 	box.add_child(_goal_row(_enemy_chip(enemy, boss),
 		"%s — %s" % [GameLoop2.entry_goal(entry), enemy.display_name],
 		UITheme.DANGER if boss else UITheme.TEXT,
@@ -1018,7 +1018,7 @@ func _record_line(game: GameData) -> Control:
 		return null
 	var parts: Array = []
 	if wins > 0:
-		parts.append("Beaten %d time%s" % [wins, "" if wins == 1 else "s"])
+		parts.append("Beaten %s" % [Plural.count(wins, "time")])
 	if enemies > 0:
 		parts.append("%d enem%s" % [enemies, "y" if enemies == 1 else "ies"])
 	var text: String = "⚔  " + "  ·  ".join(PackedStringArray(parts))
@@ -1439,7 +1439,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	var facts: Array = []
 	var left: int = RunGraph.route_length(id, amulet)
 	if left >= 0:
-		facts.append(["From here to the Amulet", "%d step%s" % [left, "" if left == 1 else "s"]])
+		facts.append(["From here to the Amulet", Plural.count(left, "step")])
 
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel",

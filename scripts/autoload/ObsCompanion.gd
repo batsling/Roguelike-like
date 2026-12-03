@@ -1171,7 +1171,7 @@ func _flush_hits() -> void:
 	_hit_pending = false
 	if dealt <= 0 and absorbed <= 0:
 		return
-	var broke: String = "%d shield%s" % [shields, "" if shields == 1 else "s"]
+	var broke: String = Plural.count(shields, "shield")
 	if dealt <= 0:
 		_note("info", "%s held — %d damage stopped" % [broke, absorbed])
 		return

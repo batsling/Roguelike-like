@@ -1558,11 +1558,9 @@ func _refresh_card() -> void:
 	# The lifetime record, worded as the Collection words it so the two agree.
 	var beaten_times: int = GameStats.beaten_count(id)
 	var amulet_runs: int = GameStats.amulet_wins(id)
-	facts.add_child(_fact("⚔ Beaten", ("%d time%s" % [beaten_times,
-		"" if beaten_times == 1 else "s"]) if beaten_times > 0 else "never"))
+	facts.add_child(_fact("⚔ Beaten", Plural.count(beaten_times, "time") if beaten_times > 0 else "never"))
 	if amulet_runs > 0:
-		facts.add_child(_fact("👑 Amulet won", "%d run%s" % [amulet_runs,
-			"" if amulet_runs == 1 else "s"]))
+		facts.add_child(_fact("👑 Amulet won", Plural.count(amulet_runs, "run")))
 	if is_bashed(sel):
 		facts.add_child(_fact("Status", "destroyed — bashed this run"))
 	elif not outside_run() and GameState.has_beaten_game(id):
@@ -2082,7 +2080,7 @@ func run_summary() -> String:
 		parts.append("🏆 %s" % there.display_name)
 	var line: String = "  →  ".join(parts)
 	if _steps_ahead > 0:
-		line += "   (%d step%s %s)" % [_steps_ahead, "" if _steps_ahead == 1 else "s",
+		line += "   (%s %s)" % [Plural.count(_steps_ahead, "step"),
 			"from there" if considering >= 0 else "to go"]
 	elif _steps_ahead == 0:
 		line += "   (you're standing on it)"

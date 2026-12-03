@@ -518,9 +518,8 @@ func _list_wands() -> void:
 		if query != "" and not label.to_lower().contains(query):
 			continue
 		var wand: WandData = w
-		rows.append({"label": label, "detail": "%s · %d charge%s · %s" % [
-			wand.rarity, wand.starting_charges(),
-			"" if wand.starting_charges() == 1 else "s", wand.description],
+		rows.append({"label": label, "detail": "%s · %s · %s" % [
+			wand.rarity, Plural.count(wand.starting_charges(), "charge"), wand.description],
 			"press": func() -> void:
 				GameState.add_wand_loot(wand.id)
 				_say("Added wand: %s" % wand.display_name, WandSystem.WAND_COLOR)})
@@ -915,7 +914,7 @@ func _build_events_tab() -> void:
 		why_none = "\nThis game has already paid its event."
 	_body.add_child(_note("Standing on: %s (%d connection%s)\nBag: %d/%d seen · last was %s%s" % [
 		game.display_name if game != null else "(nowhere)",
-		RunGraph.degree(here), "" if RunGraph.degree(here) == 1 else "s",
+		Plural.count(RunGraph.degree(here), "connection"),
 		seen, total,
 		String(GameState.last_event_id) if GameState.last_event_id != &"" else "nothing",
 		why_none]))
@@ -953,8 +952,7 @@ func _build_events_tab() -> void:
 			else "✗ " + ", ".join(why)
 		var e: EventData2 = ev
 		var nm: String = label
-		rows.append({"label": "%s   (%d choice%s)" % [label, ev.choices.size(),
-				"" if ev.choices.size() == 1 else "s"],
+		rows.append({"label": "%s   (%s)" % [label, Plural.count(ev.choices.size(), "choice")],
 			"detail": detail,
 			"press": func() -> void:
 				if scene.open_event(e):

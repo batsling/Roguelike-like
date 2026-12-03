@@ -107,16 +107,16 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT) -> Control:
 	# be a number the player cannot use for either.
 	var unknown: int = maxi(0, Data.all_pills().size() - pills.size())
 	if unknown > 0:
-		inner.add_child(note("%d more colour%s out there, unlearned." % [
-			unknown, "" if unknown == 1 else "s"]))
+		inner.add_child(note("%s out there, unlearned." % [
+			Plural.count(unknown, "more colour")]))
 	var corked: int = maxi(0, Data.all_potions().size() - potions.size())
 	if corked > 0:
-		inner.add_child(note("%d more bottle%s out there, unlearned." % [
-			corked, "" if corked == 1 else "s"]))
+		inner.add_child(note("%s out there, unlearned." % [
+			Plural.count(corked, "more bottle")]))
 	var sticks: int = maxi(0, Data.all_wands().size() - wands.size())
 	if sticks > 0:
-		inner.add_child(note("%d more wand%s out there, unlearned." % [
-			sticks, "" if sticks == 1 else "s"]))
+		inner.add_child(note("%s out there, unlearned." % [
+			Plural.count(sticks, "more wand")]))
 	return box
 
 static func _row(heading: String, entries: Array) -> Control:

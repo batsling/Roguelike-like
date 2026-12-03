@@ -457,8 +457,7 @@ func unclaimed_text() -> String:
 	if int(u["chests"]) > 0:
 		parts.append("%s to open" % Plural.count(int(u["chests"]), "chest"))
 	if int(u["loot"]) > 0:
-		parts.append("%d piece%s of loot on the table" % [int(u["loot"]),
-			"" if int(u["loot"]) == 1 else "s"])
+		parts.append("%s on the table" % Plural.count(int(u["loot"]), "piece of loot", "pieces of loot"))
 	return " · ".join(parts)
 
 # The way out, PRESSED. Leaves at once when nothing is unclaimed; otherwise the

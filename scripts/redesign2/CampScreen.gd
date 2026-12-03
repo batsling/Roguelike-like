@@ -169,7 +169,7 @@ func _stats_row() -> Control:
 	var games: int = int(st["games"])
 	var hp: int = int(st["hp_change"])
 	var cells: Array = [
-		[str(games), "game%s played" % ("" if games == 1 else "s")],
+		[str(games), Plural.word(games, "game") + " played"],
 		[str(int(st["beaten"])), "beaten"],
 		[str(int(st["goals"])), "goals done"],
 		[str(int(st["enemies"])), "enemies down"],

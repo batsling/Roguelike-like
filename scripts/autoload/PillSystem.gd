@@ -55,16 +55,10 @@ func ensure_colors() -> void:
 	var pills: Array = Data.all_pills()
 	if pills.is_empty():
 		return
-	var bag: Array = COLORS.duplicate()
-	bag.shuffle()
-	if bag.size() < pills.size():
-		# More pills than capsules — the sheet outgrew the art. Bind what can be
-		# bound rather than leaving some pills colourless further down the call.
-		push_warning("PillSystem: %d pills but only %d colours" % [pills.size(), bag.size()])
-	for i in range(pills.size()):
-		if i >= bag.size():
-			break
-		GameState.pill_color_map[String(pills[i].id)] = bag[i]
+	# Every capsule is its own colour word, so the deal is the shuffled bag
+	# (LootSystem.deal_looks, the one deal every alphabet shares).
+	GameState.pill_color_map.merge(LootSystem.deal_looks(pills, COLORS,
+		func(c): return c, "PillSystem"))
 
 # The art base a pill wears this run ("BlueCyan"), or "" if it was never dealt one.
 func color_for(id: StringName) -> String:
@@ -75,18 +69,15 @@ func color_for(id: StringName) -> String:
 # tooltip uses when it wants to say what a known capsule is without holding one.
 func pill_for_color(color: String) -> PillData:
 	ensure_colors()
-	for id in GameState.pill_color_map.keys():
-		if String(GameState.pill_color_map[id]) == color:
-			return Data.get_pill(StringName(id))
-	return null
+	var id: StringName = LootSystem.look_owner(GameState.pill_color_map, color)
+	return Data.get_pill(id) if id != &"" else null
 
 # The colours this run dealt to nothing. Not used by the game — a pill can only
 # drop as one of the ten — but it is the fact the design rests on, so a test can
 # assert it rather than trusting the arithmetic.
 func unused_colors() -> Array:
 	ensure_colors()
-	var used: Array = GameState.pill_color_map.values()
-	return COLORS.filter(func(c): return not used.has(c))
+	return LootSystem.unused_looks(GameState.pill_color_map, COLORS)
 
 # ===========================================================================
 # Identification (the colour's, not the dose's)

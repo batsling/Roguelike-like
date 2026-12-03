@@ -158,7 +158,7 @@ func _build_footer() -> HBoxContainer:
 	note.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
 	note.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	note.text = _status if _status != "" else \
-		"%d game%s with tag edits not in the sheet yet. Export them from Settings." % [n, "" if n == 1 else "s"]
+		"%s with tag edits not in the sheet yet. Export them from Settings." % [Plural.count(n, "game")]
 	note.tooltip_text = "Settings → Game tags → Export tags writes every game's tags for tools/apply_tag_edits.py."
 	row.add_child(note)
 	return row

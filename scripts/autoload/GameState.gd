@@ -509,10 +509,10 @@ const SHIELD_NAME := "Shield"
 # "1 Temporary Shield" / "3 Temporary Shields", and the same for the pool that
 # stays. `n` is the count; the plural agrees with it.
 static func temp_shields_text(n: int) -> String:
-	return "%d %s%s" % [n, TEMP_SHIELD_NAME, "" if n == 1 else "s"]
+	return Plural.count(n, TEMP_SHIELD_NAME)
 
 static func shields_text(n: int) -> String:
-	return "%d %s%s" % [n, SHIELD_NAME, "" if n == 1 else "s"]
+	return Plural.count(n, SHIELD_NAME)
 var bash: int = 0
 # Push (Manager's signature verb, from Raccoin): spend a charge to shove a
 # following enemy back one space, delaying its next attack by a game (§7.2) —
@@ -1471,8 +1471,8 @@ func grant_chest(count: int = 1, choices: int = 0, pool: String = "") -> void:
 	for _i in range(count):
 		pending_chest_choices.append(choices)
 		pending_chest_pools.append(pool)
-	Notifications.notify("Gained %d %sChest%s!" % [count,
-		(pool.capitalize() + " ") if pool != "" else "", "" if count == 1 else "s"],
+	Notifications.notify("Gained %d %s%s!" % [count,
+		(pool.capitalize() + " ") if pool != "" else "", Plural.word(count, "Chest")],
 		Color(1.0, 0.85, 0.4))
 	TriggerBus.emit_signal("chest_granted", {"count": count})
 

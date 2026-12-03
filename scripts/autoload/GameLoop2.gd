@@ -5726,7 +5726,7 @@ func strike_countdown_text(entry: Dictionary) -> String:
 		return "off field — walks on when there is room"
 	if runs == 0:
 		return "strikes on your next lost run"
-	return "strikes after %d more lost run%s" % [runs, "" if runs == 1 else "s"]
+	return "strikes after %s" % [Plural.count(runs, "more lost run")]
 
 # Total damage the stack would deal for ONE LOST RUN — the "how bad is this going
 # to be" number for the board's strip and the HUD (§9). The front line and

@@ -632,7 +632,7 @@ func _on_skip() -> void:
 		if not taken:
 			left += 1
 	if left > 0:
-		GameLog.add("Skipped %d chest%s." % [left, "" if left == 1 else "s"],
+		GameLog.add("Skipped %s." % [Plural.count(left, "chest")],
 			Color(0.8, 0.8, 0.8))
 	else:
 		GameLog.add("Skipped the item reward.", Color(0.8, 0.8, 0.8))

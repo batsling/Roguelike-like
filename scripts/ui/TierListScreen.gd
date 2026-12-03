@@ -674,11 +674,11 @@ func _show_detail(game_id: StringName) -> void:
 	_detail_box.add_child(HSeparator.new())
 	var beaten: int = GameStats.beaten_count(game_id)
 	_detail_box.add_child(_fact("⚔ Beaten",
-		("%d time%s" % [beaten, "" if beaten == 1 else "s"]) if beaten > 0 else "never"))
+		(Plural.count(beaten, "time")) if beaten > 0 else "never"))
 	var amulets: int = GameStats.amulet_wins(game_id)
 	if amulets > 0:
 		_detail_box.add_child(_fact("👑 Amulet won",
-			"%d run%s" % [amulets, "" if amulets == 1 else "s"]))
+			Plural.count(amulets, "run")))
 
 	var fought: Array = GameStats.enemies_for(game_id)
 	if not fought.is_empty():

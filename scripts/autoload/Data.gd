@@ -649,8 +649,8 @@ func loadout_names(ch: CharacterData) -> PackedStringArray:
 		else:
 			var n: int = int(spec.get("count", 1))
 			var tag: String = String(spec.get("tag", "")).replace("_", " ")
-			out.append("%d random %s%s%s" % [n, (tag + " ") if tag != "" else "", kind,
-				"" if n == 1 else "s"])
+			out.append("%d random %s%s" % [n, (tag + " ") if tag != "" else "",
+				Plural.word(n, kind)])
 	return out
 
 func get_goal_enemy(id: StringName) -> GoalEnemyData:

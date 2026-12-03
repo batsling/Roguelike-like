@@ -375,7 +375,7 @@ func hover_card(which: StringName, stacks: int, nullified: bool = false,
 	var mode: StringName = mode_for(which)
 	var good: bool = is_bonus(which) or is_goal(which) or is_alternative(which) \
 		or is_every_game(which)
-	var sub: String = "%s stack%s" % [stacks, "" if stacks == 1 else "s"]
+	var sub: String = Plural.count(stacks, "stack")
 	if is_capped():
 		sub += " of %d" % max_stacks
 	match mode:

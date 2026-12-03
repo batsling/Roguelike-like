@@ -518,7 +518,7 @@ func _refresh() -> void:
 		var spec: Dictionary = _specs[key]
 		var n: int = RunConfig.spec_count(spec)
 		var label: Label = _counts[key]
-		label.text = "%d game%s" % [n, "" if n == 1 else "s"]
+		label.text = Plural.count(n, "game")
 		if not RunConfig.spec_is_clear(spec):
 			label.text += "  ·  %s" % RunConfig.describe_spec(spec)
 		label.add_theme_color_override("font_color",
@@ -571,8 +571,8 @@ func _update_verdict() -> void:
 				and RunConfig.spec_passes(_specs["start"], g):
 			start_genres[int(g.type)] = true
 	if map_n > 0 and start_in_map > 0 and start_genres.size() < RunGraph.NUM_START_OPTIONS:
-		warnings.append("Only %d genre%s can start — the opening panel offers one card per genre, so you'll be given %d."
-			% [start_genres.size(), "" if start_genres.size() == 1 else "s", start_genres.size()])
+		warnings.append("Only %s can start — the opening panel offers one card per genre, so you'll be given %d."
+			% [Plural.count(start_genres.size(), "genre"), start_genres.size()])
 	if map_n > 0 and _amulet_id == &"" and amulet_in_map == 0:
 		problems.append("No game on the map passes the Amulet filter.")
 	if _amulet_id != &"" and not RunConfig.spec_passes(_specs["map"], Data.get_game(_amulet_id)):
@@ -588,9 +588,9 @@ func _update_verdict() -> void:
 		if genres < RunGraph.NUM_START_OPTIONS:
 			var target: GameData = Data.get_game(_amulet_id)
 			problems.append(
-				"%s can only be opened on %d genre%s at %d–%d hops; the panel needs %d. Widen the band, the map or the start filter — or pick another target."
+				"%s can only be opened on %s at %d–%d hops; the panel needs %d. Widen the band, the map or the start filter — or pick another target."
 				% [target.display_name if target != null else String(_amulet_id),
-					genres, "" if genres == 1 else "s",
+					Plural.count(genres, "genre"),
 					mini(_min_path, _max_path), maxi(_min_path, _max_path),
 					RunGraph.NUM_START_OPTIONS])
 

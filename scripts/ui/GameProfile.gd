@@ -69,11 +69,11 @@ static func facts_for(game: GameData) -> Array:
 		out.append(["Released", str(game.year)])
 	out.append(["Connections", str(RunGraph.degree(game.id))])
 	var beaten_times: int = GameStats.beaten_count(game.id)
-	out.append(["⚔ Beaten", ("%d time%s" % [beaten_times, "" if beaten_times == 1 else "s"])
+	out.append(["⚔ Beaten", (Plural.count(beaten_times, "time"))
 		if beaten_times > 0 else "never"])
 	var amulet_runs: int = GameStats.amulet_wins(game.id)
 	if amulet_runs > 0:
-		out.append(["👑 Amulet won", "%d run%s" % [amulet_runs, "" if amulet_runs == 1 else "s"]])
+		out.append(["👑 Amulet won", Plural.count(amulet_runs, "run")])
 	if GameState.has_beaten_game(game.id):
 		out.append(["Status", "beaten this run"])
 	out.append(["Owned", "yes" if Ownership.is_owned(game) else "no"])

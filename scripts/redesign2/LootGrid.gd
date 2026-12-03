@@ -1213,7 +1213,7 @@ func _slot(slot_index: int, index: int, entry: Dictionary) -> LootSlot:
 		# The count, said as a picture — and said in the right number of words. It
 		# used to promise "room for one more" on all six free slots at once.
 		var free: int = GameState.loot_space()
-		slot.tooltip_text = "Empty — room for %d more piece%s." % [free, "" if free == 1 else "s"]
+		slot.tooltip_text = "Empty — room for %s." % [Plural.count(free, "more piece")]
 		if allow_reorder and GameState.loot_items.size() > 0:
 			slot.tooltip_text += "  Drag a piece here to put it in this slot."
 		if allow_take and not GameState.loot_is_full():

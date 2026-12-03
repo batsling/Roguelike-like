@@ -986,8 +986,8 @@ func _refresh_pressure() -> void:
 		_pressure_why.text = "Standing ON %s (%s)" % [GameState.goal_word(),
 			RunDifficulty.band_name(pressure)]
 	else:
-		_pressure_why.text = "%s %d hop%s (%s)" % [goal,
-			hops, "" if hops == 1 else "s", RunDifficulty.band_name(pressure)]
+		_pressure_why.text = "%s %s (%s)" % [goal,
+			Plural.count(hops, "hop"), RunDifficulty.band_name(pressure)]
 
 	var price: Dictionary = GameLoop2.end_of_game_price()
 	var owed: int = int(price["bodies"])
@@ -1828,7 +1828,7 @@ func _fill_reward_strip() -> void:
 		_reward_strip.add_child(word)
 	_reward_strip.tooltip_text = "What beating this game pays as it stands: %s%s." % [
 		Data.chest_sizes_text(preview.get("chests", [])),
-		(", and %d piece%s of loot off the board" % [loot.size(), "" if loot.size() == 1 else "s"])
+		(", and %s off the board" % [Plural.count(loot.size(), "piece of loot", "pieces of loot")])
 			if not loot.is_empty() else ""]
 
 # One chest SIZE on the strip: its count, then the popup's own badge — the gift,
@@ -3180,8 +3180,8 @@ func _refresh_frozen_arrows() -> void:
 		for c in b.pressed.get_connections():
 			b.pressed.disconnect(c["callable"])
 		var reach: int = GameLoop2.frozen_push_reach(anchor, dir)
-		b.tooltip_text = "Slide the frozen %s %d cell%s this way — free, and only once." % [
-			e.display_name if e != null else "body", reach, "" if reach == 1 else "s"]
+		b.tooltip_text = "Slide the frozen %s %s this way — free, and only once." % [
+			e.display_name if e != null else "body", Plural.count(reach, "cell")]
 		b.set_meta("frozen_group", frozen_target)
 		b.pressed.connect(func():
 			frozen_target = 0

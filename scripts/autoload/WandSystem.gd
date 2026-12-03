@@ -104,27 +104,8 @@ func ensure_materials() -> void:
 	var wands: Array = Data.all_wands()
 	if wands.is_empty():
 		return
-	var bag: Array = MATERIALS.duplicate()
-	bag.shuffle()
-	var taken_names: Dictionary = {}
-	var deal: Array = []
-	for base in bag:
-		var nm: String = material_name(base)
-		if taken_names.has(nm):
-			continue
-		taken_names[nm] = true
-		deal.append(base)
-		if deal.size() >= wands.size():
-			break
-	if deal.size() < wands.size():
-		# More wands than distinct materials — the sheet outgrew the art. Bind what
-		# can be bound rather than leaving some wands materialless further down.
-		push_warning("WandSystem: %d wands but only %d distinct materials"
-			% [wands.size(), deal.size()])
-	for i in range(wands.size()):
-		if i >= deal.size():
-			break
-		GameState.wand_material_map[String(wands[i].id)] = deal[i]
+	GameState.wand_material_map.merge(LootSystem.deal_looks(wands, MATERIALS,
+		material_name, "WandSystem"))
 
 # The stick a wand wears this run ("Oak_NetHack"), or "" if never dealt one.
 func material_for(id: StringName) -> String:
@@ -134,18 +115,15 @@ func material_for(id: StringName) -> String:
 # The wand a material means this run, or null.
 func wand_for_material(base: String) -> WandData:
 	ensure_materials()
-	for id in GameState.wand_material_map.keys():
-		if String(GameState.wand_material_map[id]) == base:
-			return Data.get_wand(StringName(id))
-	return null
+	var id: StringName = LootSystem.look_owner(GameState.wand_material_map, base)
+	return Data.get_wand(id) if id != &"" else null
 
 # The sticks this run dealt to nothing — 24 of them, and the fact the whole
 # identification design rests on, so a test can assert it rather than trusting the
 # arithmetic.
 func unused_materials() -> Array:
 	ensure_materials()
-	var used: Array = GameState.wand_material_map.values()
-	return MATERIALS.filter(func(m): return not used.has(m))
+	return LootSystem.unused_looks(GameState.wand_material_map, MATERIALS)
 
 # ===========================================================================
 # Identification (the wand TYPE's, and it covers every charge)
@@ -503,8 +481,8 @@ func _zap_tile(op: Dictionary, cell, out: Dictionary) -> bool:
 			laid += 1
 	if laid <= 0:
 		return false
-	out["logs"].append("%s covers %d square%s." % [
-		tile.display_name, laid, "" if laid == 1 else "s"])
+	out["logs"].append("%s covers %s." % [
+		tile.display_name, Plural.count(laid, "square")])
 	return true
 
 # A STATUS, on the bodies the area covers or on the hand holding the wand. The two
@@ -558,8 +536,8 @@ func _zap_damage(op: Dictionary, cell, out: Dictionary) -> bool:
 			dmg, hits, "y" if hits == 1 else "ies",
 			"" if destroyed == 0 else " — %d destroyed" % destroyed])
 	if mines > 0:
-		out["logs"].append("The bolt sets off %d unit%s on the ground." % [
-			mines, "" if mines == 1 else "s"])
+		out["logs"].append("The bolt sets off %s on the ground." % [
+			Plural.count(mines, "unit")])
 	return hits > 0 or mines > 0
 
 # A BODY ONTO THE BOARD, through the same path Scroll of Create Monster uses — the
@@ -640,20 +618,24 @@ func _zap_unit(op: Dictionary, cell, out: Dictionary,
 		return false
 	# The polymorph line above already said it, per body.
 	if extra < landed:
-		out["logs"].append(UNIT_LINES.get(verb, "%d unit%s felt it.") % [
-			landed, "" if landed == 1 else "s"])
+		var line: Array = UNIT_LINES.get(verb, UNIT_LINE_DEFAULT)
+		out["logs"].append(Plural.word(landed, line[0], line[1]) % Plural.count(landed, "unit"))
 	return true
 
 # What each verb reports, in the shape the count is dropped into. Kept out of the
 # match above so the sentences read together — they are the wand's voice, and six
 # of them scattered through a switch is six places for one of them to drift.
+#
+# One sentence for a single unit and one for several, because the VERB agrees too:
+# with only the noun pluralised, two kills read "2 units dies where it stands".
 const UNIT_LINES := {
-	"kill": "%d unit%s dies where it stands.",
-	"cancel_abilities": "%d unit%s forgets what it knew how to do.",
-	"grant_ability": "%d unit%s is changed by it.",
-	"split": "%d unit%s comes apart into two.",
-	"teleport": "%d unit%s is somewhere else now.",
+	"kill": ["%s dies where it stands.", "%s die where they stand."],
+	"cancel_abilities": ["%s forgets what it knew how to do.", "%s forget what they knew how to do."],
+	"grant_ability": ["%s is changed by it.", "%s are changed by it."],
+	"split": ["%s comes apart into two.", "%s each come apart into two."],
+	"teleport": ["%s is somewhere else now.", "%s are somewhere else now."],
 }
+const UNIT_LINE_DEFAULT := ["%s felt it.", "%s felt it."]
 
 # More loot, OFFERED rather than granted — the pack holds nine and the run may be
 # carrying eight, and `offer_loot` is the call that asks instead of silently
@@ -663,7 +645,7 @@ func _zap_loot(op: Dictionary, out: Dictionary) -> bool:
 	var kind := String(op.get("kind", "loot"))
 	var count: int = maxi(1, int(op.get("count", 1)))
 	GameState.offer_loot(kind, count)
-	out["logs"].append("%d more piece%s of loot." % [count, "" if count == 1 else "s"])
+	out["logs"].append("%s." % Plural.count(count, "more piece of loot", "more pieces of loot"))
 	return true
 
 # ===========================================================================
@@ -694,7 +676,7 @@ func description(entry: Dictionary) -> String:
 	if not is_identified(wand.id):
 		return LootSystem.UNKNOWN_TEXT
 	var left: int = charges_of(entry)
-	return "%s  %d charge%s left." % [wand.description, left, "" if left == 1 else "s"]
+	return "%s  %s left." % [wand.description, Plural.count(left, "charge")]
 
 # The Preference, hidden until the stick is known — the gamble is only a gamble
 # because this is hidden, exactly as it is for a scroll and a potion.

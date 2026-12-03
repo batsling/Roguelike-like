@@ -310,8 +310,7 @@ func is_bag(entry: Dictionary) -> bool:
 func bag_description(b: BagData) -> String:
 	if b == null:
 		return ""
-	var room: String = "Adds %d slot%s to your pack." % [b.cell_count(),
-		"" if b.cell_count() == 1 else "s"]
+	var room: String = "Adds %s to your pack." % Plural.count(b.cell_count(), "slot")
 	return room if b.description == "" else "%s\n%s" % [room, b.description]
 
 func is_wand(entry: Dictionary) -> bool:
@@ -510,6 +509,50 @@ func glyph(entry: Dictionary) -> String:
 # ===========================================================================
 # Knowledge — what the run has learned, across every alphabet at once
 # ===========================================================================
+
+# THE RUN'S ALPHABETS ARE DEALT ONE WAY. A pill's colour, a potion's vial and a
+# wand's material are each a look dealt to one type per run, and the three systems
+# used to carry three copies of the deal. They share it here, so a fix to how a
+# look is dealt lands on every alphabet at once (scrolls assemble their labels
+# instead, ScrollSystem.ensure_names, and are not dealt).
+#
+# Shuffle `looks` on the run's seeded RNG, then hand them to `defs` in order,
+# skipping a look whose NAME (`name_of`) is already dealt: two types answering to
+# one word ("Golden Potion") would leave the player a mystery they cannot track.
+# A kind whose looks all have distinct names passes the look itself, and the deal is the
+# shuffled bag. Returns {def id (String): look}; with fewer distinct looks than
+# defs it binds what it can and warns, rather than leaving some colourless.
+static func deal_looks(defs: Array, looks: Array, name_of: Callable, kind: String) -> Dictionary:
+	var bag: Array = looks.duplicate()
+	bag.shuffle()
+	var taken: Dictionary = {}
+	var deal: Array = []
+	for look in bag:
+		var nm: String = String(name_of.call(look))
+		if taken.has(nm):
+			continue
+		taken[nm] = true
+		deal.append(look)
+		if deal.size() >= defs.size():
+			break
+	if deal.size() < defs.size():
+		push_warning("%s: %d types but only %d distinct looks" % [kind, defs.size(), deal.size()])
+	var out: Dictionary = {}
+	for i in range(mini(defs.size(), deal.size())):
+		out[String(defs[i].id)] = deal[i]
+	return out
+
+# The type id a look was dealt to this run, or &"" if nothing wears it.
+static func look_owner(dealt: Dictionary, look: String) -> StringName:
+	for id in dealt.keys():
+		if String(dealt[id]) == look:
+			return StringName(id)
+	return &""
+
+# The looks this run dealt to nothing, in `looks` order.
+static func unused_looks(dealt: Dictionary, looks: Array) -> Array:
+	var used: Array = dealt.values()
+	return looks.filter(func(l): return not used.has(l))
 
 # The identified type ids of one kind, or of every kind when `kind` is "loot".
 # Returned as a fresh Array, since the callers forget from what they are iterating.
@@ -822,7 +865,7 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 			% [WeaponSystem.aim_words(w), stun, _and_list(parts.slice(1))] \
 			+ "enemy in a %s." % WeaponSystem.area_words(WeaponSystem.area_of(entry))
 	if w.push > 0:
-		swing += " Then pushes them %d square%s %s." % [w.push, "" if w.push == 1 else "s",
+		swing += " Then pushes them %s %s." % [Plural.count(w.push, "square"),
 			{"right": "back", "left": "forward", "up": "up", "down": "down"}.get(w.push_dir, "back")]
 	# UPGRADES (LootUpgrade): for the run, and for this game only (Warped Tongs).
 	if LootUpgrade.run_bonus(entry) > 0:
@@ -841,8 +884,7 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 			% WeaponSystem.roll_of(entry)
 	var replays: int = WeaponSystem.replays_of(entry)
 	if replays > 0:
-		swing += " Strikes %d times (%d Replay%s)." % [1 + replays, replays,
-			"" if replays == 1 else "s"]
+		swing += " Strikes %d times (%s)." % [1 + replays, Plural.count(replays, "Replay")]
 	var lines: Array = [swing,
 		"Charges when you complete its goal: %s (once per game, won or lost)." % w.goal]
 	if w.description != "":
@@ -1159,8 +1201,7 @@ func _weapon_lines(entry: Dictionary) -> Array:
 	if WeaponSystem.is_ready(entry):
 		out.append("READY to swing.")
 	else:
-		out.append("Needs %d more charge%s to swing." % [WeaponSystem.room(entry),
-			"" if WeaponSystem.room(entry) == 1 else "s"])
+		out.append("Needs %s to swing." % Plural.count(WeaponSystem.room(entry), "more charge"))
 	if slot >= 0 and not WeaponSystem.goal_open(entry):
 		out.append("Its goal already charged it this game.")
 	return out
