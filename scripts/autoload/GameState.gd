@@ -3770,6 +3770,10 @@ func add_item(template: ItemData) -> ItemData:
 	# through this same function (so a Lunch's +2 Max Health lands twice, as two
 	# Lunches would), but it never copies itself — `_duplicating` is the guard —
 	# and the Duplicator just picked up does not count toward its own copy.
+	# IT COMPOUNDS ON PURPOSE: a Duplicator picked up while holding N arrives with N
+	# copies of itself, so the count roughly doubles each time. The test bot's run
+	# that reached ~150 of them was raised with the owner, who kept it (4 Dec 2026:
+	# "it's supposed to be really strong") — don't cap it.
 	if not _duplicating:
 		var copies: int = item_duplicates(inst)
 		if copies > 0:

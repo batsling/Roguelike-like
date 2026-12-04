@@ -87,11 +87,11 @@ For how the project is laid out and how its systems fit together, see
     fours, ~150 of them Ultra Duplicators: a Duplicator gives one extra copy
     PER DUPLICATOR held, the copies include Duplicators, so each one picked up
     roughly doubles the count, and after that every relic arrives 150 times.
-    How a Duplicator should stack is the owner's call, so it is left as it is
-    and raised with them.
+    The owner kept it as it is: "it's supposed to be really strong" — so the
+    compounding is the design, and `GameState.add_item` says so.
   STILL OPEN: one 10-run session froze after a Scroll of Create Monster on a
   36-body board, before the watchdog existed. The scroll alone on that board runs
-  in ~150 ms; it may have been the Duplicator runaway, but nothing kept that run
+  in ~150 ms; it may have been a Duplicator run, but nothing kept that run
   to check. The next one is filed with its save.
   `test_play_bot.gd`: a two-run session played under the test (any engine error
   the game throws fails it, as GUT fails any test), an error filed with its seed
