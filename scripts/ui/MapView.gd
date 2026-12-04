@@ -1445,6 +1445,9 @@ func _build_card() -> PanelContainer:
 	# Play / Steam buttons never run under the switches or off the bottom.
 	_card_scroll = ScrollContainer.new()
 	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar's lane is always kept, because the card holds a proof picture whose
+	# height follows its width — see ProofView.thumb for the loop that prevents.
+	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	card.add_child(_card_scroll)
 	_card_box = VBoxContainer.new()
 	_card_box.add_theme_constant_override("separation", UITheme.GAP)
@@ -1766,7 +1769,7 @@ func _fill_connection_card() -> void:
 		var open_btn := Button.new()
 		open_btn.text = "🔗  Open source"
 		open_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-		open_btn.pressed.connect(func(): OS.shell_open(source))
+		open_btn.pressed.connect(func(): GameData.open_outside(source))
 		_card_box.add_child(open_btn)
 		var url := Label.new()
 		url.text = source

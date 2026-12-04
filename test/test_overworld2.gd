@@ -8436,6 +8436,28 @@ func test_a_reload_owing_the_far_side_of_an_off_map_detour_walks_home() -> void:
 	assert_eq(GameState.current_game_id, back, "and the run walked home from a game with no way on")
 	assert_gt(_ui._choices.size(), 0, "to an offering with something in it")
 
+# The STAY-OR-RETURN question comes back from a save still meaning what it says:
+# its "stay" card lost its flag in the save, so both cards came back as "head back".
+func test_the_stay_card_still_stays_after_a_reload() -> void:
+	var back: StringName = _neighbour_of_here()
+	if back == &"":
+		pending("the run did not reach this case (back == &'')")
+		return
+	var here: StringName = GameState.current_game_id
+	_ui._return_choice = back
+	_ui._build_return_choices()
+	_through_a_save()
+	var stay := -1
+	for i in _ui._choices.size():
+		if bool(_ui._choices[i].get("stay", false)):
+			stay = i
+	assert_gt(stay, -1, "one card still says stay")
+	if stay < 0:
+		return
+	assert_eq(StringName(_ui._choices[stay]["slot"]), here, "the card for where the run stands")
+	_ui._take_return_choice(stay)
+	assert_eq(GameState.current_game_id, here, "and taking it keeps the run where it was")
+
 # --- starting an event from the dev panel -----------------------------------
 #
 # `open_event` is the panel's Events tab reaching into the run. It exists so a

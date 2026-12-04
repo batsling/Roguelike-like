@@ -1,0 +1,1310 @@
+extends Node
+
+# THE TEST BOT: plays whole runs of the real game by itself, the way a player
+# does, and writes down everything that goes wrong (scripts/dev/BotReport.gd).
+# Started from the dev panel's Bot tab (`), or from the command line for a long
+# unattended session:
+#
+#   godot --path . -- --bot runs=50 seed=1000 quit      (add --headless for no window)
+#
+# IT PLAYS THROUGH THE GAME'S OWN DOORS. A run is started the way the menu starts
+# one (the character and player parked on GameState, then the run page loaded as
+# the scene), every choice is made through the page's own API or by pressing a
+# button on whatever screen is up, a camp leaves for the main menu as a camp does,
+# and the run comes back through the menu's own Continue. So what it finds is
+# what a player could meet — and the profile, the scenes and the save files all
+# move as they do for a player.
+#
+# ON ITS OWN PROFILE. A session switches to a profile called "Test Bot" (emptied
+# first), turns Unlock Everything on there so any player, character and Fracture
+# can be rolled, and switches back and deletes it at the end: the player's saves,
+# stats and unlocks are never touched. A session the game did not survive leaves
+# a marker that DevTools reads at the next boot to switch back (BotReport
+# .recover_crash).
+#
+# HOW IT PLAYS. Each game: it ticks K goals, K drawn as min(4, n) coin flips at
+# p = n / (n + 2) for n bodies on the board, logs 0-4 lost runs, uses a bomb, a
+# push, a piece of loot or an active item now and then, ticks the level-up and
+# status rows sometimes, and reports the game beaten 80% of the time (otherwise
+# loses runs until it may escape). Between games: shops 70% of the times it can,
+# uses a verb now and then, heads for the Amulet 60% of the time, makes camp and
+# comes back 15% of the time. Everything a screen asks (hauls, chests, drops,
+# curses, events, picks, aims) is answered; a screen it does not know gets a
+# random button, forward-looking ones first.
+#
+# WHAT IT WATCHES FOR, besides every engine and script error (the report's logger):
+#   stuck      the page stops moving, a screen will not close, an offering has no
+#              cards, an armed piece has nowhere to land
+#   invariant  a rule of the run broken: a counter below 0, Health above Max
+#              Health, Gold below what a Credit Card allows, a run going on with
+#              no Health and no Shields, two bodies with one id, a hole in the pack
+#   slow       a frame that took over two seconds
+#   hang       no frame at all for twenty seconds: a watchdog thread sees it, files
+#              it with the last steps and keeps the run's save, since the main
+#              thread that would is the one that is stuck
+#   leak       the node count at the start of a run climbing over the session
+#   left       the page left for the menu when the bot did not ask it to
+#
+# Each run plays seed + i, and the bot's own choices are drawn from the same seed,
+# so a finding in a session's FIRST run replays from its seed. A later run also
+# rolls off what the earlier ones left in the profile's lifetime stats (rift
+# tallies, recent starts), so every serious finding keeps the run's save instead
+# (BotReport.keep_save), which the Bot tab plays again.
+
+signal finished(summary: Dictionary)
+
+const OVERWORLD := "res://scenes/redesign2/Overworld2.tscn"
+const MENU := "res://scenes/menu/MainMenu.tscn"
+const REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
+const PROFILE_NAME := "Test Bot"
+const MAX_GAMES := 90
+const MAX_SETTLE := 60
+const SLOW_FRAME_MS := 2000
+const HANG_MS := 20000
+# Unattended (`quit`), a game frozen this long is ended, so a night's session
+# finishes rather than sitting on one freeze; the next boot writes it up.
+const HANG_KILL_MS := 120000
+const WATCH_DELAY := 0.35
+const LEAK_NODES := 3000
+const LEAK_ORPHANS := 1000
+# The run's counters that can never be below 0.
+const COUNTERS := ["bash", "push", "transmute", "scramble", "bombs", "keys",
+	"dash_charges", "shields", "bonus_shields", "hunger"]
+const BACK_WORDS := ["cancel", "back", "close", "✕", "×", "skip", "leave", "no"]
+# Never pressed: what closes the game or leaves it. (Launching a real game or
+# opening a page is refused by the game itself while the bot plays — GameData
+# ._bot_playing — so a button this list misses still goes nowhere.)
+const NEVER_WORDS := ["quit", "desktop", "play the real game", "open source", "steam"]
+
+var running: bool = false
+var report = null                    # the session's BotReport
+var last_summary: Dictionary = {}
+var runs: int = 10
+var seed0: int = 0
+var watch: bool = false
+var max_games: int = MAX_GAMES
+
+var _stop: bool = false
+var _host: Node = null               # a test mounts the page here instead of as the scene
+var _isolate: bool = true
+var _quit: bool = false
+var _rng := RandomNumberGenerator.new()
+var _ui = null
+var _run_i: int = 0
+var _game_i: int = 0
+var _run_seed: int = 0
+var _expect_leave: bool = false
+var _camp_left: bool = false
+var _changing: bool = false
+var _last_tick: int = 0
+var _baseline: Dictionary = {}
+var _shopping: bool = false
+var _prev_profile: String = ""
+var _bot_profile: String = ""
+var _prev_bypass: bool = false
+var _first_nodes: int = -1
+var _first_orphans: int = -1
+var _leak_said: bool = false
+var _watchdog: Thread = null
+var _watching: bool = false
+var _alive_msec: int = 0             # the last frame's end, written by the main thread
+var _strip: CanvasLayer = null
+var _strip_label: Label = null
+
+# What the bot is doing, for every finding filed while it does it.
+var _doing: String = "":
+	set(v):
+		_doing = v
+		if report != null:
+			report.ctx["doing"] = v
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+# --- starting and stopping -------------------------------------------------------
+
+# Options: runs, seed (0 = a fresh one), watch (a beat between steps, to follow
+# it), max_games (a run's cap), quit (exit when done, with code 1 if anything
+# serious was found), isolate (false: stay on the active profile — tests), host (a
+# node to mount the page under instead of changing scene — tests).
+func start(opts: Dictionary = {}) -> bool:
+	if running:
+		return false
+	runs = maxi(1, int(opts.get("runs", 10)))
+	seed0 = int(opts.get("seed", 0))
+	if seed0 <= 0:
+		seed0 = randi_range(1, 9_000) * 1000
+	watch = bool(opts.get("watch", false)) and DisplayServer.get_name() != "headless"
+	max_games = maxi(1, int(opts.get("max_games", MAX_GAMES)))
+	_host = opts.get("host", null)
+	_isolate = bool(opts.get("isolate", true))
+	_quit = bool(opts.get("quit", false))
+	_stop = false
+	running = true
+	_session()
+	return true
+
+# Stop after the step under way; the session still closes properly.
+func stop() -> void:
+	_stop = true
+
+func _session() -> void:
+	report = load(REPORT_SCRIPT).new()
+	report.begin({"runs": runs, "seed": seed0, "watch": watch, "max_games": max_games})
+	_last_tick = Time.get_ticks_msec()
+	_build_strip()
+	_prev_bypass = Achievements.bypass
+	Achievements.bypass = true
+	if _isolate:
+		await _enter_profile()
+	report.save_path = SaveSystem.slot_path(SaveSystem.AUTOSAVE_SLOT)
+	report.write_marker({"prev_profile": _prev_profile, "bot_profile": _bot_profile,
+		"save_path": report.save_path})
+	_start_watchdog()
+	# The page compiles its on-demand screens in the background once it is up — but
+	# not headless (Overworld2._warm_screens), where the first of each was then
+	# compiled mid-click and filed as a slow frame. Compiled here instead, so a slow
+	# frame is the game being slow.
+	_changing = true
+	for path in load("res://scripts/redesign2/Overworld2.gd").WARM_SCREENS:
+		load(path)
+	_changing = false
+	_alive_msec = Time.get_ticks_msec()
+	_last_tick = _alive_msec
+	_first_nodes = -1
+	_first_orphans = -1
+	_leak_said = false
+	for i in range(runs):
+		if _stop:
+			break
+		_run_i = i + 1
+		var row: Dictionary = await _play_run(seed0 + i)
+		report.end_run(row)
+	_doing = "closing the session"
+	_stop_watchdog()
+	await _close_page()
+	RunConfig.reset()
+	SaveSystem.cancel_pending_resume()
+	for meta in ["pending_character2", "pending_player2"]:
+		if GameState.has_meta(meta):
+			GameState.remove_meta(meta)
+	if _isolate:
+		_leave_profile()
+	Achievements.bypass = _prev_bypass
+	report.finish("stopped" if _stop else "finished")
+	last_summary = report.summary()
+	running = false
+	_free_strip()
+	print("TEST BOT: %d runs, %d games, %s — %s" % [int(last_summary["runs"]),
+		int(last_summary["games"]), last_summary["headline"],
+		ProjectSettings.globalize_path(String(last_summary["dir"]) + "report.md")])
+	if DisplayServer.get_name() != "headless":
+		Notifications.notify("Test bot: %s, %s. Report in the dev panel's Bot tab." % [
+			Plural.count(int(last_summary["runs"]), "run"), last_summary["headline"]],
+			UITheme.SUCCESS if int(last_summary["serious"]) == 0 else UITheme.DANGER)
+	finished.emit(last_summary)
+	if _quit:
+		get_tree().quit(1 if int(last_summary["serious"]) > 0 else 0)
+
+# --- the profile -----------------------------------------------------------------
+
+func _enter_profile() -> void:
+	_prev_profile = Profiles.active_id
+	report.write_marker({"prev_profile": _prev_profile})
+	# Off the run page first, so a run the player is in is put away under THEIR
+	# profile as it stands (the page saves as the run moves).
+	if _host == null:
+		var cur: Node = get_tree().current_scene
+		if cur == null or cur.scene_file_path != MENU:
+			await _change_scene(MENU)
+	_bot_profile = ""
+	for p in Profiles.list():
+		if String(p.get("name", "")) == PROFILE_NAME and String(p.get("id", "")) != _prev_profile:
+			_bot_profile = String(p["id"])
+	if _bot_profile == "":
+		_bot_profile = Profiles.create(PROFILE_NAME)
+	Profiles.wipe(_bot_profile)
+	Profiles.switch_to(_bot_profile)
+	# Per profile: any player, character and Fracture can be rolled on this one.
+	Settings.set_unlock_everything(true)
+
+func _leave_profile() -> void:
+	if _prev_profile != "" and Profiles.has_profile(_prev_profile):
+		Profiles.switch_to(_prev_profile)
+	if _bot_profile != "" and _bot_profile != _prev_profile \
+			and Profiles.active_id != _bot_profile:
+		Profiles.delete(_bot_profile)
+	_bot_profile = ""
+
+# --- the page --------------------------------------------------------------------
+
+func _change_scene(path: String) -> Node:
+	var old: Node = get_tree().current_scene
+	var old_id: int = old.get_instance_id() if old != null else 0
+	get_tree().change_scene_to_file(path)
+	return await _wait_for_scene(path, old_id)
+
+# The new scene once it is up and ready, or null after ten seconds of waiting.
+func _wait_for_scene(path: String, old_id: int) -> Node:
+	_changing = true
+	var found: Node = null
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().process_frame
+		var cur: Node = get_tree().current_scene
+		if cur != null and is_instance_valid(cur) and cur.get_instance_id() != old_id \
+				and cur.scene_file_path == path and cur.is_node_ready():
+			found = cur
+			break
+	await get_tree().process_frame
+	_changing = false
+	_last_tick = Time.get_ticks_msec()
+	return found
+
+# A new run, the way the menu starts one: the picks parked, the page loaded.
+func _open_page(character_id: StringName, player_id: StringName) -> void:
+	GameState.set_meta("pending_character2", character_id)
+	GameState.set_meta("pending_player2", player_id)
+	if _host != null:
+		_unmount()
+		await _frames(1)
+		_mount()
+	else:
+		_ui = await _change_scene(OVERWORLD)
+	_camp_left = false
+	await _frames(2)
+	if not _left():
+		_mark_baseline()
+
+# Continue, the way the menu does it.
+func _resume_page() -> void:
+	if _host != null:
+		_unmount()
+		await _frames(2)
+		if not SaveSystem.load_autosave():
+			_ui = null
+			return
+		_mount()
+	else:
+		var menu: Node = null
+		for _i in range(120):
+			menu = get_tree().current_scene
+			if menu != null and is_instance_valid(menu) and menu.scene_file_path == MENU \
+					and menu.is_node_ready():
+				break
+			menu = null
+			await get_tree().process_frame
+		if menu == null:
+			menu = await _change_scene(MENU)
+		if menu == null:
+			_ui = null
+			return
+		var old_id: int = menu.get_instance_id()
+		if menu.has_method("_resume_save"):
+			menu._resume_save({"autosave": true})
+		elif SaveSystem.load_autosave():
+			get_tree().change_scene_to_file(OVERWORLD)
+		_ui = await _wait_for_scene(OVERWORLD, old_id)
+	_camp_left = false
+	await _frames(2)
+	if not _left():
+		_mark_baseline()
+
+func _close_page() -> void:
+	if _host != null:
+		_unmount()
+		await _frames(2)
+		return
+	var cur: Node = get_tree().current_scene
+	if cur == null or cur.scene_file_path != MENU:
+		await _change_scene(MENU)
+	_ui = null
+
+func _mount() -> void:
+	_ui = load(OVERWORLD).instantiate()
+	# Mounted under a test's node, a made camp must not take the test's scene down.
+	_ui.camp_exit = func() -> void: _camp_left = true
+	_host.add_child(_ui)
+
+func _unmount() -> void:
+	if _ui != null and is_instance_valid(_ui):
+		_ui.queue_free()
+	_ui = null
+
+# The page is gone: freed, replaced as the scene, or (mounted) left by a camp.
+func _left() -> bool:
+	if _ui == null or not is_instance_valid(_ui) or _ui.is_queued_for_deletion() \
+			or not _ui.is_inside_tree():
+		return true
+	if _host != null:
+		return _camp_left
+	return get_tree().current_scene != _ui
+
+# --- one run ---------------------------------------------------------------------
+
+func _play_run(run_seed: int) -> Dictionary:
+	var t0: int = Time.get_ticks_msec()
+	_run_seed = run_seed
+	_rng.seed = run_seed
+	seed(run_seed)
+	_game_i = 0
+	_sync_ctx("")
+	var players: Array = Data.all_players()
+	var player = players[_rng.randi_range(0, players.size() - 1)]
+	var chars: Array = Data.all_characters2()
+	var ch = chars[_rng.randi_range(0, chars.size() - 1)]
+	var fracture: int = _rng.randi_range(1, 10) if _rng.randf() < 0.25 else 0
+	var row: Dictionary = {"run": _run_i, "seed": run_seed, "character": String(ch.id),
+		"player": String(player.id), "fracture": fracture, "amulet": "", "result": "cap",
+		"games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false, "kills": 0,
+		"lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
+		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0}
+	await _act("new run, seed %d: %s as %s, Fracture %d" % [run_seed, player.id, ch.id, fracture])
+	GameStats.set_player_fracture_pick(player.id, fracture)
+	RunConfig.reset()
+	RunConfig.apply({"seed": run_seed})
+	SaveSystem.cancel_pending_resume()
+	await _open_page(ch.id, player.id)
+	if _left():
+		report.record("stuck", "the run page did not open")
+		row["result"] = "no page"
+		return _end_row(row, t0)
+	row["fracture"] = GameState.fracture
+	row["amulet"] = String(GameState.amulet_game_id)
+	_check_growth()
+	if _ui._start_options.is_empty():
+		report.record("stuck", "a new run offered no starts")
+	else:
+		var s: int = _rng.randi_range(0, _ui._start_options.size() - 1)
+		await _act("choose start %d of %d" % [s + 1, _ui._start_options.size()])
+		_ui.choose_start(s)
+	await _settle(row)
+	var last_sig: String = ""
+	var same: int = 0
+	while _game_i < max_games:
+		if _stop:
+			row["result"] = "stopped"
+			break
+		if _left():
+			if not await _come_back(row):
+				break
+			continue
+		if GameLoop2.run_over or _ui._phase == _ui.Phase.OVER:
+			break
+		_check_invariants()
+		var sig: String = "%s|%s|%d|%d" % [_ui._phase, GameState.current_game_id,
+			GameLoop2.stack.size(), _game_i]
+		if sig == last_sig:
+			same += 1
+			if same > 4:
+				report.record("stuck", "the page stopped moving", "", "",
+					"phase %s, open: %s" % [_ui._phase, _open_screens()])
+				row["result"] = "stuck"
+				break
+		else:
+			same = 0
+		last_sig = sig
+		match _ui._phase:
+			_ui.Phase.SELECT:
+				await _choose_next(row)
+			_ui.Phase.PLAYING:
+				await _play_game(row)
+			_ui.Phase.START_SELECT:
+				await _act("choose the first start")
+				_ui.choose_start(0)
+		await _settle(row)
+		# Make camp now and then, and come back to the run from its save, the way a
+		# session ends and the next one starts.
+		if not _left() and not _stop and _ui._phase == _ui.Phase.SELECT \
+				and not GameLoop2.run_over and _rng.randf() < 0.15:
+			await _camp(row)
+	if not _left() and (GameLoop2.run_over or _ui._phase == _ui.Phase.OVER):
+		row["won"] = GameLoop2.won
+		row["result"] = "won" if GameLoop2.won else "died"
+	await _act("run over: %s after %d games" % [row["result"], _game_i])
+	return _end_row(row, t0)
+
+func _end_row(row: Dictionary, t0: int) -> Dictionary:
+	row["games"] = _game_i
+	row["end_hp"] = GameState.hp
+	row["end_gold"] = GameState.gold
+	row["nodes"] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	row["orphans"] = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	row["mem_mb"] = int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
+	row["secs"] = (Time.get_ticks_msec() - t0) / 1000
+	return row
+
+# The page went: a camp was made (a camp is the last thing a session does, and
+# leaves for the menu), or something pressed a way out. A player comes back with
+# Continue, and so does the bot.
+func _come_back(row: Dictionary) -> bool:
+	var expected: bool = _expect_leave
+	_expect_leave = false
+	if not expected:
+		report.record("left", "the page left the run without being asked", "", "",
+			"after: %s" % _doing)
+	if GameLoop2.run_over or not SaveSystem.has_autosave():
+		row["result"] = "left"
+		return false
+	await _act("continue the run from its save")
+	await _resume_page()
+	if _left():
+		report.record("stuck", "Continue did not bring the run back")
+		row["result"] = "lost on reload"
+		return false
+	row["reloads"] = int(row["reloads"]) + 1
+	if _ui._phase == _ui.Phase.START_SELECT:
+		_broken("a continued run came back on the start screen")
+	return true
+
+func _camp(row: Dictionary) -> void:
+	_doing = "camp"
+	var screen = _ui.open_camp()
+	if screen == null:
+		return
+	await _frames(2)
+	var deal: Array = screen.options() if screen.has_method("options") else []
+	_expect_leave = true
+	if deal.is_empty():
+		await _press_random_button(screen, true)
+	else:
+		var opt: Dictionary = deal[_rng.randi_range(0, deal.size() - 1)]
+		await _act("make camp: %s" % opt.get("id", "?"))
+		_ui.camp_choose(opt)
+	await _settle(row)
+	if _left():
+		row["camps"] = int(row["camps"]) + 1
+	else:
+		_expect_leave = false
+
+# --- what must always hold ---------------------------------------------------------
+
+func _broken(title: String, detail: String = "") -> void:
+	report.record("invariant", title, "", "", detail)
+
+# Checked between steps, when the page has settled.
+func _check_invariants() -> void:
+	for f in COUNTERS:
+		if int(GameState.get(f)) < 0:
+			_broken("%s went below 0" % f, "%s = %d" % [f, int(GameState.get(f))])
+	if GameState.hp > GameState.max_hp:
+		_broken("Health is above Max Health", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
+	if GameState.hp < 0 or GameState.max_hp < 0:
+		_broken("Health or Max Health is below 0", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
+	if GameState.gold < -GameState.gold_debt_limit():
+		_broken("Gold is below what a Credit Card allows",
+			"Gold %d, debt allowed %d" % [GameState.gold, GameState.gold_debt_limit()])
+	if GameState.out_of_health() and not GameLoop2.run_over:
+		_broken("the run goes on with no Health and no Shields",
+			"Health %d/%d, permanent Shields %d" % [GameState.hp, GameState.max_hp, GameState.bonus_shields])
+	var seen: Dictionary = {}
+	for e in GameLoop2.stack:
+		var inst: int = int(e.get("instance", 0))
+		if inst <= 0:
+			_broken("a body on the board has no instance id")
+		elif seen.has(inst):
+			_broken("two bodies on the board share an instance id", "instance %d" % inst)
+		seen[inst] = true
+		if e.get("enemy") == null:
+			_broken("a body on the board has no enemy", "instance %d" % inst)
+	for entry in GameState.loot_items:
+		if not (entry is Dictionary):
+			_broken("the pack holds something that is not a piece", str(entry).left(80))
+	for item in GameState.inventory:
+		if item == null:
+			_broken("the inventory holds a null item")
+	# A use screen waiting on a throw while nothing is armed on the board waits for
+	# good: the click that would bring it back can never come.
+	if not _left() and _ui._throw_modal != null and is_instance_valid(_ui._throw_modal) \
+			and _ui._board != null and is_instance_valid(_ui._board) and not _ui._board.is_aiming():
+		_broken("a use screen waits on a throw with nothing armed",
+			"modal %s, visible %s" % [_ui._throw_modal.name, _ui._throw_modal.visible])
+
+# The page is built fresh at the start of every run, so its size there should not
+# climb across a session.
+func _check_growth() -> void:
+	var nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	if _first_nodes < 0:
+		_first_nodes = nodes
+		_first_orphans = orphans
+		return
+	if _leak_said:
+		return
+	if nodes - _first_nodes > LEAK_NODES or orphans - _first_orphans > LEAK_ORPHANS:
+		_leak_said = true
+		report.record("leak", "the node count keeps growing from run to run", "", "",
+			"%d nodes (%d orphans) at the start of run 1, %d (%d) at the start of run %d" % [
+				_first_nodes, _first_orphans, nodes, orphans, _run_i])
+
+# --- the offering --------------------------------------------------------------
+
+func _choose_next(row: Dictionary) -> void:
+	_doing = "offering"
+	# A shop here, or a full shop bar to open one with: walk in most of the time.
+	var here: StringName = GameState.current_game_id
+	if (_ui._shop_here != &"" or ShopSystem.can_open_at(here)) and _rng.randf() < 0.7:
+		await _shop(row)
+		if _left():
+			return
+	if _ui._asking_return():
+		await _act("answer the way back")
+		_ui.pick(_rng.randi_range(0, _ui._choices.size() - 1))
+		return
+	# The verbs, now and then.
+	var roll: float = _rng.randf()
+	if roll < 0.08 and GameState.scramble > 0:
+		await _act("scramble")
+		_ui.scramble()
+	elif roll < 0.14 and GameState.bash > 0 and not _ui._choices.is_empty():
+		await _act("bash")
+		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+	elif roll < 0.18 and GameState.transmute > 0 and not _ui._choices.is_empty():
+		await _act("transmute")
+		_ui.transmute_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+	elif roll < 0.24 and GameState.dash_charges > 0:
+		await _act("dash")
+		_ui.dash()
+	await _settle(row)
+	if _left() or _ui._phase != _ui.Phase.SELECT:
+		return
+	if _ui._choices.is_empty():
+		report.record("stuck", "an offering with no cards", "", "",
+			"at %s, neighbours %s, keys %d" % [here, RunGraph.neighbors(here), GameState.keys])
+		return
+	# Head for the Amulet more often than not, like a player with a map.
+	var idx: int = _rng.randi_range(0, _ui._choices.size() - 1)
+	if _rng.randf() < 0.6:
+		var best: int = 1 << 30
+		for i in range(_ui._choices.size()):
+			var c: Dictionary = _ui._choices[i]
+			if bool(c.get("amulet", false)):
+				idx = i
+				break
+			var steps: int = _ui.steps_to_amulet(StringName(c.get("slot", &"")))
+			if steps >= 0 and steps < best:
+				best = steps
+				idx = i
+	var slot: String = String(_ui._choices[idx].get("slot", ""))
+	if _rng.randf() < 0.5:
+		await _act("open the card for %s and travel" % slot)
+		var modal = _ui.open_choice(idx)
+		await _frames(1)
+		if modal != null and is_instance_valid(modal):
+			await _beat()
+			modal.travel()
+		elif not _left():
+			_ui.pick(idx)
+	else:
+		await _act("pick %s" % slot)
+		_ui.pick(idx)
+	await _frames(1)
+
+func _shop(row: Dictionary) -> void:
+	await _act("open the shop")
+	var modal = _ui.press_shop_bar()
+	await _frames(2)
+	if modal == null or not is_instance_valid(modal):
+		return
+	row["shops_used"] = int(row["shops_used"]) + 1
+	_shopping = true
+	var shelf = modal.shelf()
+	var id: StringName = modal.node_id()
+	if shelf != null:
+		for _t in range(3):
+			if not is_instance_valid(shelf) or _left():
+				break
+			var stock: Array = ShopSystem.stock(id)
+			if not stock.is_empty() and _rng.randf() < 0.6:
+				var i: int = _rng.randi_range(0, stock.size() - 1)
+				await _act("buy item %d of %d" % [i + 1, stock.size()])
+				shelf.buy(i)
+				await _settle(row)
+			if not is_instance_valid(shelf) or _left():
+				break
+			var loot: Array = ShopSystem.loot_stock(id)
+			if not loot.is_empty() and _rng.randf() < 0.6:
+				var j: int = _rng.randi_range(0, loot.size() - 1)
+				await _act("buy loot %d of %d" % [j + 1, loot.size()])
+				shelf.buy_loot(j)
+				await _settle(row)
+			if is_instance_valid(shelf) and not _left() and _rng.randf() < 0.15:
+				await _act("reroll the shop")
+				shelf.reroll()
+				await _settle(row)
+	if _rng.randf() < 0.1 and is_instance_valid(modal) and not _left():
+		await _act("bomb the shop")
+		modal.bomb()
+		await _settle(row)
+	_shopping = false
+	if is_instance_valid(modal):
+		await _act("leave the shop")
+		modal.close()
+	await _settle(row)
+
+# --- one game ------------------------------------------------------------------
+
+func _kill_count(n: int) -> int:
+	var k: int = 0
+	var p: float = float(n) / float(n + 2)
+	for _i in range(mini(4, n)):
+		if _rng.randf() < p:
+			k += 1
+	return k
+
+func _lost_runs() -> int:
+	var r: float = _rng.randf()
+	if r < 0.45:
+		return 0
+	if r < 0.70:
+		return 1
+	if r < 0.85:
+		return 2
+	if r < 0.95:
+		return 3
+	return 4
+
+func _play_game(row: Dictionary) -> void:
+	_game_i += 1
+	var game: GameData = _ui._chosen.get("game")
+	var gid: String = String(game.id) if game != null else "?"
+	_sync_ctx(gid)
+	if game == null:
+		_broken("a game is being played with no game chosen")
+	var n: int = GameLoop2.stack.size()
+	row["peak_board"] = maxi(int(row["peak_board"]), n)
+	row["max_tier"] = maxi(int(row["max_tier"]), int(_ui._current_tier()))
+	var k: int = _kill_count(n)
+	var lost: int = _lost_runs()
+	var beat: bool = _rng.randf() < 0.8
+	await _act("play %s: %d on the board, %d to kill, %d lost runs, %s" % [gid, n, k, lost,
+		"beat it" if beat else "escape"])
+	# Kills spread through the evening: some before the lost runs, some after.
+	var early: int = _rng.randi_range(0, k)
+	await _kill(early, row)
+	_eat_if_hungry()
+	for _i in range(lost):
+		if GameLoop2.run_over or _left():
+			return
+		await _act("log a lost run")
+		if _ui.log_attempt() != "":
+			row["lost_runs"] = int(row["lost_runs"]) + 1
+		await _settle(row)
+	if GameLoop2.run_over or _left():
+		return
+	await _kill(k - early, row)
+	await _use_things(row)
+	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+		return
+	# The level-up and the status rows: ticked when the bot "did" them.
+	_tick_extras()
+	_eat_if_hungry()
+	if beat:
+		if _rng.randf() < 0.5 and _ui.has_method("confirm_completed_game"):
+			await _act("confirm %s completed" % gid)
+			_ui.confirm_completed_game()
+			await _frames(1)
+			_press_confirm()
+		else:
+			await _act("report %s beaten" % gid)
+			_ui.report(true)
+	else:
+		var guard: int = 0
+		while not _left() and not _ui.can_escape() and not GameLoop2.run_over and guard < 8:
+			guard += 1
+			await _act("log a lost run to earn the escape")
+			if _ui.log_attempt() != "":
+				row["lost_runs"] = int(row["lost_runs"]) + 1
+			await _settle(row)
+		if _left() or GameLoop2.run_over:
+			return
+		if _ui.can_escape():
+			await _act("escape %s" % gid)
+			_ui.escape_game()
+			row["escapes"] = int(row["escapes"]) + 1
+		else:
+			report.record("stuck", "the escape never opened", "", "",
+				"%s after %d lost runs" % [gid, guard])
+			_ui.report(true)
+	await _settle(row)
+
+# Tick `count` goal rows on the checklist, the way a player does (box, then Yes).
+func _kill(count: int, row: Dictionary) -> void:
+	for _i in range(count):
+		if _left() or _ui._checklist == null:
+			return
+		var open: Array = []
+		for entry in _ui._fulfil_checks:
+			var cb: CheckBox = entry.get("check")
+			var inst: int = int(entry.get("instance", 0))
+			if GameLoop2.entry_for(inst).is_empty():
+				continue
+			if GameLoop2.row_answered("goal:%d" % inst):
+				continue
+			if cb != null and is_instance_valid(cb) and cb.disabled:
+				continue
+			open.append(entry)
+		if open.is_empty():
+			return
+		var pick: Dictionary = open[_rng.randi_range(0, open.size() - 1)]
+		var inst: int = int(pick.get("instance", 0))
+		var enemy = GameLoop2.entry_for(inst).get("enemy")
+		await _act("tick the goal of %s" % (String(enemy.id) if enemy != null else str(inst)))
+		var target: int = GameLoop2.goal_target(inst)
+		if target > 1:
+			for _j in range(target - GameLoop2.goal_progress(inst)):
+				if _left():
+					return
+				_ui._checklist._count_up(inst, enemy)
+				await _frames(1)
+				_press_confirm()
+		else:
+			var cb: CheckBox = pick.get("check")
+			if cb == null or not is_instance_valid(cb):
+				continue
+			cb.button_pressed = true
+			await _frames(1)
+			_press_confirm()
+		row["kills"] = int(row["kills"]) + 1
+		await _settle(row)
+
+func _tick_extras() -> void:
+	if _ui._levelup_check != null and is_instance_valid(_ui._levelup_check) \
+			and not _ui._levelup_check.disabled and _rng.randf() < 0.35:
+		report.act("tick the level-up")
+		_ui._levelup_check.button_pressed = true
+		_press_confirm()
+	for list in [_ui._status_goal_checks, _ui._bonus_checks, _ui._instead_checks]:
+		for entry in list:
+			var cb: CheckBox = entry.get("check")
+			if cb != null and is_instance_valid(cb) and not cb.disabled and _rng.randf() < 0.25:
+				report.act("tick a status or bonus row")
+				cb.button_pressed = true
+				_press_confirm()
+
+# Spend things now and then: a bomb on a body, a push, a piece of loot, an item.
+func _use_things(row: Dictionary) -> void:
+	if GameState.bombs > 0 and not GameLoop2.stack.is_empty() and _rng.randf() < 0.25:
+		var e: Dictionary = GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
+		await _act("bomb %s" % _body_name(e))
+		_ui.bomb_follower(int(e.get("instance", 0)))
+		row["bombs_used"] = int(row["bombs_used"]) + 1
+		await _settle(row)
+	if _left():
+		return
+	if GameState.push > 0 and not GameLoop2.stack.is_empty() and _rng.randf() < 0.15:
+		var e2: Dictionary = GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
+		await _act("push %s" % _body_name(e2))
+		_ui.push_follower(int(e2.get("instance", 0)))
+		await _settle(row)
+	if _left():
+		return
+	if not GameState.loot_items.is_empty() and _rng.randf() < 0.35:
+		var idx: int = _rng.randi_range(0, GameState.loot_items.size() - 1)
+		var entry = GameState.loot_items[idx]
+		await _act("use loot %s/%s" % [entry.get("type", "?"), entry.get("id", "?")])
+		var modal = _ui.use_loot(idx)
+		await _frames(1)
+		if modal != null and is_instance_valid(modal):
+			row["loot_used"] = int(row["loot_used"]) + 1
+			await _drive_generic(modal, 6)
+		await _settle(row)
+	if _left():
+		return
+	for item in GameState.inventory.duplicate():
+		if item is ItemData and GameState.can_fire_item(item) and _rng.randf() < 0.3:
+			await _act("use item %s" % item.id)
+			_ui.use_item(item)
+			row["items_used"] = int(row["items_used"]) + 1
+			await _settle(row)
+			break
+
+# EAT WHEN HUNGRY, as a player would (Retro Bat's Hunger): loot food first, and a
+# food RELIC only once the stomach is empty, since eating one throws its effect
+# away. Off for players without Hunger.
+func _eat_if_hungry() -> void:
+	if not HungerSystem.active():
+		return
+	var guard: int = 0
+	while GameState.hunger <= 1 and HungerSystem.can_eat() and guard < 4:
+		guard += 1
+		var food: Array = HungerSystem.edible()
+		var loot: Array = food.filter(func(t): return t is Dictionary)
+		var pick = null
+		if not loot.is_empty():
+			pick = loot[0]
+		elif GameState.hunger == 0 and not food.is_empty():
+			pick = food[0]
+		if pick == null:
+			return
+		report.act("eat")
+		if not HungerSystem.eat(pick):
+			return
+
+static func _body_name(e: Dictionary) -> String:
+	var enemy = e.get("enemy")
+	return String(enemy.id) if enemy != null else "a body"
+
+# --- whatever the page put up -----------------------------------------------------
+
+func _open_screens() -> Array:
+	var out: Array = []
+	if _left():
+		return out
+	for n in ["_post_screen", "_event_modal", "_shop_modal", "_run_over_screen",
+			"_choice_modal", "_camp_screen", "_throw_modal", "_smelt_modal", "_drop_modal"]:
+		var v = _ui.get(n)
+		if v != null and is_instance_valid(v):
+			out.append(n.trim_prefix("_"))
+	if _ui.owned_pick() != null:
+		out.append("owned_pick")
+	if _ui._resolving:
+		out.append("resolving")
+	return out
+
+func _press_confirm() -> bool:
+	if _left():
+		return false
+	var panel = _ui.find_child("Confirm", true, false)
+	if panel == null:
+		return false
+	var ok = panel.find_child("OkBtn", true, false)
+	if ok != null and ok is Button and not ok.disabled:
+		ok.pressed.emit()
+		return true
+	return false
+
+# Answer whatever the page has put up until it is quiet again.
+func _settle(row: Dictionary) -> void:
+	for step in range(MAX_SETTLE):
+		await _frames(1)
+		if _left():
+			return
+		if _ui._resolving:
+			# Watched, the resolve plays for a beat before it is skipped.
+			await _beat()
+			if not _left() and _ui._resolving:
+				_ui._end_resolve()
+			continue
+		if _press_confirm():
+			report.act("confirm")
+			continue
+		var pick = _ui.owned_pick()
+		if pick != null:
+			var cands: Array = pick.candidates
+			if cands.is_empty():
+				await _act("cancel an empty pick")
+				pick.cancel()
+			else:
+				await _act("pick in the pack (%d candidates)" % cands.size())
+				pick.choose(cands[_rng.randi_range(0, cands.size() - 1)])
+				if not pick.is_finished() and _rng.randf() < 0.5:
+					pick.finish()
+			continue
+		if _ui._run_over_screen != null and is_instance_valid(_ui._run_over_screen):
+			return
+		if _ui._post_screen != null and is_instance_valid(_ui._post_screen):
+			await _answer_haul()
+			continue
+		var drop = _ui._drop_modal
+		if drop != null and is_instance_valid(drop):
+			await _answer_drop(drop)
+			continue
+		if _ui._event_modal != null and is_instance_valid(_ui._event_modal):
+			await _answer_event(row)
+			continue
+		if _ui._camp_screen != null and is_instance_valid(_ui._camp_screen):
+			await _press_random_button(_ui._camp_screen, true)
+			continue
+		# Anything armed on the board (a thrown bottle, a zapped wand, an aimed item):
+		# click one of the squares it lights.
+		if _ui._board != null and is_instance_valid(_ui._board) and _ui._board.aim_use() != &"":
+			var aimed: StringName = _ui._board.aim_use()
+			var cells: Array = _ui._board.target_cells()
+			# An item aimed at a BODY lights no square: a body is clicked, as a
+			# player clicks one (BattlefieldView.click_enemy).
+			if aimed == &"item" and cells.is_empty() and not GameLoop2.stack.is_empty():
+				var e: Dictionary = GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
+				await _act("aim the item at %s" % _body_name(e))
+				_ui._board.click_enemy(int(e.get("instance", 0)), e, int(e.get("col", 0)))
+				continue
+			if cells.is_empty():
+				report.record("stuck", "an armed piece had no square to land on", "", "",
+					String(aimed))
+				_ui._board.disarm()
+			else:
+				await _act("aim %s" % aimed)
+				_ui._board._click_cell(cells[_rng.randi_range(0, cells.size() - 1)])
+			continue
+		if _ui._smelt_modal != null and is_instance_valid(_ui._smelt_modal):
+			await _press_random_button(_ui._smelt_modal, true)
+			continue
+		# Anything else on a layer over the page: press something on it.
+		var layer = _top_layer()
+		if layer != null:
+			if step > MAX_SETTLE - 10:
+				var scripts: Array = []
+				_scripts_in(layer, scripts)
+				report.record("stuck", "a screen would not close", "", "",
+					"%s (buttons: %s) scripts %s" % [layer.name, _buttons_text(layer), scripts])
+				layer.queue_free()
+			else:
+				await _press_random_button(layer, step < MAX_SETTLE - 20)
+			continue
+		return
+	report.record("stuck", "the page never went quiet", "", "",
+		"open after %d steps: %s" % [MAX_SETTLE, _open_screens()])
+
+func _answer_haul() -> void:
+	_doing = "haul"
+	var screen = _ui._post_screen
+	var guard: int = 0
+	while guard < 8 and is_instance_valid(screen) and not _left():
+		guard += 1
+		var chest = screen.chest()
+		if chest == null:
+			break
+		await _frames(1)
+		if chest.has_method("finish_opening"):
+			chest.finish_opening()
+		var offer: Array = chest.offer()
+		if not offer.is_empty() and _rng.randf() < 0.9:
+			await _act("take from a chest (%d offered)" % offer.size())
+			chest.select(offer[_rng.randi_range(0, offer.size() - 1)])
+			chest.take()
+		else:
+			await _act("leave a chest")
+			chest.leave()
+		await _frames(1)
+		await _settle_inner()
+	var payout = screen.payout() if is_instance_valid(screen) else null
+	if payout != null and is_instance_valid(payout) and payout.remaining() > 0 \
+			and _rng.randf() < 0.85:
+		await _act("take the payout")
+		payout.take()
+		await _frames(1)
+	if is_instance_valid(screen) and not _left():
+		await _act("leave the haul")
+		screen.press_exit()
+		await _frames(1)
+		if is_instance_valid(screen) and not _left() and _ui._post_screen == screen:
+			screen.press_exit()
+	await _frames(1)
+
+# Answer the little things a haul can raise (a confirm, a pick) without recursing
+# into another haul.
+func _settle_inner() -> void:
+	for _i in range(6):
+		await _frames(1)
+		if _left():
+			return
+		if _press_confirm():
+			continue
+		var pick = _ui.owned_pick()
+		if pick != null:
+			if pick.candidates.is_empty():
+				pick.cancel()
+			else:
+				pick.choose(pick.candidates[0])
+			continue
+		return
+
+func _answer_drop(drop) -> void:
+	_doing = "drop"
+	# A CURSE must go into the pack (no Skip). With no room, bin a piece that may
+	# leave, as a player has to, and try again.
+	if drop.has_method("is_curse") and drop.is_curse():
+		await _act("place a curse")
+		drop.take()
+		var guard: int = 0
+		while is_instance_valid(drop) and drop.remaining() > 0 and not drop.no_way_in() and guard < 12:
+			guard += 1
+			var can: Array = []
+			for i in range(GameState.loot_items.size()):
+				if GameState.can_leave_pack(GameState.loot_items[i]):
+					can.append(i)
+			if can.is_empty():
+				break
+			await _act("bin a piece to make room for the curse")
+			drop._discard_carried(can[_rng.randi_range(0, can.size() - 1)])
+			_press_confirm()
+			if is_instance_valid(drop):
+				drop.take()
+		if is_instance_valid(drop) and drop.remaining() > 0:
+			report.record("stuck", "a curse could not be placed", "", "",
+				"pack %d, no way in: %s" % [GameState.loot_items.size(), drop.no_way_in()])
+			drop.leave()
+		return
+	if drop.has_method("offer") and drop.has_method("select"):
+		var offer: Array = drop.offer()
+		if not offer.is_empty() and _rng.randf() < 0.9:
+			await _act("take a drop (%d offered)" % offer.size())
+			drop.select(offer[_rng.randi_range(0, offer.size() - 1)])
+			drop.take()
+			return
+		await _act("leave a drop")
+		drop.leave()
+		return
+	if drop.has_method("take") and _rng.randf() < 0.85:
+		await _act("take a drop")
+		drop.take()
+	if is_instance_valid(drop) and drop.has_method("leave"):
+		drop.leave()
+
+func _answer_event(row: Dictionary) -> void:
+	var modal = _ui._event_modal
+	var ev: EventData2 = modal._event
+	_doing = "event %s" % (String(ev.id) if ev != null else "?")
+	row["events_seen"] = int(row["events_seen"]) + 1
+	if modal.is_picking():
+		await _frames(1)
+		return
+	if ev == null or ev.choices.is_empty():
+		await _act("dismiss an event")
+		modal.dismiss()
+		return
+	var open: Array = []
+	for i in range(ev.choices.size()):
+		if EventSystem.choice_available(ev.choices[i], modal._picks):
+			open.append(i)
+	var before: int = modal.get_instance_id()
+	if open.is_empty():
+		await _press_random_button(modal, false)
+		if is_instance_valid(modal) and not _left() and _ui._event_modal == modal:
+			modal.dismiss()
+		return
+	var choice: int = open[_rng.randi_range(0, open.size() - 1)]
+	await _act("event %s: choice %d" % [ev.id, choice + 1])
+	modal.take(choice)
+	await _frames(1)
+	# An event that stays up after a choice is showing its result: leave it.
+	if is_instance_valid(modal) and not _left() and _ui._event_modal == modal \
+			and not modal.is_picking() and modal.get_instance_id() == before:
+		await _press_random_button(modal, false)
+		if is_instance_valid(modal) and not _left() and _ui._event_modal == modal \
+				and not modal.is_picking():
+			modal.dismiss()
+
+# The layers the page stands up for itself (the header, the route strip): never
+# pressed, never counted as a screen in the way.
+func _mark_baseline() -> void:
+	_baseline.clear()
+	for c in _ui.get_children() + get_tree().root.get_children():
+		if c is CanvasLayer:
+			_baseline[c.get_instance_id()] = true
+
+func _top_layer() -> CanvasLayer:
+	var best: CanvasLayer = null
+	for c in _ui.get_children() + get_tree().root.get_children():
+		if _baseline.has(c.get_instance_id()):
+			continue
+		# The shop the bot is standing in is not a screen to clear.
+		if _shopping and _ui._shop_modal != null and is_instance_valid(_ui._shop_modal) \
+				and (c == _ui._shop_modal or c.is_ancestor_of(_ui._shop_modal)):
+			continue
+		if c is CanvasLayer and c.visible and c.layer >= 100 and _has_button(c):
+			if best == null or c.layer > best.layer:
+				best = c
+	return best
+
+func _has_button(node: Node) -> bool:
+	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+		return true
+	for c in node.get_children():
+		if _has_button(c):
+			return true
+	return false
+
+func _buttons(node: Node, out: Array) -> void:
+	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+		out.append(node)
+	for c in node.get_children():
+		_buttons(c, out)
+
+func _buttons_text(node: Node) -> String:
+	var out: Array = []
+	_buttons(node, out)
+	return ", ".join(out.map(func(b): return (b.text if "text" in b else b.name).strip_edges()))
+
+func _scripts_in(node: Node, out: Array) -> void:
+	var sc = node.get_script()
+	if sc != null and out.size() < 8:
+		var path: String = String(sc.resource_path).get_file()
+		if path != "" and not out.has(path):
+			out.append(path)
+	for c in node.get_children():
+		_scripts_in(c, out)
+
+func _press_random_button(node: Node, prefer_forward: bool) -> void:
+	var all: Array = []
+	_buttons(node, all)
+	all = all.filter(func(b):
+		var t: String = (b.text if "text" in b else "").to_lower()
+		for w in NEVER_WORDS:
+			if t.contains(w):
+				return false
+		return true)
+	if all.is_empty():
+		return
+	var forward: Array = all.filter(func(b):
+		var t: String = (b.text if "text" in b else String(b.name)).to_lower().strip_edges()
+		for w in BACK_WORDS:
+			if t == w or t.begins_with(w + " "):
+				return false
+		return true)
+	var pool: Array = forward if prefer_forward and not forward.is_empty() else all
+	var b: BaseButton = pool[_rng.randi_range(0, pool.size() - 1)]
+	var said: String = ((b.text if "text" in b else "") as String).strip_edges()
+	await _act("press \"%s\" [%s] on %s" % [said.left(40), b.name, node.name])
+	if not is_instance_valid(b):
+		return
+	# A TOGGLE answers `toggled`, which `pressed.emit()` never fires: the "choose N"
+	# grids (Destroy, Identify) are toggle cells whose confirm stays off until the
+	# count is met, and the bot once pressed one 40 times without selecting anything.
+	if b is CheckBox or b is CheckButton or b.toggle_mode:
+		b.button_pressed = not b.button_pressed
+	else:
+		b.pressed.emit()
+	await _frames(1)
+
+func _drive_generic(node: Node, steps: int) -> void:
+	for _i in range(steps):
+		if node == null or not is_instance_valid(node) or _left():
+			return
+		if _press_confirm():
+			await _frames(1)
+			continue
+		# Stand back only while a throw is really armed: a use screen left waiting
+		# on one with nothing armed is filed by _check_invariants, not waited on.
+		if _ui._throw_modal != null and is_instance_valid(_ui._throw_modal) \
+				and _ui._board != null and _ui._board.is_aiming():
+			return
+		if _ui.owned_pick() != null:
+			return
+		var layer = node if node is CanvasLayer else _top_layer()
+		if layer == null:
+			return
+		await _press_random_button(layer, true)
+
+# --- pacing, the trail, the strip ---------------------------------------------------
+
+func _frames(n: int = 1) -> void:
+	for _i in range(n):
+		await get_tree().process_frame
+
+# A step worth writing down: on the trail every finding carries, in actions.log,
+# on the strip — and, watched, a beat before it happens.
+func _act(text: String) -> void:
+	_doing = text
+	report.act(text)
+	_paint_strip()
+	await _beat()
+
+func _beat() -> void:
+	if watch:
+		await get_tree().create_timer(WATCH_DELAY, true).timeout
+
+func _sync_ctx(game_id: String) -> void:
+	report.ctx["run"] = _run_i
+	report.ctx["seed"] = _run_seed
+	report.ctx["game"] = _game_i
+	report.ctx["game_id"] = game_id
+
+func _process(_delta: float) -> void:
+	if not running or report == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	_alive_msec = now
+	if not _changing and _last_tick > 0 and now - _last_tick > SLOW_FRAME_MS:
+		var parts: PackedStringArray = _doing.split(" ")
+		report.record("slow", "a frame took over %d s" % (SLOW_FRAME_MS / 1000),
+			" ".join(parts.slice(0, 2)), "", "%d ms, while: %s" % [now - _last_tick, _doing])
+	_last_tick = now
+	# The screen the first time a finding happened: read here, on the main thread,
+	# the frame after it was filed.
+	if not report.shots_wanted.is_empty() and DisplayServer.get_name() != "headless":
+		report.save_shot(get_viewport().get_texture().get_image())
+
+# THE WATCHDOG. A frame that never ends cannot be seen from the main thread, so a
+# thread of its own watches the clock the main thread stamps every frame. It only
+# reads that stamp and files through the report (which locks), never touching a
+# node.
+func _start_watchdog() -> void:
+	_alive_msec = Time.get_ticks_msec()
+	_watching = true
+	_watchdog = Thread.new()
+	_watchdog.start(_watch)
+
+func _stop_watchdog() -> void:
+	_watching = false
+	if _watchdog != null:
+		_watchdog.wait_to_finish()
+	_watchdog = null
+
+func _watch() -> void:
+	var said: bool = false
+	while _watching:
+		OS.delay_msec(250)
+		var stalled: int = Time.get_ticks_msec() - _alive_msec
+		if stalled < HANG_MS:
+			said = false
+			continue
+		if not said:
+			said = true
+			report.record("hang", "the game froze", "", "",
+				"no frame for %d s, while: %s" % [stalled / 1000, _doing])
+			report.keep_save("last_save.json")
+			report.write()
+		if _quit and stalled > HANG_KILL_MS:
+			report.record("hang", "the game froze", "", "",
+				"ended after %d s frozen (--bot quit)" % (stalled / 1000))
+			report.write()
+			OS.kill(OS.get_process_id())
+			return
+
+# A line along the bottom of the screen while it plays, with its own Stop. Under
+# this node, not the page or the root, so the bot never presses it itself.
+func _build_strip() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_strip = CanvasLayer.new()
+	_strip.layer = 190
+	add_child(_strip)
+	var panel := PanelContainer.new()
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = 8
+	panel.offset_top = -46
+	panel.offset_bottom = -8
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.add_theme_stylebox_override("panel",
+		UITheme.flat(Color(UITheme.BG_DEEP, 0.92), 6, 6, 1, UITheme.ACCENT))
+	_strip.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UITheme.GAP)
+	panel.add_child(row)
+	_strip_label = Label.new()
+	_strip_label.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_strip_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_strip_label)
+	var stop_btn := Button.new()
+	stop_btn.text = "Stop"
+	stop_btn.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	stop_btn.pressed.connect(func() -> void:
+		stop()
+		stop_btn.disabled = true
+		stop_btn.text = "Stopping…")
+	row.add_child(stop_btn)
+	_paint_strip()
+
+func _paint_strip() -> void:
+	if _strip_label == null or report == null:
+		return
+	_strip_label.text = "TEST BOT  run %d/%d (seed %d) · game %d · %d found" % [
+		_run_i, runs, _run_seed, _game_i, report.serious()]
+
+func _free_strip() -> void:
+	if _strip != null and is_instance_valid(_strip):
+		_strip.queue_free()
+	_strip = null
+	_strip_label = null

@@ -751,6 +751,58 @@ func test_opening_a_rift_card_spends_a_key_and_lays_a_one_way_rift() -> void:
 	var kinds: Array = GameState.rifts.map(func(r): return String(r["kind"]))
 	assert_true(kinds.has(RunGraph.RIFT_KEYED), "the keyed rift is saved with the run's rifts")
 
+# A RIFT CARD IS STILL A RIFT CARD AFTER A RELOAD. The save used to keep only a
+# card's game, slot and enemy, so a reloaded rift card was an ordinary card for a
+# game OFF the map: picking it travelled there without laying the rift, spent no
+# key, and left the run on a game with no roads out and an empty offering for good.
+# The test bot found it (4 Dec 2026, seed 3207: the Void's free rift card, a camp,
+# Continue). Through real JSON, as a save is.
+func test_a_rift_card_survives_a_save_and_still_opens_its_rift() -> void:
+	var got: Dictionary = _at_a_quiet_game(2)
+	if got.is_empty():
+		pending("no game on this map has an empty slot")
+		return
+	var ui = got["ui"]
+	var view = JSON.parse_string(JSON.stringify(ui.capture_view_state()))
+	ui.restore_view_state(view as Dictionary)
+	var idx := -1
+	for i in ui._choices.size():
+		if ui._choices[i].has("rift_key"):
+			idx = i
+			break
+	assert_gt(idx, -1, "the reloaded table still holds its rift card")
+	if idx < 0:
+		return
+	var gid := StringName(ui._choices[idx]["slot"])
+	var dest := StringName(ui._choices[idx]["rift_key"])
+	assert_eq(ui._key_cards.get(gid), dest, "and knows where it leads")
+	ui.pick(idx)
+	assert_eq(GameState.keys, 1, "picking it spends the key")
+	assert_true(RunGraph.is_rift_game(gid), "and opens the rift")
+	assert_eq(RunGraph.neighbors(gid), [dest], "so the run has a road out of it")
+
+# The Void's card is free, and stays free through a save.
+func test_a_free_rift_card_stays_free_through_a_save() -> void:
+	var got: Dictionary = _at_a_quiet_game(1)
+	if got.is_empty():
+		pending("no game on this map has an empty slot")
+		return
+	var ui = got["ui"]
+	var idx := -1
+	for i in ui._choices.size():
+		if ui._choices[i].has("rift_key"):
+			idx = i
+			break
+	if idx < 0:
+		pending("the pool dealt nothing")
+		return
+	ui._choices[idx]["free_rift"] = true
+	var view = JSON.parse_string(JSON.stringify(ui.capture_view_state()))
+	ui.restore_view_state(view as Dictionary)
+	assert_true(bool(ui._choices[idx].get("free_rift", false)), "the card is still the free one")
+	ui.pick(idx)
+	assert_eq(GameState.keys, 1, "so taking it spends no key")
+
 # Bash and Transmute on a rift card deal it again with another game.
 func test_bash_and_transmute_redeal_a_rift_card() -> void:
 	var got: Dictionary = _at_a_quiet_game(1)

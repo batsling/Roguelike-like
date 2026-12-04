@@ -52,7 +52,13 @@ func test_it_starts_falling_while_the_pool_loads_but_only_its_share() -> void:
 	assert_gt(fresh._pieces.size(), 0, "something is falling on the first frame")
 	assert_lt(fresh._pieces.size(), fresh.piece_count(),
 		"but not the whole screen's worth from a part-loaded pool")
-	assert_eq(fresh._pieces.size(), fresh._allowed_pieces(), "exactly the loaded share")
+	# The share, or every picture baked so far when that is fewer: a picture is
+	# never on screen twice, and a frame that baked ONE job under load (the
+	# parallel suite) rounds its share up to two with one picture to deal.
+	var baked: int = (fresh._pool[MenuFallingArt.Kind.SMALL] as Array).size() \
+		+ (fresh._pool[MenuFallingArt.Kind.COVER] as Array).size()
+	assert_eq(fresh._pieces.size(), mini(fresh._allowed_pieces(), baked),
+		"exactly the loaded share")
 
 # The opening pieces start JUST above the edge — within REENTRY_STAGGER of a
 # screen — rather than anywhere up to a whole screen above it, which kept the

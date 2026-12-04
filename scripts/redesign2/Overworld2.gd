@@ -1244,10 +1244,14 @@ func restore_view_state(view: Dictionary) -> void:
 				"enemy": se,
 			})
 	_choices.clear()
+	_key_cards.clear()
 	for c in view.get("choices", []):
 		var restored: Dictionary = _deserialize_choice(c)
 		if not restored.is_empty():
 			_choices.append(restored)
+			# The rift cards' destinations, which the amulet distances read.
+			if restored.has("rift_key"):
+				_key_cards[StringName(restored["slot"])] = StringName(restored["rift_key"])
 	_chosen = _deserialize_choice(view.get("chosen", {}))
 	_dash_mode = bool(view.get("dash_mode", false))
 	_dashed_here = bool(view.get("dashed_here", false))
@@ -1331,12 +1335,21 @@ func restore_view_state(view: Dictionary) -> void:
 
 # One offered card as plain data. The enemy's pool is recorded alongside its id
 # because a goal-enemy and a boss can't be told apart by id alone on the way back.
+#
+# THE KEYS ONLY SOME CARDS CARRY go too, written only when the card has them, and
+# they are what the card MEANS rather than how it looks. A rift card (a Rift Key's,
+# or the Void's free one) is `rift_key` + `free_rift`: without them a reloaded rift
+# card was an ordinary card for a game OFF the map — picking it travelled there
+# without laying the rift, and the run stood on a game with no roads out, with an
+# empty offering for good. The test bot found it (4 Dec 2026: the Void, a camp,
+# Continue, Slayblade). A stay-or-return card is `stay`: without it both cards
+# came back meaning "head back".
 func _serialize_choice(choice: Dictionary) -> Dictionary:
 	if choice.is_empty():
 		return {}
 	var game: GameData = choice.get("game")
 	var enemy: GoalEnemyData = choice.get("enemy")
-	return {
+	var out := {
 		"slot": String(choice.get("slot", "")),
 		"game": String(game.id) if game != null else "",
 		"enemy": String(enemy.id) if enemy != null else "",
@@ -1345,6 +1358,13 @@ func _serialize_choice(choice: Dictionary) -> Dictionary:
 		"amulet": bool(choice.get("amulet", false)),
 		"repeat": bool(choice.get("repeat", false)),
 	}
+	if choice.has("rift_key"):
+		out["rift_key"] = String(choice["rift_key"])
+	if choice.has("free_rift"):
+		out["free_rift"] = bool(choice["free_rift"])
+	if choice.has("stay"):
+		out["stay"] = bool(choice["stay"])
+	return out
 
 func _deserialize_choice(raw) -> Dictionary:
 	if not (raw is Dictionary) or (raw as Dictionary).is_empty():
@@ -1354,7 +1374,7 @@ func _deserialize_choice(raw) -> Dictionary:
 	if game == null:
 		return {}
 	var slot: String = String(d.get("slot", ""))
-	return {
+	var out := {
 		"game": game,
 		"enemy": Data.get_goal_enemy_any(StringName(d.get("enemy", ""))),
 		"slot": StringName(slot if slot != "" else String(game.id)),
@@ -1362,6 +1382,13 @@ func _deserialize_choice(raw) -> Dictionary:
 		"amulet": bool(d.get("amulet", false)),
 		"repeat": bool(d.get("repeat", false)),
 	}
+	if d.has("rift_key"):
+		out["rift_key"] = StringName(d["rift_key"])
+	if d.has("free_rift"):
+		out["free_rift"] = bool(d["free_rift"])
+	if d.has("stay"):
+		out["stay"] = bool(d["stay"])
+	return out
 
 # The name a save defaults to: whatever this run was last saved as, else the
 # character and where they are, which is what the Continue list shows anyway.
@@ -7888,6 +7915,12 @@ Taking a rift card spends a key, and the rift only goes one way."))
 # `_phase` is read here rather than there so the strip needs nothing of the
 # page's state — only the one bit of it that changes what a token can do.
 func _refresh_items() -> void:
+	# A page on its way out has nothing to redraw. A camp leaves for the menu from
+	# inside a pick's answer (Study, Tinker), and Godot takes the outgoing scene out
+	# of the tree at once, so the pick's closing redraw ran on a page with no
+	# viewport: an engine error every Study camp (found by the test bot, 4 Dec 2026).
+	if not is_inside_tree():
+		return
 	if _pack != null:
 		_pack.rebuild(_phase == Phase.PLAYING)
 	refresh_loot_window()
@@ -7960,6 +7993,11 @@ func unmount_loot_overlay() -> void:
 	set_process(_wants_process())
 
 func _place_loot_overlay() -> void:
+	# Deferred from mount_loot_overlay, so it can land after the page has left the
+	# tree: a camp's Tinker or Study pick mounts the window and leaves for the menu
+	# in the same frame (found by the test bot, 4 Dec 2026).
+	if not is_inside_tree():
+		return
 	if _loot_panel == null or not is_instance_valid(_loot_panel):
 		return
 	var anchor: Control = _stage_panel if _stage_panel != null and is_instance_valid(_stage_panel) \

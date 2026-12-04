@@ -10,14 +10,35 @@ extends Node
 #
 # The handful of members the tests reach for are forwarded to the panel, which
 # is built on the first of them to be asked for.
+#
+# THE TEST BOT lives behind this door too (scripts/dev/PlayBot.gd, the panel's Bot
+# tab): loaded by path the same way, started from the panel or from the command
+# line (`godot --path . -- --bot runs=50 seed=1000 quit`), and recovered here at
+# boot when a session ended with the game rather than with the bot.
 
 const PANEL_SCRIPT := "res://scripts/dev/DevPanel.gd"
 const TOGGLE_KEY := KEY_QUOTELEFT     # the ` / ~ key
 
+# THE TEST BOT (scripts/dev/PlayBot.gd), loaded by path the same way. Its marker
+# lives here so boot can look for it without loading the bot: one file_exists.
+const BOT_SCRIPT := "res://scripts/dev/PlayBot.gd"
+const BOT_REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
+const BOT_MARKER := "user://bot_reports/running.json"
+
 var _panel: Node = null
+var _bot: Node = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# A bot session the game did not survive: put the player's profile back and
+	# write down where it stopped.
+	if FileAccess.file_exists(BOT_MARKER):
+		_recover_bot.call_deferred()
+	# `godot --path . -- --bot runs=50 seed=1000 quit`: a session from the command
+	# line, started once the menu is up.
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.has("--bot"):
+		_start_bot_from_args.call_deferred(args)
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -39,6 +60,54 @@ func panel() -> Node:
 
 func is_loaded() -> bool:
 	return _panel != null and is_instance_valid(_panel)
+
+# --- the test bot ----------------------------------------------------------------
+
+func bot() -> Node:
+	if _bot == null or not is_instance_valid(_bot):
+		_bot = load(BOT_SCRIPT).new()
+		_bot.name = "PlayBot"
+		add_child(_bot)
+	return _bot
+
+func bot_running() -> bool:
+	return _bot != null and is_instance_valid(_bot) and _bot.running
+
+func start_bot(opts: Dictionary) -> bool:
+	return bot().start(opts)
+
+# runs=N seed=S max_games=G watch quit
+func _start_bot_from_args(args: PackedStringArray) -> void:
+	var opts: Dictionary = {"runs": 10, "quit": false}
+	for a in args:
+		if a.begins_with("runs="):
+			opts["runs"] = int(a.get_slice("=", 1))
+		elif a.begins_with("seed="):
+			opts["seed"] = int(a.get_slice("=", 1))
+		elif a.begins_with("max_games="):
+			opts["max_games"] = int(a.get_slice("=", 1))
+		elif a == "watch":
+			opts["watch"] = true
+		elif a == "quit":
+			opts["quit"] = true
+	# The menu first: the bot leaves from it the way a player does.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	start_bot(opts)
+
+func _recover_bot() -> void:
+	var info: Dictionary = load(BOT_REPORT_SCRIPT).recover_crash()
+	if info.is_empty():
+		return
+	var prev: String = String(info.get("prev_profile", ""))
+	var bot_id: String = String(info.get("bot_profile", ""))
+	if prev != "" and Profiles.has_profile(prev) and Profiles.active_id != prev:
+		Profiles.switch_to(prev)
+	if bot_id != "" and bot_id != prev and Profiles.has_profile(bot_id) \
+			and Profiles.active_id != bot_id:
+		Profiles.delete(bot_id)
+	Notifications.notify("The test bot's last session did not finish. Its report says where it stopped (dev panel → Bot).",
+		UITheme.DANGER)
 
 # --- forwarded to the panel ------------------------------------------------------
 

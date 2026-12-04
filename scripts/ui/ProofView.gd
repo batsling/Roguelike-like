@@ -20,6 +20,13 @@ extends RefCounted
 # readable; a tall one shows its top `max_h` px and is read in full by clicking.
 # A clip is its poster with a ▶ over it. A click calls `on_open(tex, video)`,
 # `video` null for a screenshot.
+#
+# ITS HEIGHT FOLLOWS ITS WIDTH, so a ScrollContainer it sits in must keep its
+# bar's lane (`SCROLL_MODE_RESERVE`). Under AUTO a column whose height lands
+# between "fits at full width" and "fits with the bar" grows the bar, narrows, gets
+# short enough to lose it, widens, and so on inside ONE layout pass — Godot's
+# message queue fills and the game crashes (the test bot, 4 Dec 2026, on Teamfight
+# Tactics' card). Both hosts reserve: GameChoiceModal's game column, MapView's card.
 static func thumb(from_id: StringName, to_id: StringName, max_h: float,
 		on_open: Callable) -> Control:
 	var video: VideoStream = GameChoiceModal.proof_video(from_id, to_id)

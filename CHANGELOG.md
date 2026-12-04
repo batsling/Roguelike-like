@@ -11,6 +11,98 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A test bot in the game that plays runs by itself and writes down what broke (4 Dec 2026).**
+  The owner asked for "a dev test mode version of the bot … that plays the game in
+  order to find bugs, issues, or crashes", like the one Tyler Glaiel describes for
+  Mewgenics. The bot that played the earlier bug-hunting sessions lived in a local
+  test scene; this is that bot made part of the game. Dev panel (`` ` ``) → **Bot**:
+  a number of runs, a seed (blank for a fresh one), Fast or Watch (a beat between
+  steps, to follow it), Start. Or unattended: `godot --path . -- --bot runs=50
+  seed=1000 quit`, which exits 1 when anything serious was found.
+  IT PLAYS THROUGH THE GAME'S OWN DOORS (`scripts/dev/PlayBot.gd`): a run starts the
+  way the menu starts one, every choice goes through the page's API or a button
+  on whatever screen is up, a camp leaves for the menu as a camp does and the run
+  comes back through the menu's own Continue. It plays on a profile of its own
+  ("Test Bot", emptied first and removed after), so a player's saves, stats and
+  unlocks are never touched; while it plays, nothing can launch a real game or
+  open a page (`GameData._bot_playing`), since it presses buttons it does not
+  know.
+  WHAT IT WRITES DOWN (`scripts/dev/BotReport.gd`, `user://bot_reports/<session>/`):
+  every engine and script error, caught through a Godot `Logger` with the script
+  backtrace; a page that stops moving or a screen that will not close; a rule of
+  the run broken (a counter below 0, Health over Max Health, Gold under a Credit
+  Card's limit, a run going on with no Health and no Shields, two bodies with one
+  id, a hole in the pack); a frame over two seconds; the node count climbing from
+  run to run. Findings are GROUPED by where they happen, each with the seed it
+  first happened on, what the bot was doing, the 14 steps before it and a
+  screenshot; run i plays seed + i and the bot's own choices come from that seed.
+  Every step is flushed to
+  `actions.log` as it is taken, and a session the game did not survive leaves a
+  marker the next boot turns into `CRASH.md` (the last steps and the tail of the
+  engine's log of that session) — and uses to put the player's profile back.
+  A FROZEN GAME IS WRITTEN DOWN TOO. A watchdog thread watches the main thread's
+  frames; one that has not ended for 20 s is filed as a hang, with what the bot was
+  doing and the run as it was last saved (`last_save.json`), and an unattended
+  session stuck for two minutes writes its report and ends itself rather than
+  sitting there. Every serious finding keeps the autosave as it stood the first
+  time it happened (`save_01.json`, …), and the Bot tab's **Play a finding again**
+  loads one straight into the run, so a finding is looked at in the state that
+  made it rather than replayed and hoped for — a seed only USUALLY replays, since
+  a run also rolls off the profile's lifetime stats (rift tallies, recent starts).
+  ITS FIRST SESSIONS (about 120 runs) FOUND:
+  - **A run stranded on a game with no roads out**, for good (seed 3207). The
+    Void's free rift card — and a Rift Key's card — is an off-map game that only
+    becomes reachable when picking the card lays its rift. The save kept a card's
+    game, slot and enemy and dropped `rift_key` / `free_rift`, so after a camp and
+    Continue the rift card came back an ordinary card: picking it travelled onto
+    Slayblade, laid nothing, and the offering was empty from then on. The
+    stay-or-return question lost its `stay` the same way, so after a reload both
+    of its cards meant "head back". `_serialize_choice` now writes the keys only
+    some cards carry, and the restore rebuilds the rift cards' destinations.
+  - **A crash opening a game's card** (Teamfight Tactics', at 720p): Godot's
+    message queue ran out and the game went down. The card's left column
+    scrolls, and its proof picture is as tall as the column is wide; a column a
+    few pixels too tall grew its scrollbar, which (the column's minimum width
+    counting the bar) changed its width in the row, which shrank the picture
+    under the limit, which took the bar away — round and round inside one
+    layout pass. It wrote no error, only a line on stderr, so the bot's notebook
+    held just its last step; the run it left behind was loaded and the card
+    opened, which crashed every time. Both scrolls a proof sits in now keep the
+    bar's lane (`SCROLL_MODE_RESERVE`: the game card's column and the map's card).
+  - **An engine error at every Study or Tinker camp.** A camp leaves for the menu
+    from inside the pick's answer, Godot takes the outgoing scene out of the tree
+    at once, and the closing redraw (and a deferred `_place_loot_overlay`) then
+    asked a page with no viewport where the loot window goes. Both now do nothing
+    on a page that is leaving.
+  - **"▶ Play the real game" was pressable by a bot**, which is how the launch
+    guard came about.
+  - Slow frames in the first run of a session were Godot compiling screens on
+    first use; the bot warms the page's on-demand screens before it starts, so a
+    slow frame it files is one a player would feel.
+  - What was the BOT's fault, and fixed in the bot: a body-aimed item (Staff of
+    Flame) lights no square, so it is fired at a body (`click_enemy`); and a
+    "choose N" grid is toggle cells, which `pressed.emit()` never toggles.
+  - **A run that slowed to one frame in 20 s** — what the watchdog's first
+    `hang` turned out to be. It held 1,029 relics, nearly all in pairs and
+    fours, ~150 of them Ultra Duplicators: a Duplicator gives one extra copy
+    PER DUPLICATOR held, the copies include Duplicators, so each one picked up
+    roughly doubles the count, and after that every relic arrives 150 times.
+    How a Duplicator should stack is the owner's call, so it is left as it is
+    and raised with them.
+  STILL OPEN: one 10-run session froze after a Scroll of Create Monster on a
+  36-body board, before the watchdog existed. The scroll alone on that board runs
+  in ~150 ms; it may have been the Duplicator runaway, but nothing kept that run
+  to check. The next one is filed with its save.
+  `test_play_bot.gd`: a two-run session played under the test (any engine error
+  the game throws fails it, as GUT fails any test), an error filed with its seed
+  and its trail and grouped with the same error on another number, the bot's own
+  faults kept off the game's count, the run's rules checked, a serious finding
+  keeping its save, the watchdog filing a frame that never ends, and a session the
+  game did not survive written up at the next boot with the profile put back.
+  `test_rifts.gd` and `test_overworld2.gd` hold the rift card and the stay card
+  through a real save's JSON, and `test_game_choice_modal.gd` pins the lane kept by both
+  scrolls a proof sits in.
+
 - **The board's badges draw their symbols from one cache (4 Dec 2026).** A Label
   shapes its own text every time one is made, and text holding a symbol from the
   glyph subsets (♥ ⚔ 🛡 ☠ ▲ ▼ ▸) is the expensive kind: ~1.5 ms to build a Label

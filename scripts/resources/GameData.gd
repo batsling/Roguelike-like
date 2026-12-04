@@ -227,7 +227,7 @@ func steam_app_id() -> String:
 # overlay if it is installed and registered for the URL, otherwise the browser.
 # Returns false when there is no page to open.
 func open_steam_page() -> bool:
-	if not has_steam_page():
+	if not has_steam_page() or _bot_playing():
 		return false
 	OS.shell_open(steam_page.strip_edges())
 	return true
@@ -239,6 +239,8 @@ func open_steam_page() -> bool:
 # Note: create_process is unavailable on web exports — only the shell path works
 # there.
 func launch() -> bool:
+	if _bot_playing():
+		return false
 	var path: String = file_location.strip_edges()
 	if path != "":
 		# Shortcuts, protocol URIs and file associations need the shell.
@@ -256,6 +258,18 @@ func launch() -> bool:
 		OS.shell_open(url)
 		return true
 	return false
+
+# NOTHING LEAVES THE GAME WHILE THE TEST BOT PLAYS (scripts/dev/PlayBot.gd): it
+# presses buttons it does not know, and "Play the real game" pressed on the
+# player's own machine would start Steam games and open store pages under them.
+# Checked here, where every such button ends up, rather than by its label.
+static func _bot_playing() -> bool:
+	return DevTools.bot_running()
+
+# A link out of the game (a connection's source), held to the same rule.
+static func open_outside(target: String) -> void:
+	if not _bot_playing():
+		OS.shell_open(target)
 
 # Targets the OS shell must resolve rather than create_process: Windows/Internet
 # shortcuts and anything with a protocol scheme (steam://, http(s)://, …).

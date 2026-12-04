@@ -354,6 +354,13 @@ func _close_button() -> Button:
 func _build_game_column(game: GameData, accent: Color) -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# THE BAR'S LANE IS ALWAYS KEPT (RESERVE), or the column can never settle: the
+	# proof picture is as tall as the column is wide (ProofView.thumb), so a column
+	# a few pixels too tall grows a bar, narrows, gets short enough to lose it,
+	# widens, and grows it again — inside ONE layout pass, until Godot's message
+	# queue runs out and the game crashes. The test bot found it on Teamfight
+	# Tactics' card (4 Dec 2026).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.custom_minimum_size = Vector2(COVER.x + SOURCE_MIN_W + 26.0, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Shares the width with the route rather than being pinned to the cover: a
@@ -679,7 +686,7 @@ func _build_source_block() -> Control:
 		open_btn.tooltip_text = source
 		open_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		open_btn.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
-		open_btn.pressed.connect(func(): OS.shell_open(source))
+		open_btn.pressed.connect(func(): GameData.open_outside(source))
 		box.add_child(open_btn)
 		var url := Label.new()
 		url.text = short_source(source)
