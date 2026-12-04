@@ -930,7 +930,10 @@ const FIT_OVERHANG := 1.25      # pixel art may stand this far past the box at 1
 # the same picture however often it is loaded, so the cache stops at one copy per
 # picture and size. A picture with NO path (one composed at runtime: a hat on a
 # portrait) keeps its copies on ITSELF, as meta, and they go when it goes.
-static var _copies: Dictionary = {}      # "path|tag" -> the copy
+#
+# The path-keyed copies are ArtCache's (the same day): one byte budget for every
+# picture the game keeps, so a long session's copies cannot climb without end.
+const COPY_KEY := "copy:"
 
 static func _kept_copy(tex: Texture2D, tag: String, make: Callable) -> Texture2D:
 	if tex.resource_path == "":
@@ -938,14 +941,15 @@ static func _kept_copy(tex: Texture2D, tag: String, make: Callable) -> Texture2D
 		if not tex.has_meta(meta):
 			tex.set_meta(meta, make.call())
 		return tex.get_meta(meta)
-	var key: String = tex.resource_path + "|" + tag
-	if not _copies.has(key):
-		_copies[key] = make.call()
-	return _copies[key]
+	var key: String = COPY_KEY + tex.resource_path + "|" + tag
+	var kept: Texture2D = ArtCache.fetch(key)
+	if kept != null:
+		return kept
+	return ArtCache.keep(key, make.call())
 
-# How many copies the path-keyed cache holds — for the test that it stops growing.
+# How many copies are kept — for the test that it stops growing.
 static func kept_copy_count() -> int:
-	return _copies.size()
+	return ArtCache.count(COPY_KEY)
 
 static func smooth_copy(tex: Texture2D) -> Texture2D:
 	if tex == null:

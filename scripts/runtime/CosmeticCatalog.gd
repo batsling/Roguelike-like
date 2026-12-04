@@ -209,14 +209,15 @@ static func paths(e: Dictionary) -> Array:
 # anything this small is pixel art scaled up.
 const PIXEL_ART_MAX := 64
 
-static var _tex: Dictionary = {}
-
+# Kept by ArtCache, under the one budget every kept picture shares: the
+# Customization screen alone draws every costume there is, ~550 MB decoded, and
+# this used to hold all of it for the rest of the session.
 static func texture(path: String) -> Texture2D:
-	if path == "":
+	if path == "" or ArtCache.is_absent(path):
 		return null
-	if _tex.has(path):
-		return _tex[path]
-	var t: Texture2D = null
+	var t: Texture2D = ArtCache.fetch(path)
+	if t != null:
+		return t
 	if ResourceLoader.exists(path):
 		t = load(path)
 	else:
@@ -224,8 +225,10 @@ static func texture(path: String) -> Texture2D:
 		if img != null and not img.is_empty():
 			t = ImageTexture.create_from_image(img)
 			t.resource_path = path
-	_tex[path] = t
-	return t
+	if t == null:
+		ArtCache.note_absent(path)
+		return null
+	return ArtCache.keep(path, t)
 
 static func is_pixel_art(t: Texture2D) -> bool:
 	return t != null and maxi(t.get_width(), t.get_height()) <= PIXEL_ART_MAX

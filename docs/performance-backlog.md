@@ -631,6 +631,16 @@ whatever moved it, with the reason in the message.
   (`_queue_unlocks`); every read catches up first (`_flush_unlocks`), so code
   that asks on the line after the signal still sees what it earned. Five
   changes went from ~240 ms to ~56 ms of refreshing.
+- ~~Art loaded on first read was kept for the rest of the session~~ — **fixed
+  4 Dec 2026**: loading it lazily kept boot fast, but every resource then held
+  its picture, and so did the three caches of pictures made from them (UITheme's
+  smoothed / enlarged / shrunk copies, CosmeticCatalog's costumes, HatArt's
+  hats). The play bot watched a session climb 12–18 MB a game with no ceiling
+  but the whole art folder (~3.8 GB decoded). All of it is kept in
+  `scripts/runtime/ArtCache.gd` now, under one byte budget (256 MB), dropping
+  the coldest picture first; a dropped picture still on screen stays there, and
+  the next read loads it again. The covers keep their own count budget
+  (`GameData.COVER_BUDGET`, §3.1). Tests `test_art_cache.gd`.
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
 

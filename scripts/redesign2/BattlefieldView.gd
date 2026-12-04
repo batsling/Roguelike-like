@@ -3945,21 +3945,45 @@ const SHIELD_PIP := HERO_PIP
 # carry the clock badge that every temporary thing in the run carries. Position
 # and badge say the same thing twice — the further from the portrait a shield is,
 # the sooner it goes — which is what makes the row readable without its tooltip.
+#
+# PAST SHIELD_PIPS_MAX THE ROW IS COUNTED, NOT DRAWN (4 Dec 2026). One sprite per
+# shield had no ceiling, and a run that stacks Shields — Dexterity on every gain,
+# a pack of game-selected Shield pieces — reached a count where one repaint built
+# hundreds of thousands of sprites in a frame and the game ran out of room for
+# its own deferred calls and crashed (the play bot, twice). Above the ceiling each
+# pool is ONE sprite with its count beside it, the way a status pip carries its
+# stacks: still permanent first and bare, temporary after it with the clock.
+const SHIELD_PIPS_MAX := 8
+# What the row was last built from, so a repaint that changes nothing builds
+# nothing: the hero is repainted on every stat and Health signal, several to a
+# frame when a pack of pieces fires at once.
+var _shields_drawn: String = ""
+
 func _fill_shields() -> void:
 	if _hero_shields == null:
 		return
-	# remove_child BEFORE queue_free, for the same reason _fill_status_strip does
-	# it: two refreshes in one frame would otherwise draw every shield twice.
-	for child in _hero_shields.get_children():
-		_hero_shields.remove_child(child)
-		child.queue_free()
 	var left: int = _shields_shown.x if _shields_shown.x >= 0 else GameState.shields
 	var bonus: int = _shields_shown.y if _shields_shown.y >= 0 else GameState.bonus_shields
-	for _i in range(bonus):
-		_hero_shields.add_child(UITheme.timed_art(Cosmetics.shield_art(), SHIELD_PIP, false))
-	for _i in range(left):
-		_hero_shields.add_child(UITheme.timed_art(Cosmetics.shield_art(true), SHIELD_PIP, true,
-			HERO_CLOCK))
+	var kept_art: Texture2D = Cosmetics.shield_art()
+	var temp_art: Texture2D = Cosmetics.shield_art(true)
+	var sig: String = "%d|%d|%d|%d|%s" % [left, bonus, kept_art.get_instance_id() if kept_art else 0,
+		temp_art.get_instance_id() if temp_art else 0, UITheme.main_scale()]
+	if sig != _shields_drawn:
+		_shields_drawn = sig
+		# remove_child BEFORE queue_free, for the same reason _fill_status_strip does
+		# it: two refreshes in one frame would otherwise draw every shield twice.
+		for child in _hero_shields.get_children():
+			_hero_shields.remove_child(child)
+			child.queue_free()
+		var counted: bool = left + bonus > SHIELD_PIPS_MAX
+		for _i in range(1 if counted and bonus > 0 else bonus):
+			_hero_shields.add_child(UITheme.timed_art(kept_art, SHIELD_PIP, false))
+		if counted and bonus > 0:
+			_hero_shields.add_child(_shield_count(bonus))
+		for _i in range(1 if counted and left > 0 else left):
+			_hero_shields.add_child(UITheme.timed_art(temp_art, SHIELD_PIP, true, HERO_CLOCK))
+		if counted and left > 0:
+			_hero_shields.add_child(_shield_count(left))
 	_hero_shields.visible = left + bonus > 0
 	_hero_shields.tooltip_text = ("%s (the ones with a clock on them) — each stops "
 		+ "one hit outright, however big, and they go when you report this game.") \
@@ -3967,6 +3991,14 @@ func _fill_shields() -> void:
 	if bonus > 0:
 		_hero_shields.tooltip_text += ("\n%s carry no clock: they are used after the "
 			+ "timed ones, and nothing takes them but a hit.") % GameState.shields_text(bonus)
+
+# The "×N" beside a counted pool's one sprite. Not a shield itself, so it is
+# marked and `standing_shields` passes over it.
+func _shield_count(n: int) -> Label:
+	var l := _corner_badge("×%d" % n, Color.WHITE, UITheme.FONT_LEAD)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.set_meta(&"shield_count", true)
+	return l
 
 # --- status pips (§13) ----------------------------------------------------
 #
@@ -4474,19 +4506,28 @@ func standing_shields() -> Array:
 	if _hero_shields == null:
 		return out
 	for child in _hero_shields.get_children():
-		if not child.has_meta(&"breaking"):
+		if not child.has_meta(&"breaking") and not child.has_meta(&"shield_count"):
 			out.append(child)
 	return out
 
 func _break_one_shield() -> void:
 	if _hero_shields == null or _hero_shields.get_child_count() == 0:
 		return
+	var was_counted: bool = _shields_shown.x + _shields_shown.y > SHIELD_PIPS_MAX
 	if _shields_shown.x > 0:
 		_shields_shown.x -= 1
 	elif _shields_shown.y > 0:
 		_shields_shown.y -= 1
 	else:
 		return
+	if was_counted:
+		# A COUNTED ROW LOSES A NUMBER, not a sprite: the count goes down by one
+		# and the row flinches, as the pip row did when it was a single label.
+		_fill_shields()
+		_pop_shield_pips()
+		return
+	# The row about to lose a sprite no longer matches what it was built from.
+	_shields_drawn = ""
 	var node: Control = _hero_shields.get_child(_hero_shields.get_child_count() - 1)
 	if node == null or not is_instance_valid(node):
 		return

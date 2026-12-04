@@ -98,17 +98,17 @@ extends ContentData
 # were decoded at every boot (docs/performance-backlog.md §8). Reading and
 # assigning `portrait` and `icon` work as before.
 @export var portrait_path: String = ""
+# Not kept here once read: ArtCache holds it, under one budget (GoalEnemyData.image).
 var _portrait: Texture2D = null
-var _portrait_loaded: bool = false
+var _portrait_set: bool = false
 var portrait: Texture2D:
 	get:
-		if not _portrait_loaded:
-			_portrait_loaded = true
-			_portrait = GoalEnemyData.load_art(portrait_path)
-		return _portrait
+		if _portrait_set:
+			return _portrait
+		return GoalEnemyData.load_art(portrait_path)
 	set(value):
 		_portrait = value
-		_portrait_loaded = true
+		_portrait_set = true
 		# Kept by path too, so a duplicate() (which copies exports only) has it.
 		if value != null and value.resource_path != "":
 			portrait_path = value.resource_path
@@ -116,16 +116,15 @@ var portrait: Texture2D:
 # (the round in-world avatar). Falls back to `portrait` when unset.
 @export var icon_path: String = ""
 var _icon: Texture2D = null
-var _icon_loaded: bool = false
+var _icon_set: bool = false
 var icon: Texture2D:
 	get:
-		if not _icon_loaded:
-			_icon_loaded = true
-			_icon = GoalEnemyData.load_art(icon_path)
-		return _icon
+		if _icon_set:
+			return _icon
+		return GoalEnemyData.load_art(icon_path)
 	set(value):
 		_icon = value
-		_icon_loaded = true
+		_icon_set = true
 		# Kept by path too, so a duplicate() (which copies exports only) has it.
 		if value != null and value.resource_path != "":
 			icon_path = value.resource_path

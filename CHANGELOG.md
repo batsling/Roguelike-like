@@ -11,6 +11,28 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Memory has a ceiling, and the shield row a length (4 Dec 2026).** The owner
+  asked that memory climbing never become an issue. It was climbing: every
+  picture loaded on first read (an enemy's, an item's, a card's, an event's, a
+  character's, a location's) stayed with its resource for the whole session, and
+  so did everything made from one — UITheme's smoothed, enlarged and shrunk
+  copies, the costumes, the hats. The bot measured 12–18 MB a game with nothing
+  to stop it short of the whole art folder decoded (~3.8 GB); the Customization
+  screen alone could pin ~550 MB. All of it is kept in one place now,
+  `ArtCache`, under one byte budget (256 MB), coldest first. Over the budget a
+  picture is dropped, not destroyed: a screen still showing it keeps it, and the
+  next read loads it again (and finds the same picture while anything still holds
+  it). The art fields read through it (`GoalEnemyData.load_art`); a picture
+  ASSIGNED in code is still the resource's own. `test_art_cache.gd`.
+  **The shield row drew one sprite per shield, with no ceiling.** A bot run that
+  stacked Shields (the Max Health runaway's run) built ~460,000 controls in one
+  frame repainting it and overflowed Godot's message queue: a third crash, by a
+  road the repaint gates below did not cover. Past eight shields each pool is
+  now one sprite and its count (`×7000`), the timed ones still after the ones
+  that stay; a blow on a counted row counts it down. A repaint that changes no
+  shield builds nothing (the hero is repainted on every stat and Health signal).
+  `test_page_repaints.gd`.
+
 - **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
   the real page turned up five; four are fixed here, each with a test that fails
   without its fix.

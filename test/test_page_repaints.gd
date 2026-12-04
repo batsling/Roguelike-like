@@ -72,3 +72,49 @@ func test_a_burst_of_status_changes_repaints_the_page_once_in_the_frame() -> voi
 	assert_lt(forty, one * 2, "forty status changes in a frame build what one does (%d vs %d)" % [forty, one])
 	await wait_process_frames(1)
 	assert_false(_ui._loop_refresh_owed, "and the frame's end repaints what was owed")
+
+# THE SHIELD ROW HAS A CEILING (4 Dec 2026). It drew one sprite per shield, and a
+# run that stacked Shields reached a count where one repaint built hundreds of
+# thousands of sprites in a frame and crashed the game. Past SHIELD_PIPS_MAX each
+# pool is one sprite and its count.
+func test_a_huge_shield_count_draws_a_short_row() -> void:
+	GameState.shields = 5000
+	GameState.bonus_shields = 7000
+	var built: int = _added_during(func() -> void: _ui._refresh_stats())
+	var row: Array = _ui._board.standing_shields()
+	assert_eq(row.size(), 2, "one sprite a pool")
+	assert_lt(built, 200, "and a repaint builds a page's worth, not a shield's (%d)" % built)
+	var counts: Array = []
+	for c in _ui._board._hero_shields.get_children():
+		if c.has_meta(&"shield_count"):
+			counts.append((c as Label).text)
+	assert_eq(counts, ["×7000", "×5000"], "the ones that stay first, then the timed ones")
+
+func test_a_few_shields_are_still_one_sprite_each() -> void:
+	GameState.shields = 3
+	GameState.bonus_shields = 2
+	_ui._refresh_stats()
+	assert_eq(_ui._board.standing_shields().size(), 5)
+
+# The hero is repainted on every stat and Health signal, several to a frame, and a
+# row that has not changed is not built again.
+func test_a_repaint_that_changes_no_shield_builds_no_shield() -> void:
+	GameState.shields = 4
+	_ui._refresh_stats()
+	var before: Array = _ui._board.standing_shields()
+	var built: int = _added_during(func() -> void: _ui._board._fill_shields())
+	assert_eq(built, 0, "nothing new")
+	assert_eq(_ui._board.standing_shields(), before, "the same sprites")
+
+# A counted row loses a number when a blow breaks a shield, not a sprite.
+func test_a_counted_row_breaks_by_counting_down() -> void:
+	GameState.shields = 20
+	_ui._refresh_stats()
+	_ui._board._shields_shown = Vector2i(20, 0)
+	_ui._board._break_one_shield()
+	var counts: Array = []
+	for c in _ui._board._hero_shields.get_children():
+		if c.has_meta(&"shield_count"):
+			counts.append((c as Label).text)
+	assert_eq(counts, ["×19"])
+	_ui._board._shields_shown = Vector2i(-1, -1)

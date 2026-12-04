@@ -47,23 +47,20 @@ extends ContentData
 # arrival and then draws from that rung's unseen events; see roll_for_arrival.
 @export var rarity: String = "Common"
 
-var _art: Texture2D = null
-var _art_loaded: bool = false            # so a missing/broken name is tried once
-
 # LAZY, AND A PATH RATHER THAN AN `@export var image: Texture2D`: an ExtResource resolves EAGERLY when `Data` loads the folder, so a typed
 # export would decode every event's art on every boot and every headless test run
 # whether or not a run has ever opened one.
 #
 # The OBS overlay is what wants it: since the goals card draws each row's own art
 # (§9), an event's row needs a picture the same way a body's row has a face.
+#
+# Not kept here once read: ArtCache holds it, under one budget, and remembers a
+# name with no picture so it is tried once (GoalEnemyData.image).
 var image: Texture2D:
 	get:
-		if not _art_loaded:
-			_art_loaded = true
-			var path: String = "res://images2.0/events/%s.png" % file
-			if file != "" and ResourceLoader.exists(path):
-				_art = load(path)
-		return _art
+		if file == "":
+			return null
+		return ArtCache.load_art("res://images2.0/events/%s.png" % file)
 
 # --- what it says ----------------------------------------------------------
 
