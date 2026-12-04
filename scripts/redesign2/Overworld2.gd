@@ -646,8 +646,8 @@ func _ready() -> void:
 		GameState.inventory_changed.connect(_on_inventory_changed)
 	if not GameState.hp_changed.is_connected(_on_vitals_changed):
 		GameState.hp_changed.connect(_on_vitals_changed)
-	if not GameState.stats_changed.is_connected(_refresh_stats):
-		GameState.stats_changed.connect(_refresh_stats)
+	if not GameState.stats_changed.is_connected(_on_stats_changed):
+		GameState.stats_changed.connect(_on_stats_changed)
 	# A relic or an event GRANTING loot asks rather than filling the pack (§4.3).
 	# Connected here rather than at the grant sites so anything that pays out loot —
 	# an item, an event, the dev panel — comes through the same question, and so that
@@ -4271,8 +4271,8 @@ func _exit_tree() -> void:
 		GameState.inventory_changed.disconnect(_on_inventory_changed)
 	if GameState.hp_changed.is_connected(_on_vitals_changed):
 		GameState.hp_changed.disconnect(_on_vitals_changed)
-	if GameState.stats_changed.is_connected(_refresh_stats):
-		GameState.stats_changed.disconnect(_refresh_stats)
+	if GameState.stats_changed.is_connected(_on_stats_changed):
+		GameState.stats_changed.disconnect(_on_stats_changed)
 	if ObjectSystem.objects_changed.is_connected(_sync_object_panel):
 		ObjectSystem.objects_changed.disconnect(_sync_object_panel)
 	if GameState.gold_changed.is_connected(_on_gold_changed):
@@ -4426,8 +4426,15 @@ func _redeem_pending_masks(now: bool = false) -> void:
 # spelled out here rather than collapsed to one card. A chest that offered one
 # item where the RewardScreen would have offered three is a silent nerf to every
 # level-up in the run.
+#
+# ALL THE CHESTS GO ON THE TABLE IN ONE GO. The table rebuilds itself whole each
+# time something is added to it, so handing it ten chests one at a time built it
+# ten times over in one frame, each build bigger than the last — the play bot saw
+# 25,000 objects made and dropped in a single frame from it (4 Dec 2026). They are
+# rolled first, in the same order off the same stream, and placed together.
 func _hand_chests_to_post_game() -> void:
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
+	var rolled: Array = []   # [{offer, gold, pool}], in the order they were banked
 	while GameState.pending_chests > 0:
 		var choices: int = GameState.take_pending_chest()
 		if choices < 0:
@@ -4440,16 +4447,21 @@ func _hand_chests_to_post_game() -> void:
 		var offer: Array = _drops.roll_chest(false, maxi(1, count), GameState.last_chest_pool)
 		if offer.is_empty():
 			continue
-		if _post_screen != null and is_instance_valid(_post_screen):
-			_post_screen.add_chest(offer, gold, GameState.last_chest_pool)
-		else:
-			# The screen went while we were draining: fall back to the queue the
-			# page's own modal drains, rather than losing the chest.
-			if gold > 0:
-				GameState.change_gold(gold)
-				GameLog.add("Chest: +%d gold." % gold, Color(1.0, 0.9, 0.3))
-			_drop_queue.append(_drops.rolled_drop(offer, false, GameState.last_chest_pool))
-			_pump_drops()
+		rolled.append({"offer": offer, "gold": gold, "pool": GameState.last_chest_pool})
+	if rolled.is_empty():
+		return
+	if _post_screen != null and is_instance_valid(_post_screen):
+		_post_screen.add_chests(rolled)
+		return
+	# The screen is gone: fall back to the queue the page's own modal drains,
+	# rather than losing the chests.
+	for c in rolled:
+		var gold: int = int(c["gold"])
+		if gold > 0:
+			GameState.change_gold(gold)
+			GameLog.add("Chest: +%d gold." % gold, Color(1.0, 0.9, 0.3))
+		_drop_queue.append(_drops.rolled_drop(c["offer"], false, String(c["pool"])))
+	_pump_drops()
 
 # --- what a card or a relic does to the overworld ---------------------------
 #
@@ -6269,8 +6281,41 @@ func _open_rift_key(choice: Dictionary) -> void:
 
 # --- rendering ------------------------------------------------------------
 
+# ONCE A FRAME, AND THE FIRST ONE AT ONCE — for the repaints a STATE SIGNAL asks
+# for. Health, Max Health, the stats and the purse each have a signal, and one act
+# can fire them hundreds of times in a frame: a coin payout fires every Dragon
+# Fruit owned, each one moves Max Health twice and recomputes the stats, and a pack
+# holding Padding relists itself on every coin. The play bot caught 1,000 of each
+# in one frame and 100,000 new nodes with them (4 Dec 2026) — the same overflow of
+# Godot's message queue the board and the pack were gated against. So the first
+# signal in a frame repaints straight away, as it always did, and any more in that
+# frame are answered by ONE repaint at its end. A direct call (`_refresh_stats()`
+# from the page's own code) is never held: only the signal handlers come through
+# here, keyed by what they repaint so two of them never cancel each other.
+var _gate_frame: Dictionary = {}   # key -> the frame it last painted in
+var _gate_owed: Dictionary = {}    # key -> the repaint owed at the frame's end
+
+func _once_a_frame(key: StringName, paint: Callable) -> void:
+	var frame: int = Engine.get_process_frames()
+	if int(_gate_frame.get(key, -1)) == frame:
+		if not _gate_owed.has(key):
+			_gate_owed[key] = paint
+			_settle_gate.call_deferred(key)
+		return
+	_gate_frame[key] = frame
+	paint.call()
+
+func _settle_gate(key: StringName) -> void:
+	var paint = _gate_owed.get(key)
+	_gate_owed.erase(key)
+	if paint is Callable and (paint as Callable).is_valid() and is_inside_tree():
+		(paint as Callable).call()
+
 func _on_vitals_changed(_hp: int = 0, _max_hp: int = 0) -> void:
-	_refresh_stats()
+	_once_a_frame(&"stats", _refresh_stats)
+
+func _on_stats_changed(_a = null) -> void:
+	_once_a_frame(&"stats", _refresh_stats)
 
 # A pickup changed the pack — so repaint EVERYTHING, not just the pack and the
 # chip row.
@@ -7657,9 +7702,10 @@ func _paint_health_chip() -> void:
 func _on_gold_changed(_amount: int = 0) -> void:
 	_paint_gold_chip()
 	# A relic that scales off Gold (Padding) wears what it gives right now on the
-	# strip, so the strip has to follow the purse — only while one is owned.
+	# strip, so the strip has to follow the purse — only while one is owned. Once
+	# a frame (`_once_a_frame`): a chain of payouts moves the purse many times.
 	if GameState.scales_with("gold"):
-		_refresh_items()
+		_once_a_frame(&"items_for_gold", _refresh_items)
 
 
 func _refresh_stats(_a = null) -> void:

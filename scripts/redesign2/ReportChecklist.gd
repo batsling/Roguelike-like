@@ -1790,9 +1790,23 @@ func _flush_sunk() -> void:
 			_box.add_child(node)
 	_sunk.clear()
 
+# ONE REBUILD OWED, HOWEVER MANY ASK. A single tick can reach this from several
+# places (the row, the goal it completes, the body it defeats), and each used to
+# queue a rebuild of its own — the whole list built three and four times over at
+# the end of the frame, 5,000 nodes at a time on a crowded board (the play bot,
+# 4 Dec 2026). The first asks; the rest find it already owed.
+var _rebuild_owed: bool = false
+
 func _rebuild_soon() -> void:
+	if _rebuild_owed or _page == null or not is_instance_valid(_page):
+		return
+	_rebuild_owed = true
+	_rebuild_now.call_deferred()
+
+func _rebuild_now() -> void:
+	_rebuild_owed = false
 	if _page != null and is_instance_valid(_page):
-		_page.call_deferred("_populate_play_panel")
+		_page._populate_play_panel()
 
 # Everything a resolved row has in common on the page: say what happened, and
 # repaint the board, which may have just lost a body and gained a piece of loot.

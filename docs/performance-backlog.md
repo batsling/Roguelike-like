@@ -641,6 +641,15 @@ whatever moved it, with the reason in the message.
   the coldest picture first; a dropped picture still on screen stays there, and
   the next read loads it again. The covers keep their own count budget
   (`GameData.COVER_BUDGET`, §3.1). Tests `test_art_cache.gd`.
+- ~~A burst of state signals rebuilt the page once per signal~~ — **fixed 4 Dec
+  2026**: one act (a blast, a coin payout with Dragon Fruit owned, a pack
+  reshuffle, ten chests at once) could send a signal hundreds of times in a frame,
+  and each answer rebuilt its part of the page — up to 100,000 nodes in a frame,
+  which overflows Godot's message queue and crashes. Every repaint a signal asks
+  for is once a frame now, the first at once and the rest owed to the frame's end
+  (`_on_loop_changed`, `_on_inventory_changed`, `refresh_board`, `_once_a_frame`),
+  the reward table takes its chests in one add, and the checklist owes one
+  rebuild however many ask. Tests `test_page_repaints.gd`.
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
 

@@ -10,6 +10,7 @@ extends GutTest
 # through the loop's gate).
 
 const Page := preload("res://test/helpers/run_page.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _ui
 
@@ -135,6 +136,91 @@ func test_a_burst_of_defeats_repaints_the_board_once_in_the_frame() -> void:
 	assert_true(_ui._board_refresh_owed, "the rest are owed to the frame's end")
 	await wait_process_frames(1)
 	assert_false(_ui._board_refresh_owed, "which repaints once and pays them")
+
+# HEALTH, MAX HEALTH AND THE STATS each have a signal, and a coin payout with
+# several Dragon Fruit owned fires them hundreds of times in a frame — the play bot
+# saw 1,000 of each and 100,000 new nodes (4 Dec 2026). The first one repaints at
+# once; the rest are owed to one repaint at the frame's end (`_once_a_frame`).
+func test_a_burst_of_health_changes_repaints_the_stats_once_in_the_frame() -> void:
+	# A repaint that changes nothing builds nothing, so each signal here comes with
+	# a new Bash count: an ungated repaint would rebuild the verb row every time.
+	GameState.bash = 1
+	var one: int = _added_during(func() -> void:
+		GameState.bash += 1
+		GameState.hp_changed.emit(GameState.hp, GameState.max_hp))
+	assert_gt(one, 0, "a change the row shows rebuilds it")
+	await wait_process_frames(1)
+	var forty: int = _added_during(func() -> void:
+		for i in 40:
+			GameState.bash += 1
+			GameState.hp_changed.emit(GameState.hp, GameState.max_hp)
+			GameState.stats_changed.emit())
+	assert_lt(forty, one * 2, "eighty signals in a frame build what one does (%d vs %d)" % [forty, one])
+	assert_true(_ui._gate_owed.has(&"stats"), "the rest are owed to the frame's end")
+	await wait_process_frames(1)
+	assert_false(_ui._gate_owed.has(&"stats"), "which repaints once and pays them")
+
+func test_the_first_health_change_in_a_frame_still_shows_at_once() -> void:
+	GameState.max_hp += 3
+	GameState.hp_changed.emit(GameState.hp, GameState.max_hp)
+	assert_false(_ui._gate_owed.has(&"stats"), "one change owes nothing")
+	assert_eq(_ui._gate_frame.get(&"stats"), Engine.get_process_frames(),
+		"it painted in this frame, not the next")
+
+# A relic that scales off Gold (Padding) relists the relic strip on every coin.
+func test_a_burst_of_gold_relists_the_relics_once_in_the_frame() -> void:
+	Fixtures.give(self, &"padding")
+	assert_true(GameState.scales_with("gold"))
+	await wait_process_frames(1)
+	var one: int = _added_during(func() -> void: GameState.change_gold(1))
+	await wait_process_frames(1)
+	var forty: int = _added_during(func() -> void:
+		for i in 40:
+			GameState.change_gold(1))
+	assert_lt(forty, one * 3 + 10, "forty coins in a frame build about what one does (%d vs %d)" % [forty, one])
+	assert_true(_ui._gate_owed.has(&"items_for_gold"), "the rest are owed to the frame's end")
+	await wait_process_frames(1)
+	assert_false(_ui._gate_owed.has(&"items_for_gold"))
+
+# EVERY CHEST WAITING GOES ON THE REWARD TABLE IN ONE GO. The table is rebuilt
+# whole on each add, so ten chests added one at a time built it ten times, each
+# bigger than the last — 25,000 objects in one frame on the play bot's run.
+func test_the_chests_waiting_go_on_the_table_together() -> void:
+	_ui.pick(0)
+	Page.report_beat(_ui)
+	_ui._end_resolve()
+	var screen = _ui._post_screen
+	if screen == null:
+		pending("the win opened no reward screen")
+		return
+	var summary = screen.summary()
+	if summary != null:
+		summary.proceed()
+	await wait_frames(2)
+	var before: int = screen.chests_waiting()
+	GameState.grant_chest(1)
+	var one: int = _added_during(func() -> void: _ui._hand_chests_to_post_game())
+	assert_eq(screen.chests_waiting(), before + 1)
+	GameState.grant_chest(10)
+	var ten: int = _added_during(func() -> void: _ui._hand_chests_to_post_game())
+	assert_eq(screen.chests_waiting(), before + 11, "all ten are on the table")
+	assert_eq(GameState.pending_chests, 0, "and the bank is drained")
+	# One table of 11 more chests, not ten tables of 2, 3 … 11 more.
+	assert_lt(ten, one * 4, "ten chests build one table (%d vs %d for one)" % [ten, one])
+	Page.leave_post_game(_ui)
+
+# A tick reaches the checklist's rebuild from several places at once (the row,
+# the goal it completes, the body it defeats); it is built once at the frame's end.
+func test_the_checklist_is_rebuilt_once_however_many_ask() -> void:
+	var list = _ui._checklist
+	if list == null:
+		pending("the page has no checklist")
+		return
+	for i in 5:
+		list._rebuild_soon()
+	assert_true(list._rebuild_owed, "one rebuild is owed")
+	await wait_process_frames(1)
+	assert_false(list._rebuild_owed, "and it ran")
 
 func test_a_page_repaint_settles_what_the_board_was_owed() -> void:
 	_ui.refresh_board()

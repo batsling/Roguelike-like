@@ -45,6 +45,19 @@ For how the project is laid out and how its systems fit together, see
   `Overworld2.refresh_board` keeps the once-a-frame rule the page's other
   repaints keep (forty now build what one does, 161), the checklist's own
   "this one is down" goes through it, and a page repaint settles what it owed.
+  **Health, the stats and the purse repainted on every signal**, and one coin
+  payout can send hundreds: each Dragon Fruit owned fires on it, moving Max
+  Health twice and recomputing the stats, and a pack holding Padding relisted the
+  relic strip on every coin. The bot caught 1,000 of each in a frame and 100,000
+  new nodes with them. They go through one gate now (`Overworld2._once_a_frame`):
+  the first signal in a frame repaints at once, as before, and the rest are owed
+  to one repaint at the frame's end. **The reward table was built once per
+  chest**, each build bigger than the last (25,000 objects in a frame for ten
+  chests); the chests waiting are rolled first and put on it together
+  (`PostCombatScreen.add_chests`). **The checklist queued a rebuild per asker**,
+  and one tick can ask three or four times; one is owed now, however many ask
+  (`ReportChecklist._rebuild_soon`). `test_page_repaints.gd`, each test failing
+  without its fix.
 
 - **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
   the real page turned up five; four are fixed here, each with a test that fails

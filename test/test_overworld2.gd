@@ -5195,6 +5195,9 @@ func test_claimed_loot_updates_the_screen_immediately() -> void:
 	_ui._drop_queue.append(drop)
 	_ui._collect_drop(drop)
 	assert_eq(GameState.max_hp, max_before + 4, "the pickup's effect landed")
+	# In the frame it lands in: a second Health change in one frame is painted at
+	# the frame's end, before the frame is drawn (Overworld2._once_a_frame).
+	await wait_process_frames(1)
 	assert_true(_ui._board._hero_hp.text.contains("%d/%d" % [GameState.hp, GameState.max_hp]),
 		"and the hero already shows it: %s" % _ui._board._hero_hp.text)
 
@@ -5204,6 +5207,7 @@ func test_the_verb_chips_follow_a_gain_without_a_loop_resolve() -> void:
 	# hand you a charge between one frame and the next.
 	var before: String = Page.text_of(_ui._select_stats)
 	GameState.grant_run_stat("dash", 2)      # emits stats_changed, no loop tick
+	await wait_process_frames(1)              # painted by the end of this frame
 	var after: String = Page.text_of(_ui._select_stats)
 	assert_ne(after, before, "the chips repaint off the stat change")
 	assert_true(after.contains("Dash %d" % GameState.dash_charges),
