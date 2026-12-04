@@ -658,17 +658,22 @@ whatever moved it, with the reason in the message.
   tops out near 800 MB; lowering `GameData.COVER_BUDGET` is the cheap lever if
   that is ever too much. A held picture measured 1.34× its width × height × 4,
   which is what the mipmaps cost.
-- **Open, measured 4 Dec 2026: a Label carrying a symbol costs ~0.6 ms to lay
-  out**, against ~0.08 ms for plain text: anything drawn through the Noto
-  subsets (♥ ⚔ 🛡 ☠ ▲), whichever way the chain is set (host search off on the
-  subsets, or no SystemFont at the end, measured the same). Used on its own, a
-  subset is slower still (1–3 ms). It is what a crowded board costs: 33 bodies
-  repaint in ~100 ms, 80 of it the stat badges, and picking a game on that board
-  ~0.6 s, reporting it ~0.5 s. Not a crash and not a leak, a hitch late in a
-  crowded run. The fix is to stop laying out those symbols as text where there
-  are many of them: draw the badge glyphs as small textures, or merge the
-  symbols into `VT323-UI.ttf` itself (keeping the em grid the font section of
-  CLAUDE.md asks for) and measure again.
+- **Fixed for the board, 4 Dec 2026: a Label carrying a symbol costs ~0.6–1.5 ms
+  to build**, against ~0.05–0.08 ms for plain text: anything drawn through the
+  Noto subsets (♥ ⚔ 🛡 ☠ ▲), whichever way the chain is set (host search off on
+  the subsets, or no SystemFont at the end, measured the same). Used on its own,
+  a subset is slower still (1–3 ms). It was most of what a crowded board cost.
+  The cost is the Label SHAPING ITS OWN TEXT each time one is made, not the font:
+  a self-drawn control building the same "♥3" measured ~0.07 ms. The board's
+  badges are `BadgeText` now (`scripts/ui/BadgeText.gd`), which shapes each
+  (text, font, size) once into a shared TextLine — board repaint on 33 bodies
+  ~38 ms → ~14 ms under Xvfb, pixel-identical (CHANGELOG, 4 Dec). STILL OPEN
+  where the same cost repeats: the checklist rows (a goal line with ⚔ or ♥ in it,
+  one Label each, rebuilt when the board changes) — how much of picking a game
+  on a crowded board they account for is not yet measured. They are wrapped prose rather than
+  one-line badges, so BadgeText does not fit them as it is; measure before
+  choosing between a cached-paragraph control and merging the symbols into
+  `VT323-UI.ttf` (keeping the em grid the font section of CLAUDE.md asks for).
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
 

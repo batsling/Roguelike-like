@@ -11,6 +11,33 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The board's badges draw their symbols from one cache (4 Dec 2026).** A Label
+  shapes its own text every time one is made, and text holding a symbol from the
+  glyph subsets (♥ ⚔ 🛡 ☠ ▲ ▼ ▸) is the expensive kind: ~1.5 ms to build a Label
+  reading "♥3" against ~0.05 ms for one reading "3". The board builds two to four
+  per body on every repaint, so a crowded board spent most of its repaint shaping
+  the same dozen strings again. The owner asked to try the fix and see it. The
+  badges are `BadgeText` now (`scripts/ui/BadgeText.gd`): a Control styled through
+  the same theme overrides as the Label it replaced, which shapes each
+  (text, font, size) once into a shared TextLine and draws that. Board repaint on
+  a 33-body board went from ~38 ms to ~14 ms (Xvfb, same driver, two runs each).
+  NOTHING ELSE WAS MEANT TO MOVE, and it was checked pixel by pixel: 26 badge
+  styles (stat pills at every board font, the corner arrows, the boss skull, the
+  shield count), drawn once as a Label and once as a BadgeText under the game's
+  theme, plain and with Health, damage and shield icons worn — all 52 identical.
+  Getting there found four ways a Label is not just "a font and a string": its
+  overrides are only read through its own theme type (asking for "Label" by name
+  skipped them, hence the `theme_type_variation`); the theme chain hands a bare
+  Control a bordered `normal` box a Label never reaches; a line set entirely in
+  one shorter face (Px437's own "♥1" at 16) is CENTRED in the chain's height; and
+  a top-aligned Label counts its 3px line spacing when it centres a worn icon. A
+  worn icon is laid over the badge's own room (`Cosmetics.worn_glyph`), since
+  Cosmetics only watches Labels and Buttons. `test_badge_text.gd`: it measures as
+  the Label at every board size, shares one shaped line, wears the icons where the
+  Label put them, and no body on the board carries a symbol Label (fails on the
+  old code). The hero's "♥ 7/7" and the header's note are one Label a board and
+  stay Labels.
+
 - **A detour survives a reload (4 Dec 2026).** An event that posts the run off
   to another game (`play_game`, §10) kept the way back and the payout only on the
   page, and the page's save never wrote them. A detour is a whole game played for

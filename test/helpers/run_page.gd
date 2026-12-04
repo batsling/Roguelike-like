@@ -104,6 +104,8 @@ static func text_of(node: Node) -> String:
 	var out: String = ""
 	if node is Label:
 		out += (node as Label).text + "\n"
+	elif node is BadgeText:          # the board's ♥ / ⚔ / ▲ badges draw their own text
+		out += (node as BadgeText).text + "\n"
 	elif node is Button:
 		out += (node as Button).text + "\n"
 	elif node is RichTextLabel:
@@ -118,6 +120,8 @@ static func labels_text(node: Node) -> String:
 	var out: String = ""
 	if node is Label:
 		out += (node as Label).text + "\n"
+	elif node is BadgeText:
+		out += (node as BadgeText).text + "\n"
 	for child in node.get_children():
 		out += labels_text(child)
 	return out

@@ -4574,6 +4574,8 @@ func _labels_under(node: Node) -> Array:
 	for child in node.get_children():
 		if child is Label:
 			out.append(String((child as Label).text))
+		elif child is BadgeText:
+			out.append(String((child as BadgeText).text))
 		elif child is CheckBox:
 			out.append(String((child as CheckBox).text))
 		out.append_array(_labels_under(child))
@@ -6061,15 +6063,15 @@ func test_the_two_stat_badges_share_one_row_so_they_cannot_overlap() -> void:
 	var inst: int = int(GameLoop2.stack[0]["instance"])
 	var badges: Control = _ui._board._badges_for_instance(inst)
 	assert_not_null(badges, "the body has a badge holder")
-	var hp: Label = null
-	var dmg: Label = null
+	var hp: BadgeText = null
+	var dmg: BadgeText = null
 	for row in badges.get_children():
 		if not (row is HBoxContainer):
 			continue
 		for c in row.get_children():
-			if c is Label and String((c as Label).text).begins_with("♥"):
+			if c is BadgeText and String((c as BadgeText).text).begins_with("♥"):
 				hp = c
-			elif c is Label and String((c as Label).text).begins_with("⚔"):
+			elif c is BadgeText and String((c as BadgeText).text).begins_with("⚔"):
 				dmg = c
 	assert_not_null(hp, "the health badge is in a row")
 	assert_not_null(dmg, "and so is the damage badge")

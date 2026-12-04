@@ -3994,7 +3994,7 @@ func _fill_shields() -> void:
 
 # The "×N" beside a counted pool's one sprite. Not a shield itself, so it is
 # marked and `standing_shields` passes over it.
-func _shield_count(n: int) -> Label:
+func _shield_count(n: int) -> BadgeText:
 	var l := _corner_badge("×%d" % n, Color.WHITE, UITheme.FONT_LEAD)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.set_meta(&"shield_count", true)
@@ -4102,10 +4102,12 @@ static func stat_badge_drop(font: int) -> int:
 # that constraint. It also gives each number an EDGE: two bodies standing side by
 # side used to run their badges together into one string ("♥1.♥1").
 #
-# Still a Label (a Label draws a `normal` stylebox), so everything that finds a
-# badge by walking the row for Labels keeps finding it.
-func _stat_badge(text: String, accent: Color, font_size: int) -> Label:
-	var l := Label.new()
+# A BadgeText, not a Label (4 Dec 2026): styled exactly as the Label was — it
+# reads the same theme overrides and draws the `normal` stylebox — but it shapes
+# "♥1" once for the whole board rather than once per body per repaint, which on
+# a crowded board was most of what a repaint cost (see BadgeText).
+func _stat_badge(text: String, accent: Color, font_size: int) -> BadgeText:
+	var l := BadgeText.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.3))
@@ -4218,8 +4220,11 @@ func _fill_status_strip(strip: HBoxContainer, rows: Array, which: StringName,
 # rather than what it is painted, and the two badges that genuinely need their
 # colour on screen — the multi-swing ⚔ and the ability ! — override it themselves
 # at the call site, where the reason is written down.
-func _corner_badge(text: String, color: Color, font_size: int = 12) -> Label:
-	var l := Label.new()
+#
+# A BadgeText for the same reason the stat badges are: ▲ ▼ ▸ ☠ are all symbols the
+# body font lacks, the expensive kind of text for a Label to shape.
+func _corner_badge(text: String, color: Color, font_size: int = 12) -> BadgeText:
+	var l := BadgeText.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", Color.WHITE)

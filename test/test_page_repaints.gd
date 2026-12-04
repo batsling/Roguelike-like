@@ -88,7 +88,7 @@ func test_a_huge_shield_count_draws_a_short_row() -> void:
 	var counts: Array = []
 	for c in _ui._board._hero_shields.get_children():
 		if c.has_meta(&"shield_count"):
-			counts.append((c as Label).text)
+			counts.append((c as BadgeText).text)
 	assert_eq(counts, ["×7000", "×5000"], "the ones that stay first, then the timed ones")
 
 func test_a_few_shields_are_still_one_sprite_each() -> void:
@@ -116,7 +116,7 @@ func test_a_counted_row_breaks_by_counting_down() -> void:
 	var counts: Array = []
 	for c in _ui._board._hero_shields.get_children():
 		if c.has_meta(&"shield_count"):
-			counts.append((c as Label).text)
+			counts.append((c as BadgeText).text)
 	assert_eq(counts, ["×19"])
 	_ui._board._shields_shown = Vector2i(-1, -1)
 
