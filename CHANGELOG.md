@@ -34,10 +34,11 @@ For how the project is laid out and how its systems fit together, see
   keeps its copies on itself.
   **Nodes nothing freed.** The bot watched the orphan count reach 556 in 31
   games. A pack cell built a picture for a chest it never showed and a second
-  picture on the drop modal's single offer, and the board's "off field" label,
-  held out of the tree while nothing waits, outlived every board; all three are
-  fixed, and `test_leaks.gd` counts orphans around each. The count now stays at
-  one or two.
+  picture on the drop modal's single offer, the board's "off field" label was
+  taken out of the tree while nothing waits (an orphan while the board lived and
+  after it went; it is hidden now instead), and the boss notice dropped its
+  portrait row unfreed when no boss on the table had art. `test_leaks.gd` counts
+  orphans around each.
   **The crash** was Godot's message queue overflowing: ~400,000 new controls
   queued their layout in one frame and the engine segfaulted. One dump shows 252
   pack changes in that frame, each repainting the whole board; the page now

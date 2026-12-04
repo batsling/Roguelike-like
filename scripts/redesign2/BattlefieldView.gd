@@ -1779,16 +1779,18 @@ func _build() -> void:
 	off_lbl.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	off_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	off_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	off_lbl.position = Vector2(-8, -18)
+	off_lbl.size = Vector2(OFFGRID_TOKEN + 16, 16)
+	# HIDDEN, NOT TAKEN OUT, while nothing waits. It used to be detached from the
+	# box between uses, and a node out of the tree is an orphan however it is held:
+	# freeing the board left it behind (one per board ever built), and while the
+	# board lived the play bot counted it as a leak (4 Dec 2026). The lane's
+	# walkers only read children carrying an `instance` meta, so it stands among
+	# the tokens harmlessly.
+	off_lbl.visible = false
+	_offgrid_box.add_child(off_lbl)
 	_battlefield.add_child(_offgrid_box)
 	_offgrid_label = off_lbl
-
-# The "off field" label is HELD OUT OF THE TREE while nothing waits (see the
-# repaint), so freeing the board does not free it: it goes with the board here,
-# or every board ever built left one behind (the play bot, 4 Dec 2026).
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _offgrid_label != null \
-			and is_instance_valid(_offgrid_label) and _offgrid_label.get_parent() == null:
-		_offgrid_label.free()
 
 # Repaint the battlefield from the current loop state: place each following enemy
 # in its grid cell (by column = distance) and the off-grid queue in the side lane.
@@ -1920,9 +1922,10 @@ func refresh() -> void:
 	# stale token would answer for an enemy that has already walked onto the grid,
 	# the advance would measure as "didn't move", and the slide would never play.
 	for c in _offgrid_box.get_children():
+		if c == _offgrid_label:
+			continue
 		_offgrid_box.remove_child(c)
-		if c != _offgrid_label:
-			c.queue_free()
+		c.queue_free()
 
 	# Enemies standing on the board, drawn BACK-TO-FRONT: a body lower on the grid
 	# is nearer the viewer, so it paints over the ones above it where their
@@ -1993,12 +1996,9 @@ func refresh() -> void:
 				more.size = Vector2(26, 18)
 				host.add_child(more)
 	if _offgrid_label != null:
-		if _offgrid_label.get_parent() != null:
-			_offgrid_label.get_parent().remove_child(_offgrid_label)
-		if not by_lane.is_empty():
-			_offgrid_box.add_child(_offgrid_label)
-			_offgrid_label.position = Vector2(-8, -18)
-			_offgrid_label.size = Vector2(OFFGRID_TOKEN + 16, 16)
+		_offgrid_label.visible = not by_lane.is_empty()
+		# Over the tokens, which were all added after it.
+		_offgrid_box.move_child(_offgrid_label, -1)
 
 	_draw_last_strike()
 

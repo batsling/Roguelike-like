@@ -31,17 +31,34 @@ func test_a_loose_offer_builds_one_picture_not_two() -> void:
 	body.free()
 	assert_eq(_new_since(before), [], "and no second one left behind")
 
-# THE BOARD'S "off field" LABEL is held out of the tree while nothing waits, so
-# freeing the board did not free it: one left behind by every board ever built
-# (a page built at the start of a run and again at every reload).
-func test_a_freed_board_takes_its_off_field_label_with_it() -> void:
+# THE BOARD'S "off field" LABEL used to be taken out of the tree while nothing
+# waits, and a node out of the tree is an orphan however it is held: freeing the
+# board did not free it (one left behind by every board ever built, a page built
+# at the start of a run and again at every reload). It stays in its box, hidden.
+func test_the_board_s_off_field_label_is_hidden_not_taken_out() -> void:
 	GameState.reset_run()
 	GameLoop2.reset()
+	var before: Array = _orphans()
 	var board := BattlefieldView.new()
 	add_child(board)
 	await wait_process_frames(1)
 	var label: Label = board._offgrid_label
 	assert_not_null(label)
-	assert_null(label.get_parent(), "nothing waits, so the label is out of the tree")
+	assert_true(label.is_inside_tree(), "nothing waits, and the label is still in the tree")
+	assert_false(label.visible, "only hidden")
 	board.free()
-	assert_false(is_instance_valid(label), "and it went with the board")
+	assert_false(is_instance_valid(label), "it went with the board")
+	assert_eq(_new_since(before), [], "and the board left nothing behind")
+
+# THE BOSS NOTICE'S portrait row is built, then dropped when no boss on the table
+# has art — and nothing else held it.
+func test_a_boss_notice_with_no_art_leaves_no_row_behind() -> void:
+	var boss := GoalEnemyData.new()
+	boss.id = &"artless"
+	boss.display_name = "Artless"
+	var notice := BossNoticeModal.new()
+	notice._bosses = [boss]
+	var before: Array = _orphans().filter(func(i): return i != notice.get_instance_id())
+	assert_null(notice._portrait_row(), "no art, no row")
+	notice.free()
+	assert_eq(_new_since(before), [], "and the row it built went")
