@@ -14,11 +14,6 @@ signal closed
 
 const BASE_ITEM_CHOICES := 2
 
-const RARITY_COLORS := [
-	Color(0.78, 0.78, 0.78), Color(0.45, 0.85, 0.5),
-	Color(0.4, 0.6, 1.0), Color(1.0, 0.8, 0.3),
-]
-
 var _gold: int = 0
 var _game: GameData = null               # the real game this section represented
 var _choices: Array = []                 # Array[ItemData] templates
@@ -488,13 +483,14 @@ func _build_catalog_tile(item: ItemData) -> Control:
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(art)
 
-	var rarity_idx: int = clampi(int(item.rarity), 0, RARITY_COLORS.size() - 1)
 	var name_lbl := Label.new()
 	name_lbl.text = item.display_name
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	name_lbl.add_theme_color_override("font_color", RARITY_COLORS[rarity_idx])
+	# The item's own colour, class included (UITheme.item_color), as on every other
+	# screen that draws one — this one had a palette of its own with a blue Rare.
+	name_lbl.add_theme_color_override("font_color", UITheme.item_color(item))
 	col.add_child(name_lbl)
 
 	var kind_lbl := Label.new()

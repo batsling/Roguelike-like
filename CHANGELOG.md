@@ -11,6 +11,13 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Rare is purple everywhere (4 Dec 2026).** The Collection coloured events,
+  objects and shopkeepers off a palette of its own with a blue Rare (and a paler
+  green and a deeper gold), while its own item, trinket, bag and weapon cards were
+  purple; the item reward screen had a third copy. Both read `UITheme`'s palette
+  now, and the reward screen colours an item's name by `UITheme.item_color` like
+  every other screen that draws one (a Boss relic red, a Starter cyan).
+
 - **One parent for every kind with a picture (3 Dec 2026).** Fourteen resource
   classes declared `id`, `display_name`, `file` and the same `art_file()` word for
   word, and the seven loot kinds `rarity` and `rarity_index()` as well; they

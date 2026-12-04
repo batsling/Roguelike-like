@@ -62,11 +62,6 @@ const GAME_STATUS_OPTIONS := [
 ]
 const ITEM_KIND_NAMES := ["Passive", "Triggered", "Usable", "Weapon", "Scaling", "Pickup", "Charged"]
 
-const RARITY_COLORS := [
-	Color(0.72, 0.72, 0.72), Color(0.45, 0.85, 0.5),
-	Color(0.4, 0.6, 1.0), Color(1.0, 0.7, 0.25),
-]
-
 const ACCENT := UITheme.ACCENT
 const PANEL_BG := Color(UITheme.BG_DEEP, 0.62)
 const CELL_BG := Color(UITheme.BG, 0.95)
@@ -3856,14 +3851,16 @@ const EVENT_WHERE_NAMES := {
 	"game": "Its own game",
 }
 
-# Events name their rarity as a STRING on the sheet ("Common"), where items carry
-# it as an index. One lookup against the ladder both already share, so an event
-# and an item of the same rarity are the same colour.
+# Events, objects and shopkeepers name their rarity as a STRING on the sheet
+# ("Common"), where items carry it as an index. Both read off the one ladder and
+# the one palette (UITheme.RARITY), so an event and an item of the same rarity are
+# the same colour — Rare is purple everywhere (the owner, 4 Dec 2026). This page
+# had its own copy with a blue Rare until then.
 func _rarity_index_by_name(name: String) -> int:
 	return RarityStyle.index_of(name)
 
 func _rarity_color_by_name(name: String) -> Color:
-	return RARITY_COLORS[clampi(_rarity_index_by_name(name), 0, RARITY_COLORS.size() - 1)]
+	return UITheme.rarity_color(_rarity_index_by_name(name))
 
 func _event_accent(ev: EventData2) -> Color:
 	return _rarity_color_by_name(ev.rarity)
