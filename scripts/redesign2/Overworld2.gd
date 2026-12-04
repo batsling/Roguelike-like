@@ -6390,6 +6390,9 @@ func _refresh(_a = null) -> void:
 	_refresh_items()
 	_refresh_route_strip()
 	_board.refresh()
+	# …which is the board repaint a burst of defeats was owed, too.
+	_board_painted_frame = Engine.get_process_frames()
+	_board_refresh_owed = false
 	_refresh_attempts()
 	_refresh_stage()
 	if not GameLoop2.last_result.is_empty():
@@ -8048,8 +8051,33 @@ func _rng_int(raw) -> int:
 
 # Repaint the board, if there is one. The queue moves pieces on and off the floor
 # and has no business knowing whether the view exists yet.
+#
+# ONCE A FRAME, like the page's own repaints (`_on_loop_changed`). Every defeated
+# body repaints the board here (DropQueue.on_enemy_defeated), and one blast or
+# chain can defeat dozens in a frame: forty defeats built forty boards, and on a
+# fifty-body board that is the pile of new controls that overflowed Godot's
+# message queue (the play bot, 4 Dec 2026). The first repaint in a frame happens
+# at once; the rest are owed to one at the frame's end.
+var _board_painted_frame: int = -1
+var _board_refresh_owed: bool = false
+
 func refresh_board() -> void:
-	if _board != null:
+	if _board == null:
+		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _board_painted_frame:
+		if not _board_refresh_owed:
+			_board_refresh_owed = true
+			_flush_board_refresh.call_deferred()
+		return
+	_board_painted_frame = frame
+	_board.refresh()
+
+func _flush_board_refresh() -> void:
+	if not _board_refresh_owed:
+		return
+	_board_refresh_owed = false
+	if _board != null and is_instance_valid(_board) and is_inside_tree():
 		_board.refresh()
 
 # THE PACK, MOUNTED FOR THE LENGTH OF A DRAG. `_notification` is a Godot virtual,

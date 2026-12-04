@@ -118,3 +118,27 @@ func test_a_counted_row_breaks_by_counting_down() -> void:
 			counts.append((c as Label).text)
 	assert_eq(counts, ["×19"])
 	_ui._board._shields_shown = Vector2i(-1, -1)
+
+# EVERY DEFEATED BODY REPAINTS THE BOARD (its drop lands on the square it died
+# in), and one blast can defeat dozens in a frame: forty defeats built forty
+# boards, which on a crowded board is the pile that overflowed the message queue.
+func test_a_burst_of_defeats_repaints_the_board_once_in_the_frame() -> void:
+	var e: GoalEnemyData = Data.all_goal_enemies()[0]
+	var one: int = _added_during(func() -> void: GameLoop2.enemy_defeated.emit(e, Vector2i(1, 1)))
+	assert_gt(one, 0, "a defeat repaints the board")
+	await wait_process_frames(1)
+	var forty: int = _added_during(func() -> void:
+		for i in 40:
+			GameLoop2.enemy_defeated.emit(e, Vector2i(1, 1)))
+	# Each defeat still rolls and lays its own drop; only the board is not redrawn.
+	assert_lt(forty, one * 4, "forty defeats in a frame build about what one does (%d vs %d)" % [forty, one])
+	assert_true(_ui._board_refresh_owed, "the rest are owed to the frame's end")
+	await wait_process_frames(1)
+	assert_false(_ui._board_refresh_owed, "which repaints once and pays them")
+
+func test_a_page_repaint_settles_what_the_board_was_owed() -> void:
+	_ui.refresh_board()
+	_ui.refresh_board()
+	assert_true(_ui._board_refresh_owed)
+	_ui._refresh()
+	assert_false(_ui._board_refresh_owed, "the page's own repaint redraws the board")

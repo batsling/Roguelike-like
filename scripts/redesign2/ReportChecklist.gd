@@ -1801,8 +1801,7 @@ func _announce(line: String, color: Color) -> void:
 	Notifications.notify(line, color)
 	if _page == null or not is_instance_valid(_page):
 		return
-	if _page._board != null:
-		_page._board.refresh()
+	_page.refresh_board()
 	_page._refresh_stats()
 
 func reset_state() -> void:

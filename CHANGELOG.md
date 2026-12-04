@@ -38,6 +38,13 @@ For how the project is laid out and how its systems fit together, see
   one orphan per locked counter row, every time the checklist repainted, which
   in a long run with a crowded board is often. It is freed now
   (`ReportChecklist._counter_controls`, `test_leaks.gd`).
+  **The board repainted once per body defeated.** Each defeat lays its drop and
+  redraws the board (`DropQueue.on_enemy_defeated`), so a blast or a chain that
+  defeats dozens in a frame drew dozens of boards: forty defeats built 5,275
+  nodes on a 12-body board, and the crashing runs stood 40–57 bodies.
+  `Overworld2.refresh_board` keeps the once-a-frame rule the page's other
+  repaints keep (forty now build what one does, 161), the checklist's own
+  "this one is down" goes through it, and a page repaint settles what it owed.
 
 - **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
   the real page turned up five; four are fixed here, each with a test that fails
