@@ -2523,6 +2523,11 @@ func _counter_controls(counter: Dictionary, color: Color, locked: bool) -> Contr
 		spin.add_child(minus)
 	if spin.get_child_count() > 0:
 		line.add_child(spin)
+	else:
+		# A LOCKED counter has no buttons, and the column built for them was dropped
+		# unfreed: an orphan per locked counter row per repaint of the checklist (the
+		# play bot's empty boxes, 4 Dec 2026).
+		spin.free()
 
 	var tally := Label.new()
 	tally.text = "%d / %d" % [at, target]

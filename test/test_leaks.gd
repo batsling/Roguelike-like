@@ -62,3 +62,22 @@ func test_a_boss_notice_with_no_art_leaves_no_row_behind() -> void:
 	assert_null(notice._portrait_row(), "no art, no row")
 	notice.free()
 	assert_eq(_new_since(before), [], "and the row it built went")
+
+# A LOCKED COUNTED GOAL ("Defeat 3 bugs", answered) has no + and − to stack, and
+# the column built for them was dropped unfreed: one empty box per locked counter
+# row, every time the checklist repainted (the bot's empty VBoxContainers).
+func test_a_locked_counter_leaves_no_empty_column() -> void:
+	var checklist := ReportChecklist.new(null, null, null)
+	var before: Array = _orphans()
+	var line: Control = checklist._counter_controls({"at": 3, "target": 3}, Color.WHITE, true)
+	assert_eq(line.find_children("*", "VBoxContainer", true, false), [], "no button column")
+	line.free()
+	assert_eq(_new_since(before), [], "and none left behind")
+
+func test_an_open_counter_keeps_its_buttons() -> void:
+	var checklist := ReportChecklist.new(null, null, null)
+	var line: Control = checklist._counter_controls({"at": 1, "target": 3}, Color.WHITE, false)
+	var cols: Array = line.find_children("*", "VBoxContainer", true, false)
+	assert_eq(cols.size(), 1, "the + and − stack")
+	assert_eq((cols[0] as Node).get_child_count(), 2)
+	line.free()

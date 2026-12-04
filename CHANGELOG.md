@@ -32,6 +32,12 @@ For how the project is laid out and how its systems fit together, see
   that stay; a blow on a counted row counts it down. A repaint that changes no
   shield builds nothing (the hero is repainted on every stat and Health signal).
   `test_page_repaints.gd`.
+  **The empty boxes the bot kept finding** were the checklist's `+`/`−` column
+  on a counted goal ("Defeat 3 bugs"). Once the goal is answered the row is
+  locked and has no buttons, and the column built for them was dropped unfreed:
+  one orphan per locked counter row, every time the checklist repainted, which
+  in a long run with a crowded board is often. It is freed now
+  (`ReportChecklist._counter_controls`, `test_leaks.gd`).
 
 - **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
   the real page turned up five; four are fixed here, each with a test that fails
