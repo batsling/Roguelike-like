@@ -281,6 +281,15 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     nothing in a headless run, where there is no screen to keep smooth; 0 in 40
     after. An "Unexpected Errors" failure with every assertion passing is an
     ENGINE error during the test: read the full log before the test.
+  - `test_collection.gd::test_every_event_cell_gets_its_art_and_it_is_kept_small`
+    failed once in a full parallel run (4 Dec 2026) with the same "Parameter "t"
+    is null" and "a grid picture is the shrunk copy" at 600 > 264, and passed 6
+    of 6 alone. **The same thread race, in the Collection**: the Events tab asks
+    a loader thread for each picture and shrinks it on the main thread
+    (`_shrink_event_art`); the thread's texture came out empty, the shrink had
+    no image to read and handed back the original. Two of these now, so the
+    rule is general: **a headless run loads pictures where they are asked for,
+    never on a thread** (`Collection._art_threads`, `TitleLetters.request`).
   - `test_items2.gd::test_the_chests_gold_is_one_total_over_them_and_skipping_keeps_it`
     failed once in CI at "and not again on each chest" and passed every local
     run. It asserted that no chest's text contains the word "gold", and the

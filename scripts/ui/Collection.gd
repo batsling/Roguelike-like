@@ -597,6 +597,9 @@ func _game_cover_plate(g: GameData) -> Control:
 	var rect: TextureRect = plate.find_child("Cover", true, false) as TextureRect
 	if rect == null or not ResourceLoader.exists(g.cover_path):
 		return plate
+	if not _art_threads():
+		rect.texture = g.cover_image
+		return plate
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(g.cover_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(g.cover_path)
@@ -3910,12 +3913,26 @@ func _art_into(rect: TextureRect, path: String, longest: int = EVENT_ART_MAX) ->
 		return
 	if not ResourceLoader.exists(path):
 		return
+	if not _art_threads():
+		_event_art_cache[path] = _shrink_event_art(load(path) as Texture2D, longest)
+		_set_event_art(rect, _event_art_cache[path])
+		return
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
 	_event_art_waiting.append({"path": path, "rect": rect, "max": longest})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
+
+# NOT IN A HEADLESS RUN, for TitleLetters.request's reason: the headless
+# renderer's texture storage is not safe across threads, and a loader thread
+# making a texture while the main thread made one (`_shrink_event_art`'s copy)
+# left one of them null — "Parameter "t" is null", and the 600px original drawn
+# because the shrink had no image to read (test_collection, once in a full
+# parallel run, 4 Dec 2026). There is no screen to keep smooth there, so the
+# picture loads where it is asked for.
+static func _art_threads() -> bool:
+	return DisplayServer.get_name() != "headless"
 
 func _poll_event_art() -> void:
 	var still: Array = []
