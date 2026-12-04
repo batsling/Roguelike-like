@@ -361,12 +361,7 @@ func _destroy_row(out: Dictionary, ctx: Dictionary, tally: Dictionary) -> void:
 	# §18), and is not counted as burned.
 	var victims: Array = pieces_in_row(slot).filter(func(e): return GameState.can_destroy(e))
 	for entry in victims:
-		var at: int = -1
-		for i in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[i], entry):
-				at = i
-				break
-		GameState.destroy_loot_at(at)
+		GameState.destroy_loot_at(GameState.loot_index_of(entry))
 	tally["destroyed"] = int(tally.get("destroyed", 0)) + victims.size()
 	if victims.is_empty():
 		out["logs"].append("Nothing else is in its row.")

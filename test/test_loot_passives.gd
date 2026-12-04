@@ -468,6 +468,24 @@ func test_a_credit_card_buys_into_debt() -> void:
 	assert_not_null(ShopSystem.buy(gid, 0), "5 Gold buys a %d-Gold relic on credit" % price)
 	assert_eq(GameState.gold, 5 - price)
 
+# The rule is a card's alone, so the other kinds have no `gold_debt` at all. The
+# sum used to read that missing field as an error, which ended it at 0: carrying
+# any trinket, weapon or bag beside the card took its credit away.
+func test_a_credit_card_still_works_beside_a_trinket() -> void:
+	Fixtures.card(self, &"credit_card", 0)
+	Fixtures.trinket(self, Data.all_trinkets()[0].id, 1)
+	assert_eq(LootPassives.active().size(), 2, "both pieces are at work")
+	assert_eq(GameState.gold_debt_limit(), 20, "the trinket adds nothing and takes nothing away")
+	var gid: StringName = _shop_with_one_relic_at(15)
+	GameState.set_gold(5)
+	assert_true(ShopSystem.can_afford(ShopSystem.stock(gid)[0]), "still buys on credit")
+
+func test_a_rule_no_piece_declares_totals_zero() -> void:
+	Fixtures.trinket(self, Data.all_trinkets()[0].id, 0)
+	assert_eq(LootPassives.total("gold_debt"), 0)
+	assert_eq(LootPassives.total("no_such_rule"), 0)
+	assert_true(LootPassives.holders("gold_debt").is_empty())
+
 func test_the_debt_stops_at_minus_twenty() -> void:
 	Fixtures.card(self, &"credit_card", 0)
 	var gid: StringName = _shop_with_one_relic_at(30)

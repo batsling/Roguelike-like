@@ -922,38 +922,52 @@ static func crisp_tex(tex: Texture2D, size: int, force: bool = false) -> Texture
 # it ends up holding may be the copy.
 const FIT_OVERHANG := 1.25      # pixel art may stand this far past the box at 1x
 
-static var _smooth: Dictionary = {}      # source texture's id -> its mipmapped copy
-static var _upscaled: Dictionary = {}    # "id|k" -> the source drawn k times its size
+# EVERY COPY BELOW IS KEPT BY THE PICTURE'S PATH, never by the texture object's id
+# (the play bot, 4 Dec 2026: ~45 MB a game, never given back). A picture loaded from
+# disk is a new object every time the last thing holding it lets go — and the
+# copies here are what the screens hold, not the original — so an id-keyed cache
+# made a fresh copy on every reload and kept every one it had ever made. A path is
+# the same picture however often it is loaded, so the cache stops at one copy per
+# picture and size. A picture with NO path (one composed at runtime: a hat on a
+# portrait) keeps its copies on ITSELF, as meta, and they go when it goes.
+static var _copies: Dictionary = {}      # "path|tag" -> the copy
+
+static func _kept_copy(tex: Texture2D, tag: String, make: Callable) -> Texture2D:
+	if tex.resource_path == "":
+		var meta := StringName("ui_copy_" + tag)
+		if not tex.has_meta(meta):
+			tex.set_meta(meta, make.call())
+		return tex.get_meta(meta)
+	var key: String = tex.resource_path + "|" + tag
+	if not _copies.has(key):
+		_copies[key] = make.call()
+	return _copies[key]
+
+# How many copies the path-keyed cache holds — for the test that it stops growing.
+static func kept_copy_count() -> int:
+	return _copies.size()
 
 static func smooth_copy(tex: Texture2D) -> Texture2D:
 	if tex == null:
 		return null
-	var key: int = tex.get_instance_id()
-	if _smooth.has(key):
-		return _smooth[key]
-	var out: Texture2D = tex
-	var img: Image = tex.get_image()
-	if img != null and not img.is_empty():
+	return _kept_copy(tex, "smooth", func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null or img.is_empty():
+			return tex
 		if img.is_compressed():
 			img.decompress()
 		img.generate_mipmaps()
-		out = ImageTexture.create_from_image(img)
-	_smooth[key] = out
-	return out
+		return ImageTexture.create_from_image(img))
 
 static func _upscaled_copy(tex: Texture2D, k: int) -> Texture2D:
-	var key := "%d|%d" % [tex.get_instance_id(), k]
-	if _upscaled.has(key):
-		return _upscaled[key]
-	var out: Texture2D = tex
-	var img: Image = tex.get_image()
-	if img != null and not img.is_empty():
+	return _kept_copy(tex, "x%d" % k, func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null or img.is_empty():
+			return tex
 		if img.is_compressed():
 			img.decompress()
 		img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
-		out = ImageTexture.create_from_image(img)
-	_upscaled[key] = out
-	return out
+		return ImageTexture.create_from_image(img))
 
 static func fit_art(tr: TextureRect, tex: Texture2D, side: float) -> void:
 	tr.set_meta(&"source", tex.resource_path if tex != null else "")
@@ -1005,8 +1019,9 @@ const SMALL_ART_MAX := 128
 # picture allows: an earlier cut shrank to twice the size and let the GPU halve
 # it again with LINEAR, which softened it twice ("the image looks blurry").
 # `side` is in screen pixels, so a caller passes its canvas size times
-# `screen_scale(node)`. A picture already that small comes back as it is.
-static var _shrunk: Dictionary = {}
+# `screen_scale(node)`. A picture already that small comes back as it is. Kept
+# like every copy here (`_kept_copy`): by path, or on a path-less picture itself —
+# its RID was the key once, and a RID is reused after the texture is freed.
 
 # How many screen pixels one canvas pixel is: the window's stretch of the fixed
 # 1280x720 canvas (project.godot, stretch/mode canvas_items).
@@ -1035,20 +1050,16 @@ static func shrunk(tex: Texture2D, side: int) -> Texture2D:
 	# bigger than that is shrunk.
 	if maxi(w, h) <= want or maxi(w, h) <= SMALL_ART_MAX:
 		return tex
-	var key := "%s@%d" % [tex.resource_path if tex.resource_path != "" else str(tex.get_rid()), want]
-	if _shrunk.has(key):
-		return _shrunk[key]
-	var img: Image = tex.get_image()
-	if img == null:
-		return tex
-	img = img.duplicate()
-	if img.is_compressed():
-		img.decompress()
-	var s: float = float(want) / float(maxi(w, h))
-	img.resize(maxi(1, roundi(w * s)), maxi(1, roundi(h * s)), Image.INTERPOLATE_LANCZOS)
-	var out := ImageTexture.create_from_image(img)
-	_shrunk[key] = out
-	return out
+	return _kept_copy(tex, "at%d" % want, func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null:
+			return tex
+		img = img.duplicate()
+		if img.is_compressed():
+			img.decompress()
+		var s: float = float(want) / float(maxi(w, h))
+		img.resize(maxi(1, roundi(w * s)), maxi(1, roundi(h * s)), Image.INTERPOLATE_LANCZOS)
+		return ImageTexture.create_from_image(img))
 
 static func is_small_art(tex: Texture2D) -> bool:
 	return tex != null and maxi(tex.get_width(), tex.get_height()) <= SMALL_ART_MAX

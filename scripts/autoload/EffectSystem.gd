@@ -494,10 +494,7 @@ func _h_note_for_yourself(_effect: Dictionary, ctx: Dictionary) -> void:
 		left = pool[_rng.randi_range(0, pool.size() - 1)]
 	var found: Dictionary = GameStats.note_card_entry()
 	var left_name: String = LootSystem.display_name(left)
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], left):
-			GameState.remove_loot_at(i)
-			break
+	GameState.remove_loot_at(GameState.loot_index_of(left))
 	GameStats.store_note_card(left)
 	GameState.offer_loot_entries([found])
 	var line: String = "Took %s from the note, left %s for next time" \
@@ -928,11 +925,7 @@ func _h_break_into(effect: Dictionary, ctx: Dictionary) -> void:
 	var entry = ctx.get("loot_entry")
 	if not (entry is Dictionary):
 		return
-	var index: int = -1
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], entry):
-			index = i
-			break
+	var index: int = GameState.loot_index_of(entry)
 	if index < 0:
 		return
 	var what: String = String(effect.get("item", ""))
@@ -979,11 +972,7 @@ func _h_place_in_row(effect: Dictionary, ctx: Dictionary) -> void:
 	var t: TrinketData = Data.get_trinket(StringName(String(effect.get("trinket", ""))))
 	if not (entry is Dictionary) or t == null:
 		return
-	var me: int = -1
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], entry):
-			me = i
-			break
+	var me: int = GameState.loot_index_of(entry)
 	var slot: int = GameState.loot_slot_of(me) if me >= 0 else -1
 	if slot < 0:
 		return

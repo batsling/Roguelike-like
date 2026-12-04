@@ -5226,7 +5226,7 @@ func _tick_board_peek() -> void:
 # player the piece is broken (§4.5).
 var _throw_modal: Node = null
 
-func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
+func begin_loot_throw(modal: Node, entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if _board == null or not is_instance_valid(_board):
 		return false
 	# NOT FROM UNDERNEATH THE DROP SCREEN. A drop is a question with a deadline —
@@ -5239,7 +5239,7 @@ func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
 	# That was the rule while a covered board could not be shown. It can now (the
 	# board off the board, above): the picker goes up, the drop screen is hidden
 	# with every other covering screen, and it comes back when the throw lands.
-	if not _board.begin_loot_throw(entry, index):
+	if not _board.begin_loot_throw(entry, piece):
 		return false
 	_throw_modal = modal
 	# THE FULL INVENTORY STEPS ASIDE for an aim (the owner, 20 Nov 2026: using
@@ -5265,7 +5265,7 @@ func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
 	return true
 
 # The board handing back a thrown piece and the square it landed on. The modal
-# that armed it does the spending — it is the screen holding the slot index, the
+# that armed it does the spending — it is the screen holding the piece, the
 # echo names and the Health it is about to report against — so this only routes.
 #
 # A throw with NO modal waiting (a dev grant, a reload mid-aim) is still resolved
@@ -6277,9 +6277,39 @@ func _on_vitals_changed(_hp: int = 0, _max_hp: int = 0) -> void:
 # relist the pack and repaint the chips only, which left the shield pips and the
 # board itself quoting numbers from before the pickup until the next report came
 # along to refresh them.
+#
+# AT MOST ONE REPAINT A FRAME, AND THE FIRST ONE AT ONCE. The board's repaint
+# builds the whole grid again (~1,600 nodes on a crowded board), and a single
+# act can change the pack hundreds of times in one frame — a pack that big, a
+# chest that full, a passive that touches every piece. Each one repainted, and
+# the play bot's crash (4 Dec 2026) was 252 of them in one frame: ~400,000
+# controls queued their layout, Godot's message queue ran out and the game
+# segfaulted. Now the first change in a frame repaints straight away, as it
+# always did, so what was just done shows at once; any more in that frame are
+# folded into one repaint at its end (`_flush_pack_repaint`).
+var _pack_painted_frame: int = -1
+var _pack_repaint_owed: bool = false
+
 func _on_inventory_changed() -> void:
 	if _board == null:
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _pack_painted_frame:
+		if not _pack_repaint_owed:
+			_pack_repaint_owed = true
+			_flush_pack_repaint.call_deferred()
+		return
+	_pack_painted_frame = frame
+	_repaint_for_pack()
+
+func _flush_pack_repaint() -> void:
+	if not _pack_repaint_owed:
+		return
+	_pack_repaint_owed = false
+	if is_inside_tree() and _board != null and is_instance_valid(_board):
+		_repaint_for_pack()
+
+func _repaint_for_pack() -> void:
 	_refresh_items()
 	_refresh_stats()
 	_refresh_attempts()

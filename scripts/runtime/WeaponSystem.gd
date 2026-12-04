@@ -322,11 +322,7 @@ static func shown_stun(entry) -> int:
 	if w == null:
 		return 0
 	var n: int = 0
-	var index: int = -1
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], entry):
-			index = i
-			break
+	var index: int = GameState.loot_index_of(entry)
 	if index >= 0:
 		for p in stun_parts(index):
 			n += int(p["amount"])
@@ -967,14 +963,12 @@ static func _replace_evolved(old: Dictionary, grown: Dictionary, evo: EvolutionD
 			if String(c.get("kind", "")) == "item":
 				GameState.remove_item(c["item"])
 			else:
-				for i in range(GameState.loot_items.size()):
-					if is_same(GameState.loot_items[i], c["entry"]):
-						GameState.loot_items.remove_at(i)
-						break
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], old):
-			GameState.loot_items.remove_at(i)
-			break
+				var gone: int = GameState.loot_index_of(c["entry"])
+				if gone >= 0:
+					GameState.loot_items.remove_at(gone)
+	var old_at: int = GameState.loot_index_of(old)
+	if old_at >= 0:
+		GameState.loot_items.remove_at(old_at)
 	var anchor: int = int(grown["pack_slot"])
 	var cells: Array = GameState._cells_of(grown, anchor) if anchor >= 0 else []
 	if cells.is_empty() or not GameState._all_free(GameState.loot_layout(), cells):

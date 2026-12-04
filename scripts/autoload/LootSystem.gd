@@ -1210,7 +1210,5 @@ func _weapon_lines(entry: Dictionary) -> Array:
 # piece are equal Dictionaries — or -1 when it is not in the pack (an offer, a floor
 # piece).
 func _carried_slot(entry: Dictionary) -> int:
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], entry):
-			return GameState.loot_slot_of(i)
-	return -1
+	var at: int = GameState.loot_index_of(entry)
+	return GameState.loot_slot_of(at) if at >= 0 else -1

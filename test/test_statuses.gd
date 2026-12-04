@@ -1289,7 +1289,7 @@ func test_a_second_use_puts_an_armed_throw_back_and_closes_its_screen() -> void:
 	stub.set_meta("calls", calls)
 	add_child_autofree(stub)
 	var entry: Dictionary = {"type": "potion", "id": Data.all_potions()[0].id}
-	if not ui.begin_loot_throw(stub, entry, -1):
+	if not ui.begin_loot_throw(stub, entry):
 		pending("the board had no square to throw at")
 		return
 	assert_true(ui._board.is_aiming(), "the bottle is in hand")

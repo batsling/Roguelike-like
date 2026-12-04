@@ -2939,7 +2939,7 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 	stub.set_script(script)
 	add_child_autofree(stub)
 	var entry: Dictionary = {"type": "potion", "id": Data.all_potions()[0].id}
-	if not _ui.begin_loot_throw(stub, entry, -1):
+	if not _ui.begin_loot_throw(stub, entry):
 		cover.queue_free()
 		pending("the board had no square to throw at")
 		return
@@ -2950,6 +2950,72 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 	assert_true(cover.visible, "and the screen it came from is back once the aim is put away")
 	assert_false(_ui.is_peeking())
 	cover.queue_free()
+
+# THE PACK MOVES WHILE A THROW IS AIMED (found by the play bot, 4 Dec 2026). The
+# use screen and the board each kept the SLOT the bottle was armed from, and a
+# piece taken out ahead of it moved every index after it down one — so the click
+# spent whatever slid into the slot (a Scroll of Identify) and the aimed bottle
+# stayed in the pack. Both now keep the piece and ask where it is when it lands.
+func _pack_for_a_throw() -> Dictionary:
+	GameState.loot_items.clear()
+	var throwable: PotionData = null
+	for p in Data.all_potions():
+		if _ui._board.begin_loot_throw({"type": "potion", "id": p.id}):
+			_ui._board.disarm(false)
+			throwable = p
+			break
+	if throwable == null:
+		return {}
+	var scrolls: Array = Data.all_scrolls()
+	GameState.add_scroll_loot(scrolls[0].id)
+	GameState.add_potion_loot(throwable.id)
+	GameState.add_scroll_loot(scrolls[1].id)
+	return GameState.loot_items[1]
+
+func test_a_throw_spends_the_bottle_aimed_when_the_pack_shifts_under_it() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var last: Dictionary = GameState.loot_items[2]
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	modal._arm_throw()
+	assert_true(_ui._board.is_aiming(), "the bottle is aimed")
+	GameState.remove_loot_at(0)
+	assert_true(_ui._board.is_aiming(), "a different piece leaving does not put the aim away")
+	assert_eq(_ui._board._throw_index, 0, "and the aim follows the bottle down a slot")
+	var cells: Array = _ui._board.aim_cells(_ui._board.throw_request())
+	_ui._board._click_cell(cells[0])
+	await wait_frames(2)
+	assert_eq(GameState.loot_index_of(bottle), -1, "the bottle aimed is the piece spent")
+	assert_ne(GameState.loot_index_of(last), -1, "and the scroll that slid into its slot is still carried")
+	if is_instance_valid(modal):
+		modal._finish()
+
+func test_a_bottle_that_leaves_the_pack_mid_aim_takes_the_aim_with_it() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var toast_from: int = Notifications.history.size()
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	modal._arm_throw()
+	GameState.remove_loot_at(1)
+	await wait_frames(2)
+	assert_false(_ui._board.is_aiming(), "nothing left in hand, nothing left aimed")
+	assert_eq(GameState.loot_items.size(), 2, "and neither scroll was spent in its place")
+	assert_true(_toasts_since(toast_from).contains("no longer in your pack"),
+		"it says why: %s" % _toasts_since(toast_from))
+	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
+		"and the screen for it is gone, not waiting on a choice it can't offer")
 
 func test_a_teleport_says_where_it_put_you() -> void:
 	# THE PIECE THAT USED TO SAY NOTHING. A teleport is the one op on either

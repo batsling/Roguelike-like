@@ -290,10 +290,9 @@ static func copied(slot: int, layout: Array = []) -> Array:
 		return []
 	var at: int = me
 	if not is_same(src["entry"], mine):
-		for i in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[i], src["entry"]):
-				at = i
-				break
+		var found: int = GameState.loot_index_of(src["entry"])
+		if found >= 0:
+			at = found
 	return [{"def": src["def"], "entry": src["entry"], "index": at}]
 
 # Where an `every=N` count or a once-a-game claim is kept on the firing piece. A
@@ -417,14 +416,26 @@ static func load_trinket_art(t: TrinketData) -> Texture2D:
 
 # The pieces at work whose passive carries `field`, as active() rows.
 static func holders(field: String) -> Array:
-	return active().filter(func(p): return bool(p["def"].get(field)))
+	return active().filter(func(p): return _rule(p["def"], field) != 0)
 
 # `field` summed over every working piece (a bool counts as 1).
 static func total(field: String) -> int:
 	var n: int = 0
 	for p in active():
-		n += int(p["def"].get(field))
+		n += _rule(p["def"], field)
 	return n
+
+# One piece's value for a rule, 0 when its kind has no such field. NOT every kind
+# declares every rule: `gold_debt` is a card's alone (the trinket generator refuses
+# it), so a trinket, weapon or bag answers `get("gold_debt")` with null — and
+# `int(null)` is an error that ended the whole sum at 0. That is how a Credit Card
+# stopped working the moment a trinket went into the pack beside it, and why every
+# shop repaint logged the same error (found by the play bot, 4 Dec 2026).
+static func _rule(def: Resource, field: String) -> int:
+	var v = def.get(field) if def != null else null
+	if v == null:
+		return 0
+	return int(v)
 
 # The working piece that makes `status_id`'s missed bill deal no damage (Gecko Gi's
 # `harmless_statuses`, §17), as an active() row — {} when nothing does. Asked by
@@ -608,11 +619,7 @@ static func is_structure(index: int) -> bool:
 
 # The structures (indices) `count` sees from the piece `entry` (a live pack row).
 static func structures_counted(entry, count: String) -> Array:
-	var me: int = -1
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], entry):
-			me = i
-			break
+	var me: int = GameState.loot_index_of(entry)
 	if me < 0 or not STRUCTURE_COUNTS.has(count):
 		return []
 	var out: Array = []

@@ -246,7 +246,7 @@ var aiming_item: ItemData:
 var throwing_loot: Dictionary:
 	get: return _aim.get("entry", {}) if aim_use() == &"loot" else {}
 var _throw_index: int:
-	get: return int(_aim.get("index", -1)) if aim_use() == &"loot" else -1
+	get: return _loot_aim_index(_aim) if aim_use() == &"loot" else -1
 var body_pick:
 	get: return _aim.get("pick") if aim_use() == &"pick" else null
 # The bodies an armed verb can be pointed at, as a set of instance handles.
@@ -1182,7 +1182,7 @@ func disarm(redraw: bool = true) -> void:
 		return
 	var was: Dictionary = _take_aim()
 	if StringName(was.get("use", &"")) == &"loot":
-		loot_throw_cancelled.emit(was.get("entry", {}), int(was.get("index", -1)))
+		loot_throw_cancelled.emit(was.get("entry", {}), _loot_aim_index(was))
 	if redraw:
 		refresh()
 
@@ -1219,9 +1219,14 @@ func _check_aim() -> void:
 			elif GameLoop2.stack.is_empty():
 				_take_aim()
 		&"loot":
-			if aim_cells(throw_request()).is_empty():
+			# A CARRIED piece that has left the pack while it was being aimed — put
+			# down, binned, eaten — is not in your hand any more, and the aim goes
+			# with it. Asked by IDENTITY (`_loot_aim_index`), as a slot number kept
+			# from the arming would now name whatever slid into the gap.
+			var gone: bool = _loot_aim_carried(_aim) and _loot_aim_index(_aim) < 0
+			if gone or aim_cells(throw_request()).is_empty():
 				var was: Dictionary = _take_aim()
-				loot_throw_cancelled.emit(was.get("entry", {}), int(was.get("index", -1)))
+				loot_throw_cancelled.emit(was.get("entry", {}), _loot_aim_index(was))
 
 # --- the uses, as the overworld and the toolbar arm them --------------------
 
@@ -1276,18 +1281,28 @@ func cancel_item_aim() -> void:
 		disarm()
 
 # A PIECE OF LOOT: the next square clicked is where the bottle lands, the wand is
-# pointed, the weapon swings or the card is played. `index` is the pack slot it
-# will be spent out of, or -1 for a loose piece. It aims at ground, so an empty
+# pointed, the weapon swings or the card is played. `piece` is the PACK'S OWN
+# Dictionary it will be spent out of, or {} for a loose piece — the piece, not its
+# slot number, because the pack can change while the player aims and a kept index
+# would then name its neighbour (`_loot_aim_index`). It aims at ground, so an empty
 # board is no obstacle (§4.2); what it needs is a legal square, which a weapon's or
 # a wand's own Aim may fence (`throw_request`).
 #
 # NO CONFIRMATION FOLLOWS THE CLICK (decision #27): arming and clicking are two
 # deliberate acts, and a dialog between them would sit in front of the fastest
 # board verb in the game.
-func begin_loot_throw(entry: Dictionary, index: int = -1) -> bool:
+func begin_loot_throw(entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if entry.is_empty() or aim_cells(throw_request(entry)).is_empty():
 		return false
-	return arm({"use": &"loot", "entry": entry.duplicate(true), "index": index})
+	return arm({"use": &"loot", "entry": entry.duplicate(true), "piece": piece})
+
+# Whether a loot aim was armed on a piece from the pack (not a loose one).
+static func _loot_aim_carried(aim: Dictionary) -> bool:
+	return not (aim.get("piece", {}) as Dictionary).is_empty()
+
+# Where a loot aim's piece sits in the pack NOW, or -1 — loose, or gone.
+static func _loot_aim_index(aim: Dictionary) -> int:
+	return GameState.loot_index_of(aim.get("piece", {})) if _loot_aim_carried(aim) else -1
 
 func cancel_loot_throw() -> void:
 	if not throwing_loot.is_empty():
@@ -1766,6 +1781,14 @@ func _build() -> void:
 	off_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battlefield.add_child(_offgrid_box)
 	_offgrid_label = off_lbl
+
+# The "off field" label is HELD OUT OF THE TREE while nothing waits (see the
+# repaint), so freeing the board does not free it: it goes with the board here,
+# or every board ever built left one behind (the play bot, 4 Dec 2026).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _offgrid_label != null \
+			and is_instance_valid(_offgrid_label) and _offgrid_label.get_parent() == null:
+		_offgrid_label.free()
 
 # Repaint the battlefield from the current loop state: place each following enemy
 # in its grid cell (by column = distance) and the off-grid queue in the side lane.
@@ -3055,7 +3078,14 @@ func _click_cell(cell: Vector2i) -> void:
 				bomb_cell_requested.emit(cell)
 		&"loot":
 			var thrown: Dictionary = _take_aim()
-			loot_thrown_at_cell.emit(thrown.get("entry", {}), int(thrown.get("index", -1)), cell)
+			var at: int = _loot_aim_index(thrown)
+			# Gone from the pack since the last redraw asked (`_check_aim`): put
+			# away, never landed as a loose piece nobody holds.
+			if _loot_aim_carried(thrown) and at < 0:
+				loot_throw_cancelled.emit(thrown.get("entry", {}), -1)
+				refresh()
+				return
+			loot_thrown_at_cell.emit(thrown.get("entry", {}), at, cell)
 		&"item":
 			item_aimed_at_cell.emit(_take_aim().get("item"), cell)
 		_:

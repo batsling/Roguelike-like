@@ -5235,6 +5235,19 @@ func turn_loot(index: int, rot: int) -> bool:
 	emit_signal("inventory_changed")
 	return true
 
+# Where THIS piece sits in `loot_items` now, or -1 when it has left the pack. By
+# IDENTITY (is_same), never by value: two Goat Hoofs picked up the same way are
+# equal Dictionaries and still two pieces. An index is only good until the pack
+# next changes — anything that holds on to a piece across a wait (an aimed throw,
+# a screen left open) keeps the piece and asks this when it needs the slot.
+func loot_index_of(entry) -> int:
+	if not (entry is Dictionary):
+		return -1
+	for i in range(loot_items.size()):
+		if is_same(loot_items[i], entry):
+			return i
+	return -1
+
 # Removes the loot entry at `index` (called after a potion is drunk / thrown).
 func remove_loot_at(index: int) -> void:
 	if index >= 0 and index < loot_items.size():

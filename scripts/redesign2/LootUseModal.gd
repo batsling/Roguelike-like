@@ -37,10 +37,18 @@ signal used
 # The entry being spent: {"type": "scroll"|"pill"|"potion"|"card"|"wand", "id": …,
 # "horse": …, "charges": …}.
 var _entry: Dictionary = {}
-# Which slot it is being spent OUT OF, or -1 for a LOOSE piece — the one a game has
-# just paid out, taken on the spot instead of carried (§4.3). The difference is
-# only whether a slot is emptied first; see LootSystem.use_entry.
-var _loot_index: int = -1
+# The PACK'S OWN piece this screen spends — the Dictionary in GameState.loot_items,
+# not a copy — or {} for a LOOSE piece, the one a game has just paid out and taken
+# on the spot instead of carried (§4.3). The difference is only whether a slot is
+# emptied first; see LootSystem.use_entry.
+#
+# The PIECE is kept, never its slot number: a slot is only good until the pack next
+# changes, and this screen waits — a throw is aimed on the board for as long as the
+# player likes. A piece put down, binned or eaten before above it in the pack moved
+# every index after it down one, and a kept index then spent the piece that slid
+# into its place (an Identify for the aimed potion; found by the play bot, 4 Dec
+# 2026). `_carried_at()` asks where the piece is NOW, and -1 means it is gone.
+var _piece: Dictionary = {}
 # The CanvasLayer this modal sits on. 120 clears the page; a use opened from ON TOP
 # of another modal has to clear that one too, and the drop modal is 122 — so the
 # caller that opened it says how high to go rather than this screen guessing.
@@ -101,7 +109,7 @@ func start(host: Node, loot_index: int, overworld: Node) -> void:
 	var copied: Dictionary = LootPassives.usable_copy(loot_index)
 	if not copied.is_empty():
 		_entry = copied
-	_loot_index = loot_index
+	_piece = entry
 	# A PASSIVE PIECE THAT CAN EVOLVE (a Garlic trinket, docs/loot-passives.md §13)
 	# has nothing to spend, so its screen IS the evolve screen.
 	if copied.is_empty() and not LootSystem.is_weapon(entry) and LootPassives.is_passive(entry) \
@@ -124,8 +132,18 @@ func start_entry(host: Node, entry: Dictionary, overworld: Node) -> void:
 		return
 	_overworld = overworld
 	_entry = entry.duplicate(true)
-	_loot_index = -1
+	_piece = {}
 	_show_intro()
+
+# A piece from the pack, rather than one taken where it dropped.
+func _carried() -> bool:
+	return not _piece.is_empty()
+
+# Where the piece this screen spends sits in the pack NOW: its index, or -1 for a
+# loose piece AND for a carried one that has left the pack since the screen opened.
+# Every read of the slot goes through here; see `_piece`.
+func carried_index() -> int:
+	return GameState.loot_index_of(_piece) if _carried() else -1
 
 func _mount(host: Node) -> void:
 	_layer = CanvasLayer.new()
@@ -239,8 +257,7 @@ func _show_intro() -> void:
 	actions.add_child(read_btn)
 	# EVOLVE (docs/loot-passives.md §13): offered whenever the run holds what one of
 	# this weapon's evolutions asks for, full or not.
-	if _loot_index >= 0 \
-			and not WeaponSystem.evolutions_ready(GameState.loot_items[_loot_index]).is_empty():
+	if carried_index() >= 0 and not WeaponSystem.evolutions_ready(_piece).is_empty():
 		var evo_btn := UITheme.action_button("Evolve →", UITheme.GOLD, Vector2(150, 38), 15)
 		evo_btn.name = "EvolveButton"
 		evo_btn.pressed.connect(show_evolve)
@@ -290,13 +307,20 @@ func _on_read() -> void:
 	# logs and requests plus every echo's — so a teleport fired twice is fulfilled
 	# twice rather than silently once.
 	#
-	# A LOOSE piece (`_loot_index < 0`) goes through `use_entry` instead, which is
+	# A LOOSE piece (`_carried()` false) goes through `use_entry` instead, which is
 	# the same thing minus the slot there was never anything in.
 	#
 	# READ BEFORE, NOT AFTER. Whether this use is what taught the player the piece
 	# is a fact about the moment before it resolved — and taking a pill is precisely
 	# the thing that changes it.
 	var known_before: bool = LootSystem.is_identified(_entry)
+	# The slot is asked for NOW, not remembered from when the screen opened (see
+	# `_piece`). A carried piece that has left the pack in the meantime is not
+	# spent — and neither is whatever slid into its place.
+	var at: int = carried_index()
+	if _carried() and at < 0:
+		_gone()
+		return
 	# Same reason: the use joins the echo memory as it resolves, so what the echoes
 	# WERE can only be read from in front of it.
 	_echoed = _echo_names()
@@ -306,8 +330,8 @@ func _on_read() -> void:
 		# echo of it — the copies land where the original did, because the player
 		# aimed once (§4.2).
 		ctx["target"] = _target
-	var result: Dictionary = LootSystem.use_entry(_entry, ctx) if _loot_index < 0 \
-		else LootSystem.use_loot(_loot_index, ctx)
+	var result: Dictionary = LootSystem.use_entry(_entry, ctx) if not _carried() \
+		else LootSystem.use_loot(at, ctx)
 	# A WAND'S COUNT COMES BACK ON THE RESULT (docs/wands-design.md §4.1). `_entry`
 	# is this screen's own copy, and on the pack path it is the copy made BEFORE the
 	# charge came off — so reading it here would print the count as it stood a moment
@@ -324,7 +348,7 @@ func _on_read() -> void:
 		GameLog.add("You throw %s at column %d, row %d." % [
 			LootSystem.display_name(_entry),
 			(_target as Vector2i).x, (_target as Vector2i).y + 1], ACCENT)
-	elif _loot_index < 0:
+	elif not _carried():
 		GameLog.add("Used %s where you stood, without carrying it."
 			% LootSystem.display_name(_entry), ACCENT)
 	for line in result.get("logs", []):
@@ -342,7 +366,7 @@ func _on_read() -> void:
 # piece is still in the pack while the player is aiming, so cancelling the picker
 # costs them nothing and this screen comes back exactly as they left it.
 #
-# THE MODAL HIDES RATHER THAN CLOSING. It is holding the slot index, the echo
+# THE MODAL HIDES RATHER THAN CLOSING. It is holding the piece, the echo
 # names and the Health this use will be reported against, and all three are facts
 # about the moment before the bottle resolved — a screen rebuilt after the click
 # would have to go and find them again.
@@ -353,7 +377,7 @@ func _on_read() -> void:
 # a mistake the run log will describe, not one the UI will prevent.
 func _arm_throw() -> void:
 	if _overworld == null or not _overworld.has_method("begin_loot_throw") \
-			or not _overworld.begin_loot_throw(self, _entry, _loot_index):
+			or not _overworld.begin_loot_throw(self, _entry, _piece):
 		# Nowhere to throw it from — no board, or another screen owning the one
 		# the picker would go on. NOTHING IS SPENT, because a throw that never
 		# left your hand is not a throw, and the player is put back in front of
@@ -375,7 +399,7 @@ func _arm_throw() -> void:
 # so backing out of the picker leaves the stick exactly as full as it was.
 func _arm_aim() -> void:
 	if _overworld == null or not _overworld.has_method("begin_loot_throw") \
-			or not _overworld.begin_loot_throw(self, _entry, _loot_index):
+			or not _overworld.begin_loot_throw(self, _entry, _piece):
 		Notifications.notify("There is nowhere to point it right now.",
 			UITheme.TEXT_DIM)
 		return
@@ -401,7 +425,20 @@ func throw_cancelled() -> void:
 	_verb = "quaff"
 	_target = null
 	visible = true
+	# Put away BECAUSE the piece left the pack (BattlefieldView._check_aim): there
+	# is no choice to come back to.
+	if _carried() and carried_index() < 0:
+		_gone()
+		return
 	_show_intro()
+
+# The piece this screen was opened on has left the pack — put down, binned,
+# eaten, destroyed — while the screen waited. Nothing is spent, and it says so,
+# rather than spending whatever took the piece's slot.
+func _gone() -> void:
+	Notifications.notify("%s is no longer in your pack." % LootSystem.display_name(_entry),
+		UITheme.TEXT_DIM)
+	_finish()
 
 # ---------------------------------------------------------------------------
 # Requests — interactive follow-ups returned by the use (and by its echoes)
@@ -690,10 +727,10 @@ func _toggle_select(selected: Dictionary, key, on: bool, max_pick: int, btn: But
 # them to use, picked like Identify's pieces. With exactly enough there is nothing
 # to choose and the button just goes.
 func show_evolve() -> void:
-	if _loot_index < 0 or _loot_index >= GameState.loot_items.size():
+	if carried_index() < 0:
 		_finish()
 		return
-	var weapon = GameState.loot_items[_loot_index]
+	var weapon = _piece
 	_rebuild_panel()
 	_body.add_child(_heading("Evolve %s" % LootSystem.display_name(_entry),
 		WeaponSystem.WEAPON_COLOR, 20))
@@ -742,7 +779,8 @@ func show_evolve() -> void:
 	_body.add_child(back)
 
 func _do_evolve(evo: EvolutionData, chosen: Array) -> void:
-	var grown: Dictionary = WeaponSystem.evolve(_loot_index, evo, chosen)
+	var at: int = carried_index()
+	var grown: Dictionary = WeaponSystem.evolve(at, evo, chosen) if at >= 0 else {}
 	if grown.is_empty():
 		Notifications.notify("It could not evolve — what it needs has changed.", UITheme.DANGER)
 		_show_intro()

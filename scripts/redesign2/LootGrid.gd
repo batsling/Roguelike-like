@@ -1135,11 +1135,7 @@ func light_influence(index: int) -> int:
 func light_targets(entries: Array) -> int:
 	clear_influence()
 	for e in entries:
-		var at: int = -1
-		for i in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[i], e):
-				at = i
-				break
+		var at: int = GameState.loot_index_of(e)
 		var anchor: int = GameState.loot_slot_of(at) if at >= 0 else -1
 		if anchor < 0 or anchor >= get_child_count():
 			continue
@@ -1371,49 +1367,18 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.add_child(centre)
-	# BIGGER IN THE PACK, where the name and the button are laid OVER the picture
-	# rather than stacked under it, so the art gets the whole square.
-	var art: TextureRect = LootSystem.art_tex(entry, LootSlot.ART_BIG, face_up)
-	# …AND THE WHOLE SQUARE on the drop modal's single offer, which has nothing else
-	# in its cell (the owner, 14 Nov 2026: "make sure the image fits the whole
-	# square"): the cell's inner side, edge to edge, its aspect kept. Not through
-	# `art_box`, whose horse-dose third would push a capsule past the frame; the
-	# "Horse Pill" chip under the cell says that instead.
-	if not with_name:
-		art = UITheme.crisp_tex(LootSystem.art_texture(entry, face_up), LootSlot.CELL - LootSlot.PAD * 2)
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# BIG PAINTED ART IS SHRUNK THROUGH ITS MIPMAPS. A curse card's picture is a
-	# 512px painting drawn at 64; scaled straight down it breaks into stair-steps.
-	# `fit_art` hands it the mipmapped copy and the filter that reads it, the same
-	# rule every other picture drawn far under its size goes through. Pixel art
-	# (every card face, scroll and pill) keeps the crisp path it was already on.
-	# On the single offer, pixel art goes through `fit_art` too, which draws it at a
-	# WHOLE multiple of its own size in the square rather than at a fractional
-	# stretch that doubles some of its pixels and not others.
-	var tex: Texture2D = art.texture
-	if tex != null and (not with_name or not UITheme.is_small_art(tex)):
-		UITheme.fit_art(art, tex, float(art.custom_minimum_size.x))
-	# THE PICTURE TURNS WITH THE PIECE (`rot`, docs/loot-passives.md §2). A
-	# container resets its children's rotation, so the art sits in a plain Control
-	# of its own size and turns about its middle inside it.
-	var turn_box := Control.new()
-	turn_box.custom_minimum_size = art.custom_minimum_size
-	turn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.name = "Art"
-	art.size = art.custom_minimum_size
-	art.pivot_offset = art.custom_minimum_size * 0.5
-	art.rotation = posmod(int(entry.get("rot", 0)), 4) * PI * 0.5
-	turn_box.add_child(art)
 	# A CHEST WEARS ITS POPUP'S BADGE in the pack and on the table too (the owner,
 	# 18 Nov 2026): the gift with the glow behind it and its stars arced over it
 	# (ItemDropModal.gift_badge), so it is the same chest everywhere it appears.
+	# Decided FIRST: a picture built for a chest and then not used was a node
+	# nothing owned, one per chest per redraw (the play bot, 4 Dec 2026).
 	if ChestLoot.is_chest(entry):
 		var badge: Control = ItemDropModal.gift_badge("🎁", ChestLoot.rank(entry),
 			ChestLoot.is_boss(entry), not with_name)
 		badge.name = "ChestBadge"
 		centre.add_child(badge)
 	else:
-		centre.add_child(turn_box)
+		centre.add_child(_cell_art(entry, with_name, face_up))
 
 	var known: bool = LootSystem.is_identified(entry)
 	_add_progress(band, extras)
@@ -1531,6 +1496,43 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 			bottom = use
 	return _overlaid(col, band, _name_label(entry, face_up), bottom)
 
+# A one-cell piece's picture, in the box that turns it with the piece.
+static func _cell_art(entry: Dictionary, with_name: bool, face_up: bool) -> Control:
+	# BIGGER IN THE PACK, where the name and the button are laid OVER the picture
+	# rather than stacked under it, so the art gets the whole square.
+	# …AND THE WHOLE SQUARE on the drop modal's single offer, which has nothing else
+	# in its cell (the owner, 14 Nov 2026: "make sure the image fits the whole
+	# square"): the cell's inner side, edge to edge, its aspect kept. Not through
+	# `art_box`, whose horse-dose third would push a capsule past the frame; the
+	# "Horse Pill" chip under the cell says that instead. One or the other is built,
+	# never both and one dropped: a dropped one was a node nothing freed.
+	var art: TextureRect = LootSystem.art_tex(entry, LootSlot.ART_BIG, face_up) if with_name \
+		else UITheme.crisp_tex(LootSystem.art_texture(entry, face_up), LootSlot.CELL - LootSlot.PAD * 2)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# BIG PAINTED ART IS SHRUNK THROUGH ITS MIPMAPS. A curse card's picture is a
+	# 512px painting drawn at 64; scaled straight down it breaks into stair-steps.
+	# `fit_art` hands it the mipmapped copy and the filter that reads it, the same
+	# rule every other picture drawn far under its size goes through. Pixel art
+	# (every card face, scroll and pill) keeps the crisp path it was already on.
+	# On the single offer, pixel art goes through `fit_art` too, which draws it at a
+	# WHOLE multiple of its own size in the square rather than at a fractional
+	# stretch that doubles some of its pixels and not others.
+	var tex: Texture2D = art.texture
+	if tex != null and (not with_name or not UITheme.is_small_art(tex)):
+		UITheme.fit_art(art, tex, float(art.custom_minimum_size.x))
+	# THE PICTURE TURNS WITH THE PIECE (`rot`, docs/loot-passives.md §2). A
+	# container resets its children's rotation, so the art sits in a plain Control
+	# of its own size and turns about its middle inside it.
+	var turn_box := Control.new()
+	turn_box.custom_minimum_size = art.custom_minimum_size
+	turn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.name = "Art"
+	art.size = art.custom_minimum_size
+	art.pivot_offset = art.custom_minimum_size * 0.5
+	art.rotation = posmod(int(entry.get("rot", 0)), 4) * PI * 0.5
+	turn_box.add_child(art)
+	return turn_box
+
 # THE NAME AND THE BUTTON LAID OVER THE PICTURE, not stacked under it. A pack
 # cell used to spend 40 of its 96 inner pixels on a name line and a Use button
 # below a 40px picture; laid over it, the picture gets the whole square and the
@@ -1540,7 +1542,9 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 # its band is inset by the name line above and the button below.
 static func _overlaid(col: VBoxContainer, art: Control, name: Label, bottom: Control) -> Control:
 	col.remove_child(art)
-	col.queue_free()
+	# Freed NOW, not queued: it was never in the tree and nothing else holds it,
+	# and a queued one counted as an orphan until the frame ended.
+	col.free()
 	var stack := Control.new()
 	stack.name = "CellBody"
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE

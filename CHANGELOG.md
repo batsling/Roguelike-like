@@ -11,6 +11,40 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
+  the real page turned up five; four are fixed here, each with a test that fails
+  without its fix.
+  **Credit Card stopped working beside any trinket.** `LootPassives.total`
+  summed a rule over every passive piece with `int(def.get(field))`, and a
+  trinket has no `gold_debt` field: `int(null)` is a script error, so the sum
+  ended at 0 and the shop wanted the gold again. A missing rule now counts 0
+  (`LootPassives._rule`).
+  **A thrown bottle could spend its neighbour.** The use screen and the board's
+  aim both kept the pack SLOT the bottle was armed from; a piece taken out
+  ahead of it while the player aimed slid everything down one, and the click
+  spent whatever took the slot (an Identify, with the bottle still carried).
+  Both keep the piece now and ask where it is when it lands
+  (`GameState.loot_index_of`, by identity; eleven hand-rolled copies of that
+  loop now call it). A bottle that has left the pack takes its aim with it and
+  spends nothing.
+  **Picture copies were kept per load, not per picture.** `UITheme`'s smoothed,
+  enlarged and shrunk copies were keyed by the texture object's id, and a
+  picture nothing holds is loaded again as a new object, so every reload made
+  and kept another copy. They are keyed by path now, and a picture with no path
+  keeps its copies on itself.
+  **Nodes nothing freed.** The bot watched the orphan count reach 556 in 31
+  games. A pack cell built a picture for a chest it never showed and a second
+  picture on the drop modal's single offer, and the board's "off field" label,
+  held out of the tree while nothing waits, outlived every board; all three are
+  fixed, and `test_leaks.gd` counts orphans around each. The count now stays at
+  one or two.
+  **The crash** was Godot's message queue overflowing: ~400,000 new controls
+  queued their layout in one frame and the engine segfaulted. One dump shows 252
+  pack changes in that frame, each repainting the whole board; the page now
+  repaints for the pack at most once a frame (the first change at once, the rest
+  folded into one repaint at the frame's end, `Overworld2._on_inventory_changed`).
+  Two other crashes showed no such burst, so that is not the whole story yet.
+
 - **Rare is purple everywhere (4 Dec 2026).** The Collection coloured events,
   objects and shopkeepers off a palette of its own with a blue Rare (and a paler
   green and a deeper gold), while its own item, trinket, bag and weapon cards were

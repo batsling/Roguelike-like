@@ -473,6 +473,38 @@ func test_a_big_icon_is_shrunk_properly_before_it_is_drawn_small() -> void:
 	var tiny: Texture2D = load("res://images2.0/icons/Hunger/Food_Supply_Loop_Hero.png")
 	assert_eq(UITheme.shrunk(tiny, 18), tiny, "pixel art (128px or under) is never softened")
 
+# THE COPIES ARE KEPT PER PICTURE, NOT PER LOAD (the play bot, 4 Dec 2026). A
+# picture nothing holds any more is freed, and the next load of it is a new object;
+# keyed by that object's id, every reload made and KEPT another copy — about 45 MB
+# a game. By path it is the one copy however often the picture is loaded.
+func test_a_picture_loaded_again_reuses_its_copies() -> void:
+	var path := "res://images2.0/icons/Hunger/Food_Mewgenics.png"
+	var first: Texture2D = load(path)
+	var id: int = first.get_instance_id()
+	var smooth: Texture2D = UITheme.smooth_copy(first)
+	var small: Texture2D = UITheme.shrunk(first, 18)
+	var count: int = UITheme.kept_copy_count()
+	first = null
+	var again: Texture2D = load(path)
+	if again.get_instance_id() == id:
+		pending("something else still holds the picture, so it was never reloaded")
+		return
+	assert_eq(UITheme.smooth_copy(again), smooth, "the same mipmapped copy")
+	assert_eq(UITheme.shrunk(again, 18), small, "the same shrunk copy")
+	assert_eq(UITheme.kept_copy_count(), count, "and nothing new is kept")
+
+# A picture with no path (composed at runtime) carries its own copies, so they go
+# when it does rather than piling up in the cache.
+func test_a_picture_with_no_path_keeps_its_copies_on_itself() -> void:
+	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	img.fill(Color.RED)
+	var made := ImageTexture.create_from_image(img)
+	var count: int = UITheme.kept_copy_count()
+	var smooth: Texture2D = UITheme.smooth_copy(made)
+	assert_ne(smooth, made, "a copy was made")
+	assert_eq(UITheme.smooth_copy(made), smooth, "and kept")
+	assert_eq(UITheme.kept_copy_count(), count, "on the picture, not in the cache")
+
 
 # EVERY PICTURE IS IMPORTED WITH MIPMAPS, and smoothed art reads them (the owner,
 # 14 Nov 2026: make as much as possible look good). Without them a big painted
