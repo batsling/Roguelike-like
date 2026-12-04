@@ -650,6 +650,25 @@ whatever moved it, with the reason in the message.
   (`_on_loop_changed`, `_on_inventory_changed`, `refresh_board`, `_once_a_frame`),
   the reward table takes its chests in one add, and the checklist owes one
   rebuild however many ask. Tests `test_page_repaints.gd`.
+- **Measured 4 Dec 2026, the session's memory ceiling.** Eight bot runs back to
+  back (seed 301): what is left after the two picture budgets stays flat at
+  160–170 MB from run to run, so nothing outside them climbs. The budgets are the
+  ceiling: ArtCache's 256 MB (mipmaps counted, `ArtCache.bytes_of`) and the
+  covers' 256 covers, ~1.4 MB each decoded with mipmaps, ~350 MB. A long session
+  tops out near 800 MB; lowering `GameData.COVER_BUDGET` is the cheap lever if
+  that is ever too much. A held picture measured 1.34× its width × height × 4,
+  which is what the mipmaps cost.
+- **Open, measured 4 Dec 2026: a Label carrying a symbol costs ~0.6 ms to lay
+  out**, against ~0.08 ms for plain text: anything drawn through the Noto
+  subsets (♥ ⚔ 🛡 ☠ ▲), whichever way the chain is set (host search off on the
+  subsets, or no SystemFont at the end, measured the same). Used on its own, a
+  subset is slower still (1–3 ms). It is what a crowded board costs: 33 bodies
+  repaint in ~100 ms, 80 of it the stat badges, and picking a game on that board
+  ~0.6 s, reporting it ~0.5 s. Not a crash and not a leak, a hitch late in a
+  crowded run. The fix is to stop laying out those symbols as text where there
+  are many of them: draw the badge glyphs as small textures, or merge the
+  symbols into `VT323-UI.ttf` itself (keeping the em grid the font section of
+  CLAUDE.md asks for) and measure again.
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
 
