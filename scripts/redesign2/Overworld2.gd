@@ -6333,13 +6333,34 @@ func _repaint_for_pack() -> void:
 # resolving the signal is noted rather than answered (_hold_loop_refresh), and the
 # caller's own `_refresh()` afterwards is the one repaint; a turn whose caller
 # does not repaint is caught by the deferred flush.
+#
+# …AND ONE REPAINT PER FRAME OUTSIDE A TURN. The hold only covers the turn. A
+# Brimstone + Hot Bombs blast lays a tile on every cell of its cross and stuns
+# every body the rays cross, and each of those emits `loop_changed` on its own
+# (GameLoop2.bomb → _explode → apply_tile → _fire_tile_on_standing →
+# apply_status_to): the play bot caught one bomb repainting the page 40 times in
+# a frame, 30,000 nodes, with every new Control queueing a deferred call of its
+# own — the "Message queue out of memory" crash (4 Dec 2026). So the first
+# signal in a frame repaints at once, as it always did, and any more in the same
+# frame are answered by ONE repaint at the end of it (_flush_loop_refresh) —
+# still before the frame is drawn, so the player never sees the page behind. An
+# explicit `_refresh()` (every action of this page ends in one) is not counted
+# and settles what is owed, the same rule as the pack (_on_inventory_changed).
 var _hold_loop_refresh: bool = false
 var _loop_refresh_owed: bool = false
+var _loop_painted_frame: int = -1
 
 func _on_loop_changed() -> void:
 	if _hold_loop_refresh:
 		_loop_refresh_owed = true
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _loop_painted_frame:
+		if not _loop_refresh_owed:
+			_loop_refresh_owed = true
+			_flush_loop_refresh.call_deferred()
+		return
+	_loop_painted_frame = frame
 	_refresh()
 
 func _release_loop_refresh() -> void:
@@ -6348,6 +6369,10 @@ func _release_loop_refresh() -> void:
 		_flush_loop_refresh.call_deferred()
 
 func _flush_loop_refresh() -> void:
+	# A hold that began since this was queued owns the repaint now: its release
+	# flushes again.
+	if _hold_loop_refresh:
+		return
 	if _loop_refresh_owed and is_inside_tree():
 		_refresh()
 

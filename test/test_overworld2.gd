@@ -1739,6 +1739,9 @@ func test_the_checklist_follows_a_reroll_of_the_board() -> void:
 	if swapped <= 0:
 		pending("nothing else in this body's bucket for it to become")
 		return
+	# The page follows the loop by the END of the frame: this one has painted
+	# already, so the re-roll's repaint is owed to the frame's end.
+	await wait_process_frames(1)
 	var after: String = Page.text_of(_ui._verify_box)
 	var names_after: Array = []
 	for entry in GameLoop2.stack:

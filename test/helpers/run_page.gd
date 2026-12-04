@@ -93,6 +93,11 @@ static func open_at_first_offering(ui) -> void:
 		return
 	dismiss_event(ui)
 	clear_board()
+	# …and the page caught up with it. The page repaints on the FIRST change of a
+	# frame and owes the rest to the frame's end (Overworld2._on_loop_changed), and
+	# the opening has already painted this frame, so the bodies taken off just now
+	# are still on a page nobody has waited a frame for.
+	ui._refresh()
 
 # Every Label, Button and RichTextLabel's text under `node`, one per line.
 static func text_of(node: Node) -> String:

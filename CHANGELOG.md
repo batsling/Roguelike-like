@@ -43,7 +43,19 @@ For how the project is laid out and how its systems fit together, see
   pack changes in that frame, each repainting the whole board; the page now
   repaints for the pack at most once a frame (the first change at once, the rest
   folded into one repaint at the frame's end, `Overworld2._on_inventory_changed`).
-  Two other crashes showed no such burst, so that is not the whole story yet.
+  Two other crashes showed no such burst, and the bot, set to report any frame
+  that builds thousands of nodes, found the second road to the same pile: the
+  run's own `loop_changed`, which repainted the page on every emission outside
+  an enemy turn. A Brimstone + Hot Bombs blast lays a tile on every cell of its
+  cross and stuns every body its rays cross, each an emission of its own: one
+  bomb, 40 repaints, 30,000 nodes in a frame. The loop's repaint keeps the same
+  once-a-frame rule now (`_on_loop_changed`); every action on the page already
+  ends in a repaint of its own, which settles what the frame owed, so only a
+  change made from outside the page waits for the frame's end.
+  `test_page_repaints.gd` holds both: forty changes in a frame build what one
+  does. Three tests that changed the loop directly and read the page in the same
+  frame now wait a frame or repaint (the shared `open_at_first_offering` ends in
+  one).
 
 - **Rare is purple everywhere (4 Dec 2026).** The Collection coloured events,
   objects and shopkeepers off a palette of its own with a blue Rare (and a paler

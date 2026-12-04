@@ -484,11 +484,11 @@ func test_a_picture_loaded_again_reuses_its_copies() -> void:
 	var smooth: Texture2D = UITheme.smooth_copy(first)
 	var small: Texture2D = UITheme.shrunk(first, 18)
 	var count: int = UITheme.kept_copy_count()
-	first = null
-	var again: Texture2D = load(path)
-	if again.get_instance_id() == id:
-		pending("something else still holds the picture, so it was never reloaded")
-		return
+	# A RELOAD, made one: anything else on the page holding this picture keeps the
+	# cached object alive, and a plain `load` then hands that same object back.
+	var again: Texture2D = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	assert_ne(again.get_instance_id(), id, "a new object for the same picture")
+	assert_eq(again.resource_path, path)
 	assert_eq(UITheme.smooth_copy(again), smooth, "the same mipmapped copy")
 	assert_eq(UITheme.shrunk(again, 18), small, "the same shrunk copy")
 	assert_eq(UITheme.kept_copy_count(), count, "and nothing new is kept")
