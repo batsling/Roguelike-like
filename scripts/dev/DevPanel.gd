@@ -297,6 +297,12 @@ func _row_button(label: String, detail: String, on_press: Callable) -> Control:
 	var btn := Button.new()
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.text = label if detail == "" else "%s      %s" % [label, detail]
+	# A long row (an engine error's text, in the Bot tab) is cut to the panel with
+	# an ellipsis and read in full on hover: as wide as its text, it pushed the
+	# whole body into a sideways scroll and cut every paragraph above it.
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	btn.tooltip_text = btn.text
 	btn.pressed.connect(on_press)
 	return btn
 
