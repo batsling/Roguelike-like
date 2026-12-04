@@ -1164,6 +1164,17 @@ func capture_view_state() -> Dictionary:
 		"dashed_here": _dashed_here,
 		"scramble_salt": _scramble_salt,
 		"return_choice": String(_return_choice),
+		# A DETOUR IN FLIGHT (§10): the game to head back to, the payout, and whether
+		# its far side is owed. Not saved until 4 Dec 2026, and a detour is a whole
+		# game played for real — a player who closed the game in the middle of one
+		# came back with no way home and no payout, stranded for good when the
+		# detour's game is off the map (the play bot found it: an offering with
+		# nothing in it). `restore_view_state` picks the far side back up.
+		"detour_back": String(_play_return_to),
+		"detour_payload": _play_payload.duplicate(true),
+		"detour_payload_text": _play_payload_text,
+		"detour_pending": _pending_detour,
+		"detour_beaten": _detour_beaten,
 		# The shop is a place on the page now, so a run saved standing in one comes
 		# back standing in it (the shelf itself lives on GameState either way).
 		"shop_open": String(_shop_here),
@@ -1245,6 +1256,18 @@ func restore_view_state(view: Dictionary) -> void:
 	# holds the two destination cards, and this is what makes them mean "move here"
 	# rather than "travel and play".
 	_return_choice = StringName(view.get("return_choice", ""))
+	# …and a detour comes back in flight. One already played to its verdict owes
+	# its far side (the payout, then stay-or-return, or the walk home from an
+	# off-map game): nothing else will ask for it after a reload, so it is asked
+	# here, once the page is up.
+	_play_return_to = StringName(view.get("detour_back", ""))
+	var detour_payload = view.get("detour_payload", [])
+	_play_payload = (detour_payload as Array).duplicate(true) if detour_payload is Array else []
+	_play_payload_text = String(view.get("detour_payload_text", ""))
+	_pending_detour = bool(view.get("detour_pending", false))
+	_detour_beaten = bool(view.get("detour_beaten", false))
+	if _pending_detour:
+		_finish_pending_detour.call_deferred()
 	_visits.clear()
 	var shop_open: StringName = StringName(view.get("shop_open", ""))
 	if shop_open != &"":
@@ -3086,15 +3109,16 @@ func report(beaten: bool, fulfilled: Variant = null, escaped: bool = false,
 	_phase = Phase.SELECT
 	_build_choices()
 	_refresh()
-	# The run moved, so the recovery point moves with it.
-	autosave()
 	# A play_game detour ends here (§10) — but it QUEUES rather than resolving on
 	# the spot. Its payout and its stay-or-return question both belong on a screen
 	# the player can see, and at this moment the board is still playing the resolve
 	# back, so it waits behind that exactly as an event and a shop do (_end_resolve).
+	# Marked BEFORE the save below, so a reload from it still owes the far side.
 	if on_detour:
 		_pending_detour = true
 		_detour_beaten = not escaped
+	# The run moved, so the recovery point moves with it.
+	autosave()
 	_hold_for_resolve(_board.animate_resolve(before, res, hp_before, shields_before))
 	# THE HAUL WAITS FOR THE BOARD, and the board is the only thing it waits for.
 	# The resolve is where the run's consequences are SHOWN — the front line

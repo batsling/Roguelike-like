@@ -11,6 +11,18 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A detour survives a reload (4 Dec 2026).** An event that posts the run off
+  to another game (`play_game`, §10) kept the way back and the payout only on the
+  page, and the page's save never wrote them. A detour is a whole game played for
+  real, so closing the game in the middle of one is ordinary — and the run came
+  back with no way home and no payout. When the detour's game was off the map
+  (most of what a tag can send you to), the run stood on a game with no edges:
+  an offering with nothing in it, for good. The play bot found one. The way back,
+  the payout and whether the far side is owed are saved now
+  (`capture_view_state`), a reload that owes the far side settles it once the
+  page is up, and the report marks it owed before its autosave rather than
+  after. `test_overworld2.gd`, two tests that fail without the fix.
+
 - **Memory has a ceiling, and the shield row a length (4 Dec 2026).** The owner
   asked that memory climbing never become an issue. It was climbing: every
   picture loaded on first read (an enemy's, an item's, a card's, an event's, a

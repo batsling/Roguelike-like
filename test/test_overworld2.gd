@@ -8389,6 +8389,51 @@ func test_an_ordinary_arrival_still_hands_over_its_event() -> void:
 	assert_not_null(_ui._pending_event, "an event still fires where the run routed to")
 	assert_false(_ui._pending_detour)
 
+# A DETOUR RIDES THE SAVE (4 Dec 2026). The way back and the payout lived only on
+# the page, so a run reloaded in the middle of one — a detour is a whole game, and
+# closing the game during it is ordinary — lost both, and a detour to an off-map
+# game left the run standing on a node with no edges: an offering with nothing in
+# it, for good. The play bot found it.
+func _through_a_save() -> void:
+	var view = JSON.parse_string(JSON.stringify(_ui.capture_view_state()))
+	_ui._play_return_to = &""
+	_ui._play_payload = []
+	_ui._play_payload_text = ""
+	_ui._pending_detour = false
+	_ui._detour_beaten = false
+	_ui.restore_view_state(view as Dictionary)
+
+func test_a_detour_in_flight_comes_back_from_a_save() -> void:
+	var back: StringName = _neighbour_of_here()
+	if back == &"":
+		pending("the run did not reach this case (back == &'')")
+		return
+	_ui._play_return_to = back
+	_ui._play_payload = [{"type": "gain_gold", "value": 5}]
+	_ui._play_payload_text = "+5 Gold"
+	_through_a_save()
+	assert_eq(_ui._play_return_to, back, "the way back")
+	assert_eq(_ui._play_payload.size(), 1, "the payout")
+	assert_eq(_ui._play_payload_text, "+5 Gold")
+	assert_false(_ui._pending_detour, "still in flight: nothing owed until it is reported")
+
+func test_a_reload_owing_the_far_side_of_an_off_map_detour_walks_home() -> void:
+	var back: StringName = GameState.current_game_id
+	var off: Array = RunGraph.off_map_ids()
+	if back == &"" or off.is_empty():
+		pending("no off-map game in this catalogue")
+		return
+	# Played and reported at an off-map game; the reload lands before the far side.
+	GameState.set_current_game(StringName(off[0]))
+	_ui._play_return_to = back
+	_ui._pending_detour = true
+	_ui._detour_beaten = true
+	_through_a_save()
+	await wait_process_frames(2)
+	assert_false(_ui._pending_detour, "the far side was settled after the reload")
+	assert_eq(GameState.current_game_id, back, "and the run walked home from a game with no way on")
+	assert_gt(_ui._choices.size(), 0, "to an offering with something in it")
+
 # --- starting an event from the dev panel -----------------------------------
 #
 # `open_event` is the panel's Events tab reaching into the run. It exists so a
