@@ -103,6 +103,11 @@ func _pick_solo(index: int) -> void:
 	_pick_enemies(index)
 	if GameLoop2.second_body_instance() > 0:
 		GameLoop2.despawn(GameLoop2.second_body_instance())
+		# …and the checklist caught up with it. The pick painted this frame, so
+		# the escort's despawn is owed to the frame's end (_on_loop_changed), and
+		# until then its row is still on the list: a test reading
+		# `_fulfil_checks[0]` could be handed the escort, no longer on the board.
+		_ui._refresh()
 	_disarm_board()
 
 # Make the body `instance` die to ONE goal hit: 1 Health, no shield.

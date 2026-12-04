@@ -52,10 +52,13 @@ For how the project is laid out and how its systems fit together, see
   once-a-frame rule now (`_on_loop_changed`); every action on the page already
   ends in a repaint of its own, which settles what the frame owed, so only a
   change made from outside the page waits for the frame's end.
-  `test_page_repaints.gd` holds both: forty changes in a frame build what one
-  does. Three tests that changed the loop directly and read the page in the same
-  frame now wait a frame or repaint (the shared `open_at_first_offering` ends in
-  one).
+  A status change repainted the page straight off its own signal and was set
+  again on every change of Health (5,000 nodes in a frame from one game's
+  heals); it goes through the same gate now. `test_page_repaints.gd` holds all
+  three: forty changes in a frame build what one does. Tests that changed the
+  loop directly and read the page in the same frame now wait a frame or repaint
+  (the shared `open_at_first_offering` and `test_overworld2`'s `_pick_solo` end
+  in one).
 
 - **Rare is purple everywhere (4 Dec 2026).** The Collection coloured events,
   objects and shopkeepers off a palette of its own with a blue Rare (and a paler

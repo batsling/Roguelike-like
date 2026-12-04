@@ -682,8 +682,13 @@ func _ready() -> void:
 	# screen rather than just the HUD strip (§13). Note _refresh rebuilds the
 	# STANDING list only — a status landing mid-report updates the strip and waits,
 	# because rebuilding the report step would throw away the boxes already ticked.
-	if not GameState.player_statuses_changed.is_connected(_refresh):
-		GameState.player_statuses_changed.connect(_refresh)
+	# Through the loop's own gate, not straight to `_refresh`: a status is set once
+	# per change of Health (_sync_conditional_statuses), so a game's heals and hits
+	# repainted the whole page once each — the play bot saw 5,000 nodes in a frame
+	# from it (4 Dec 2026). The gate repaints at once on the first and owes the
+	# rest to the frame's end (_on_loop_changed).
+	if not GameState.player_statuses_changed.is_connected(_on_loop_changed):
+		GameState.player_statuses_changed.connect(_on_loop_changed)
 	# Arrivals salt the offering draw so a revisit isn't a rerun (§_offer_seed).
 	if not GameState.current_game_changed.is_connected(_on_arrived):
 		GameState.current_game_changed.connect(_on_arrived)
