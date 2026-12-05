@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/time-wasters.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Time Wasters.url"
 steam_page = "https://store.steampowered.com/app/1290330/Time_Wasters/"
+win_rate = 88.1
+win_proof = "https://steamcommunity.com/stats/1290330/achievements/"
+win_note = "A win with the first character, at the lowest rank: \"Azurene Bronze Victory\": Defeat the Bronze Rank Waves with Azurene"

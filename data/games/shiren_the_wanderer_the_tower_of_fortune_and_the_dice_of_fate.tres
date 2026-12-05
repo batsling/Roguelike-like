@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shiren-the-wanderer-the-tower-of-fortune-and
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shiren the Wanderer The Tower of Fortune and the Dice of Fate.url"
 steam_page = "https://store.steampowered.com/app/1178790/Shiren_the_Wanderer_The_Tower_of_Fortune_and_the_Dice_of_Fate/"
+win_rate = 6.5
+win_proof = "https://steamcommunity.com/stats/1178790/achievements/"
+win_note = "The final boss: \"Defeat Gendolucika\": You have defeated Gendolucika"

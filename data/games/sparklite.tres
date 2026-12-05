@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sparklite.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sparklite.url"
 steam_page = "https://store.steampowered.com/app/943140/Sparklite/"
+win_rate = 16.3
+win_proof = "https://steamcommunity.com/stats/943140/achievements/"
+win_note = "The final boss: \"Savior\": Defeat the boss of Titan's Ridge"

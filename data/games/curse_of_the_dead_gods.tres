@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/curse-of-the-dead-gods.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Curse of the Dead Gods.url"
 steam_page = "https://store.steampowered.com/app/1123770/Curse_of_the_Dead_Gods/"
+win_rate = 17
+win_proof = "https://steamcommunity.com/stats/1123770/achievements/"
+win_note = "A temple's final boss, the easiest temple: \"Cruelty\": Defeat the Dark Avatar of the Jaguar"

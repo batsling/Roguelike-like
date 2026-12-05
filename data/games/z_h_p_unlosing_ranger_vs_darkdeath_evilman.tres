@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/z-h-p-unlosing-ranger-vs-darkdeath-evilman.p
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\ZHP Unlosing Ranger vs. Darkdeath Evilman.url"
 steam_page = "https://store.steampowered.com/app/1732070/ZHP_Unlosing_Ranger_vs_Darkdeath_Evilman/"
+win_rate = 9.2
+win_proof = "https://steamcommunity.com/stats/1732070/achievements/"
+win_note = "The final boss: \"A True Hero\": Defeat the Final Last Boss (save Darkdeath and the world)"

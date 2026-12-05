@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crush-the-industry.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crush the Industry.url"
 steam_page = "https://store.steampowered.com/app/1098610/Crush_the_Industry/"
+win_rate = 34.8
+win_proof = "https://steamcommunity.com/stats/1098610/achievements/"
+win_note = "The final boss, with the starting character: \"Jack\": Defeat the CEO with Jack"

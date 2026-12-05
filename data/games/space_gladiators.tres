@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/space-gladiators.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Space Gladiators.url"
 steam_page = "https://store.steampowered.com/app/1144910/Space_Gladiators"
+win_rate = 15.3
+win_proof = "https://steamcommunity.com/stats/1144910/achievements/"
+win_note = "The final arena: \"Freedom at Last\": Escape Tartarus"

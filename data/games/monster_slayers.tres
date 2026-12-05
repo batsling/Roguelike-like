@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/monster-slayers.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Monster Slayers.url"
 steam_page = "https://store.steampowered.com/app/496620/Monster_Slayers/"
+win_rate = 25.1
+win_proof = "https://steamcommunity.com/stats/496620/achievements/"
+win_note = "The final boss, with the easiest class: \"Master Thief\": Defeat the Harbinger with a Rogue"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dicevaders.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3917700/Dicevaders/"
+win_rate = 7.4
+win_proof = "https://steamcommunity.com/stats/3917700/achievements/"
+win_note = "The ending: \"...The End\": Complete the Ultimate Earth. Thanks for playing"

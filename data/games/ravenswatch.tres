@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ravenswatch.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ravenswatch.url"
 steam_page = "https://store.steampowered.com/app/2071280/Ravenswatch/"
+win_rate = 43.9
+win_proof = "https://steamcommunity.com/stats/2071280/achievements/"
+win_note = "A win in multiplayer: \"The Ravenswatch Oath\": Achieve Victory in multiplayer"

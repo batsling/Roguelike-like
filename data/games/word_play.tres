@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/word-play.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Word Play.url"
 steam_page = "https://store.steampowered.com/app/3586660/Word_Play/"
+win_rate = 0.4
+win_proof = "https://steamcommunity.com/stats/3586660/achievements/"
+win_note = "No plain win; the easiest is \"Can't Stop Winning\": Win 50 games in Strategic Mode (a strict condition, so the real rate is higher)"

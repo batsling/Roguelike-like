@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tainted-grail-conquest.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tainted Grail.url"
 steam_page = "https://store.steampowered.com/app/1199030/Tainted_Grail_Conquest/"
+win_rate = 21.8
+win_proof = "https://steamcommunity.com/stats/1199030/achievements/"
+win_note = "No plain win; the easiest is \"The Trick Is To Not Die\": Win a run without using Healing Potions in combat (a strict condition, so the real rate is higher)"

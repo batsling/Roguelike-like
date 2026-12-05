@@ -19,5 +19,6 @@ cover_path = "res://images2.0/games/change-a-homeless-survival-experience.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/926140/CHANGE_A_Homeless_Survival_Experience/"
-win_rate = 32.9
+win_rate = 43.5
 win_proof = "https://steamcommunity.com/stats/926140/achievements/"
+win_note = "The ending: \"A New Life\": Escape homelessness"

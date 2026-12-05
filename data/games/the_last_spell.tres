@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-last-spell.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Last Spell.url"
 steam_page = "https://store.steampowered.com/app/1105670/The_Last_Spell/"
+win_rate = 4.7
+win_proof = "https://steamcommunity.com/stats/1105670/achievements/"
+win_note = "The ending: \"The Last Spell\": Break the Last Seal"

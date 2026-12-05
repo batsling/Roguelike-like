@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shogun-showdown.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shogun Showdown.url"
 steam_page = "https://store.steampowered.com/app/2084000/Shogun_Showdown/"
+win_rate = 56.9
+win_proof = "https://steamcommunity.com/stats/2084000/achievements/"
+win_note = "The final boss: \"Shogun Slayer\": Defeat the Shogun"

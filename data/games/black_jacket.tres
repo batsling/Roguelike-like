@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/black-jacket.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3100370/Black_Jacket/"
+win_rate = 41.2
+win_proof = "https://steamcommunity.com/stats/3100370/achievements/"
+win_note = "No plain win; the easiest is \"Compulsive Dare\": Win a journey on difficulty 2 (a strict condition, so the real rate is higher)"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/pyrene.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2468100/Pyrene/"
+win_rate = 29
+win_proof = "https://steamcommunity.com/stats/2468100/achievements/"
+win_note = "The final battle: \"Striking Victory\": Win the final battle"

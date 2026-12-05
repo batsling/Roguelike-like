@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-legend-of-bum-bo.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Legend of Bum-Bo.url"
 steam_page = "https://store.steampowered.com/app/1148650/The_Legend_of_BumBo/"
+win_rate = 10.5
+win_proof = "https://steamcommunity.com/stats/1148650/achievements/"
+win_note = "No plain win; the easiest is \"Bumbo The Empty\": Beat the game twice with each character (a strict condition, so the real rate is higher)"

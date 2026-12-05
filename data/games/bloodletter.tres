@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/bloodletter.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3493400/BLOODLETTER/"
+win_rate = 7.2
+win_proof = "https://steamcommunity.com/stats/3493400/achievements/"
+win_note = "The ending: \"Metamorphosis\": Choose to keep the final Bloodstone"

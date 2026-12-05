@@ -19,5 +19,6 @@ cover_path = "res://images2.0/games/luck-loot.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Luck & Loot.url"
 steam_page = "https://store.steampowered.com/app/3208110/Luck_Loot/"
-win_rate = 1.1
+win_rate = 7.2
 win_proof = "https://steamcommunity.com/stats/3208110/achievements/"
+win_note = "The final boss: \"The End?\": Defeat Maelor"

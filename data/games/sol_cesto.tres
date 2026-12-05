@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sol-cesto.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sol Cesto.url"
 steam_page = "https://store.steampowered.com/app/2738490/Sol_Cesto/"
+win_rate = 11.9
+win_proof = "https://steamcommunity.com/stats/2738490/achievements/"
+win_note = "The final boss: \"Goodbye\": The final boss has been defeated"

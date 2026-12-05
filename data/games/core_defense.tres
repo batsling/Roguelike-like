@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/core-defense.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Core Defense.url"
 steam_page = "https://store.steampowered.com/app/1203360/Core_Defense/"
+win_rate = 71.3
+win_proof = "https://steamcommunity.com/stats/1203360/achievements/"
+win_note = "No plain win; the easiest is \"This Is Only The Beginning\": Beat the game on difficulty \"Hard\" (a strict condition, so the real rate is higher)"

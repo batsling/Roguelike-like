@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/gunlocked.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Gunlocked.url"
 steam_page = "https://store.steampowered.com/app/1512480/Gunlocked/"
+win_rate = 11
+win_proof = "https://steamcommunity.com/stats/1512480/achievements/"
+win_note = "No plain win; the easiest is \"Drone Collector\": Beat the game with 3 drones equipped in any zone (a strict condition, so the real rate is higher)"

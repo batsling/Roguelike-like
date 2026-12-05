@@ -21,3 +21,4 @@ file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\I
 steam_page = "https://store.steampowered.com/app/1835970/ICEwall/"
 win_rate = 53.3
 win_proof = "https://steamcommunity.com/stats/1835970/achievements/"
+win_note = "No plain win; the easiest is \"Normal Draft\": Complete a run with Normal difficulty and Draft mode selected"

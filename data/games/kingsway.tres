@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/kingsway.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Kingsway.url"
 steam_page = "https://store.steampowered.com/app/588950/Kingsway/"
+win_rate = 27.7
+win_proof = "https://steamcommunity.com/stats/588950/achievements/"
+win_note = "The ending: \"Martyr\": Ending #1"

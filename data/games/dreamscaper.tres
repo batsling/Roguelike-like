@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dreamscaper.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dreamscaper.url"
 steam_page = "https://store.steampowered.com/app/1040420/Dreamscaper/"
+win_rate = 10.8
+win_proof = "https://steamcommunity.com/stats/1040420/achievements/"
+win_note = "The final boss: \"Confronting the Past\": Beat Loss"

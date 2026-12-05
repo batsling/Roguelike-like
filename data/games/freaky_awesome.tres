@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/freaky-awesome.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Freaky Awesome.url"
 steam_page = "https://store.steampowered.com/app/622370/Freaky_Awesome/"
+win_rate = 1.1
+win_proof = "https://steamcommunity.com/stats/622370/achievements/"
+win_note = "No plain win; the easiest is \"The Magnificent Four\": Complete a successful run with four players in co-op (a strict condition, so the real rate is higher)"

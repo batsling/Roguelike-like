@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/void-crew.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1063420/Void_Crew/"
+win_rate = 12
+win_proof = "https://steamcommunity.com/stats/1063420/achievements/"
+win_note = "No plain win; the easiest is \"Bio-Massive\": Complete a Pilgrimage with 500 Biomass remaining (a strict condition, so the real rate is higher)"

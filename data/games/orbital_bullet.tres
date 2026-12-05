@@ -19,5 +19,6 @@ cover_path = "res://images2.0/games/orbital-bullet.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Orbital Bullet.url"
 steam_page = "https://store.steampowered.com/app/1167680/Orbital_Bullet__The_360_Roguelite/"
-win_rate = 4.5
+win_rate = 7.6
 win_proof = "https://steamcommunity.com/stats/1167680/achievements/"
+win_note = "The final boss: \"Cut off the Snake's head\": Beat \"The Mastermind\""

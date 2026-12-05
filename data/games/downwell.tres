@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/downwell.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Downwell.url"
 steam_page = "https://store.steampowered.com/app/360740/Downwell/"
+win_rate = 8
+win_proof = "https://steamcommunity.com/stats/360740/achievements/"
+win_note = "The final boss: \"Bye Well\": Beat the boss"

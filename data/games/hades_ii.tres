@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hades-ii.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hades II.url"
 steam_page = "https://store.steampowered.com/app/1145350/Hades_II/"
+win_rate = 46.9
+win_proof = "https://steamcommunity.com/stats/1145350/achievements/"
+win_note = "A run won, the Underworld route's final boss: \"Witch of the Abyss\": Clear Tartarus"

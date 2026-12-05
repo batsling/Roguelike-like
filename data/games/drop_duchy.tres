@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/drop-duchy.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Drop Duchy.url"
 steam_page = "https://store.steampowered.com/app/2525310/Drop_Duchy/"
+win_rate = 3.7
+win_proof = "https://steamcommunity.com/stats/2525310/achievements/"
+win_note = "No plain win; the easiest is \"Ascended\": Complete your first Ascension run (a strict condition, so the real rate is higher)"

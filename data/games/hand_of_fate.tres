@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hand-of-fate.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hand of Fate.url"
 steam_page = "https://store.steampowered.com/app/266510/Hand_of_Fate/"
+win_rate = 6.8
+win_proof = "https://steamcommunity.com/stats/266510/achievements/"
+win_note = "The final boss: \"Dungeon Master\": Defeat the Dealer"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dave-the-diver.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\DAVE THE DIVER.url"
 steam_page = "https://store.steampowered.com/app/1868140/DAVE_THE_DIVER/"
+win_rate = 25.4
+win_proof = "https://steamcommunity.com/stats/1868140/achievements/"
+win_note = "The ending: \"A Peaceful Blue Hole\": Watched the ending credits"

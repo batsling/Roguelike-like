@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/mothergunship-forge.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\MOTHERGUNSHIP FORGE.url"
 steam_page = "https://store.steampowered.com/app/1931240/MOTHERGUNSHIP_FORGE/"
+win_rate = 28.6
+win_proof = "https://steamcommunity.com/stats/1931240/achievements/"
+win_note = "The final boss: \"Seasoned Victor\": Destroy the Mothergunship for the first time"

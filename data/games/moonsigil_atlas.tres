@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/moonsigil-atlas.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3284290/Moonsigil_Atlas/"
+win_rate = 10
+win_proof = "https://steamcommunity.com/stats/3284290/achievements/"
+win_note = "The final boss, with the easiest character: \"The Lost Chronicler\": Defeat The Shackled with Feldryn"

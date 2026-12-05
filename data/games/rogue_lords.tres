@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rogue-lords.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Lords.url"
 steam_page = "https://store.steampowered.com/app/1069690/Rogue_Lords/"
+win_rate = 8.5
+win_proof = "https://steamcommunity.com/stats/1069690/achievements/"
+win_note = "The final boss: \"Final Chapter\": Defeat Van Helsing"

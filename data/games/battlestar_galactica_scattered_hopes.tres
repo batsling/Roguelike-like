@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/battlestar-galactica-scattered-hopes.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2535950/Battlestar_Galactica_Scattered_Hopes/"
+win_rate = 36.4
+win_proof = "https://steamcommunity.com/stats/2535950/achievements/"
+win_note = "The first victory: \"Exodus, I\": Rejoin the Galactica for the first time (any extinction level)"

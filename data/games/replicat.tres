@@ -21,3 +21,4 @@ file_location = ""
 steam_page = "https://store.steampowered.com/app/3509430/Replicat/?curator_clanid=45876201"
 win_rate = 2.5
 win_proof = "https://steamcommunity.com/stats/3509430/achievements/"
+win_note = "No plain win; the easiest is \"Copycat Maestro\": Win a run in Pro Mode"

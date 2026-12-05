@@ -11,6 +11,39 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The real win for games whose achievements never say "beat the game", the
+  easiest one where there is none, and a `Win Note` column (5 Dec 2026).** The
+  owner: "For the ones that don't explicitly say beat a game generally and are
+  more specific can you do more research on it. Or use the lowest "win as x"
+  thing", then "Easiest one and then add a note column for it". Three changes,
+  and 518 games now have a figure where 286 did:
+  - **147 researched wins** in a new `research/win_achievements.csv`: the
+    achievement that IS the win for a game that names it only by its last boss,
+    its last place or its ending (Dead Cells' "Beat the Hand of the King" 40.4%,
+    Nuclear Throne's "Defeat the Nuclear Throne" 20.7%, Inscryption's "Complete
+    the finale" 41.0%, Streets of Rogue's "Complete Mayor Village" 25.6%), each
+    with its kind, its source and the words that settle it. Every one of the 296
+    such games with a wiki had its wiki searched for "final boss", "last boss",
+    "true ending" and "credits" and its achievement list read in order; the rest
+    from the list alone. A game whose achievements could not settle which boss is
+    last was left alone (Moon Hunters, Rogue Legacy 2). The rule-of-thumb is the
+    end most players reach (Returnal's Ophion, where the credits roll, not Act 3),
+    the most common copy where each hero has one, and never an easy mode.
+  - **The easiest win when there is no plain one**: the highest share, whatever
+    its condition. The 97 whose easiest win is under a strict condition (Haque's
+    "with every class") were `to check` and off the sheet; they are written now,
+    since the owner chose the easiest win over none. `to check` is left for the 8
+    guesses (the last of a numbered series of acts, a "Victory" that wins one
+    match).
+  - **`games` M `Win Note`**: what the figure is, blank for a plain win —
+    `No plain win; the easiest is "Ruby": Beat the game with the Ironclad`,
+    `The final boss: "Do No Evil": Defeat the One Who Waits`. It reaches the game
+    as `GameData.win_note`.
+  The rule itself learned "Win the Final Battle", "Complete the final mission",
+  "Complete the finale", "Watched the ending credits" and "The final boss has been
+  defeated", and stopped reading 20 Minutes Till Dawn's "Survive the full 20
+  minutes" as a strict condition (the 20 is the game's length).
+
 - **Every Steam game's win rate, with its proof, on the games sheet (5 Dec 2026).**
   The owner asked whether a game's difficulty could be looked up somewhere, then:
   "Do this research pass and then give each game on the excel sheet two new

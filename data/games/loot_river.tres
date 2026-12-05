@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/loot-river.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Loot River.url"
 steam_page = "https://store.steampowered.com/app/1494260/Loot_River/"
+win_rate = 2
+win_proof = "https://steamcommunity.com/stats/1494260/achievements/"
+win_note = "The ending: \"Retirement?\": Escape Loot River"

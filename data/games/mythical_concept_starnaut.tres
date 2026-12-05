@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/mythical-concept-starnaut.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mythical Concept STARNAUT.url"
 steam_page = "https://store.steampowered.com/app/2508940/Mythical_Concept_STARNAUT/"
+win_rate = 18.6
+win_proof = "https://steamcommunity.com/stats/2508940/achievements/"
+win_note = "The win: \"'THE LAST EARTH FRAGMENT ' Champion\": Clear[1-5] 1 times"

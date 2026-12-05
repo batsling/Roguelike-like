@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crown-trick.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crown Trick.url"
 steam_page = "https://store.steampowered.com/app/1000010/Crown_Trick/"
+win_rate = 43.5
+win_proof = "https://steamcommunity.com/stats/1000010/achievements/"
+win_note = "The final boss: \"True Ending\": Defeat Vlad the Impaler in the Realm of Kings"

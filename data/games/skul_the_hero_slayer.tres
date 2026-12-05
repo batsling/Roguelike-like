@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/skul-the-hero-slayer.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Skul The Hero Slayer.url"
 steam_page = "https://store.steampowered.com/app/1147560/Skul_The_Hero_Slayer/"
+win_rate = 40.8
+win_proof = "https://steamcommunity.com/stats/1147560/achievements/"
+win_note = "The final boss: \"The Final Battle of the First Hero\": Defeat the Sword of Carleon, the First Hero"

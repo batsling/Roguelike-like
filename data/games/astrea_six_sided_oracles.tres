@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/astrea-six-sided-oracles.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Astrea Six-Sided Oracles.url"
 steam_page = "https://store.steampowered.com/app/1755830/Astrea_SixSided_Oracles/"
+win_rate = 31.7
+win_proof = "https://steamcommunity.com/stats/1755830/achievements/"
+win_note = "No plain win; the easiest is \"Unbeatable\": Win a run without losing Hearts during battles. Sacrificing a Heart at Shrines doesn't count as Heart lost (a strict condition, so the real rate is higher)"

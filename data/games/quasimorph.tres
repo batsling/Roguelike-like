@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/quasimorph.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Quasimorph.url"
 steam_page = "https://store.steampowered.com/app/2059170/Quasimorph/"
+win_rate = 0.1
+win_proof = "https://steamcommunity.com/stats/2059170/achievements/"
+win_note = "No plain win; the easiest is \"Legend\": See an ending on Unfair difficulty without a single death (a strict condition, so the real rate is higher)"

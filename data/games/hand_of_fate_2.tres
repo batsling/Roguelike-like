@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hand-of-fate-2.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hand of Fate 2.url"
 steam_page = "https://store.steampowered.com/app/456670/Hand_of_Fate_2/"
+win_rate = 6.4
+win_proof = "https://steamcommunity.com/stats/456670/achievements/"
+win_note = "No plain win; the easiest is \"Pupil\": Completed an Endless run with 1000 or more Endless Points (a strict condition, so the real rate is higher)"

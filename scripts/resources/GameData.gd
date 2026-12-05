@@ -164,8 +164,12 @@ func _touch_cover() -> void:
 # counts owners who barely played, so it runs low; it tells hard games from easy
 # ones. `win_proof` is the achievements page it came from (`Win Proof`). The test
 # bot reads it as how often it beats the game (PlayBot._game_odds).
+# `win_note` (`Win Note`) says what the figure is when it is not a plain "win a
+# run": the easiest "win as X" the game has an achievement for, its final boss,
+# its last act. Empty for a plain win.
 @export var win_rate: float = -1.0
 @export var win_proof: String = ""
+@export var win_note: String = ""
 
 func has_win_rate() -> bool:
 	return win_rate >= 0.0

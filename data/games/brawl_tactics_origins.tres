@@ -21,3 +21,4 @@ file_location = ""
 steam_page = "https://store.steampowered.com/app/2451820/Brawl_Tactics_Origins/"
 win_rate = 13.6
 win_proof = "https://steamcommunity.com/stats/2451820/achievements/"
+win_note = "No plain win; the easiest is \"Brawler Victory\": Win a game with Brawler as your main unit"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tower-fortress.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tower Fortress.url"
 steam_page = "https://store.steampowered.com/app/593700/Tower_Fortress/"
+win_rate = 11
+win_proof = "https://steamcommunity.com/stats/593700/achievements/"
+win_note = "No plain win; the easiest is \"Speedrunner\": Beat the game in 15 minutes (a strict condition, so the real rate is higher)"

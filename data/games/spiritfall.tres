@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/spiritfall.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Spiritfall.url"
 steam_page = "https://store.steampowered.com/app/1835240/Spiritfall/"
+win_rate = 13.3
+win_proof = "https://steamcommunity.com/stats/1835240/achievements/"
+win_note = "No plain win; the easiest is \"Hopelessly Devoted\": Complete a run while having at least 12 blessings from a single spirit (including Synergies) (a strict condition, so the real rate is higher)"

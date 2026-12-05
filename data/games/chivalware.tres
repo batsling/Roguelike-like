@@ -21,3 +21,4 @@ file_location = ""
 steam_page = "https://store.steampowered.com/app/3591900/Chivalware/"
 win_rate = 38.3
 win_proof = "https://steamcommunity.com/stats/3591900/achievements/"
+win_note = "No plain win; the easiest is \"Victory! (Disk Knight)\": Win a run with Disk Knight"

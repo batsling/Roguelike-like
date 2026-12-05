@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/abyss-odyssey.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Abyss Odyssey.url"
 steam_page = "https://store.steampowered.com/app/255070/Abyss_Odyssey/"
+win_rate = 13.9
+win_proof = "https://steamcommunity.com/stats/255070/achievements/"
+win_note = "The final boss: \"Lord of Sleep\": Defeat the Warlock"

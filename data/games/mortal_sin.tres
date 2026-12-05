@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/mortal-sin.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mortal Sin.url"
 steam_page = "https://store.steampowered.com/app/1494810/Mortal_Sin/"
+win_rate = 13.7
+win_proof = "https://steamcommunity.com/stats/1494810/achievements/"
+win_note = "The last area: \"Absolution\": Complete the Maw of Sin"

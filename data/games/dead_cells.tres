@@ -19,5 +19,6 @@ cover_path = "res://images2.0/games/dead-cells.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dead Cells.url"
 steam_page = "https://store.steampowered.com/app/588650/Dead_Cells/"
-win_rate = 21.7
+win_rate = 40.4
 win_proof = "https://steamcommunity.com/stats/588650/achievements/"
+win_note = "The final boss: \"The last rampart falls...\": Beat the Hand of the King"

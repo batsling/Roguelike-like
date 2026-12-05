@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crying-suns.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crying Suns.url"
 steam_page = "https://store.steampowered.com/app/873940/Crying_Suns/"
+win_rate = 63.4
+win_proof = "https://steamcommunity.com/stats/873940/achievements/"
+win_note = "No plain win; the easiest is \"Careful planning\": Win an expedition without any commando loss (a strict condition, so the real rate is higher)"

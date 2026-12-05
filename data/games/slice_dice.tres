@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/slice-dice.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Slice & Dice.url"
 steam_page = "https://store.steampowered.com/app/1775490/Slice__Dice/"
+win_rate = 22.5
+win_proof = "https://steamcommunity.com/stats/1775490/achievements/"
+win_note = "A win on Hard or harder: \"Hard victory\": Complete any mode on Hard or harder"

@@ -21,3 +21,4 @@ file_location = ""
 steam_page = "https://store.steampowered.com/app/3332600/Cubic_Cosmos/"
 win_rate = 84
 win_proof = "https://steamcommunity.com/stats/3332600/achievements/"
+win_note = "No plain win; the easiest is \"Red Hero\": Complete a run using a Red hero"

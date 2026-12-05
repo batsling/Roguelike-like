@@ -169,6 +169,21 @@ func test_the_sheet_carries_win_rates_into_the_games() -> void:
 		assert_between(g.win_rate, 0.0, 100.0, "%s's Win %% is a percentage" % g.id)
 		assert_string_starts_with(g.win_proof, "https://steamcommunity.com/stats/",
 			"%s's proof is its achievements page" % g.id)
+	# The Win Note says what a figure that is not a plain win is: the easiest win
+	# when there is none (Slay the Spire's Ironclad), the researched one when the
+	# achievements name only the last boss (Dead Cells' Hand of the King).
+	var noted: Array = rated.filter(func(g) -> bool: return g.win_note != "")
+	assert_gt(noted.size(), 100, "the games sheet's Win Note reached the games")
+	var spire: GameData = Data.get_game(&"slay_the_spire")
+	var cells: GameData = Data.get_game(&"dead_cells")
+	if spire == null or cells == null:
+		pending("Slay the Spire or Dead Cells is not on the sheet")
+		return
+	assert_string_contains(spire.win_note, "Ironclad", false)
+	assert_string_contains(cells.win_note, "final boss", false)
+	for g in Data.all_games():
+		if not g.has_win_rate():
+			assert_eq(g.win_note, "", "%s has a note but no figure" % g.id)
 
 func test_healing_is_told_apart() -> void:
 	var potion := PotionData.new()

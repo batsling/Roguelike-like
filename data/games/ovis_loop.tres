@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ovis-loop.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2226730/OVIS_LOOP/"
+win_rate = 48.9
+win_proof = "https://steamcommunity.com/stats/2226730/achievements/"
+win_note = "The final boss: \"Dr. Wolf\": Defeat Dr. Wolf"

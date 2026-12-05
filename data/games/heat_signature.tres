@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/heat-signature.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Heat Signature.url"
 steam_page = "https://store.steampowered.com/app/268130/Heat_Signature/"
+win_rate = 10
+win_proof = "https://steamcommunity.com/stats/268130/achievements/"
+win_note = "The ending: \"End Game\": Talk to Fiasco after liberating every Stronghold"

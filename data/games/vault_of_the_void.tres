@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/vault-of-the-void.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Vault of the Void.url"
 steam_page = "https://store.steampowered.com/app/1135810/Vault_of_the_Void/"
+win_rate = 57.2
+win_proof = "https://steamcommunity.com/stats/1135810/achievements/"
+win_note = "The final boss, on Normal: \"Entering the Workforce\": Defeat the Void on Normal difficulty"

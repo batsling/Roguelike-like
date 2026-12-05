@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/griftlands.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Griftlands.url"
 steam_page = "https://store.steampowered.com/app/601840/Griftlands/"
+win_rate = 1.3
+win_proof = "https://steamcommunity.com/stats/601840/achievements/"
+win_note = "No plain win; the easiest is \"Total Upgrades\": Complete the campaign or brawl with all your cards and grafts upgraded (a strict condition, so the real rate is higher)"

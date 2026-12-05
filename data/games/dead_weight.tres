@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dead-weight.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2646720/Dead_Weight/"
+win_rate = 4.4
+win_proof = "https://steamcommunity.com/stats/2646720/achievements/"
+win_note = "The ending: \"Peace! Friendship! Guild!\": You reconciled the Gods and the Kraken and saved the world! Now do it again"

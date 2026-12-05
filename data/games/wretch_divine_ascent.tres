@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/wretch-divine-ascent.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3081280/Wretch_Divine_Ascent/"
+win_rate = 0.8
+win_proof = "https://steamcommunity.com/stats/3081280/achievements/"
+win_note = "No plain win; the easiest is \"Silent Tread\": Complete 33 runs with the Pirate (a strict condition, so the real rate is higher)"

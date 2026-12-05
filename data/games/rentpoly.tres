@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rentpoly.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4236430/RentPoly/"
+win_rate = 43.1
+win_proof = "https://steamcommunity.com/stats/4236430/achievements/"
+win_note = "The win on the first city: \"Start-up City Victory\": Win on Start-up City"

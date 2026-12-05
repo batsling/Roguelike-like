@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ancient-domains-of-mystery.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\ADOM (Ancient Domains Of Mystery).url"
 steam_page = "https://store.steampowered.com/app/333300/ADOM_Ancient_Domains_Of_Mystery/"
+win_rate = 2.4
+win_proof = "https://steamcommunity.com/stats/333300/achievements/"
+win_note = "No plain win; the easiest is \"Plutonium Man\": Complete the game after having killed 95% of every type of non-unique monster in the game (a strict condition, so the real rate is higher)"
