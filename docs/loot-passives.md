@@ -359,9 +359,11 @@ to a hook, so each is a field on the card read by total across every working pie
   Shields".
 - **Echo Form** (`echo_first_loot 1`): the **first** piece of loot used in each
   game plays one additional copy per Echo Form. `GameState.loot_uses_this_game`
-  counts this game's copyable uses. `LootSystem._spend` reads the owed copies,
-  counts the use, then resolves the copies, and `GameLoop2` zeroes the count as
-  the game resolves. The count is saved, so a mid-game reload does not hand the
+  counts this game's copyable uses. `LootSystem._spend` reads the owed copies
+  BEFORE the piece resolves (what you held when you used it owes them, so an Echo
+  Form the piece itself hands over copies the next game's first piece, not this
+  one), counts the use, then resolves the copies, and `GameLoop2` zeroes the count
+  as the game resolves. The count is saved, so a mid-game reload does not hand the
   copy out twice. A wand zap counts like any other use and is copied (§9). The
   copy leaves a toast: "Echo Form: Luck Up again".
 

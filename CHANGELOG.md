@@ -11,6 +11,27 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Two things CI caught before the pull request (5 Dec 2026).**
+  - *An event's fit ran on a closed event.* The check added this morning, which
+    fails a run on any error outside a test, went red in CI on both pushes since:
+    `EventModal2._fit_now` asked for the window size on an event no longer in the
+    tree. A test resumed on the same frame signal the fit was waiting for, closed
+    the event and ended. GUT took the test node out of the tree, and the fit (next
+    in line on that signal) ran on an event queued for deletion. The fit now does
+    nothing once its event is out of the tree, which also covers a player closing
+    an event on the frame its fit was due. `test_deal_rooms.gd` hosts its event on
+    a node that is freed with the test. The check prints four frames of the call
+    chain now, not one, because one frame said where and not why.
+  - *Echo Form copied the piece that handed it over.* `LootSystem._spend` read
+    Echo Form's owed copies after the piece resolved. When Shrug it Off's random
+    card came up Echo Form (about one use in fifty), the Shrug ran twice: 6
+    Shields for 3, an intermittent in `test_players.gd`. In the game this could
+    not happen, because a card handed over waits on the drop screen until the use
+    is over. With nothing listening for the offer (headless), it landed mid-use.
+    The copies are counted before the piece resolves now, so both agree: what you
+    held when you used the piece owes them. Test in `test_card_system.gd`, which
+    fails without the fix.
+
 - **A pick for several asks HOW MANY of an identical thing (5 Dec 2026).** The
   owner asked for a number selector for the case where the player is asked to
   pick several items and holds more than one of the same item, whether or not

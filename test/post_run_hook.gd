@@ -46,12 +46,21 @@ static func _ignored(code: String) -> bool:
 			return true
 	return false
 
-# The script line that raised it. A push_error's own file and line are the
-# engine's (variant_utility.cpp), so its backtrace's first script frame is used.
+# The script lines that raised it, innermost first, up to FRAMES of them. A
+# push_error's own file and line are the engine's (variant_utility.cpp), so the
+# backtrace's script frames are used. More than one, because the line that raised
+# an error outside a test is usually a helper (a size read, a get_viewport) and
+# what matters is who called it after the test had gone — the first time this
+# fired in CI, one frame said where and nothing said why.
+const FRAMES := 4
+
 static func _where(err) -> String:
 	for bt in err.backtrace:
 		if bt is ScriptBacktrace and (bt as ScriptBacktrace).get_frame_count() > 0:
 			var b: ScriptBacktrace = bt
-			return "%s:%d in %s" % [b.get_frame_file(0), b.get_frame_line(0),
-				b.get_frame_function(0)]
+			var parts := PackedStringArray()
+			for i in range(mini(FRAMES, b.get_frame_count())):
+				parts.append("%s:%d in %s" % [b.get_frame_file(i), b.get_frame_line(i),
+					b.get_frame_function(i)])
+			return " <- ".join(parts)
 	return "%s:%d in %s" % [String(err.file), int(err.line), String(err.function)]

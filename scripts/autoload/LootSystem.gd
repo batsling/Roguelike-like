@@ -216,6 +216,17 @@ func _spend(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	if not ctx.has("card_slot"):
 		ctx = ctx.duplicate()
 		ctx["card_slot"] = _spent_slot
+	# ECHO FORM'S COPIES ARE OWED BY WHAT YOU HELD WHEN YOU USED THE PIECE, so they
+	# are counted BEFORE it resolves (see below for what they copy). Counted after,
+	# a piece that hands over an Echo Form copied ITSELF: Shrug it Off's random card
+	# came up Echo Form about one use in fifty and the Shrug ran twice (the suite
+	# caught it, 5 Dec 2026: 6 Shields for 3). On the page that could not happen —
+	# a card handed over waits on the drop screen until the use is over — but with
+	# no screen listening (`GameState.offer_loot`) it lands mid-use, and the two
+	# must agree. The holders are taken now too, so the toast names the Echo Form
+	# even when the piece itself destroyed it (Fiend Fire).
+	var extra: int = GameState.extra_loot_copies()
+	var echoers: Array = LootPassives.holders("echo_first_loot") if extra > 0 else []
 	_merge(out, _resolve(spent, ctx))
 	# A WAND'S ZAP IS COPIED LIKE ANY OTHER USE (docs/loot-passives.md §9). It used
 	# to stand outside every copy in both directions, on the argument that a copied
@@ -237,10 +248,9 @@ func _spend(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	# piece (a thrown potion, a ray) lands where the original was aimed: it rides
 	# the same `ctx.target`.
 	#
-	# THE COUNT IS READ, THEN THIS USE IS COUNTED, then the copies resolve — so the
-	# copies are this game's first use, and nothing they set off can claim the
-	# first-use copy a second time.
-	var extra: int = GameState.extra_loot_copies()
+	# THE COUNT WAS READ (above, before the piece), THEN THIS USE IS COUNTED, then
+	# the copies resolve — so the copies are this game's first use, and nothing they
+	# set off can claim the first-use copy a second time.
 	GameState.loot_uses_this_game += 1
 	# ONE USABLE ACTION (Normality, docs/loot-passives.md §18) for the piece in hand
 	# — its echoes and copies below are not actions the player took. Nor are they
@@ -248,7 +258,6 @@ func _spend(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	GameState.note_action()
 	GameStats.note_loot_use()
 	if extra > 0:
-		var echoers: Array = LootPassives.holders("echo_first_loot")
 		if not echoers.is_empty():
 			LootPassives.announce(echoers[0], "%s again" % display_name(spent)
 				if extra == 1 else "%s ×%d more" % [display_name(spent), extra])
