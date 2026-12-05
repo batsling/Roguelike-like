@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/cluckmech-oasis.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2453360/Cluckmech_Oasis/"
+win_rate = 69.9
+win_proof = "https://steamcommunity.com/stats/2453360/achievements/"

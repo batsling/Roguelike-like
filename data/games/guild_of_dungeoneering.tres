@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/guild-of-dungeoneering.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/317820/Guild_of_Dungeoneering_Ultimate_Edition/"
+win_rate = 8.2
+win_proof = "https://steamcommunity.com/stats/317820/achievements/"

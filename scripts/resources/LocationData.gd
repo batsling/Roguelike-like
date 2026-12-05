@@ -46,12 +46,11 @@ extends Resource
 # is 1920x1200, and Data loads every location at boot.
 @export var file: String = ""
 @export var image_path: String = ""
-var _image: Texture2D = null
+# Not kept here once read: ArtCache holds it, under one budget (GoalEnemyData.image)
+# — at 1920x1200 a location is the biggest picture a run shows.
 var image: Texture2D:
 	get:
-		if _image == null and image_path != "" and ResourceLoader.exists(image_path):
-			_image = load(image_path)
-		return _image
+		return ArtCache.load_art(image_path)
 
 # The value of a standing rule, or `fallback` when the location has none.
 func standing_value(op: StringName, fallback: float = 0.0) -> float:

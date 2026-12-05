@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dig-deep-in-galaxies.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\DIG - Deep In Galaxies.url"
 steam_page = "https://store.steampowered.com/app/1442840/DIG__Deep_In_Galaxies/"
+win_rate = 28.3
+win_proof = "https://steamcommunity.com/stats/1442840/achievements/"
+win_note = "The final boss: \"¡Viva la revolución!\": Defeat the Overlord"

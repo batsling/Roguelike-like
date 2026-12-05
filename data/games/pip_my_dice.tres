@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pip-my-dice.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Pip My Dice.url"
 steam_page = "https://store.steampowered.com/app/2797650/Pip_My_Dice/"
+win_rate = 38.3
+win_proof = "https://steamcommunity.com/stats/2797650/achievements/"

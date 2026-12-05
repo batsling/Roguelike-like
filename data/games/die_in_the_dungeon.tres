@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/die-in-the-dungeon.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Die in the Dungeon.url"
 steam_page = "https://store.steampowered.com/app/2026820/Die_in_the_Dungeon/"
+win_rate = 36
+win_proof = "https://steamcommunity.com/stats/2026820/achievements/"
+win_note = "No plain win; the easiest is \"Nerotin Knight\": Complete a run with Cinder"

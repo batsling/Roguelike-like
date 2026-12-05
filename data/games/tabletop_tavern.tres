@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tabletop-tavern.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3337380/Tabletop_Tavern/"
+win_rate = 64.9
+win_proof = "https://steamcommunity.com/stats/3337380/achievements/"
+win_note = "The final battle: \"A New Dawn\": Win the Final Battle"

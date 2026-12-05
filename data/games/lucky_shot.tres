@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/lucky-shot.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4092940/Lucky_Shot/"
+win_rate = 57.9
+win_proof = "https://steamcommunity.com/stats/4092940/achievements/"

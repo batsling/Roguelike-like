@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/keeperrl.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\KeeperRL.url"
 steam_page = "https://store.steampowered.com/app/329970/KeeperRL/"
+win_rate = 3.9
+win_proof = "https://steamcommunity.com/stats/329970/achievements/"
+win_note = "No plain win; the easiest is \"Won the game\": You have seized ultimate victory by vanquishing all rivals and asserting your dominion (a strict condition, so the real rate is higher)"

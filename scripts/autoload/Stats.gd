@@ -149,6 +149,36 @@ func luck_rerolls(rng: RandomNumberGenerator) -> int:
 		n += 1
 	return n
 
+# A fresh generator for one Luck-aware roll, seeded off the run's global stream.
+# A roll that moves from a bare `randf()` onto `roll_chance` needs an rng to
+# reroll with; seeding one with a single `randi()` costs the global stream the same
+# one draw the `randf()` did, so every roll after it in a seeded run lands where it
+# always did, and a test that calls `seed()` still gets one answer.
+func run_rng() -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = randi()
+	return rng
+
+# What `luck` does to every roll, as the sentence a tooltip quotes. Built from the
+# two constants `luck_rerolls` rolls with, so the words cannot drift from the roll
+# again — they did once: when the coin-per-point model gave way to a sure reroll
+# per two points (1 Dec 2026), the Luck chip and the full inventory went on
+# describing the coin. At 0 it states the rule, for a line drawn whatever the Luck.
+func luck_summary(luck: int) -> String:
+	var chance: int = roundi(LUCK_REROLL_CHANCE * 100.0)
+	if luck == 0:
+		return ("Every %d points of Luck are one more roll for sure, and a point left "
+			+ "over is a %d%% chance at one more.") % [LUCK_POINTS_PER_REROLL, chance]
+	var points: int = absi(luck)
+	@warning_ignore("integer_division")
+	var sure: int = points / LUCK_POINTS_PER_REROLL
+	var coin: bool = points % LUCK_POINTS_PER_REROLL != 0
+	var gets: String = Plural.count(sure, "more roll") + " for sure" if sure > 0 else ""
+	if coin:
+		gets += (" and a %d%% chance at another" if sure > 0 else "a %d%% chance at one more roll") % chance
+	return "Every roll in the run gets %s, and the %s result is kept." % [
+		gets, "better" if luck > 0 else "worse"]
+
 # A percentage roll. `percent` is a float because odds are the one quantity in
 # this build that may be fractional — one-in-fifteen is 6.7%, and an int would
 # make the number on the button not the number the machine rolls.

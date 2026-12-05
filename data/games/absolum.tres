@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/absolum.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Absolum.url"
 steam_page = "https://store.steampowered.com/app/1904480/Absolum/"
+win_rate = 34.4
+win_proof = "https://steamcommunity.com/stats/1904480/achievements/"
+win_note = "The final boss, with the easiest hero: \"Warrior's Delight\": Defeat Azra as Galandra the warrior"

@@ -232,7 +232,7 @@ func refresh_count() -> void:
 		return
 	var shown: int = _page.dash_visible_count()
 	var total: int = _page.dash_total_count()
-	count_label.text = ("%d game%s" % [total, "" if total == 1 else "s"]
+	count_label.text = (Plural.count(total, "game")
 		if shown == total else "%d of %d" % [shown, total])
 
 # The page's entry point, with the Dash phase passed in rather than read out.

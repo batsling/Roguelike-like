@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/children-of-morta.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Children of Morta.url"
 steam_page = "https://store.steampowered.com/app/330020/Children_of_Morta/"
+win_rate = 16.7
+win_proof = "https://steamcommunity.com/stats/330020/achievements/"
+win_note = "The final boss: \"Guardians of Morta\": Defeat OU in Main Story"

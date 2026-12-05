@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dark-light-survivor.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3088070/Dark_Light_Survivor/"
+win_rate = 4.2
+win_proof = "https://steamcommunity.com/stats/3088070/achievements/"
+win_note = "No plain win; the easiest is \"Final Fall\": Defeat the final boss 8 times (a strict condition, so the real rate is higher)"

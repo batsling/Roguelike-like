@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/west-of-dead.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\West of Dead.url"
 steam_page = "https://store.steampowered.com/app/1016790/West_of_Dead/"
+win_rate = 12.8
+win_proof = "https://steamcommunity.com/stats/1016790/achievements/"
+win_note = "The final boss: \"End of Injustice\": Defeated Injustice (Preacher III)"

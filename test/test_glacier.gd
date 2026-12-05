@@ -10,7 +10,7 @@ extends GutTest
 #   Freeze Ball + anything with "rock" (Earthquake) evolves into Glacier, the
 #   Earthquake used up.
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _saved_evolutions: Dictionary
 
@@ -62,17 +62,17 @@ func test_the_card_says_where_each_lands() -> void:
 # --- the swing ----------------------------------------------------------------------
 
 func test_freeze_ball_stuns_and_freezes_what_it_hits() -> void:
-	var a: int = Fx.body(Vector2i(2, 2))
-	var b: int = Fx.body(Vector2i(3, 3))
+	var a: int = Fixtures.body(Vector2i(2, 2))
+	var b: int = Fixtures.body(Vector2i(3, 3))
 	var struck: Array = _fire(&"freeze_ball", Vector2i(2, 2))
 	assert_eq(struck, [a], "the ball strikes the first body on its line")
 	assert_eq([_stun_of(a), _freeze_of(a)], [1, 1])
 	assert_eq([_stun_of(b), _freeze_of(b)], [0, 0], "and only that one")
 
 func test_glacier_stuns_the_hit_and_freezes_the_3x3() -> void:
-	var a: int = Fx.body(Vector2i(2, 2))
-	var b: int = Fx.body(Vector2i(3, 3))
-	var far: int = Fx.body(Vector2i(4, 0))
+	var a: int = Fixtures.body(Vector2i(2, 2))
+	var b: int = Fixtures.body(Vector2i(3, 3))
+	var far: int = Fixtures.body(Vector2i(4, 0))
 	var struck: Array = _fire(&"glacier", Vector2i(2, 2))
 	assert_eq(struck, [a])
 	assert_eq([_stun_of(a), _freeze_of(a)], [1, 1], "the struck body: Stun 1 and Freeze 1, once")
@@ -86,11 +86,11 @@ func test_freeze_ball_and_earthquake_make_glacier_and_the_earthquake_goes() -> v
 	assert_true(GameState.take_loot_entry_at(ball, 0))
 	var quake: Dictionary = WeaponSystem.new_entry(Data.get_weapon(&"earthquake"), false)
 	assert_true(GameState.take_loot_entry_at(quake, 1), "Earthquake (2x2) fits at 1")
-	ball = Fx.at(0)
+	ball = Fixtures.at(0)
 	var ready: Array = WeaponSystem.evolutions_ready(ball).filter(
 		func(r): return (r["evo"] as EvolutionData).result == &"glacier")
 	assert_eq(ready.size(), 1, "the rock answers the requirement")
-	var grown: Dictionary = WeaponSystem.evolve(Fx.index_of(ball), ready[0]["evo"],
+	var grown: Dictionary = WeaponSystem.evolve(Fixtures.index_of(ball), ready[0]["evo"],
 		ready[0]["candidates"])
 	assert_eq(grown.get("id"), &"glacier")
 	var ids: Array = GameState.loot_items.map(func(e): return StringName(e.get("id", "")))
@@ -101,4 +101,4 @@ func test_freeze_ball_and_earthquake_make_glacier_and_the_earthquake_goes() -> v
 func test_freeze_ball_alone_cannot_evolve() -> void:
 	var ball: Dictionary = WeaponSystem.new_entry(Data.get_weapon(&"freeze_ball"), false)
 	assert_true(GameState.take_loot_entry_at(ball, 0))
-	assert_true(WeaponSystem.evolutions_ready(Fx.at(0)).is_empty())
+	assert_true(WeaponSystem.evolutions_ready(Fixtures.at(0)).is_empty())

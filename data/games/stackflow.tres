@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/stackflow.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Stackflow.url"
 steam_page = "https://store.steampowered.com/app/3908810/Stackflow/"
+win_rate = 27.3
+win_proof = "https://steamcommunity.com/stats/3908810/achievements/"

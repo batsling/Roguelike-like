@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/elewar-fused-survivors.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Elewar Fused Survivors.url"
 steam_page = "https://store.steampowered.com/app/2489560/Elewar_Fused_Survivors/"
+win_rate = 40
+win_proof = "https://steamcommunity.com/stats/2489560/achievements/"
+win_note = "No plain win; the easiest is \"The Beginning\": Win your first run to begin the real challenge"

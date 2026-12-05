@@ -11,7 +11,7 @@ extends GutTest
 #   3 4 5
 #   6 7 8
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _saved_achievements: Dictionary
 var _saved_evolutions: Dictionary
@@ -34,7 +34,7 @@ func after_each() -> void:
 func _weapon(id: StringName, slot: int) -> Dictionary:
 	var entry: Dictionary = WeaponSystem.new_entry(Data.get_weapon(id), false)
 	assert_true(GameState.take_loot_entry_at(entry, slot), "%s fits at %d" % [id, slot])
-	return Fx.at(slot)
+	return Fixtures.at(slot)
 
 func _is_garlic_weapon(e) -> bool:
 	return String(e.get("type", "")) == "weapon" and String(e.get("id", "")) == "garlic"
@@ -106,11 +106,11 @@ func test_a_name_two_games_share_carries_its_game_and_keeps_its_id() -> void:
 func test_garlic_and_a_heart_relic_make_soul_eater_and_the_heart_stays() -> void:
 	var g: Dictionary = _weapon(&"garlic", 0)
 	assert_true(_soul_eater_ready(g).is_empty(), "nothing with heart yet")
-	var heart: ItemData = Fx.give(self, &"hollow_heart")
+	var heart: ItemData = Fixtures.give(self, &"hollow_heart")
 	var ready: Array = _soul_eater_ready(g)
 	assert_eq(ready.size(), 1, "Hollow Heart is a heart")
 	g["charges"] = 2
-	var grown: Dictionary = WeaponSystem.evolve(Fx.index_of(g), ready[0]["evo"],
+	var grown: Dictionary = WeaponSystem.evolve(Fixtures.index_of(g), ready[0]["evo"],
 		ready[0]["candidates"])
 	assert_eq(String(grown.get("id", "")), "soul_eater")
 	assert_eq(WeaponSystem.charges_of(grown), 2, "a weapon keeps its charges")
@@ -118,11 +118,11 @@ func test_garlic_and_a_heart_relic_make_soul_eater_and_the_heart_stays() -> void
 	assert_false(GameState.loot_items.any(_is_garlic_weapon), "the Garlic is gone")
 
 func test_the_backpack_battles_garlic_evolves_too() -> void:
-	var t: Dictionary = Fx.trinket(self, &"garlic", 0)
-	Fx.give(self, &"pummarola")
+	var t: Dictionary = Fixtures.trinket(self, &"garlic", 0)
+	Fixtures.give(self, &"pummarola")
 	var ready: Array = _soul_eater_ready(t)
 	assert_eq(ready.size(), 1, "a garlic TRINKET is a Soul Eater's base as well")
-	var grown: Dictionary = WeaponSystem.evolve(Fx.index_of(t), ready[0]["evo"],
+	var grown: Dictionary = WeaponSystem.evolve(Fixtures.index_of(t), ready[0]["evo"],
 		ready[0]["candidates"])
 	assert_eq(String(grown.get("type", "")), "weapon")
 	assert_eq(String(grown.get("id", "")), "soul_eater")
@@ -146,13 +146,13 @@ func test_a_heart_in_the_pack_counts_as_well_as_a_relic() -> void:
 
 func test_soul_eater_is_not_a_base_for_itself() -> void:
 	var s: Dictionary = _weapon(&"soul_eater", 0)
-	Fx.give(self, &"hollow_heart")
+	Fixtures.give(self, &"hollow_heart")
 	assert_true(_soul_eater_ready(s).is_empty())
 
 func test_the_pack_says_evolve_on_a_trinket_that_can() -> void:
-	var t: Dictionary = Fx.trinket(self, &"garlic", 0)
+	var t: Dictionary = Fixtures.trinket(self, &"garlic", 0)
 	assert_false(LootGrid._can_evolve(t), "no heart yet")
-	Fx.give(self, &"hollow_heart")
+	Fixtures.give(self, &"hollow_heart")
 	assert_true(LootGrid._can_evolve(t))
 	assert_false(LootGrid._can_evolve(_weapon(&"garlic", 2)),
 		"a weapon says it on its own button")
@@ -175,9 +175,9 @@ func test_the_first_soul_eater_unlocks_poe() -> void:
 	assert_eq([a.metric, a.tag, a.goal], ["evolved", "soul_eater", 1])
 	assert_true(Achievements.character_locked(&"poe_ratcho"))
 	var g: Dictionary = _weapon(&"garlic", 0)
-	Fx.give(self, &"hollow_heart")
+	Fixtures.give(self, &"hollow_heart")
 	var ready: Array = _soul_eater_ready(g)
-	WeaponSystem.evolve(Fx.index_of(g), ready[0]["evo"], ready[0]["candidates"])
+	WeaponSystem.evolve(Fixtures.index_of(g), ready[0]["evo"], ready[0]["candidates"])
 	assert_eq(GameStats.evolution_count(&"soul_eater"), 1, "on record for the profile")
 	await wait_frames(2)
 	assert_false(Achievements.character_locked(&"poe_ratcho"), "Poe is unlocked")

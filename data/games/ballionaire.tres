@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ballionaire.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ballionaire.url"
 steam_page = "https://store.steampowered.com/app/2667120/Ballionaire/"
+win_rate = 60.8
+win_proof = "https://steamcommunity.com/stats/2667120/achievements/"
+win_note = "A run won on the first board: \"On Top Of The World\": Beat the Pyramid Board"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/our-darker-purpose.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/262790/Our_Darker_Purpose/"
+win_rate = 14.5
+win_proof = "https://steamcommunity.com/stats/262790/achievements/"
+win_note = "Five wins, a strict condition: \"V is for Victory\": Beat the game five times"

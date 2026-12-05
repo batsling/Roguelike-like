@@ -551,6 +551,38 @@ func test_the_proof_opens_full_size_and_any_click_puts_it_away() -> void:
 	assert_true(is_instance_valid(modal), "and only it: the popup is still open")
 	modal._close()
 
+# A PROOF SITS IN A SCROLL THAT KEEPS ITS BAR'S LANE (the test bot, 4 Dec 2026).
+# The picture's height follows its width, and under SCROLL_MODE_AUTO the game
+# card's column could not settle: a few pixels too tall, it grew its scrollbar,
+# which (the column's minimum width counting the bar) changed its width in the
+# row, which changed the picture's height, which took the bar away again — round
+# and round inside ONE layout pass, until Godot's message queue ran out and the
+# game crashed, on Teamfight Tactics' card at 720p. It needs a column's height to
+# land within a few pixels of the limit, which is why this pins the setting that
+# prevents it rather than building the coincidence; the crash was replayed from
+# the run the bot kept, and is gone with RESERVE.
+func test_the_columns_a_proof_sits_in_keep_the_scrollbar_lane() -> void:
+	var edge: Array = _a_captured_edge()
+	if edge.is_empty():
+		pending("no proof captured yet")
+		return
+	GameState.current_game_id = edge[0]
+	var modal := GameChoiceModal.open(_ui, 0, {"game": Data.get_game(edge[1]), "slot": edge[1]})
+	var at: Node = modal.find_child("ProofFrame", true, false)
+	while at != null and not (at is ScrollContainer):
+		at = at.get_parent()
+	assert_not_null(at, "the card's proof sits in a scrolling column")
+	if at != null:
+		assert_eq((at as ScrollContainer).vertical_scroll_mode, ScrollContainer.SCROLL_MODE_RESERVE,
+			"which keeps the bar's lane")
+	modal._close()
+	var view = load("res://scripts/ui/MapView.gd").new()
+	var card: Control = view._build_card()
+	assert_eq(view._card_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_RESERVE,
+		"and so does the map's game card")
+	card.free()
+	view.free()
+
 # --- proofs that are clips (tools/convert_proof_videos.py) ---------------------
 
 # Every clip loads, has the poster the proof slot shows, and is found from EVERY

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-royal-writ.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Royal Writ.url"
 steam_page = "https://store.steampowered.com/app/3333700/The_Royal_Writ/"
+win_rate = 11.7
+win_proof = "https://steamcommunity.com/stats/3333700/achievements/"
+win_note = "The final act: \"The Hero!\": Defeat Act II"

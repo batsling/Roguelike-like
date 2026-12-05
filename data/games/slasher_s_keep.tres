@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/slashers-keep.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Slasher's Keep.url"
 steam_page = "https://store.steampowered.com/app/598060/Slashers_Keep/"
+win_rate = 10.9
+win_proof = "https://steamcommunity.com/stats/598060/achievements/"
+win_note = "The escape: \"Freedom!\": Escape Slasher's Keep"

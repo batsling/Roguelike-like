@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/chrono-ark.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Chrono Ark.url"
 steam_page = "https://store.steampowered.com/app/1188930/Chrono_Ark/"
+win_rate = 36.6
+win_proof = "https://steamcommunity.com/stats/1188930/achievements/"
+win_note = "No plain win; the easiest is \"Almighty Pressel...\": Clear the game with Pressel"

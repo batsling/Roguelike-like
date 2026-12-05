@@ -60,6 +60,27 @@ func test_every_bag_loads_with_its_shape_and_art() -> void:
 	assert_true(Data.get_bag(&"fanny_pack").is_passive(), "its charge bonus is a passive")
 	assert_almost_eq(Data.get_bag(&"fanny_pack").charge_bonus_chance, 0.10, 0.001)
 
+# The Fanny Pack's extra Charge is the outcome the bag is carried for, so Luck is
+# for it (the owner, 3 Dec 2026): 4 Luck is three rolls at the 10%, about 27%.
+func test_luck_lands_a_fanny_packs_extra_charge_more_often() -> void:
+	_place(&"fanny_pack", Vector2i(3, 0))
+	var slot: int = 9
+	assert_eq(GameState.bags_of_slot(slot), [0], "slot 9 is the Fanny Pack's")
+	seed(20261203)
+	var plain: int = _extra_charges(slot, 0, 1000)
+	var lucky: int = _extra_charges(slot, 4, 1000)
+	assert_between(plain, 60, 140, "about one in ten with no Luck")
+	assert_between(lucky, 210, 330, "about 27% at 4 Luck")
+	randomize()
+
+func _extra_charges(slot: int, luck: int, trials: int) -> int:
+	GameState.luck = luck
+	var landed: int = 0
+	for _i in range(trials):
+		landed += GameState._bag_charge_bonus(slot)
+	GameState.luck = 0
+	return landed
+
 func test_a_bag_says_how_much_room_it_adds() -> void:
 	var line: String = LootSystem.description(_bag(&"leather_bag"))
 	assert_true(line.begins_with("Adds 4 slots"), "Leather Bag's N/A line becomes its room: %s" % line)

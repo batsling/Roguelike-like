@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/handmancers.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2423290/Handmancers/"
+win_rate = 18.6
+win_proof = "https://steamcommunity.com/stats/2423290/achievements/"
+win_note = "No plain win; the easiest is \"Corruption Beginner\": Complete one run at Corruption Delving 1"

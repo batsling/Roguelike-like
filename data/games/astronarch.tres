@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/astronarch.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Astronarch.url"
 steam_page = "https://store.steampowered.com/app/1234940/Astronarch/"
+win_rate = 31.9
+win_proof = "https://steamcommunity.com/stats/1234940/achievements/"
+win_note = "No plain win; the easiest is \"Conqueror\": Beat the game without losing a battle (a strict condition, so the real rate is higher)"

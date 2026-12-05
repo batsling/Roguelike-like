@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungeon-souls.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/383230/Dungeon_Souls/"
+win_rate = 7.6
+win_proof = "https://steamcommunity.com/stats/383230/achievements/"
+win_note = "No plain win; the easiest is \"Freedom\": We did it… We’re finally free… (Finish the story of the game, freeing all souls of the dungeon and defeating Selene one last time) (a strict condition, so the real rate is higher)"

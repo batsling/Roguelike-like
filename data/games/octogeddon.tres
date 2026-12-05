@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/octogeddon.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Octogeddon.url"
 steam_page = "https://store.steampowered.com/app/525620/Octogeddon/"
+win_rate = 17.2
+win_proof = "https://steamcommunity.com/stats/525620/achievements/"

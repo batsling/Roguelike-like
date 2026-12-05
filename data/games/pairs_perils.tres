@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pairs-perils.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Pairs & Perils.url"
 steam_page = "https://store.steampowered.com/app/3179860/Pairs__Perils/"
+win_rate = 49.9
+win_proof = "https://steamcommunity.com/stats/3179860/achievements/"

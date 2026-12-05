@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/touhou-crawl.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Touhou Crawl.url"
 steam_page = "https://store.steampowered.com/app/3601130/Touhou_Crawl/"
+win_rate = 7.7
+win_proof = "https://steamcommunity.com/stats/3601130/achievements/"

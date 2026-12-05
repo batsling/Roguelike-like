@@ -36,36 +36,26 @@ its player with it.
 import argparse
 import glob
 import os
-import re
 import sys
 
 import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_mechanic_tres import sheet_mechanics  # noqa: E402
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    filled_rows as rows,
+    gd_str,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get("CARDS_XLSX", os.path.join(SCRIPT_DIR, "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "players")
 ART_DIR = os.path.join(PROJECT_ROOT, "images2.0", "players")
 SHEET = "players"
 HEADERS = ("Name", "Mechanics", "File", "Hat")
-
-
-def slugify(name: str) -> str:
-    s = str(name).strip().lower().replace("'", "")
-    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _clean(v) -> str:
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 def art_path(file: str, sub: str = "") -> str:
@@ -143,14 +133,6 @@ def player_tres(row: dict, order: int, known: dict) -> tuple:
         "hat_spot = %s" % gd_vec4(hat),
     ]
     return pid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or all(v is None or str(v).strip() == "" for v in r):
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

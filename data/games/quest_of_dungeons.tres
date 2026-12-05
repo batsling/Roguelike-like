@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/quest-of-dungeons.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Quest of Dungeons.url"
 steam_page = "https://store.steampowered.com/app/270050/Quest_of_Dungeons/"
+win_rate = 11
+win_proof = "https://steamcommunity.com/stats/270050/achievements/"
+win_note = "No plain win; the easiest is \"From a distance\": Beat Game with Assassin"

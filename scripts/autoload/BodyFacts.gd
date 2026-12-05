@@ -114,17 +114,14 @@ static func op_row(entry: Dictionary, op: StringName) -> Dictionary:
 		var ability: AbilityData = Data.get_ability(id)
 		if ability == null:
 			continue
-		for when in ability.triggers:
-			for spec in (ability.triggers[when] as Array):
-				var entry_spec: Dictionary = spec
-				if StringName(entry_spec.get("op", &"")) != op:
-					continue
-				return {
-					"id": id,
-					"op": op,
-					"args": resolve_op_args(entry, id,
-						entry_spec.get("args", PackedStringArray())),
-				}
+		var spec: Dictionary = ability.first_spec(op)
+		if spec.is_empty():
+			continue
+		return {
+			"id": id,
+			"op": op,
+			"args": resolve_op_args(entry, id, spec.get("args", PackedStringArray())),
+		}
 	return {}
 
 # Whether anything about this body is worth the board's ⚠ mark: it has an ability.

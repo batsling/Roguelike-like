@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungeons-jewels.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeons & Jewels.url"
 steam_page = "https://store.steampowered.com/app/2323980/Dungeons_Jewels/"
+win_rate = 53.9
+win_proof = "https://steamcommunity.com/stats/2323980/achievements/"
+win_note = "No plain win; the easiest is \"Warrior's Path\": Win a game as The Warrior"

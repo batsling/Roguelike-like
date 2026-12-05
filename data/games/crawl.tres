@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crawl.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crawl.url"
 steam_page = "https://store.steampowered.com/app/293780/Crawl/"
+win_rate = 0.9
+win_proof = "https://steamcommunity.com/stats/293780/achievements/"
+win_note = "No plain win; the easiest is \"True Escape\": Win a game without ever dying (a strict condition, so the real rate is higher)"

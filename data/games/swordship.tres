@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/swordship.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Swordship.url"
 steam_page = "https://store.steampowered.com/app/1804270/Swordship/"
+win_rate = 9.9
+win_proof = "https://steamcommunity.com/stats/1804270/achievements/"
+win_note = "No plain win; the easiest is \"BEGINNER\": Complete the game in beginner mode"

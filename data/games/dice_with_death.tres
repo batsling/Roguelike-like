@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dice-with-death.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dice With Death.url"
 steam_page = "https://store.steampowered.com/app/3435260/Dice_With_Death/"
+win_rate = 72.3
+win_proof = "https://steamcommunity.com/stats/3435260/achievements/"
+win_note = "The final boss: \"Diced With Death\": Defeat Death for the first time"

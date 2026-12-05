@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dome-keeper.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dome Keeper.url"
 steam_page = "https://store.steampowered.com/app/1637320/Dome_Keeper/"
+win_rate = 19.9
+win_proof = "https://steamcommunity.com/stats/1637320/achievements/"
+win_note = "No plain win; the easiest is \"Veteran Keeper\": Win 10 runs (a strict condition, so the real rate is higher)"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/necroking.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Necroking.url"
 steam_page = "https://store.steampowered.com/app/2852980/Necroking/"
+win_rate = 58.6
+win_proof = "https://steamcommunity.com/stats/2852980/achievements/"
+win_note = "The final boss: \"First Blood\": Defeat the King of Men"

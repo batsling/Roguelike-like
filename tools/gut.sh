@@ -34,6 +34,15 @@ broken() {
 		echo "FAIL: no Totals in $1 — GUT did not finish"
 		return 1
 	fi
+	# AN ERROR RAISED OUTSIDE ANY TEST (a teardown, a deferred call between two
+	# tests) fails no test, so GUT's totals stay green. test/post_run_hook.gd lists
+	# each one and sets the exit code; this says why the run failed.
+	local outside
+	outside=$(grep -o "ERROR OUTSIDE A TEST count: [0-9]*" "$1" | grep -o "[0-9]*$" | tail -1)
+	if [ -n "$outside" ] && [ "$outside" -gt 0 ]; then
+		echo "FAIL: $outside error(s) raised outside any test — see 'ERROR OUTSIDE A TEST' in $1"
+		return 1
+	fi
 	return 0
 }
 
@@ -78,7 +87,7 @@ if [ "${1:-}" = "--parallel" ]; then
 		t && /^Failing Tests/{f+=$3} t && /^(Risky|Pending)/{r+=$NF} \
 		END{printf "Tests %d  Passing %d  Failing %d  Risky/Pending %d  (%d of %d shards)\n", a, p, f, r, '"$N"', '"$TOTAL"'}' \
 		"$WORK"/shard*.log
-	grep -hE "SCRIPT ERROR|Parse Error|\[Failed\]|at line" "$WORK"/shard*.log | head -60
+	grep -hE "SCRIPT ERROR|Parse Error|\[Failed\]|at line|ERROR OUTSIDE A TEST:" "$WORK"/shard*.log | head -60
 	for ((k = 0; k < N; k++)); do
 		broken "$WORK/shard$k.log" || STATUS=1
 	done
@@ -94,12 +103,12 @@ if [ $# -eq 0 ]; then
 else
 	FILE="$1"
 	FILE="${FILE#res://}"; FILE="${FILE#test/}"; FILE="${FILE%.gd}"
-	ARGS=(-gconfig= "-gtest=res://test/$FILE.gd" -gpre_run_script=res://test/pre_run_hook.gd -gexit)
+	ARGS=(-gconfig= "-gtest=res://test/$FILE.gd" -gpre_run_script=res://test/pre_run_hook.gd -gpost_run_script=res://test/post_run_hook.gd -gexit)
 	[ $# -ge 2 ] && ARGS+=("-gunit_test_name=$2")
 	godot --headless -s addons/gut/gut_cmdln.gd "${ARGS[@]}" > "$LOG" 2>&1
 fi
 STATUS=$?
-grep -E "Scripts  |^Tests  |Passing Tests|Failing Tests|Risky|Pending|SCRIPT ERROR|Parse Error|\[Failed\]|at line" "$LOG" | head -60
+grep -E "Scripts  |^Tests  |Passing Tests|Failing Tests|Risky|Pending|SCRIPT ERROR|Parse Error|\[Failed\]|at line|ERROR OUTSIDE A TEST:" "$LOG" | head -60
 broken "$LOG" || STATUS=1
 echo "(exit $STATUS, full log: $LOG)"
 exit $STATUS

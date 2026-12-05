@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/legend-of-dungeon.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/238280/Legend_of_Dungeon/"
+win_rate = 0.7
+win_proof = "https://steamcommunity.com/stats/238280/achievements/"
+win_note = "No plain win; the easiest is \"Not Afraid of the Dark\": Beat the game without picking up the Lantern (a strict condition, so the real rate is higher)"

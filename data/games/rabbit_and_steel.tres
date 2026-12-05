@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rabbit-and-steel.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rabbit and Steel.url"
 steam_page = "https://store.steampowered.com/app/2132850/Rabbit_and_Steel/"
+win_rate = 58.3
+win_proof = "https://steamcommunity.com/stats/2132850/achievements/"
+win_note = "The final area: \"Normal Clear\": Beat the Moonlit Pinnacle on Normal Mode"

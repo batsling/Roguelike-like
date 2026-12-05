@@ -100,11 +100,26 @@ func ops_on(when: StringName) -> Array:
 # Does it declare `op` at all, at any trigger? The passives are read this way —
 # "is this body Immobile" is "does anything it carries declare `no_move`".
 func has_op(op: StringName) -> bool:
-	for when in triggers:
-		for entry in (triggers[when] as Array):
-			if StringName((entry as Dictionary).get("op", &"")) == op:
-				return true
-	return false
+	return not first_spec(op).is_empty()
+
+# The first op dict declaring `op`, across the triggers in authored order, or {}.
+# KEPT, because the board asks it of every body on every read: a body's statuses
+# include the Bolster auras of every OTHER body (GameLoop2._bolster_auras), so a
+# board of 92 asked this 92 × 92 times a pass, each walking every trigger — 20 ms
+# a pass and over a second a repaint (5 Dec 2026). Built on first use; the triggers
+# are the sheet's and nothing changes them in a run.
+var _first_specs: Dictionary = {}
+var _first_specs_built: bool = false
+
+func first_spec(op: StringName) -> Dictionary:
+	if not _first_specs_built:
+		for when in triggers:
+			for spec in (triggers[when] as Array):
+				var named: StringName = StringName((spec as Dictionary).get("op", &""))
+				if not _first_specs.has(named):
+					_first_specs[named] = spec
+		_first_specs_built = true
+	return _first_specs.get(op, {})
 
 # Art base name under res://images2.0/abilities/ (none ship today, so this
 # resolves to nothing and the UI draws the ⚠ glyph instead).

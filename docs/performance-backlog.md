@@ -631,8 +631,99 @@ whatever moved it, with the reason in the message.
   (`_queue_unlocks`); every read catches up first (`_flush_unlocks`), so code
   that asks on the line after the signal still sees what it earned. Five
   changes went from ~240 ms to ~56 ms of refreshing.
+- ~~Art loaded on first read was kept for the rest of the session~~ — **fixed
+  4 Dec 2026**: loading it lazily kept boot fast, but every resource then held
+  its picture, and so did the three caches of pictures made from them (UITheme's
+  smoothed / enlarged / shrunk copies, CosmeticCatalog's costumes, HatArt's
+  hats). The play bot watched a session climb 12–18 MB a game with no ceiling
+  but the whole art folder (~3.8 GB decoded). All of it is kept in
+  `scripts/runtime/ArtCache.gd` now, under one byte budget (256 MB), dropping
+  the coldest picture first; a dropped picture still on screen stays there, and
+  the next read loads it again. The covers keep their own count budget
+  (`GameData.COVER_BUDGET`, §3.1). Tests `test_art_cache.gd`.
+- ~~A burst of state signals rebuilt the page once per signal~~ — **fixed 4 Dec
+  2026**: one act (a blast, a coin payout with Dragon Fruit owned, a pack
+  reshuffle, ten chests at once) could send a signal hundreds of times in a frame,
+  and each answer rebuilt its part of the page — up to 100,000 nodes in a frame,
+  which overflows Godot's message queue and crashes. Every repaint a signal asks
+  for is once a frame now, the first at once and the rest owed to the frame's end
+  (`_on_loop_changed`, `_on_inventory_changed`, `refresh_board`, `_once_a_frame`),
+  the reward table takes its chests in one add, and the checklist owes one
+  rebuild however many ask. Tests `test_page_repaints.gd`.
+- **Measured 4 Dec 2026, the session's memory ceiling.** Eight bot runs back to
+  back (seed 301): what is left after the two picture budgets stays flat at
+  160–170 MB from run to run, so nothing outside them climbs. The budgets are the
+  ceiling: ArtCache's 256 MB (mipmaps counted, `ArtCache.bytes_of`) and the
+  covers' 256 covers, ~1.4 MB each decoded with mipmaps, ~350 MB. A long session
+  tops out near 800 MB; lowering `GameData.COVER_BUDGET` is the cheap lever if
+  that is ever too much. A held picture measured 1.34× its width × height × 4,
+  which is what the mipmaps cost.
+- **Fixed for the board, 4 Dec 2026: a Label carrying a symbol costs ~0.6–1.5 ms
+  to build**, against ~0.05–0.08 ms for plain text: anything drawn through the
+  Noto subsets (♥ ⚔ 🛡 ☠ ▲), whichever way the chain is set (host search off on
+  the subsets, or no SystemFont at the end, measured the same). Used on its own,
+  a subset is slower still (1–3 ms). It was most of what a crowded board cost.
+  The cost is the Label SHAPING ITS OWN TEXT each time one is made, not the font:
+  a self-drawn control building the same "♥3" measured ~0.07 ms. The board's
+  badges are `BadgeText` now (`scripts/ui/BadgeText.gd`), which shapes each
+  (text, font, size) once into a shared TextLine — board repaint on 33 bodies
+  ~38 ms → ~14 ms under Xvfb, pixel-identical (CHANGELOG, 4 Dec). STILL OPEN
+  where the same cost repeats: the checklist rows (a goal line with ⚔ or ♥ in it,
+  one Label each, rebuilt when the board changes) — how much of picking a game
+  on a crowded board they account for is not yet measured. They are wrapped prose rather than
+  one-line badges, so BadgeText does not fit them as it is; measure before
+  choosing between a cached-paragraph control and merging the symbols into
+  `VT323-UI.ttf` (keeping the em grid the font section of CLAUDE.md asks for).
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
+- **Fixed 5 Dec 2026, three freezes the bot found in a long run, each a loop
+  inside a loop that content had grown into** (CHANGELOG, 5 Dec):
+  - *Ultra Duplicator's copies* each went through `add_item` — the whole pack's
+    bonuses re-added twice a copy. At 255 Duplicators and 3,226 items a pickup
+    took 2.4–5 s. Now `GameState._add_copies` mints them in one pass, and the
+    copies' pickups share one look at the pack (`_pack_memo`). Lunch 5,085 ms →
+    57 ms; a plain item 2,396 → ~45 ms.
+  - *A change to the pack asked every piece whether its food was ready*, and each
+    question laid the whole pack out once per passive row
+    (`LootPassives.kill_progress` → `loot_index_at_slot`): 18 ms a piece, 0.9 s a
+    change in a pack of 52 pieces in 20 bags. A 48 Hour Energy changed it 18 times
+    — a 17 s freeze. The pack is laid out once a call now, and `_note_ready_foods`
+    hands it in for every piece: 905 ms → 2.5 ms a change.
+  - *A body's statuses ask every other body whether it is a Bolsterer*
+    (`GameLoop2._bolster_auras`), so reading the board is O(n²): 14 ms a pass at
+    92 bodies, and a repaint makes a dozen passes. The page's repaint, the board's
+    paint and the checklist's builds hold the auras for their length
+    (`hold_auras` / `release_auras`); the turn and every test still derive them
+    fresh. A repaint at 92 bodies 269 ms → 129 ms; the 48 Hour Energy as a whole
+    18 s → ~0.65 s.
+- **Still open at 92 bodies** (the save from that run): the report checklist's
+  rebuild — 301 rows built again whenever the play panel's signature moves (a
+  weapon charged is enough). The board's paint is ~86 ms. Both are well under
+  the bot's 2 s mark.
+  - *Re-measured 5 Dec 2026*, the median of ten after two warm-ups, before and
+    after alternately (single runs ranged 280–430 ms, so one of each says
+    nothing): the build ~340 ms, the layout the next frame ~120–160 ms (not 400;
+    that was one bad sample).
+  - *Quick wins taken, 5 Dec 2026, ~10% off the build* (342 → 305 ms median,
+    299 → 264 ms best): the tick box and the finish flag were drawn into a fresh
+    Image for every row (`_round_box`, 0.58 ms a row); `UITheme.check_icon` and
+    `finish_flag` keep one texture per look now. And ~460 status hover cards
+    were composed per build, most of them the same Burn or Poison on body after
+    body; `ReportChecklist._status_card` keeps them for one build. Less than the
+    15–25% hoped for, because neither was where most of the time goes.
+  - *Where the rest goes:* **nodes**. 301 rows are ~2,900 nodes, and about half
+    the build is each node entering the tree, which taking the list out of the
+    tree while it builds does not save (putting it back costs the same).
+    Per row: `goal_text_for` 0.11 ms, `_buff_strip` 0.22, `verify_row` 0.44,
+    `_add_row` ~0.26. So the lever is FEWER ROWS, and there is an obvious one:
+    **196 of the 301 rows are clause rows, and most are the same clause under
+    every body** — "you must be playing on a harder difficulty than normal" ×92,
+    "in a run where you beat a boss without getting hit" ×73, "you must beat a
+    boss without getting hit" ×19, "you must do it within an hour of starting the
+    game" ×12 (`_add_clause_rows`, 123 ms of the build). Saying a clause every
+    body shares once would take ~190 rows off. That changes what the list SHOWS,
+    so it waits for the owner. Incremental rows (keep the rows whose body did
+    not change) is the other fix, and the larger one.
 
 ---
 

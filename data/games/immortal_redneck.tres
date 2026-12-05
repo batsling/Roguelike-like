@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/immortal-redneck.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Immortal Redneck.url"
 steam_page = "https://store.steampowered.com/app/595140/Immortal_Redneck/"
+win_rate = 7.2
+win_proof = "https://steamcommunity.com/stats/595140/achievements/"

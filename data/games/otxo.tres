@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/otxo.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\OTXO.url"
 steam_page = "https://store.steampowered.com/app/1608640/OTXO/"
+win_rate = 11.1
+win_proof = "https://steamcommunity.com/stats/1608640/achievements/"
+win_note = "The final boss: \"Unmasked\": Destroy the Heart"

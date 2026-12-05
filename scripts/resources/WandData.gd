@@ -1,5 +1,5 @@
 class_name WandData
-extends Resource
+extends LootData
 
 # Static definition of a WAND — the fifth games-first (2.0) loot consumable
 # (docs/wands-design.md). Source-of-truth content lives in the `wands` sheet of
@@ -29,13 +29,9 @@ extends Resource
 # are two different amounts of wand, and a count on the shared resource would make
 # them one.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the sheet's string, mapped to the
-# shared 0-3 ordering by rarity_index() for the drop roller. The roster is
-# 1 Common / 1 Uncommon / 1 Rare / 1 Legendary, which sits on the shared 75/20/4/1
-# ladder with no wand-specific weighting, exactly as potions and cards do.
-@export var rarity: String = "Common"
+# id, display_name, file and rarity are LootData's. The roster is 1 Common /
+# 1 Uncommon / 1 Rare / 1 Legendary, which sits on the shared 75/20/4/1 ladder
+# with no wand-specific weighting, exactly as potions and cards do.
 # "Positive" | "Negative" | "Neutral" — the identification gamble's flavour,
 # hidden until the wand is known, exactly as a potion's and a scroll's are. A wand
 # has one where a card does not, because a wand IS a gamble the first time.
@@ -88,28 +84,17 @@ extends Resource
 # check the potions' silently-empty sides never got.
 @export var effect: Array = []
 
-# Art base name under res://images2.0/wands/ — a wand's own picture, once it is
-# known. NO ROW HAS ONE TODAY and none is waiting for one (§6.3): an identified
-# wand keeps showing the material it has worn all run, which is honest, because
-# the material is a real fact about that wand in that run and it is the fact the
-# player learned it by. The field exists so a future row can have art without a
-# schema change.
-@export var file: String = ""
+# ART (`file`, ContentData) is under res://images2.0/wands/ — a wand's own
+# picture, once it is known. NO ROW HAS ONE TODAY and none is waiting for one
+# (§6.3): an identified wand keeps showing the material it has worn all run,
+# which is honest, because the material is a real fact about that wand in that
+# run and it is the fact the player learned it by. So a name that resolves to no
+# file is not an error: WandSystem falls back to the run's own material. The
+# field exists so a future row can have art without a schema change.
+
 # The sheet's `Tags` column, lower-cased — what a tag-reading rule matches on
 # (an evolution's requirement, a bag's filter), exactly as a trinket's `tags`.
 @export var tags: PackedStringArray = PackedStringArray()
-
-
-# Shared 0-3 rarity ordering (Common/Uncommon/Rare/Legendary).
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-# A name that resolves to no file is not an error — WandSystem falls back to the
-# run's own material, which is the design (§6.3) and is what every row does today.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # What a fresh one ships with, floored at one: a wand with no charges is a wand

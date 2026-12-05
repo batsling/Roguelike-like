@@ -1,8 +1,7 @@
 class_name CharacterData
-extends Resource
+extends ContentData
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 @export_multiline var description: String
 # The real roguelike this character comes from (the sheet's Game column,
 # e.g. "Slay the Spire"; several are joined by ", "). Shown as a "From: <game>" line on character
@@ -91,28 +90,25 @@ extends Resource
 @export var level_up_card_tag: StringName = &""
 
 # Visuals
-# Art base name (the sheet's File column) — resolves to
+# The art base name (`file`, ContentData) resolves to
 # images2.0/characters/Full/<file>.png and images2.0/characters/Icon/<file>.png.
-# Needed because a display name and its art stem can differ (Erratic Deck ->
-# ErraticDeck); falls back to the de-spaced display name when unset.
-@export var file: String = ""
 #
 # Both LOAD ON FIRST READ, from their paths (the pattern GoalEnemyData.image
 # follows): as exported Texture2Ds every character's two pictures (24, ~1.8 MB)
 # were decoded at every boot (docs/performance-backlog.md §8). Reading and
 # assigning `portrait` and `icon` work as before.
 @export var portrait_path: String = ""
+# Not kept here once read: ArtCache holds it, under one budget (GoalEnemyData.image).
 var _portrait: Texture2D = null
-var _portrait_loaded: bool = false
+var _portrait_set: bool = false
 var portrait: Texture2D:
 	get:
-		if not _portrait_loaded:
-			_portrait_loaded = true
-			_portrait = GoalEnemyData.load_art(portrait_path)
-		return _portrait
+		if _portrait_set:
+			return _portrait
+		return GoalEnemyData.load_art(portrait_path)
 	set(value):
 		_portrait = value
-		_portrait_loaded = true
+		_portrait_set = true
 		# Kept by path too, so a duplicate() (which copies exports only) has it.
 		if value != null and value.resource_path != "":
 			portrait_path = value.resource_path
@@ -120,16 +116,15 @@ var portrait: Texture2D:
 # (the round in-world avatar). Falls back to `portrait` when unset.
 @export var icon_path: String = ""
 var _icon: Texture2D = null
-var _icon_loaded: bool = false
+var _icon_set: bool = false
 var icon: Texture2D:
 	get:
-		if not _icon_loaded:
-			_icon_loaded = true
-			_icon = GoalEnemyData.load_art(icon_path)
-		return _icon
+		if _icon_set:
+			return _icon
+		return GoalEnemyData.load_art(icon_path)
 	set(value):
 		_icon = value
-		_icon_loaded = true
+		_icon_set = true
 		# Kept by path too, so a duplicate() (which copies exports only) has it.
 		if value != null and value.resource_path != "":
 			icon_path = value.resource_path
@@ -153,8 +148,3 @@ func shown_icon() -> Texture2D:
 func _cosmetics() -> Node:
 	var tree := Engine.get_main_loop()
 	return (tree as SceneTree).root.get_node_or_null(^"Cosmetics") if tree is SceneTree else null
-
-# Art base name, falling back to the de-spaced display name when `file` is unset
-# (mirrors GoalEnemyData.art_file()).
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")

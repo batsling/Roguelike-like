@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/one-way-heroics.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\One Way Heroics.url"
 steam_page = "https://store.steampowered.com/app/266210/One_Way_Heroics/"
+win_rate = 37.7
+win_proof = "https://steamcommunity.com/stats/266210/achievements/"

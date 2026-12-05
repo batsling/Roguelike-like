@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/teenage-mutant-ninja-turtles-splintered-fate
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Teenage Mutant Ninja Turtles Splintered Fate.url"
 steam_page = "https://store.steampowered.com/app/2996040/Teenage_Mutant_Ninja_Turtles_Splintered_Fate/"
+win_rate = 29.1
+win_proof = "https://steamcommunity.com/stats/2996040/achievements/"
+win_note = "The final boss: \"Raze the Rooftops\": Defeat Shredder"

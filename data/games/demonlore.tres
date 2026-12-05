@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/demonlore.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Demonlore.url"
 steam_page = "https://store.steampowered.com/app/1588340/Demonlore/"
+win_rate = 0.8
+win_proof = "https://steamcommunity.com/stats/1588340/achievements/"
+win_note = "No plain win; the easiest is \"Fair Fight\": Defeat the final boss without using any upgrades (a strict condition, so the real rate is higher)"

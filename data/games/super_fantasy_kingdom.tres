@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/super-fantasy-kingdom.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Super Fantasy Kingdom.url"
 steam_page = "https://store.steampowered.com/app/2289750/Super_Fantasy_Kingdom/"
+win_rate = 0.3
+win_proof = "https://steamcommunity.com/stats/2289750/achievements/"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-gate-must-stand.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3975750/The_Gate_Must_Stand/"
+win_rate = 5.9
+win_proof = "https://steamcommunity.com/stats/3975750/achievements/"
+win_note = "The final boss, with the easiest hero: \"Demonblade Godslayer\": Defeat the Demon God as Serros"

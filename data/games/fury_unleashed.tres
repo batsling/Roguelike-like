@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/fury-unleashed.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Fury Unleashed.url"
 steam_page = "https://store.steampowered.com/app/465200/Fury_Unleashed/"
+win_rate = 7.2
+win_proof = "https://steamcommunity.com/stats/465200/achievements/"

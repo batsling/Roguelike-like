@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sunless-sea.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sunless Sea.url"
 steam_page = "https://store.steampowered.com/app/304650/SUNLESS_SEA/"
+win_rate = 4.2
+win_proof = "https://steamcommunity.com/stats/304650/achievements/"
+win_note = "No plain win; the easiest is \"I am the Captain of my Soul\": Complete the game without saving manually (a strict condition, so the real rate is higher)"

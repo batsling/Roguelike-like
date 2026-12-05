@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/heroes-of-hammerwatch-ii.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Heroes of Hammerwatch II.url"
 steam_page = "https://store.steampowered.com/app/619820/Heroes_of_Hammerwatch_II/"
+win_rate = 34.7
+win_proof = "https://steamcommunity.com/stats/619820/achievements/"
+win_note = "The final dungeon: \"Dark Citadel\": Beat the Dark Citadel"

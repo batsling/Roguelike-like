@@ -645,12 +645,13 @@ still exists under an old name silently generates the wrong content.
 | `_chart_enemy_goals.py` | one-shot: added `Goals · Goal Amount` and the `Enemy Goal` structural row, so the systems graph carries the game's central loop — a body arriving puts a real game on your evening, and beating that game is what takes a point of its Health (§7.6, "Health here is goal completions"). |
 | `audit_systems_graph.py` | read-only audit of the `chart` sheet — the systems graph (`docs/systems-graph.md`). Reports uncoloured arrows, vocabulary collisions and dangling `Otainable` refs; coverage against every content sheet; and the collapsed system→system graph with its cycles and its sinks. Writes nothing, so it is safe to run any time. |
 | `check_data_sync.py` | **is `data/` still what the sheet says?** Runs every generator over the checked-in workbook and asks git whether anything moved, then puts the tree back. This is the rule in CLAUDE.md ("the spreadsheet is upstream of `data/`") with something behind it: the first run found three rows that had drifted, two of them in one direction and one in the other. `check_map_sync.py` covers `data/games/`; this covers the other twenty folders. Run by CI. |
+| `_sheet.py` | shared helper: what every generator does with a cell — `clean`, `slugify` (a content id: the game in parentheses comes off, `tools/_names.py`), `plain_slug` (any other id: a song's), `gd_str`, `gd_value`, `rows` / `filled_rows`, and `XLSX_PATH` (`ROGUELIKES_XLSX` points every generator at another workbook). Each generator used to carry its own copy, and the copies had drifted (five `slugify`s, six override variables); a new generator imports these rather than writing a seventh |
 | `_xlsx_surgery.py` | shared helper: edit ONE sheet of `Roguelikes.xlsx` in place. An openpyxl round-trip drops the workbook's eight charts, so the sheet-editing one-shots (`_statuses_sheet_setup.py`, `_statuses2_combat_setup.py`, `_statuses2_burn_setup.py`, `_items2_statuses_setup.py`, `_events2_sheet_setup.py`, `_curses2_sheet_setup.py`, `_abilities_sheet_setup.py`, `_abilities_effect_column_setup.py`) rewrite just that sheet's XML parts and copy every other zip entry through untouched. |
 
 **The one-shots live in `tools/oneshots/`** (moved there on 25 Oct 2026, so
 `tools/` holds the generators, checks and research tools). Every `_*.py` named in
-the table above is there except `_xlsx_surgery.py`, `_proof_names.py` and
-`_candidates_to_sheet.py`, which real tools import or still use. Each moved script
+the table above is there except `_sheet.py`, `_xlsx_surgery.py`, `_proof_names.py`
+and `_candidates_to_sheet.py`, which real tools import or still use. Each moved script
 carries a few lines at the top that resolve its paths as if it were still in
 `tools/`, so `python3 tools/oneshots/<name>.py` behaves as it always did.
 

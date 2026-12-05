@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/stick-it-to-the-stickman.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Stick It to the Stickman.url"
 steam_page = "https://store.steampowered.com/app/2085540/Stick_It_to_the_Stickman/"
+win_rate = 17.1
+win_proof = "https://steamcommunity.com/stats/2085540/achievements/"
+win_note = "No plain win; the easiest is \"Hold it in!\": Win a run with a full bladder"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/roulette-dungeon.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3399930/Roulette_Dungeon/"
+win_rate = 8.1
+win_proof = "https://steamcommunity.com/stats/3399930/achievements/"
+win_note = "No plain win; the easiest is \"Cuddlebutt - Normal\": Complete the game as Cuddlebutt on Normal Mode"

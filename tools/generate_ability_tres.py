@@ -20,11 +20,16 @@ import os
 import re
 
 import openpyxl
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean,
+    gd_str,
+    rows,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 SHEET_NAME = "abilities"
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "abilities2.0")
 IMG_DIR = os.path.join(PROJECT_ROOT, "images2.0", "abilities")
@@ -142,31 +147,6 @@ def gd_triggers(triggers: dict) -> str:
             for o in triggers[trigger])
         parts.append('&"%s": [%s]' % (trigger, ops))
     return "{\n%s\n}" % ",\n".join("    " + p for p in parts)
-
-
-def slugify(name: str) -> str:
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def clean(v) -> str:
-    """Trim a cell; treat blank / N/A / None as empty."""
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 def catalog(wb=None) -> dict:

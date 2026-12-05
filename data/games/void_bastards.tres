@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/void-bastards.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Void Bastards.url"
 steam_page = "https://store.steampowered.com/app/857980/Void_Bastards/"
+win_rate = 20.3
+win_proof = "https://steamcommunity.com/stats/857980/achievements/"
+win_note = "The ending: \"Sorted\": Escape the nebula,"

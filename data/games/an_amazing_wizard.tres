@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/an-amazing-wizard.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1372660/An_Amazing_Wizard/"
+win_rate = 13.2
+win_proof = "https://steamcommunity.com/stats/1372660/achievements/"
+win_note = "No plain win; the easiest is \"This is only the beginning\": Finish the game on Normal difficulty level"

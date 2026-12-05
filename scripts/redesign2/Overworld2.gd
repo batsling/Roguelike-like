@@ -646,8 +646,8 @@ func _ready() -> void:
 		GameState.inventory_changed.connect(_on_inventory_changed)
 	if not GameState.hp_changed.is_connected(_on_vitals_changed):
 		GameState.hp_changed.connect(_on_vitals_changed)
-	if not GameState.stats_changed.is_connected(_refresh_stats):
-		GameState.stats_changed.connect(_refresh_stats)
+	if not GameState.stats_changed.is_connected(_on_stats_changed):
+		GameState.stats_changed.connect(_on_stats_changed)
 	# A relic or an event GRANTING loot asks rather than filling the pack (§4.3).
 	# Connected here rather than at the grant sites so anything that pays out loot —
 	# an item, an event, the dev panel — comes through the same question, and so that
@@ -682,8 +682,13 @@ func _ready() -> void:
 	# screen rather than just the HUD strip (§13). Note _refresh rebuilds the
 	# STANDING list only — a status landing mid-report updates the strip and waits,
 	# because rebuilding the report step would throw away the boxes already ticked.
-	if not GameState.player_statuses_changed.is_connected(_refresh):
-		GameState.player_statuses_changed.connect(_refresh)
+	# Through the loop's own gate, not straight to `_refresh`: a status is set once
+	# per change of Health (_sync_conditional_statuses), so a game's heals and hits
+	# repainted the whole page once each — the play bot saw 5,000 nodes in a frame
+	# from it (4 Dec 2026). The gate repaints at once on the first and owes the
+	# rest to the frame's end (_on_loop_changed).
+	if not GameState.player_statuses_changed.is_connected(_on_loop_changed):
+		GameState.player_statuses_changed.connect(_on_loop_changed)
 	# Arrivals salt the offering draw so a revisit isn't a rerun (§_offer_seed).
 	if not GameState.current_game_changed.is_connected(_on_arrived):
 		GameState.current_game_changed.connect(_on_arrived)
@@ -1159,6 +1164,17 @@ func capture_view_state() -> Dictionary:
 		"dashed_here": _dashed_here,
 		"scramble_salt": _scramble_salt,
 		"return_choice": String(_return_choice),
+		# A DETOUR IN FLIGHT (§10): the game to head back to, the payout, and whether
+		# its far side is owed. Not saved until 4 Dec 2026, and a detour is a whole
+		# game played for real — a player who closed the game in the middle of one
+		# came back with no way home and no payout, stranded for good when the
+		# detour's game is off the map (the play bot found it: an offering with
+		# nothing in it). `restore_view_state` picks the far side back up.
+		"detour_back": String(_play_return_to),
+		"detour_payload": _play_payload.duplicate(true),
+		"detour_payload_text": _play_payload_text,
+		"detour_pending": _pending_detour,
+		"detour_beaten": _detour_beaten,
 		# The shop is a place on the page now, so a run saved standing in one comes
 		# back standing in it (the shelf itself lives on GameState either way).
 		"shop_open": String(_shop_here),
@@ -1228,10 +1244,14 @@ func restore_view_state(view: Dictionary) -> void:
 				"enemy": se,
 			})
 	_choices.clear()
+	_key_cards.clear()
 	for c in view.get("choices", []):
 		var restored: Dictionary = _deserialize_choice(c)
 		if not restored.is_empty():
 			_choices.append(restored)
+			# The rift cards' destinations, which the amulet distances read.
+			if restored.has("rift_key"):
+				_key_cards[StringName(restored["slot"])] = StringName(restored["rift_key"])
 	_chosen = _deserialize_choice(view.get("chosen", {}))
 	_dash_mode = bool(view.get("dash_mode", false))
 	_dashed_here = bool(view.get("dashed_here", false))
@@ -1240,6 +1260,18 @@ func restore_view_state(view: Dictionary) -> void:
 	# holds the two destination cards, and this is what makes them mean "move here"
 	# rather than "travel and play".
 	_return_choice = StringName(view.get("return_choice", ""))
+	# …and a detour comes back in flight. One already played to its verdict owes
+	# its far side (the payout, then stay-or-return, or the walk home from an
+	# off-map game): nothing else will ask for it after a reload, so it is asked
+	# here, once the page is up.
+	_play_return_to = StringName(view.get("detour_back", ""))
+	var detour_payload = view.get("detour_payload", [])
+	_play_payload = (detour_payload as Array).duplicate(true) if detour_payload is Array else []
+	_play_payload_text = String(view.get("detour_payload_text", ""))
+	_pending_detour = bool(view.get("detour_pending", false))
+	_detour_beaten = bool(view.get("detour_beaten", false))
+	if _pending_detour:
+		_finish_pending_detour.call_deferred()
 	_visits.clear()
 	var shop_open: StringName = StringName(view.get("shop_open", ""))
 	if shop_open != &"":
@@ -1303,12 +1335,21 @@ func restore_view_state(view: Dictionary) -> void:
 
 # One offered card as plain data. The enemy's pool is recorded alongside its id
 # because a goal-enemy and a boss can't be told apart by id alone on the way back.
+#
+# THE KEYS ONLY SOME CARDS CARRY go too, written only when the card has them, and
+# they are what the card MEANS rather than how it looks. A rift card (a Rift Key's,
+# or the Void's free one) is `rift_key` + `free_rift`: without them a reloaded rift
+# card was an ordinary card for a game OFF the map — picking it travelled there
+# without laying the rift, and the run stood on a game with no roads out, with an
+# empty offering for good. The test bot found it (4 Dec 2026: the Void, a camp,
+# Continue, Slayblade). A stay-or-return card is `stay`: without it both cards
+# came back meaning "head back".
 func _serialize_choice(choice: Dictionary) -> Dictionary:
 	if choice.is_empty():
 		return {}
 	var game: GameData = choice.get("game")
 	var enemy: GoalEnemyData = choice.get("enemy")
-	return {
+	var out := {
 		"slot": String(choice.get("slot", "")),
 		"game": String(game.id) if game != null else "",
 		"enemy": String(enemy.id) if enemy != null else "",
@@ -1317,6 +1358,13 @@ func _serialize_choice(choice: Dictionary) -> Dictionary:
 		"amulet": bool(choice.get("amulet", false)),
 		"repeat": bool(choice.get("repeat", false)),
 	}
+	if choice.has("rift_key"):
+		out["rift_key"] = String(choice["rift_key"])
+	if choice.has("free_rift"):
+		out["free_rift"] = bool(choice["free_rift"])
+	if choice.has("stay"):
+		out["stay"] = bool(choice["stay"])
+	return out
 
 func _deserialize_choice(raw) -> Dictionary:
 	if not (raw is Dictionary) or (raw as Dictionary).is_empty():
@@ -1326,7 +1374,7 @@ func _deserialize_choice(raw) -> Dictionary:
 	if game == null:
 		return {}
 	var slot: String = String(d.get("slot", ""))
-	return {
+	var out := {
 		"game": game,
 		"enemy": Data.get_goal_enemy_any(StringName(d.get("enemy", ""))),
 		"slot": StringName(slot if slot != "" else String(game.id)),
@@ -1334,6 +1382,13 @@ func _deserialize_choice(raw) -> Dictionary:
 		"amulet": bool(d.get("amulet", false)),
 		"repeat": bool(d.get("repeat", false)),
 	}
+	if d.has("rift_key"):
+		out["rift_key"] = StringName(d["rift_key"])
+	if d.has("free_rift"):
+		out["free_rift"] = bool(d["free_rift"])
+	if d.has("stay"):
+		out["stay"] = bool(d["stay"])
+	return out
 
 # The name a save defaults to: whatever this run was last saved as, else the
 # character and where they are, which is what the Continue list shows anyway.
@@ -1989,7 +2044,7 @@ func escape_hint_text() -> String:
 		# FEW WORDS (the owner, 18 Nov 2026: "the least amount of words on screen
 		# while it still making sense"): the count is the news; the gate it counts
 		# toward is on the hover (escape_hover).
-		return "Opens in %d more lost run%s" % [to_go, "" if to_go == 1 else "s"]
+		return "Opens in %s" % [Plural.count(to_go, "more lost run")]
 	var price: Dictionary = GameLoop2.end_of_game_price(true)
 	var bodies: int = int(price["bodies"])
 	if bodies <= 0:
@@ -2003,8 +2058,8 @@ func escape_hover() -> Dictionary:
 	var lines: Array = []
 	if to_go > 0:
 		var gate: int = GameLoop2.escape_after_lost_runs()
-		lines.append("Opens after %d lost run%s of this game — %d to go." % [
-			gate, "" if gate == 1 else "s", to_go])
+		lines.append("Opens after %s of this game — %d to go." % [
+			Plural.count(gate, "lost run"), to_go])
 	var owed: int = int(GameLoop2.end_of_game_price(true)["bodies"])
 	if GameLoop2.defeated_this_game > 0:
 		lines.append("You beat a goal here, so it costs only what ending the game does: %s."
@@ -2057,8 +2112,8 @@ func escape_game(force: bool = false, free_exit: bool = false) -> void:
 	var game_name: String = game.display_name if game != null else "this game"
 	var tries: int = GameLoop2.attempts()
 	var msg: String = ("Escaped %s." % game_name if tries == 0
-		else "Escaped %s after %d lost run%s." % [
-			game_name, tries, "" if tries == 1 else "s"])
+		else "Escaped %s after %s." % [
+			game_name, Plural.count(tries, "lost run")])
 	# Walking away ENDS the game, so the board fills behind you (§19.5) — the
 	# pressure's bodies and one more, kill or no kill. Said out loud, because "I
 	# escaped and then three enemies walked on" is otherwise a surprise rather than
@@ -2085,6 +2140,15 @@ func dash() -> void:
 	if _asking_return():
 		return
 	if _phase != Phase.SELECT or GameState.dash_charges <= 0 or _dash_mode:
+		return
+	# NOTHING LEFT TO DASH TO: every connected game bashed, or only rifts (which a
+	# Dash never lists). Opened anyway it was an empty list with the offering's own
+	# cards — a Rift Key's included — put away behind it until Cancel: the test bot
+	# found it at a rift game whose one neighbour it had bashed (5 Dec 2026).
+	if dash_total() == 0:
+		var msg: String = "Nothing connected to here is left to Dash to."
+		GameLog.add(msg, UITheme.DANGER)
+		Notifications.notify(msg, UITheme.DANGER)
 		return
 	# A Dash and an armed verb are three answers to the same question, so opening
 	# one puts the others down.
@@ -2388,27 +2452,27 @@ func route_note(choice: Dictionary) -> Dictionary:
 			"color": UITheme.DANGER,
 			"tip": "Nothing connects this game to %s any more." % GameState.goal_word(),
 		}
-	var plural: String = "" if there == 1 else "s"
+	var steps: String = Plural.count(there, "step")
 	if here >= 0 and there < here:
 		return {
-			"text": "★ OPTIMAL — %d step%s left" % [there, plural],
+			"text": "★ OPTIMAL — %s left" % steps,
 			"color": UITheme.SUCCESS,
-			"tip": "On a shortest path: taking this leaves %d step%s to %s." % [there, plural,
+			"tip": "On a shortest path: taking this leaves %s to %s." % [steps,
 				GameState.goal_word()],
 		}
 	if here >= 0 and there == here:
 		return {
-			"text": "→ Sideways — still %d step%s" % [there, plural],
+			"text": "→ Sideways — still %s" % steps,
 			"color": UITheme.TEXT_DIM,
-			"tip": "No closer, no further: %d step%s to %s either way." % [there, plural,
+			"tip": "No closer, no further: %s to %s either way." % [steps,
 				GameState.goal_word()],
 		}
 	var lost: int = there - here if here >= 0 else 0
 	return {
-		"text": "↩ Detour +%d — %d step%s left" % [lost, there, plural],
+		"text": "↩ Detour +%d — %s left" % [lost, steps],
 		"color": UITheme.ACCENT,
-		"tip": "This walks away from %s: %d step%s left instead of %d." % [
-			GameState.goal_word(), there, plural, maxi(here - 1, 0)],
+		"tip": "This walks away from %s: %s left instead of %d." % [
+			GameState.goal_word(), steps, maxi(here - 1, 0)],
 	}
 
 # What taking this card does to the AMULET PRESSURE (§7.4). The route badge above
@@ -2608,9 +2672,9 @@ func loot_teleport(req: Dictionary) -> String:
 	# the whole op is about — `spread` keeps you about where you were and `amulet`
 	# is the one move in the game that can drop you on the doorstep — and a landing
 	# reported as a game's name alone is the half that doesn't say which happened.
-	var landed := "Teleported to %s — %d step%s from %s." % [
+	var landed := "Teleported to %s — %s from %s." % [
 		g.display_name if g != null else String(dest),
-		int(dist.get(dest, 0)), "" if int(dist.get(dest, 0)) == 1 else "s", GameState.goal_word()]
+		Plural.count(int(dist.get(dest, 0)), "step"), GameState.goal_word()]
 	# Said on the outcome screen as well as in the log, because escaping is the
 	# expensive half of what just happened and the modal only ever shows this
 	# string. escape_game's own line went to the log and the notification toast;
@@ -3081,15 +3145,16 @@ func report(beaten: bool, fulfilled: Variant = null, escaped: bool = false,
 	_phase = Phase.SELECT
 	_build_choices()
 	_refresh()
-	# The run moved, so the recovery point moves with it.
-	autosave()
 	# A play_game detour ends here (§10) — but it QUEUES rather than resolving on
 	# the spot. Its payout and its stay-or-return question both belong on a screen
 	# the player can see, and at this moment the board is still playing the resolve
 	# back, so it waits behind that exactly as an event and a shop do (_end_resolve).
+	# Marked BEFORE the save below, so a reload from it still owes the far side.
 	if on_detour:
 		_pending_detour = true
 		_detour_beaten = not escaped
+	# The run moved, so the recovery point moves with it.
+	autosave()
 	_hold_for_resolve(_board.animate_resolve(before, res, hp_before, shields_before))
 	# THE HAUL WAITS FOR THE BOARD, and the board is the only thing it waits for.
 	# The resolve is where the run's consequences are SHOWN — the front line
@@ -4266,8 +4331,8 @@ func _exit_tree() -> void:
 		GameState.inventory_changed.disconnect(_on_inventory_changed)
 	if GameState.hp_changed.is_connected(_on_vitals_changed):
 		GameState.hp_changed.disconnect(_on_vitals_changed)
-	if GameState.stats_changed.is_connected(_refresh_stats):
-		GameState.stats_changed.disconnect(_refresh_stats)
+	if GameState.stats_changed.is_connected(_on_stats_changed):
+		GameState.stats_changed.disconnect(_on_stats_changed)
 	if ObjectSystem.objects_changed.is_connected(_sync_object_panel):
 		ObjectSystem.objects_changed.disconnect(_sync_object_panel)
 	if GameState.gold_changed.is_connected(_on_gold_changed):
@@ -4421,8 +4486,15 @@ func _redeem_pending_masks(now: bool = false) -> void:
 # spelled out here rather than collapsed to one card. A chest that offered one
 # item where the RewardScreen would have offered three is a silent nerf to every
 # level-up in the run.
+#
+# ALL THE CHESTS GO ON THE TABLE IN ONE GO. The table rebuilds itself whole each
+# time something is added to it, so handing it ten chests one at a time built it
+# ten times over in one frame, each build bigger than the last — the play bot saw
+# 25,000 objects made and dropped in a single frame from it (4 Dec 2026). They are
+# rolled first, in the same order off the same stream, and placed together.
 func _hand_chests_to_post_game() -> void:
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
+	var rolled: Array = []   # [{offer, gold, pool}], in the order they were banked
 	while GameState.pending_chests > 0:
 		var choices: int = GameState.take_pending_chest()
 		if choices < 0:
@@ -4435,16 +4507,21 @@ func _hand_chests_to_post_game() -> void:
 		var offer: Array = _drops.roll_chest(false, maxi(1, count), GameState.last_chest_pool)
 		if offer.is_empty():
 			continue
-		if _post_screen != null and is_instance_valid(_post_screen):
-			_post_screen.add_chest(offer, gold, GameState.last_chest_pool)
-		else:
-			# The screen went while we were draining: fall back to the queue the
-			# page's own modal drains, rather than losing the chest.
-			if gold > 0:
-				GameState.change_gold(gold)
-				GameLog.add("Chest: +%d gold." % gold, Color(1.0, 0.9, 0.3))
-			_drop_queue.append(_drops.rolled_drop(offer, false, GameState.last_chest_pool))
-			_pump_drops()
+		rolled.append({"offer": offer, "gold": gold, "pool": GameState.last_chest_pool})
+	if rolled.is_empty():
+		return
+	if _post_screen != null and is_instance_valid(_post_screen):
+		_post_screen.add_chests(rolled)
+		return
+	# The screen is gone: fall back to the queue the page's own modal drains,
+	# rather than losing the chests.
+	for c in rolled:
+		var gold: int = int(c["gold"])
+		if gold > 0:
+			GameState.change_gold(gold)
+			GameLog.add("Chest: +%d gold." % gold, Color(1.0, 0.9, 0.3))
+		_drop_queue.append(_drops.rolled_drop(c["offer"], false, String(c["pool"])))
+	_pump_drops()
 
 # --- what a card or a relic does to the overworld ---------------------------
 #
@@ -5226,7 +5303,7 @@ func _tick_board_peek() -> void:
 # player the piece is broken (§4.5).
 var _throw_modal: Node = null
 
-func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
+func begin_loot_throw(modal: Node, entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if _board == null or not is_instance_valid(_board):
 		return false
 	# NOT FROM UNDERNEATH THE DROP SCREEN. A drop is a question with a deadline —
@@ -5239,7 +5316,7 @@ func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
 	# That was the rule while a covered board could not be shown. It can now (the
 	# board off the board, above): the picker goes up, the drop screen is hidden
 	# with every other covering screen, and it comes back when the throw lands.
-	if not _board.begin_loot_throw(entry, index):
+	if not _board.begin_loot_throw(entry, piece):
 		return false
 	_throw_modal = modal
 	# THE FULL INVENTORY STEPS ASIDE for an aim (the owner, 20 Nov 2026: using
@@ -5265,7 +5342,7 @@ func begin_loot_throw(modal: Node, entry: Dictionary, index: int) -> bool:
 	return true
 
 # The board handing back a thrown piece and the square it landed on. The modal
-# that armed it does the spending — it is the screen holding the slot index, the
+# that armed it does the spending — it is the screen holding the piece, the
 # echo names and the Health it is about to report against — so this only routes.
 #
 # A throw with NO modal waiting (a dev grant, a reload mid-aim) is still resolved
@@ -5952,8 +6029,13 @@ func dash_visible_count() -> int:
 	return _choices.size() if _dash_mode else 0
 
 func dash_total_count() -> int:
+	return dash_total() if _dash_mode else 0
+
+# How many games a Dash could list from here, open or not: the connected games
+# not bashed and not rifts.
+func dash_total() -> int:
 	return _sorted_neighbors().filter(func(gid): return not RunGraph.is_rift_game(StringName(gid))
-		).size() if _dash_mode else 0
+		).size()
 
 func _sorted_neighbors() -> Array:
 	var nbrs: Array = []
@@ -6264,8 +6346,41 @@ func _open_rift_key(choice: Dictionary) -> void:
 
 # --- rendering ------------------------------------------------------------
 
+# ONCE A FRAME, AND THE FIRST ONE AT ONCE — for the repaints a STATE SIGNAL asks
+# for. Health, Max Health, the stats and the purse each have a signal, and one act
+# can fire them hundreds of times in a frame: a coin payout fires every Dragon
+# Fruit owned, each one moves Max Health twice and recomputes the stats, and a pack
+# holding Padding relists itself on every coin. The play bot caught 1,000 of each
+# in one frame and 100,000 new nodes with them (4 Dec 2026) — the same overflow of
+# Godot's message queue the board and the pack were gated against. So the first
+# signal in a frame repaints straight away, as it always did, and any more in that
+# frame are answered by ONE repaint at its end. A direct call (`_refresh_stats()`
+# from the page's own code) is never held: only the signal handlers come through
+# here, keyed by what they repaint so two of them never cancel each other.
+var _gate_frame: Dictionary = {}   # key -> the frame it last painted in
+var _gate_owed: Dictionary = {}    # key -> the repaint owed at the frame's end
+
+func _once_a_frame(key: StringName, paint: Callable) -> void:
+	var frame: int = Engine.get_process_frames()
+	if int(_gate_frame.get(key, -1)) == frame:
+		if not _gate_owed.has(key):
+			_gate_owed[key] = paint
+			_settle_gate.call_deferred(key)
+		return
+	_gate_frame[key] = frame
+	paint.call()
+
+func _settle_gate(key: StringName) -> void:
+	var paint = _gate_owed.get(key)
+	_gate_owed.erase(key)
+	if paint is Callable and (paint as Callable).is_valid() and is_inside_tree():
+		(paint as Callable).call()
+
 func _on_vitals_changed(_hp: int = 0, _max_hp: int = 0) -> void:
-	_refresh_stats()
+	_once_a_frame(&"stats", _refresh_stats)
+
+func _on_stats_changed(_a = null) -> void:
+	_once_a_frame(&"stats", _refresh_stats)
 
 # A pickup changed the pack — so repaint EVERYTHING, not just the pack and the
 # chip row.
@@ -6277,9 +6392,39 @@ func _on_vitals_changed(_hp: int = 0, _max_hp: int = 0) -> void:
 # relist the pack and repaint the chips only, which left the shield pips and the
 # board itself quoting numbers from before the pickup until the next report came
 # along to refresh them.
+#
+# AT MOST ONE REPAINT A FRAME, AND THE FIRST ONE AT ONCE. The board's repaint
+# builds the whole grid again (~1,600 nodes on a crowded board), and a single
+# act can change the pack hundreds of times in one frame — a pack that big, a
+# chest that full, a passive that touches every piece. Each one repainted, and
+# the play bot's crash (4 Dec 2026) was 252 of them in one frame: ~400,000
+# controls queued their layout, Godot's message queue ran out and the game
+# segfaulted. Now the first change in a frame repaints straight away, as it
+# always did, so what was just done shows at once; any more in that frame are
+# folded into one repaint at its end (`_flush_pack_repaint`).
+var _pack_painted_frame: int = -1
+var _pack_repaint_owed: bool = false
+
 func _on_inventory_changed() -> void:
 	if _board == null:
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _pack_painted_frame:
+		if not _pack_repaint_owed:
+			_pack_repaint_owed = true
+			_flush_pack_repaint.call_deferred()
+		return
+	_pack_painted_frame = frame
+	_repaint_for_pack()
+
+func _flush_pack_repaint() -> void:
+	if not _pack_repaint_owed:
+		return
+	_pack_repaint_owed = false
+	if is_inside_tree() and _board != null and is_instance_valid(_board):
+		_repaint_for_pack()
+
+func _repaint_for_pack() -> void:
 	_refresh_items()
 	_refresh_stats()
 	_refresh_attempts()
@@ -6303,13 +6448,34 @@ func _on_inventory_changed() -> void:
 # resolving the signal is noted rather than answered (_hold_loop_refresh), and the
 # caller's own `_refresh()` afterwards is the one repaint; a turn whose caller
 # does not repaint is caught by the deferred flush.
+#
+# …AND ONE REPAINT PER FRAME OUTSIDE A TURN. The hold only covers the turn. A
+# Brimstone + Hot Bombs blast lays a tile on every cell of its cross and stuns
+# every body the rays cross, and each of those emits `loop_changed` on its own
+# (GameLoop2.bomb → _explode → apply_tile → _fire_tile_on_standing →
+# apply_status_to): the play bot caught one bomb repainting the page 40 times in
+# a frame, 30,000 nodes, with every new Control queueing a deferred call of its
+# own — the "Message queue out of memory" crash (4 Dec 2026). So the first
+# signal in a frame repaints at once, as it always did, and any more in the same
+# frame are answered by ONE repaint at the end of it (_flush_loop_refresh) —
+# still before the frame is drawn, so the player never sees the page behind. An
+# explicit `_refresh()` (every action of this page ends in one) is not counted
+# and settles what is owed, the same rule as the pack (_on_inventory_changed).
 var _hold_loop_refresh: bool = false
 var _loop_refresh_owed: bool = false
+var _loop_painted_frame: int = -1
 
 func _on_loop_changed() -> void:
 	if _hold_loop_refresh:
 		_loop_refresh_owed = true
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _loop_painted_frame:
+		if not _loop_refresh_owed:
+			_loop_refresh_owed = true
+			_flush_loop_refresh.call_deferred()
+		return
+	_loop_painted_frame = frame
 	_refresh()
 
 func _release_loop_refresh() -> void:
@@ -6318,6 +6484,10 @@ func _release_loop_refresh() -> void:
 		_flush_loop_refresh.call_deferred()
 
 func _flush_loop_refresh() -> void:
+	# A hold that began since this was queued owns the repaint now: its release
+	# flushes again.
+	if _hold_loop_refresh:
+		return
 	if _loop_refresh_owed and is_inside_tree():
 		_refresh()
 
@@ -6326,10 +6496,21 @@ func _refresh(_a = null) -> void:
 	RankRewardQueue.settle()
 	if _board == null:
 		return
+	# A REPAINT READS THE BOARD A DOZEN TIMES and changes none of it, so the Bolster
+	# auras are worked out once for the lot (GameLoop2.hold_auras): on a board of 92
+	# that is most of a quarter-second repaint.
+	GameLoop2.hold_auras()
+	_repaint()
+	GameLoop2.release_auras()
+
+func _repaint() -> void:
 	_refresh_stats()
 	_refresh_items()
 	_refresh_route_strip()
 	_board.refresh()
+	# …which is the board repaint a burst of defeats was owed, too.
+	_board_painted_frame = Engine.get_process_frames()
+	_board_refresh_owed = false
 	_refresh_attempts()
 	_refresh_stage()
 	if not GameLoop2.last_result.is_empty():
@@ -6836,13 +7017,19 @@ func amulet_distance_text(hops: int) -> String:
 # caller left in here and exist for the tests, which drive the checklist through
 # the page the way a player does.
 
+# Both read every body's goal several times over and change none of them, so the
+# Bolster auras are held for the length of the build (see `_refresh`).
 func _populate_play_panel() -> void:
 	if _checklist != null:
+		GameLoop2.hold_auras()
 		_checklist.populate_play_panel()
+		GameLoop2.release_auras()
 
 func _populate_standing_checklist() -> void:
 	if _checklist != null:
+		GameLoop2.hold_auras()
 		_checklist.populate_standing()
+		GameLoop2.release_auras()
 
 func _resolve_event_goal_rows() -> void:
 	if _checklist != null:
@@ -7069,10 +7256,13 @@ func _record_defeat(game: GameData, enemy: GoalEnemyData) -> void:
 	GameStats.record_enemy_beaten(game.id, enemy.id)
 	GameStats.record_character_enemy(GameState.character_id, enemy.id)
 
-# Crown (§8): true if any owned item's bonus_level_up_chance rolls a hit.
+# Crown (§8): true if any owned item's bonus_level_up_chance rolls a hit. Luck is
+# for it (Favour.HIGH, the owner, 3 Dec 2026): the extra level is what a Crown is
+# held for.
 func _roll_bonus_level_up() -> bool:
 	for it in GameState.inventory:
-		if it is ItemData and it.bonus_level_up_chance > 0.0 and randf() < it.bonus_level_up_chance:
+		if it is ItemData and it.bonus_level_up_chance > 0.0 and Stats.roll_chance(
+				Stats.run_rng(), it.bonus_level_up_chance * 100.0, Stats.Favour.HIGH):
 			return true
 	return false
 
@@ -7591,9 +7781,10 @@ func _paint_health_chip() -> void:
 func _on_gold_changed(_amount: int = 0) -> void:
 	_paint_gold_chip()
 	# A relic that scales off Gold (Padding) wears what it gives right now on the
-	# strip, so the strip has to follow the purse — only while one is owned.
+	# strip, so the strip has to follow the purse — only while one is owned. Once
+	# a frame (`_once_a_frame`): a chain of payouts moves the purse many times.
 	if GameState.scales_with("gold"):
-		_refresh_items()
+		_once_a_frame(&"items_for_gold", _refresh_items)
 
 
 func _refresh_stats(_a = null) -> void:
@@ -7733,9 +7924,7 @@ func _refresh_select_stats() -> void:
 	# every roll too, and the one the player most needs told.
 	if luck != 0:
 		_select_stats.add_child(_stat_chip("🍀 Luck %d" % luck, luck, LUCK_GREEN,
-			"Every roll in the run gets %d coin flip%s — each heads is one more roll — "
-			% [absi(luck), "" if absi(luck) == 1 else "s"]
-			+ "and the %s result is kept.\n" % ("better" if luck >= 0 else "worse")
+			Stats.luck_summary(luck) + "\n"
 			+ "Rarity ladders, event gambles, machine odds, a lost run's spawn — "
 			+ "anything with a better side to land on.\nA 25%% chance is really %s%% at this much Luck."
 			% EventSystem.percent_text(Stats.effective_chance(25.0, Stats.Favour.HIGH))))
@@ -7754,6 +7943,12 @@ Taking a rift card spends a key, and the rift only goes one way."))
 # `_phase` is read here rather than there so the strip needs nothing of the
 # page's state — only the one bit of it that changes what a token can do.
 func _refresh_items() -> void:
+	# A page on its way out has nothing to redraw. A camp leaves for the menu from
+	# inside a pick's answer (Study, Tinker), and Godot takes the outgoing scene out
+	# of the tree at once, so the pick's closing redraw ran on a page with no
+	# viewport: an engine error every Study camp (found by the test bot, 4 Dec 2026).
+	if not is_inside_tree():
+		return
 	if _pack != null:
 		_pack.rebuild(_phase == Phase.PLAYING)
 	refresh_loot_window()
@@ -7826,6 +8021,11 @@ func unmount_loot_overlay() -> void:
 	set_process(_wants_process())
 
 func _place_loot_overlay() -> void:
+	# Deferred from mount_loot_overlay, so it can land after the page has left the
+	# tree: a camp's Tinker or Study pick mounts the window and leaves for the menu
+	# in the same frame (found by the test bot, 4 Dec 2026).
+	if not is_inside_tree():
+		return
 	if _loot_panel == null or not is_instance_valid(_loot_panel):
 		return
 	var anchor: Control = _stage_panel if _stage_panel != null and is_instance_valid(_stage_panel) \
@@ -7987,8 +8187,33 @@ func _rng_int(raw) -> int:
 
 # Repaint the board, if there is one. The queue moves pieces on and off the floor
 # and has no business knowing whether the view exists yet.
+#
+# ONCE A FRAME, like the page's own repaints (`_on_loop_changed`). Every defeated
+# body repaints the board here (DropQueue.on_enemy_defeated), and one blast or
+# chain can defeat dozens in a frame: forty defeats built forty boards, and on a
+# fifty-body board that is the pile of new controls that overflowed Godot's
+# message queue (the play bot, 4 Dec 2026). The first repaint in a frame happens
+# at once; the rest are owed to one at the frame's end.
+var _board_painted_frame: int = -1
+var _board_refresh_owed: bool = false
+
 func refresh_board() -> void:
-	if _board != null:
+	if _board == null:
+		return
+	var frame: int = Engine.get_process_frames()
+	if frame == _board_painted_frame:
+		if not _board_refresh_owed:
+			_board_refresh_owed = true
+			_flush_board_refresh.call_deferred()
+		return
+	_board_painted_frame = frame
+	_board.refresh()
+
+func _flush_board_refresh() -> void:
+	if not _board_refresh_owed:
+		return
+	_board_refresh_owed = false
+	if _board != null and is_instance_valid(_board) and is_inside_tree():
 		_board.refresh()
 
 # THE PACK, MOUNTED FOR THE LENGTH OF A DRAG. `_notification` is a Godot virtual,
@@ -9469,8 +9694,8 @@ func _offer_camp(dlg: ConfirmationDialog) -> void:
 	if not load(CAMP_SCRIPT).can_camp():
 		return
 	var n: int = GameState.games_beaten_since_camp.size()
-	dlg.dialog_text += "\n\nYou have a camp to make: %d game%s beaten since the last one." % [
-		n, "" if n == 1 else "s"]
+	dlg.dialog_text += "\n\nYou have a camp to make: %s beaten since the last one." % [
+		Plural.count(n, "game")]
 	dlg.add_button("Make camp first", true, "camp")
 	dlg.custom_action.connect(func(action: StringName):
 		if action == &"camp":

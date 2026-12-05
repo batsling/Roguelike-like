@@ -212,7 +212,12 @@ func _portrait_row() -> Control:
 		name_lbl.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 		col.add_child(name_lbl)
 		row.add_child(col)
-	return row if row.get_child_count() > 0 else null
+	if row.get_child_count() == 0:
+		# Nobody had art, so the row is not wanted — and nothing else holds it, so
+		# it is freed here or never (an orphan per boss notice, the play bot).
+		row.free()
+		return null
+	return row
 
 
 # Open the ordinary enemy card on one of the bosses, over this popup rather than

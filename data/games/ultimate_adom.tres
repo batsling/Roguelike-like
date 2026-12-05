@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ultimate-adom.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ultimate ADOM - Caverns of Chaos.url"
 steam_page = "https://store.steampowered.com/app/1266820/Ultimate_ADOM__Caverns_of_Chaos/"
+win_rate = 1.1
+win_proof = "https://steamcommunity.com/stats/1266820/achievements/"
+win_note = "The win: \"ThE eNd\": Won for Andor Drakon"

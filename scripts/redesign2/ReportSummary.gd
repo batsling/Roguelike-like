@@ -282,7 +282,7 @@ func _source_tile(r: Dictionary) -> Control:
 			tex = LootPassives.load_weapon_art(w) if w != null else null
 		"status":
 			var st: StatusData = Data.get_status(key)
-			tex = st.image if st != null else null
+			tex = Cosmetics.status_art(st)
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(TILE_ART + 8, TILE_ART + 8)
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

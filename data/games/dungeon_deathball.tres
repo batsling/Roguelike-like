@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/dungeon-deathball.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeon Deathball.url"
 steam_page = "https://store.steampowered.com/app/861330/Dungeon_Deathball/"
+win_rate = 38.7
+win_proof = "https://steamcommunity.com/stats/861330/achievements/"

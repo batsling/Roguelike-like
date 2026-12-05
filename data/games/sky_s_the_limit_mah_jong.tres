@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/skys-the-limit-mah-jong.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sky's The Limit MAH-JONG.url"
 steam_page = "https://store.steampowered.com/app/3085620/Skys_The_Limit_MAHJONG/"
+win_rate = 26.1
+win_proof = "https://steamcommunity.com/stats/3085620/achievements/"
+win_note = "No plain win; the easiest is \"Technological Innovation\": First victory with 8 modules (a strict condition, so the real rate is higher)"

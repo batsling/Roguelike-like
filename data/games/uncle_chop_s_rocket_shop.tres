@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/uncle-chop-s-rocket-shop.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1849790/Uncle_Chops_Rocket_Shop/"
+win_rate = 11.2
+win_proof = "https://steamcommunity.com/stats/1849790/achievements/"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/warriors-abyss.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\WARRIORS Abyss.url"
 steam_page = "https://store.steampowered.com/app/3178350/WARRIORS_Abyss/"
+win_rate = 52.3
+win_proof = "https://steamcommunity.com/stats/3178350/achievements/"
+win_note = "The final boss: \"Sleep, Gouma\": Defeated Gouma for the first time"

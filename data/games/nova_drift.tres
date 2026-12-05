@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/nova-drift.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Nova Drift.url"
 steam_page = "https://store.steampowered.com/app/858210/Nova_Drift/"
+win_rate = 3.7
+win_proof = "https://steamcommunity.com/stats/858210/achievements/"
+win_note = "No plain win; the easiest is \"Pure of Mod and Body\": Finish a game scoring at least 200,000 points while possessing Ataraxia and at most 7 other mods (a strict condition, so the real rate is higher)"

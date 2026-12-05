@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shape-of-dreams.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shape of Dreams.url"
 steam_page = "https://store.steampowered.com/app/2444750/Shape_of_Dreams/"
+win_rate = 22
+win_proof = "https://steamcommunity.com/stats/2444750/achievements/"
+win_note = "No plain win; the easiest is \"Hunters? What Hunters?\": Achieve victory a total of 3 times without slaying any Hunters (a strict condition, so the real rate is higher)"

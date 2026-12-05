@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dicey-dungeons.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dicey Dungeons.url"
 steam_page = "https://store.steampowered.com/app/861540/Dicey_Dungeons/"
+win_rate = 6.5
+win_proof = "https://steamcommunity.com/stats/861540/achievements/"
+win_note = "The final boss: \"Defeat Lady Luck\""

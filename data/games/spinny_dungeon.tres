@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/spinny-dungeon.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2837790/Spinny_Dungeon/"
+win_rate = 45.6
+win_proof = "https://steamcommunity.com/stats/2837790/achievements/"
+win_note = "No plain win; the easiest is \"Nymph Victory\": Win a run with the Nymph"

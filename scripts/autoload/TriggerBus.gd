@@ -167,7 +167,9 @@ signal bomb_used(ctx: Dictionary)           # ctx.instance, ctx.enemy, ctx.hits,
                                             # Run-scope and scene-less (Blood
                                             # Bombs' +1 Health).
 signal floor_entered(ctx: Dictionary)       # ctx.game_id
-signal item_acquired(ctx: Dictionary)       # ctx.item
+signal item_acquired(ctx: Dictionary)       # ctx.item; ctx.copies when it is
+                                            # Ultra Duplicator's copies, all
+                                            # of them in one signal
 signal item_lost(ctx: Dictionary)
 # A USABLE ACTION was taken — a piece of pack loot used (zap and swing included)
 # or a relic active fired; Echo copies are not (GameState.note_action, the count

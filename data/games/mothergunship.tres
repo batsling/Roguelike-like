@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/mothergunship.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\MOTHERGUNSHIP.url"
 steam_page = "https://store.steampowered.com/app/574090/MOTHERGUNSHIP/"
+win_rate = 7.7
+win_proof = "https://steamcommunity.com/stats/574090/achievements/"

@@ -519,7 +519,15 @@ func _build_single(col: VBoxContainer) -> void:
 		entry, _can_take(entry), _grid, false, 0))
 	col.add_child(holder)
 
-	col.add_child(_line(LootSystem.display_name(entry), ACCENT, 18))
+	# Its +X coloured beside its name, as on its tile (LootGrid.name_row): the piece
+	# above is drawn without a name, so this line is the only place it shows.
+	var title: Label = _line(LootSystem.display_name(entry), ACCENT, 18)
+	var plus: Dictionary = LootGrid.name_plus(entry)
+	if plus.is_empty():
+		col.add_child(title)
+	else:
+		title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		col.add_child(LootGrid.name_row(title, plus))
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	chips.alignment = BoxContainer.ALIGNMENT_CENTER

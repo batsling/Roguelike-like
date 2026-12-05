@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/brutal-orchestra.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Brutal Orchestra.url"
 steam_page = "https://store.steampowered.com/app/1734320/Brutal_Orchestra/"
+win_rate = 5.5
+win_proof = "https://steamcommunity.com/stats/1734320/achievements/"
+win_note = "No plain win; the easiest is \"Plot Armour\": Defeat the final boss without Nowak in your active party (a strict condition, so the real rate is higher)"

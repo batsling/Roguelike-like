@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/super-house-of-dead-ninjas.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Super House of Dead Ninjas.url"
 steam_page = "https://store.steampowered.com/app/224820/Super_House_of_Dead_Ninjas/"
+win_rate = 20.8
+win_proof = "https://steamcommunity.com/stats/224820/achievements/"
+win_note = "The final boss: \"The Ultimate Ninja\": Kill Abarghus"

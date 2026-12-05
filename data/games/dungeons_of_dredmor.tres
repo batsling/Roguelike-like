@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungeons-of-dredmor.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeons of Dredmor.url"
 steam_page = "https://store.steampowered.com/app/98800/Dungeons_of_Dredmor/"
+win_rate = 4.2
+win_proof = "https://steamcommunity.com/stats/98800/achievements/"
+win_note = "The final boss, on the middle difficulty: \"Dead Dread\": Kill Lord Dredmor on Dwarvish Moderation Mode"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/neon-chrome.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/428750/Neon_Chrome/"
+win_rate = 17.3
+win_proof = "https://steamcommunity.com/stats/428750/achievements/"
+win_note = "The final boss: \"Overseer\": Stop the Overseer 1.0"

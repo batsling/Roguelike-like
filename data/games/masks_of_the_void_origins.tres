@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/masks-of-the-void-origins.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Masks of the Void Origins.url"
 steam_page = "https://store.steampowered.com/app/2542350/Masks_of_the_Void_Origins/"
+win_rate = 3.4
+win_proof = "https://steamcommunity.com/stats/2542350/achievements/"
+win_note = "The final boss: \"Faced the Void\": Defeat the Neverending Night"

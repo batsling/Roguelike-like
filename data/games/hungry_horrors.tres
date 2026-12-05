@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hungry-horrors.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hungry Horrors.url"
 steam_page = "https://store.steampowered.com/app/3048840/Hungry_Horrors/"
+win_rate = 5.4
+win_proof = "https://steamcommunity.com/stats/3048840/achievements/"
+win_note = "No plain win; the easiest is \"Bob's Your Uncle\": Complete the Campaign in a Vanilla Mode"

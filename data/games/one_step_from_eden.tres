@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/one-step-from-eden.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\One Step From Eden.url"
 steam_page = "https://store.steampowered.com/app/960690/One_Step_From_Eden/"
+win_rate = 9
+win_proof = "https://steamcommunity.com/stats/960690/achievements/"
+win_note = "The final boss: \"Back to the Past\": Beat Serif and get sent back"

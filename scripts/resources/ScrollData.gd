@@ -1,5 +1,5 @@
 class_name ScrollData
-extends Resource
+extends LootData
 
 # Static definition of a scroll — the games-first (2.0) loot consumable
 # (docs/games-first-redesign.md §4.1). Source-of-truth content lives in the
@@ -13,11 +13,7 @@ extends Resource
 # ScrollSystem). The old four-tier Intelligence-check model was cut with combat
 # (§11) — a scroll now has one `effect`, not four outcome tiers.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the sheet's string, mapped to
-# the shared 0-3 ordering by rarity_index() for the reward roller.
-@export var rarity: String = "Common"
+# id, display_name, file and rarity are LootData's.
 @export var reference: String = ""
 # "Positive" | "Negative" | "Neutral" — the identification gamble's flavour.
 @export var preference: String = "Neutral"
@@ -28,10 +24,10 @@ extends Resource
 # only name one of. Blank falls back to the assembled line, so a scroll authored
 # without one still describes itself.
 @export var description: String = ""
-# Art base name under res://images2.0/scrolls/ (the sheet's File column). Identified
+# ART (`file`, ContentData) is under res://images2.0/scrolls/. Identified
 # art is scrolls/<file>.png; unidentified scrolls — and identified scrolls whose
 # File art is missing — fall back to scrolls/Unidentified.png (see ScrollSystem).
-@export var file: String = ""
+
 # The sheet's `Tags` column, lower-cased — what a tag-reading rule matches on
 # (an evolution's requirement, a bag's filter), exactly as a trinket's `tags`.
 @export var tags: PackedStringArray = PackedStringArray()
@@ -57,11 +53,3 @@ extends Resource
 #   {"op": "stun_enemies", "mode": "choose", "count": 1}     (Scare Monster)
 #   {"op": "teleport", "dir": "same", "spread": 1}           (Teleportation)
 @export var effect: Array = []
-
-# Shared 0-3 rarity ordering (Common/Uncommon/Rare/Legendary).
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")

@@ -21,7 +21,9 @@ extends CanvasLayer
 # THE CLICK THAT COMPLETES THE COUNT RESOLVES IT, with no confirm after (decision
 # #27, the Bomb's rule): choosing is a deliberate act, and a picked piece can be
 # clicked again to put it back before the count is met. A pick of "UP TO" N — an
-# identify, where fewer is a fine answer — also carries a Done button.
+# identify, where fewer is a fine answer — also carries a Done button. A stack of
+# identical relics is chosen by COUNT (`set_count`, a CountStepper on its tile),
+# and the + that meets the count resolves it the same way.
 
 # Everything that can be chosen: pack entries (Dictionaries) and relics (ItemData),
 # held by identity — or, for a pick on the BOARD, enemy instance handles (ints,
@@ -75,10 +77,24 @@ func setup(cfg: Dictionary) -> void:
 	where = String(cfg.get("where", ""))
 	on_cancel = cfg.get("on_cancel", Callable())
 	need = clampi(int(cfg.get("count", 1)), 1, maxi(1, candidates.size()))
+	_index.clear()
+	for c in candidates:
+		if c is Object or c is int:
+			_index[c] = true
 	_build()
+
+# The candidates that a Dictionary key finds BY IDENTITY: relics (Objects) and
+# board handles (ints, which `is_same` compares by value anyway). A stack of 40
+# relics asks after each of its copies on every redraw, and a pick of the whole
+# strip has as many candidates as copies, so a scan each time was copies ×
+# candidates. Pack entries are Dictionaries, which a key compares by CONTENT —
+# two Injury cards would be one key — so those are still found by a scan.
+var _index: Dictionary = {}
 
 # The candidate `thing` stands for, or null when it cannot be chosen.
 func candidate_for(thing):
+	if thing is Object or thing is int:
+		return thing if _index.has(thing) else null
 	for c in candidates:
 		if is_same(c, thing):
 			return c
@@ -113,6 +129,75 @@ func choose(thing) -> void:
 	_update_label()
 	if on_change.is_valid():
 		on_change.call()
+
+# --- HOW MANY OF A SET OF IDENTICAL THINGS (CountStepper) --------------------
+#
+# The relic strip draws identical relics as ONE tile (PackStrip.stacks), and a
+# pick used to split such a tile back into a tile per copy so each could be
+# clicked — 40 Lunches, 40 tiles. Now the tile stays one, and the pick counts how
+# many of it are chosen (the owner, 5 Dec 2026: a number selector for how many of
+# an item). `group` is the copies one tile stands for; the answer is still the
+# copies themselves, the first `n` that can be chosen, so whoever opened the pick
+# hears exactly what it always heard.
+
+# The distinct candidates among `group`: what its copies stand for, once each.
+func group_candidates(group: Array) -> Array:
+	var out: Array = []
+	for thing in group:
+		var c = candidate_for(thing)
+		if c != null and not out.any(func(o): return is_same(o, c)):
+			out.append(c)
+	return out
+
+# How many of `group` are chosen now.
+func count_in(group: Array) -> int:
+	var n: int = 0
+	for c in group_candidates(group):
+		if selected.any(func(s): return is_same(s, c)):
+			n += 1
+	return n
+
+# The most of `group` that could be chosen, given what the rest of the pick holds.
+func room_in(group: Array) -> int:
+	var mine: int = count_in(group)
+	return mini(group_candidates(group).size(), need - (selected.size() - mine))
+
+# Choose exactly `n` of `group` — and, like a click, the change that meets the
+# count resolves the pick.
+func set_count(group: Array, n: int) -> void:
+	if _finished:
+		return
+	var cands: Array = group_candidates(group)
+	if cands.is_empty():
+		return
+	n = clampi(n, 0, room_in(group))
+	var chosen: Array = cands.filter(func(c): return selected.any(func(s): return is_same(s, c)))
+	# Fewer: the last ones chosen go back first.
+	while chosen.size() > n:
+		var drop = chosen.pop_back()
+		for i in range(selected.size() - 1, -1, -1):
+			if is_same(selected[i], drop):
+				selected.remove_at(i)
+				break
+	# More: the first copies not yet chosen.
+	for c in cands:
+		if chosen.size() >= n:
+			break
+		if not chosen.any(func(s): return is_same(s, c)):
+			chosen.append(c)
+			selected.append(c)
+	if selected.size() >= need:
+		finish()
+		return
+	_update_label()
+	if on_change.is_valid():
+		on_change.call()
+
+# A click on the tile that stands for `group`: one more while there is room, and
+# none once there is not — which for a group of one is exactly `choose`'s toggle.
+func click_group(group: Array) -> void:
+	var now: int = count_in(group)
+	set_count(group, now + 1 if now < room_in(group) else 0)
 
 func finish() -> void:
 	if _finished:

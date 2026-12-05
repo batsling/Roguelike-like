@@ -289,7 +289,8 @@ func test_entering_swaps_the_door_for_the_statue_and_lays_the_items_out() -> voi
 	_start()
 	GameState.set_max_hp(20, true)
 	DealRooms.open_door(_rng)
-	var modal: EventModal2 = EventModal2.open(self, Data.get_event2(DealRooms.DEVIL))
+	var modal: EventModal2 = EventModal2.open(add_child_autofree(Control.new()),
+		Data.get_event2(DealRooms.DEVIL))
 	await get_tree().process_frame
 	assert_eq(modal._art_rect.texture, load("res://images2.0/events/DevilRoom.png"))
 	modal.take(0)                  # Enter

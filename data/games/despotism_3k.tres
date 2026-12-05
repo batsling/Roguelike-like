@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/despotism-3k.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/699920/Despotism_3k/"
+win_rate = 14.1
+win_proof = "https://steamcommunity.com/stats/699920/achievements/"

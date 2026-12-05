@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/maze-mice.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Maze Mice.url"
 steam_page = "https://store.steampowered.com/app/3385370/Maze_Mice/"
+win_rate = 42.1
+win_proof = "https://steamcommunity.com/stats/3385370/achievements/"
+win_note = "No plain win; the easiest is \"Luna (1)\": Won a game with this character"

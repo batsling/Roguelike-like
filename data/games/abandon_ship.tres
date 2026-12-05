@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/abandon-ship.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Abandon Ship.url"
 steam_page = "https://store.steampowered.com/app/551860/Abandon_Ship/"
+win_rate = 1.8
+win_proof = "https://steamcommunity.com/stats/551860/achievements/"

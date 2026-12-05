@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/death-road-to-canada.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Death Road to Canada.url"
 steam_page = "https://store.steampowered.com/app/252610/Death_Road_to_Canada/"
+win_rate = 2.8
+win_proof = "https://steamcommunity.com/stats/252610/achievements/"
+win_note = "No plain win; the easiest is \"Caveman Crush\": Win a game with the caveman after breaking her out of the ice (a strict condition, so the real rate is higher)"

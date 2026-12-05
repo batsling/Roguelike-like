@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ziggurat.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ziggurat.url"
 steam_page = "https://store.steampowered.com/app/308420/Ziggurat/"
+win_rate = 1.9
+win_proof = "https://steamcommunity.com/stats/308420/achievements/"
+win_note = "No plain win; the easiest is \"Intensive course\": Win the game with Argo on Normal difficulty in less than 45 minutes (a strict condition, so the real rate is higher)"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/returnal.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Returnal™.url"
 steam_page = "https://store.steampowered.com/app/1649240/Returnal/"
+win_rate = 24.4
+win_proof = "https://steamcommunity.com/stats/1649240/achievements/"
+win_note = "The final boss, the first credits: \"Inner Darkness\": Defeat Ophion"

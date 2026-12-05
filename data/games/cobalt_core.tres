@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/cobalt-core.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Cobalt Core.url"
 steam_page = "https://store.steampowered.com/app/2179850/Cobalt_Core/"
+win_rate = 15.6
+win_proof = "https://steamcommunity.com/stats/2179850/achievements/"
+win_note = "The finale: \"Prism\": Beat the finale"

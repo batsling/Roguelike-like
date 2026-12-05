@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tower-of-babel-survivors-of-chaos.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2665680/Tower_of_Babel_Survivors_of_Chaos/"
+win_rate = 12.4
+win_proof = "https://steamcommunity.com/stats/2665680/achievements/"
+win_note = "No plain win; the easiest is \"Flawless Victory\": Clear a run without taking a single hit (a strict condition, so the real rate is higher)"

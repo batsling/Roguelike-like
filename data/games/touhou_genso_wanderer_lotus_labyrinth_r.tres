@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/touhou-genso-wanderer-lotus-labyrinth-r.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1005120/Touhou_Genso_Wanderer_Lotus_Labyrinth_R/"
+win_rate = 45.6
+win_proof = "https://steamcommunity.com/stats/1005120/achievements/"
+win_note = "The story's end: \"Expelled From Paradise\": ■Restored peace to the world \"...This won't be our last time together, right? I have every faith that we'll meet again.\" - Akyu..."

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/arcanium-rise-of-akhan.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Arcanium.url"
 steam_page = "https://store.steampowered.com/app/1056840/Arcanium_Rise_of_Akhan/"
+win_rate = 33.9
+win_proof = "https://steamcommunity.com/stats/1056840/achievements/"
+win_note = "The final boss: \"Normal mode Complete\": Defeat Akhan in Normal mode"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shape-shifter-formations.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2202590/Shape_Shifter_Formations/"
+win_rate = 38.4
+win_proof = "https://steamcommunity.com/stats/2202590/achievements/"
+win_note = "No plain win; the easiest is \"Threat Level What?\": Complete a run at threat level 5 or above (a strict condition, so the real rate is higher)"

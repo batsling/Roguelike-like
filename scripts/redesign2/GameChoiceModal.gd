@@ -236,13 +236,13 @@ static func connection_text(counts: Dictionary) -> String:
 	var total: int = int(counts.get("total", 0))
 	if total <= 0:
 		return "⛓  No connections — a dead end"
-	return "⛓  %d connection%s" % [total, "" if total == 1 else "s"]
+	return "⛓  %s" % [Plural.count(total, "connection")]
 
 static func nearby_text(counts: Dictionary) -> String:
 	var parts: Array = []
 	var shops: int = int(counts.get("shops", 0))
 	if shops > 0:
-		parts.append("🛒 %d nearby shop%s" % [shops, "" if shops == 1 else "s"])
+		parts.append("🛒 %s" % [Plural.count(shops, "nearby shop")])
 	return "  ·  ".join(PackedStringArray(parts))
 
 static func connection_tip(game: GameData, counts: Dictionary) -> String:
@@ -354,6 +354,13 @@ func _close_button() -> Button:
 func _build_game_column(game: GameData, accent: Color) -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# THE BAR'S LANE IS ALWAYS KEPT (RESERVE), or the column can never settle: the
+	# proof picture is as tall as the column is wide (ProofView.thumb), so a column
+	# a few pixels too tall grows a bar, narrows, gets short enough to lose it,
+	# widens, and grows it again — inside ONE layout pass, until Godot's message
+	# queue runs out and the game crashes. The test bot found it on Teamfight
+	# Tactics' card (4 Dec 2026).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.custom_minimum_size = Vector2(COVER.x + SOURCE_MIN_W + 26.0, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Shares the width with the route rather than being pinned to the cover: a
@@ -679,7 +686,7 @@ func _build_source_block() -> Control:
 		open_btn.tooltip_text = source
 		open_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		open_btn.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
-		open_btn.pressed.connect(func(): OS.shell_open(source))
+		open_btn.pressed.connect(func(): GameData.open_outside(source))
 		box.add_child(open_btn)
 		var url := Label.new()
 		url.text = short_source(source)
@@ -975,9 +982,9 @@ func _build_enemy_block(game: GameData) -> Control:
 	var hp: int = GameLoop2.effective_health(enemy)
 	# A rift's bodies walk on hitting twice as hard (docs/rifts-design.md §6).
 	var dmg: int = GameLoop2.base_damage(enemy) * (GameLoop2.RIFT_MULT if _is_rift() else 1)
-	var meta: String = "%s / %s / %d goal%s to beat / dmg %d" % [
+	var meta: String = "%s / %s / %s to beat / dmg %d" % [
 		String(enemy.game_type).capitalize(), RunDifficulty.tier_name(int(enemy.difficulty)),
-		hp, "" if hp == 1 else "s", dmg]
+		Plural.count(hp, "goal"), dmg]
 	box.add_child(_goal_row(_enemy_chip(enemy, boss),
 		"%s — %s" % [GameLoop2.entry_goal(entry), enemy.display_name],
 		UITheme.DANGER if boss else UITheme.TEXT,
@@ -1018,7 +1025,7 @@ func _record_line(game: GameData) -> Control:
 		return null
 	var parts: Array = []
 	if wins > 0:
-		parts.append("Beaten %d time%s" % [wins, "" if wins == 1 else "s"])
+		parts.append("Beaten %s" % [Plural.count(wins, "time")])
 	if enemies > 0:
 		parts.append("%d enem%s" % [enemies, "y" if enemies == 1 else "ies"])
 	var text: String = "⚔  " + "  ·  ".join(PackedStringArray(parts))
@@ -1439,7 +1446,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	var facts: Array = []
 	var left: int = RunGraph.route_length(id, amulet)
 	if left >= 0:
-		facts.append(["From here to the Amulet", "%d step%s" % [left, "" if left == 1 else "s"]])
+		facts.append(["From here to the Amulet", Plural.count(left, "step")])
 
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel",

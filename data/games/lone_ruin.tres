@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/lone-ruin.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Lone Ruin.url"
 steam_page = "https://store.steampowered.com/app/1452070/LONE_RUIN/"
+win_rate = 12.9
+win_proof = "https://steamcommunity.com/stats/1452070/achievements/"
+win_note = "The final boss: \"Boss 3\": Beat The Mana Drinker"

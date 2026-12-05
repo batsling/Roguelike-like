@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/for-the-king-2.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\For The King II.url"
 steam_page = "https://store.steampowered.com/app/1676840/For_The_King_II/"
+win_rate = 56.3
+win_proof = "https://steamcommunity.com/stats/1676840/achievements/"
+win_note = "The main adventure: \"Welcome to The Resistance\": Complete The Resistance on any difficulty"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rift-wizard-2.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rift Wizard 2.url"
 steam_page = "https://store.steampowered.com/app/2058570/Rift_Wizard_2/"
+win_rate = 19.2
+win_proof = "https://steamcommunity.com/stats/2058570/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/tower-tactics-liberation.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tower Tactics Liberation.url"
 steam_page = "https://store.steampowered.com/app/1709900/Tower_Tactics_Liberation/"
+win_rate = 68.3
+win_proof = "https://steamcommunity.com/stats/1709900/achievements/"

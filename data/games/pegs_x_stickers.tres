@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pegs-x-stickers.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4403010/Pegs_X_Stickers/"
+win_rate = 25.5
+win_proof = "https://steamcommunity.com/stats/4403010/achievements/"

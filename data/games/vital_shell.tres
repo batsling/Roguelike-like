@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/vital-shell.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Vital Shell.url"
 steam_page = "https://store.steampowered.com/app/3741860/Vital_Shell/"
+win_rate = 28.5
+win_proof = "https://steamcommunity.com/stats/3741860/achievements/"
+win_note = "No plain win; the easiest is \"Soul River\": Achieve victory with 3 different Elemental weapons (a strict condition, so the real rate is higher)"

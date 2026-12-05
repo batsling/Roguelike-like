@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hell-maiden.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3372060/Hell_Maiden/"
+win_rate = 76.3
+win_proof = "https://steamcommunity.com/stats/3372060/achievements/"
+win_note = "The final boss: \"Soul Magister\": Defeat Queen Minos"

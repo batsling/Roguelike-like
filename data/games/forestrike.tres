@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/forestrike.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Forestrike.url"
 steam_page = "https://store.steampowered.com/app/2325920/Forestrike/"
+win_rate = 13.9
+win_proof = "https://steamcommunity.com/stats/2325920/achievements/"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/have-a-nice-death.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Have a Nice Death.url"
 steam_page = "https://store.steampowered.com/app/1740720/Have_a_Nice_Death/"
+win_rate = 4.1
+win_proof = "https://steamcommunity.com/stats/1740720/achievements/"
+win_note = "No plain win; the easiest is \"Actually, That Was a Piece of Cake!\": Complete a run with a difficulty level"

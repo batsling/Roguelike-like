@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/runeborn.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Runeborn.url"
 steam_page = "https://store.steampowered.com/app/3073990/Runeborn/"
+win_rate = 7.4
+win_proof = "https://steamcommunity.com/stats/3073990/achievements/"
+win_note = "No plain win; the easiest is \"Rainbow Rapier\": Win a run without Destroying any Runes (a strict condition, so the real rate is higher)"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/deep-rock-galactic-rogue-core.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2605790/Deep_Rock_Galactic_Rogue_Core/"
+win_rate = 56.2
+win_proof = "https://steamcommunity.com/stats/2605790/achievements/"
+win_note = "No plain win; the easiest is \"Above and Beyond\": Successfully complete an entire run without getting downed (a strict condition, so the real rate is higher)"

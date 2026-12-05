@@ -14,7 +14,7 @@ extends GutTest
 #   3 4 5
 #   6 7 8
 
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _saved_evolutions: Dictionary
 
@@ -82,19 +82,19 @@ func test_the_evolution_is_a_trinket_into_a_trinket() -> void:
 # --- start of combat ---------------------------------------------------------------
 
 func test_snowball_freezes_a_random_enemy_by_two() -> void:
-	Fx.trinket(self, &"snowball", 0)
-	var inst: int = Fx.choose_solo(_enemy())
+	Fixtures.trinket(self, &"snowball", 0)
+	var inst: int = Fixtures.choose_solo(_enemy())
 	GameState.fire_run_item_triggers("game_started", {})
 	assert_eq(_freeze_of(inst), 2)
 
 func test_leather_armor_gives_three_temporary_shield() -> void:
-	Fx.trinket(self, &"leather_armor", 0)
+	Fixtures.trinket(self, &"leather_armor", 0)
 	GameState.fire_run_item_triggers("game_selected", {})
 	assert_eq(GameState.shields, 3)
 
 func test_ice_armor_gives_four_shield_and_freezes_an_enemy_by_three() -> void:
-	Fx.trinket(self, &"ice_armor", 0)
-	var inst: int = Fx.choose_solo(_enemy())
+	Fixtures.trinket(self, &"ice_armor", 0)
+	var inst: int = Fixtures.choose_solo(_enemy())
 	GameState.fire_run_item_triggers("game_started", {})
 	assert_eq(GameState.shields, 4)
 	assert_eq(_freeze_of(inst), 3)
@@ -102,11 +102,11 @@ func test_ice_armor_gives_four_shield_and_freezes_an_enemy_by_three() -> void:
 # --- the evolution -----------------------------------------------------------------
 
 func test_leather_armor_and_the_snowball_trinket_make_ice_armor() -> void:
-	var armor: Dictionary = Fx.trinket(self, &"leather_armor", 0)
-	Fx.trinket(self, &"snowball", 2)
+	var armor: Dictionary = Fixtures.trinket(self, &"leather_armor", 0)
+	Fixtures.trinket(self, &"snowball", 2)
 	var ready: Array = _ice_armor_ready(armor)
 	assert_eq(ready.size(), 1, "Leather Armor can evolve")
-	var grown: Dictionary = WeaponSystem.evolve(Fx.index_of(armor), ready[0]["evo"],
+	var grown: Dictionary = WeaponSystem.evolve(Fixtures.index_of(armor), ready[0]["evo"],
 		ready[0]["candidates"])
 	assert_eq([String(grown.get("type")), grown.get("id")], ["trinket", &"ice_armor"])
 	assert_eq(_held("trinket", &"leather_armor").size(), 0, "the armor turned")
@@ -116,20 +116,20 @@ func test_leather_armor_and_the_snowball_trinket_make_ice_armor() -> void:
 	assert_eq(GameStats.evolution_count(&"ice_armor"), int(_saved_evolutions.get("ice_armor", 0)) + 1)
 
 func test_brotatos_snowball_on_the_shelf_counts_too() -> void:
-	var armor: Dictionary = Fx.trinket(self, &"leather_armor", 0)
+	var armor: Dictionary = Fixtures.trinket(self, &"leather_armor", 0)
 	var held: ItemData = GameState.add_item(Data.get_item2(&"snowball"))
 	var ready: Array = _ice_armor_ready(armor)
 	assert_eq(ready.size(), 1, "the relic answers the snowball tag")
 	assert_eq(String(ready[0]["candidates"][0]["kind"]), "item")
-	WeaponSystem.evolve(Fx.index_of(armor), ready[0]["evo"], ready[0]["candidates"])
+	WeaponSystem.evolve(Fixtures.index_of(armor), ready[0]["evo"], ready[0]["candidates"])
 	assert_eq(_held("trinket", &"ice_armor").size(), 1)
 	assert_false(GameState.inventory.has(held), "and is used up")
 
 func test_leather_armor_alone_cannot_evolve() -> void:
-	var armor: Dictionary = Fx.trinket(self, &"leather_armor", 0)
+	var armor: Dictionary = Fixtures.trinket(self, &"leather_armor", 0)
 	assert_eq(_ice_armor_ready(armor).size(), 0)
 
 func test_a_snowball_is_not_a_base() -> void:
-	Fx.trinket(self, &"leather_armor", 0)
-	var ball: Dictionary = Fx.trinket(self, &"snowball", 2)
+	Fixtures.trinket(self, &"leather_armor", 0)
+	var ball: Dictionary = Fixtures.trinket(self, &"snowball", 2)
 	assert_eq(_ice_armor_ready(ball).size(), 0, "only the armor turns")

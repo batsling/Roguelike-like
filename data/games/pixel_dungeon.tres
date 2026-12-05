@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/pixel-dungeon.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Pixel Dungeon.url"
 steam_page = "https://store.steampowered.com/app/365900/Pixel_Dungeon/"
+win_rate = 2.9
+win_proof = "https://steamcommunity.com/stats/365900/achievements/"
+win_note = "The ending: \"Happy End\": Pixel Dungeon left"

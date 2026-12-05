@@ -119,8 +119,8 @@ func _header() -> Control:
 	for run in GameStats.runs:
 		if bool(run.get("won", false)):
 			wins += 1
-	count.text = "%d run%s · %d won" % [
-		GameStats.runs.size(), "" if GameStats.runs.size() == 1 else "s", wins]
+	count.text = "%s · %d won" % [
+		Plural.count(GameStats.runs.size(), "run"), wins]
 	count.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	count.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	row.add_child(count)
@@ -197,8 +197,7 @@ func _run_caption(run: Dictionary) -> Control:
 		parts.append("%s Fracture %d" % [Fracture.GLYPH, int(run.get("fracture", 0))])
 	if bool(run.get("custom", false)):
 		parts.append("custom run")
-	parts.append("%d game%s" % [int(run.get("beaten", 0)),
-		"" if int(run.get("beaten", 0)) == 1 else "s"])
+	parts.append(Plural.count(int(run.get("beaten", 0)), "game"))
 	var when: int = int(run.get("at", 0))
 	if when > 0:
 		var d: Dictionary = Time.get_datetime_dict_from_unix_time(when)

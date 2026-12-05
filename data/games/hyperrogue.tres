@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hyperrogue.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/342610/HyperRogue/"
+win_rate = 0.9
+win_proof = "https://steamcommunity.com/stats/342610/achievements/"
+win_note = "No plain win; the easiest is \"Total Victory\": In the Orb Strategy Mode, get Orb of Yendor, the Holy Grail, the Princess, and 50 Hyperstones (a strict condition, so the real rate is higher)"

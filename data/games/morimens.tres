@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/morimens.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Morimens.url"
 steam_page = "https://store.steampowered.com/app/3052450/Morimens/"
+win_rate = 6.6
+win_proof = "https://steamcommunity.com/stats/3052450/achievements/"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/wildfrost.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Wildfrost.url"
 steam_page = "https://store.steampowered.com/app/1811990/Wildfrost/"
+win_rate = 32.3
+win_proof = "https://steamcommunity.com/stats/1811990/achievements/"
+win_note = "No plain win; the easiest is \"Snowdweller\": Win a run with the Snowdweller tribe"

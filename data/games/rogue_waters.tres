@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rogue-waters.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Waters.url"
 steam_page = "https://store.steampowered.com/app/1691190/Rogue_Waters/"
+win_rate = 12.9
+win_proof = "https://steamcommunity.com/stats/1691190/achievements/"
+win_note = "The last act: \"Plunder and Ruin!\": Complete Act III on any tier"

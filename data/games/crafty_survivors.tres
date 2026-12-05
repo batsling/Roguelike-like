@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crafty-survivors.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crafty Survivors.url"
 steam_page = "https://store.steampowered.com/app/2137760/Crafty_Survivors/"
+win_rate = 1.2
+win_proof = "https://steamcommunity.com/stats/2137760/achievements/"
+win_note = "The final boss: \"It's FINALLY over!\": Defeat the Malignant Core with any character on Normal Difficulty or higher"

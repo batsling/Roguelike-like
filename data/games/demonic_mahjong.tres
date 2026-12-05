@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/demonic-mahjong.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Demonic Mahjong.url"
 steam_page = "https://store.steampowered.com/app/3444020/Demonic_Mahjong/"
+win_rate = 14.5
+win_proof = "https://steamcommunity.com/stats/3444020/achievements/"
+win_note = "No plain win; the easiest is \"Zen·Aqi\": Clear a game on Difficulty 8 using Aqi Horse-face (a strict condition, so the real rate is higher)"

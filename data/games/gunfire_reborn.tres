@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/gunfire-reborn.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Gunfire Reborn.url"
 steam_page = "https://store.steampowered.com/app/1217060/Gunfire_Reborn/"
+win_rate = 40.5
+win_proof = "https://steamcommunity.com/stats/1217060/achievements/"
+win_note = "No plain win; the easiest is \"Victory of Crown Prince\": Win a game as Crown Prince"

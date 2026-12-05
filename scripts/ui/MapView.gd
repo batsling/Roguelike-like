@@ -327,6 +327,10 @@ static func load_drawn_map() -> MapLayout:
 # numbers stay pinned where they are everywhere else, and the chart keeps its way
 # out. Outside a run the strip is 0 and this is the full screen, as before.
 func _fit_to_viewport() -> void:
+	# A map that has been taken off the page (closed, not yet freed) is still on the
+	# window's size_changed, and has no viewport to fit to.
+	if not is_inside_tree():
+		return
 	var rect: Rect2 = get_viewport().get_visible_rect()
 	var top: float = clampf(ModalScaffold.reserved_top, 0.0, maxf(0.0, rect.size.y - 200.0))
 	set_deferred("size", Vector2(rect.size.x, rect.size.y - top))
@@ -1445,6 +1449,9 @@ func _build_card() -> PanelContainer:
 	# Play / Steam buttons never run under the switches or off the bottom.
 	_card_scroll = ScrollContainer.new()
 	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar's lane is always kept, because the card holds a proof picture whose
+	# height follows its width — see ProofView.thumb for the loop that prevents.
+	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	card.add_child(_card_scroll)
 	_card_box = VBoxContainer.new()
 	_card_box.add_theme_constant_override("separation", UITheme.GAP)
@@ -1558,11 +1565,9 @@ func _refresh_card() -> void:
 	# The lifetime record, worded as the Collection words it so the two agree.
 	var beaten_times: int = GameStats.beaten_count(id)
 	var amulet_runs: int = GameStats.amulet_wins(id)
-	facts.add_child(_fact("⚔ Beaten", ("%d time%s" % [beaten_times,
-		"" if beaten_times == 1 else "s"]) if beaten_times > 0 else "never"))
+	facts.add_child(_fact("⚔ Beaten", Plural.count(beaten_times, "time") if beaten_times > 0 else "never"))
 	if amulet_runs > 0:
-		facts.add_child(_fact("👑 Amulet won", "%d run%s" % [amulet_runs,
-			"" if amulet_runs == 1 else "s"]))
+		facts.add_child(_fact("👑 Amulet won", Plural.count(amulet_runs, "run")))
 	if is_bashed(sel):
 		facts.add_child(_fact("Status", "destroyed — bashed this run"))
 	elif not outside_run() and GameState.has_beaten_game(id):
@@ -1768,7 +1773,7 @@ func _fill_connection_card() -> void:
 		var open_btn := Button.new()
 		open_btn.text = "🔗  Open source"
 		open_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-		open_btn.pressed.connect(func(): OS.shell_open(source))
+		open_btn.pressed.connect(func(): GameData.open_outside(source))
 		_card_box.add_child(open_btn)
 		var url := Label.new()
 		url.text = source
@@ -2082,7 +2087,7 @@ func run_summary() -> String:
 		parts.append("🏆 %s" % there.display_name)
 	var line: String = "  →  ".join(parts)
 	if _steps_ahead > 0:
-		line += "   (%d step%s %s)" % [_steps_ahead, "" if _steps_ahead == 1 else "s",
+		line += "   (%s %s)" % [Plural.count(_steps_ahead, "step"),
 			"from there" if considering >= 0 else "to go"]
 	elif _steps_ahead == 0:
 		line += "   (you're standing on it)"

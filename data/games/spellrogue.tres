@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/spellrogue.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\SpellRogue.url"
 steam_page = "https://store.steampowered.com/app/1990110/SpellRogue/"
+win_rate = 28.9
+win_proof = "https://steamcommunity.com/stats/1990110/achievements/"
+win_note = "No plain win; the easiest is \"Water Champion\": Win a Run with Lapis"

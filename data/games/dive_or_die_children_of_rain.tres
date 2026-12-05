@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/dive-or-die-children-of-rain.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3590290/DIVE_or_DIE__Children_of_Rain/"
+win_rate = 12.4
+win_proof = "https://steamcommunity.com/stats/3590290/achievements/"

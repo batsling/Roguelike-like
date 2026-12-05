@@ -1,0 +1,386 @@
+extends GutTest
+
+# THE TEST BOT (scripts/dev/PlayBot.gd) and its notebook (scripts/dev/BotReport.gd):
+# the in-game mode that plays whole runs by itself and writes down what went wrong.
+#
+# A short session is played here for real — mounted under the test rather than
+# changing scene, and on the active profile, so the suite's runner and profile are
+# left alone (both are options the panel never sets). Any engine error the game
+# throws while it plays fails that test the way GUT fails any test, which is the
+# bot doing its job inside the suite.
+
+const BOT_SCRIPT := "res://scripts/dev/PlayBot.gd"
+const REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
+
+var _dirs: Array = []
+
+func after_each() -> void:
+	for d in _dirs:
+		load(REPORT_SCRIPT)._rm_rf(String(d))
+	_dirs.clear()
+	if FileAccess.file_exists(DevTools.BOT_MARKER):
+		DirAccess.remove_absolute(DevTools.BOT_MARKER)
+
+func _report():
+	var r = load(REPORT_SCRIPT).new()
+	_dirs.append(r.begin({"runs": 1, "seed": 7}))
+	return r
+
+func test_a_short_session_plays_its_runs_and_writes_them_up() -> void:
+	var host := Node.new()
+	add_child_autofree(host)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	watch_signals(bot)
+	assert_true(bot.start({"runs": 2, "seed": 1000, "max_games": 3, "host": host,
+		"isolate": false}), "a session starts")
+	await wait_for_signal(bot.finished, 240.0, "the session finishes")
+	assert_signal_emitted(bot, "finished")
+	assert_false(bot.running, "and says it is no longer running")
+	_dirs.append(bot.last_summary.get("dir", ""))
+	var dir: String = String(bot.last_summary.get("dir", ""))
+	assert_eq(int(bot.last_summary.get("runs", 0)), 2, "both runs were played")
+	assert_gt(int(bot.last_summary.get("games", 0)), 0, "and games were played in them")
+	assert_true(FileAccess.file_exists(dir + "report.md"), "the report is written")
+	var data = JSON.parse_string(FileAccess.get_file_as_string(dir + "findings.json"))
+	assert_true(data is Dictionary, "findings.json is JSON")
+	if data is Dictionary:
+		assert_eq((data["runs"] as Array).size(), 2, "with a row a run")
+		assert_eq(int(data["runs"][0]["seed"]), 1000, "run 1 on the seed asked for")
+		assert_eq(int(data["runs"][1]["seed"]), 1001, "run 2 on the next")
+	var log_text: String = FileAccess.get_file_as_string(dir + "actions.log")
+	assert_string_contains(log_text, "new run, seed 1000", "every step is logged")
+	assert_false(FileAccess.file_exists(DevTools.BOT_MARKER), "a finished session leaves no marker")
+	assert_eq(host.get_child_count(), 0, "and takes its page with it")
+	if data is Dictionary:
+		for r in data["runs"]:
+			assert_true(bot.STYLES.has(String(r.get("style", ""))), "each run says how it played")
+			assert_eq((r.get("played", []) as Array).size(), int(r.get("games", -1)),
+				"and every game it played, with how it ended")
+			assert_lte(int(r.get("beaten", 0)), int(r.get("games", 0)))
+		assert_string_contains(FileAccess.get_file_as_string(dir + "report.md"), "## Games by Win %",
+			"the report has the table of games by Win %")
+
+# The other style, pinned, so a session of each is played whatever the seed rolls.
+func test_a_session_that_uses_everything_plays_through() -> void:
+	var host := Node.new()
+	add_child_autofree(host)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	assert_true(bot.start({"runs": 1, "seed": 2000, "max_games": 4, "host": host,
+		"isolate": false, "style": "everything"}), "a session starts")
+	await wait_for_signal(bot.finished, 240.0, "the session finishes")
+	_dirs.append(bot.last_summary.get("dir", ""))
+	var dir: String = String(bot.last_summary.get("dir", ""))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(dir + "findings.json"))
+	assert_true(data is Dictionary, "findings.json is JSON")
+	if data is Dictionary:
+		assert_eq(String(data["runs"][0]["style"]), "everything", "the pinned style is played")
+		var faults: Array = (data["findings"] as Array).filter(func(f) -> bool:
+			return String(f.get("kind", "")) == "bot")
+		assert_eq(faults.size(), 0, "and the bot never trips over itself doing it: %s" % [faults])
+
+# WHO PLAYS (the owner, 5 Dec 2026): every pair and every Fracture in turn.
+func test_runs_take_every_player_and_character_and_fracture_in_turn() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var players: int = Data.all_players().size()
+	var chars: int = Data.all_characters2().size()
+	assert_gt(players * chars, 1, "there is more than one pair to cycle")
+	var pairs: Dictionary = {}
+	var fractures: Dictionary = {}
+	for s in range(5000, 5000 + players * chars):
+		var setup: Dictionary = bot._setup_for(s)
+		pairs["%s/%s" % [setup["player"].id, setup["character"].id]] = true
+		fractures[int(setup["fracture"])] = true
+	assert_eq(pairs.size(), players * chars, "as many runs as pairs play every pair once")
+	assert_eq(fractures.size(), mini(players * chars, Fracture.MAX + 1),
+		"and step through the Fractures")
+	assert_eq(bot._setup_for(5003)["character"], bot._setup_for(5003)["character"],
+		"a seed always plays the same setup")
+	var first: Dictionary = {}
+	for s in range(5000, 5000 + players):
+		first[bot._setup_for(s)["player"].id] = true
+	assert_eq(first.size(), players, "and a session as short as the players sees each of them")
+
+func test_a_pin_holds_its_part_still() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var p: StringName = Data.all_players()[-1].id
+	bot.pin_player = p
+	bot.pin_fracture = 4
+	var chars: Dictionary = {}
+	for s in range(100, 112):
+		var setup: Dictionary = bot._setup_for(s)
+		assert_eq(setup["player"].id, p, "the pinned player plays every run")
+		assert_eq(int(setup["fracture"]), 4, "at the pinned Fracture")
+		chars[setup["character"].id] = true
+	assert_eq(chars.size(), mini(12, Data.all_characters2().size()),
+		"while the characters still take turns")
+	bot.pin_player = &"no_such_player"
+	assert_ne(bot._setup_for(100)["player"], null, "a pin that names nothing is left out")
+
+# "Traditional games should usually almost never win, but are usually easier to do
+# goals in" (the owner, 5 Dec 2026).
+func test_a_traditional_game_is_rarely_beaten_but_ticks_more_goals() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var trad := GameData.new()
+	trad.type = GameData.GameType.TRADITIONAL
+	var action := GameData.new()
+	action.type = GameData.GameType.ACTION
+	var t: Dictionary = bot._game_odds(trad, 5)
+	var a: Dictionary = bot._game_odds(action, 5)
+	assert_lt(float(t["beat"]), 0.1, "a Traditional game is almost never beaten")
+	assert_gt(float(a["beat"]), 0.5, "any other usually is")
+	trad.win_rate = 90.0
+	assert_lt(float(bot._game_odds(trad, 5)["beat"]), 0.1,
+		"and a Traditional game stays almost never beaten whatever its Win %")
+	assert_gt(float(t["flips"]) * float(t["p"]), float(a["flips"]) * float(a["p"]),
+		"and a Traditional game ticks more of its goals")
+
+# The games sheet's Win % (tools/win_rate_research.py) read as a rank: the game
+# more of its players have won is beaten more often, from 50% to 95%.
+func test_a_game_more_players_have_won_is_beaten_more_often() -> void:
+	var games: Array = []
+	for rate in [2.0, 20.0, 20.0, 45.0, 71.4]:
+		var g := GameData.new()
+		g.id = StringName("g%d" % games.size())
+		g.type = GameData.GameType.ACTION
+		g.win_rate = rate
+		games.append(g)
+	var unknown := GameData.new()
+	unknown.id = &"unknown"
+	unknown.type = GameData.GameType.ACTION
+	var trad := GameData.new()
+	trad.id = &"trad"
+	trad.type = GameData.GameType.TRADITIONAL
+	trad.win_rate = 99.0
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot._win_ranks = bot.rank_win_rates(games + [unknown, trad])
+	assert_almost_eq(bot._beat_chance(games[0]), bot.HARDEST_BEAT, 0.001, "the hardest is beaten least")
+	assert_almost_eq(bot._beat_chance(games[4]), bot.EASIEST_BEAT, 0.001, "the easiest most")
+	assert_eq(bot._beat_chance(games[1]), bot._beat_chance(games[2]), "a tie is a tie")
+	assert_lt(bot._beat_chance(games[2]), bot._beat_chance(games[3]), "and the order is kept")
+	assert_almost_eq(bot._beat_chance(unknown), lerpf(bot.HARDEST_BEAT, bot.EASIEST_BEAT, 0.5), 0.001,
+		"a game with no figure plays like the middle one")
+	assert_false(bot._win_ranks.has(&"trad"), "a Traditional game is not ranked: it has its own rule")
+
+func test_the_sheet_carries_win_rates_into_the_games() -> void:
+	var rated: Array = Data.all_games().filter(func(g) -> bool: return g.has_win_rate())
+	assert_gt(rated.size(), 100, "the games sheet's Win % reached the games")
+	for g in rated:
+		assert_between(g.win_rate, 0.0, 100.0, "%s's Win %% is a percentage" % g.id)
+		assert_string_starts_with(g.win_proof, "https://steamcommunity.com/stats/",
+			"%s's proof is its achievements page" % g.id)
+	# The Win Note says what a figure that is not a plain win is: the easiest win
+	# when there is none (Slay the Spire's Ironclad), the researched one when the
+	# achievements name only the last boss (Dead Cells' Hand of the King).
+	var noted: Array = rated.filter(func(g) -> bool: return g.win_note != "")
+	assert_gt(noted.size(), 100, "the games sheet's Win Note reached the games")
+	var spire: GameData = Data.get_game(&"slay_the_spire")
+	var cells: GameData = Data.get_game(&"dead_cells")
+	if spire == null or cells == null:
+		pending("Slay the Spire or Dead Cells is not on the sheet")
+		return
+	assert_string_contains(spire.win_note, "Ironclad", false)
+	assert_string_contains(cells.win_note, "final boss", false)
+	for g in Data.all_games():
+		if not g.has_win_rate():
+			assert_eq(g.win_note, "", "%s has a note but no figure" % g.id)
+
+# The report's table of games by Win %: each game the bot played lands in its band,
+# with how it ended and the chance it was given; a band nobody played is left out.
+func test_the_report_counts_games_beaten_by_win_rate() -> void:
+	var runs: Array = [
+		{"played": [
+			{"id": "a", "win_rate": 70.0, "traditional": false, "chance": 0.9, "end": "beaten"},
+			{"id": "b", "win_rate": 71.0, "traditional": false, "chance": 0.9, "end": "escaped"},
+			{"id": "c", "win_rate": 2.0, "traditional": false, "chance": 0.5, "end": "run over"}]},
+		{"played": [
+			{"id": "d", "win_rate": -1.0, "traditional": true, "chance": 0.03, "end": "escaped"},
+			{"id": "e", "win_rate": -1.0, "traditional": false, "chance": 0.7, "end": "beaten"}]},
+		{}]
+	var bands: Array = load(REPORT_SCRIPT).games_by_win_rate(runs)
+	var by: Dictionary = {}
+	for b in bands:
+		by[b["band"]] = b
+	assert_eq(by.keys(), ["Traditional", "no figure", "under 5", "50 and up", "all"],
+		"the bands in order, the empty ones left out, the total last")
+	assert_eq(int(by["50 and up"]["played"]), 2)
+	assert_eq(int(by["50 and up"]["beaten"]), 1)
+	assert_eq(int(by["50 and up"]["escaped"]), 1)
+	assert_almost_eq(float(by["50 and up"]["chance"]), 0.9, 0.001, "the chance is the band's mean")
+	assert_eq(int(by["under 5"]["run over"]), 1, "a game the run ended inside is counted apart")
+	assert_eq(int(by["Traditional"]["escaped"]), 1, "a Traditional game is its own band, whatever its figure")
+	assert_eq(int(by["all"]["played"]), 5)
+	assert_eq(int(by["all"]["beaten"]), 2)
+
+func test_healing_is_told_apart() -> void:
+	var potion := PotionData.new()
+	potion.quaff = [{"op": "gain_hp", "value": 5}]
+	var card := CardData.new()
+	card.effect = [{"op": "stun", "value": 1}]
+	var item := ItemData.new()
+	item.triggers = [{"on": "item_used", "effects": [{"type": "heal_full"}]}]
+	var passive := ItemData.new()
+	passive.triggers = [{"on": "gold_gained", "effects": [{"type": "gain_hp", "value": 1}]}]
+	var bot = load(BOT_SCRIPT)
+	assert_true(bot._heals(potion), "a potion that gives Health back heals")
+	assert_false(bot._heals(card), "a card that stuns does not")
+	assert_true(bot._heals(item), "an active item that heals when used heals")
+	assert_false(bot._heals(passive), "one that heals on its own, not when used, does not")
+	assert_false(bot._heals(null), "and nothing is not healing")
+
+func test_an_error_is_filed_with_the_seed_and_the_steps_before_it() -> void:
+	var r = _report()
+	r.ctx = {"run": 3, "seed": 1003, "game": 5, "game_id": "balatro", "doing": "use loot"}
+	r.act("step one")
+	r.act("step two")
+	push_error("boom on instance 12")
+	push_error("boom on instance 13")
+	assert_push_error_count(2, "the two errors were pushed")
+	r.finish("finished")
+	assert_eq(r.order.size(), 1, "the same error with another number is one finding")
+	var f: Dictionary = r.findings[r.order[0]]
+	assert_eq(f["kind"], "error")
+	assert_eq(int(f["count"]), 2, "seen twice")
+	assert_eq(int(f["first"]["seed"]), 1003, "with the seed it first happened on")
+	assert_eq(f["first"]["doing"], "use loot", "what the bot was doing")
+	assert_string_contains(str(f["first"]["trail"]), "step two", "and the steps before it")
+	assert_string_contains(String(f["backtrace"]), "test_play_bot.gd", "and where it was raised")
+	assert_eq(r.serious(), 1)
+	var md: String = FileAccess.get_file_as_string(r.dir + "report.md")
+	assert_string_contains(md, "seed **1003**", "the report names the seed to replay")
+	assert_string_contains(md, "boom on instance 12")
+
+# A modal opened over a screen on the same layer (the ★ Rate modal over the game
+# card) swallows every click behind it, so the bot presses only what is on the
+# modal. It used to press the card's ★ Rate through the dim, stack a second modal,
+# and file "a screen would not close" (5 Dec 2026).
+func test_the_bot_presses_only_what_a_modal_leaves_clickable() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var under := Button.new()
+	under.text = "Under"
+	layer.add_child(under)
+	var modal := Control.new()
+	layer.add_child(modal)
+	modal.top_level = true
+	modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	var over := Button.new()
+	over.text = "Over"
+	modal.add_child(over)
+	var pressed: Array = []
+	under.pressed.connect(func(): pressed.append("under"))
+	over.pressed.connect(func(): pressed.append("over"))
+	for _i in range(12):
+		await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 12, "a button was pressed each time")
+	assert_false(pressed.has("under"), "and never the one under the modal")
+	modal.hide()
+	await bot._press_random_button(layer, true)
+	assert_eq(pressed.back(), "under", "with the modal gone, the screen is clickable again")
+
+func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
+	var r = _report()
+	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])
+	r.engine_error("get_node", "scene/main/node.cpp", 10, "", "Node not found", 0, [])
+	r.finish("finished")
+	var kinds: Array = []
+	for sig in r.order:
+		kinds.append(r.findings[sig]["kind"])
+	assert_has(kinds, "bot", "the bot's own script is the bot's fault")
+	assert_has(kinds, "error", "an engine error with no script frame is the game's")
+	assert_eq(r.serious(), 1, "only the game's counts")
+
+func test_the_rules_of_the_run_are_checked() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var saved: Array = [GameState.bash, GameState.hp, GameState.max_hp]
+	GameState.bash = -1
+	GameState.max_hp = 5
+	GameState.hp = 9
+	bot._check_invariants()
+	GameState.bash = saved[0]
+	GameState.max_hp = saved[2]
+	GameState.hp = saved[1]
+	bot._check_invariants()
+	bot.report.finish("finished")
+	var titles: Array = []
+	for sig in bot.report.order:
+		titles.append(bot.report.findings[sig]["title"])
+	assert_has(titles, "bash went below 0")
+	assert_has(titles, "Health is above Max Health")
+	assert_eq(titles.size(), 2, "and a sound run breaks none")
+
+# A save to keep: the run's autosave as a file the report can copy.
+func _fake_save(r) -> void:
+	r.save_path = r.dir + "autosave_under_test.json"
+	var f := FileAccess.open(r.save_path, FileAccess.WRITE)
+	f.store_string("{\"save_version\": 4}")
+	f.close()
+
+func test_a_serious_finding_keeps_the_run_as_it_was_last_saved() -> void:
+	var r = _report()
+	_fake_save(r)
+	r.record("stuck", "a screen would not close")
+	r.record("stuck", "a screen would not close")
+	r.record("slow", "a frame took over 2 s")
+	r.finish("finished")
+	var stuck: Dictionary = r.findings[r.order[0]]
+	assert_eq(stuck["save"], "save_01.json", "the first time it happened, the save is kept")
+	assert_true(FileAccess.file_exists(r.dir + "save_01.json"))
+	assert_eq(r.findings[r.order[1]]["save"], "", "a slow frame is not worth one")
+	assert_eq(r.saves_kept, 1, "and a finding seen again keeps no second copy")
+	var listed: Array = load(REPORT_SCRIPT).saves_of(r.dir)
+	assert_eq(listed.size(), 1, "the Bot tab lists it to play again")
+	assert_string_contains(FileAccess.get_file_as_string(r.dir + "report.md"), "save_01.json")
+
+func test_a_frame_that_never_ends_is_filed_by_the_watchdog() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	_fake_save(bot.report)
+	bot._start_watchdog()
+	# The main thread's last stamp, long ago: what a frozen game looks like to it.
+	bot._alive_msec = Time.get_ticks_msec() - bot.HANG_MS - 1000
+	await wait_seconds(0.6)
+	bot._stop_watchdog()
+	bot.report.finish("finished")
+	assert_eq(bot.report.order.size(), 1, "one finding")
+	if bot.report.order.size() == 1:
+		assert_eq(bot.report.findings[bot.report.order[0]]["kind"], "hang", "a hang")
+	assert_true(FileAccess.file_exists(bot.report.dir + "last_save.json"),
+		"with the run as it was last saved")
+
+func test_a_session_the_game_did_not_survive_is_written_up_at_the_next_boot() -> void:
+	var before: String = Profiles.active_id
+	var bot_id: String = Profiles.create("Test Bot")
+	Profiles.switch_to(bot_id)
+	var r = _report()
+	_fake_save(r)
+	r.write_marker({"prev_profile": before, "bot_profile": bot_id, "save_path": r.save_path})
+	r.act("the last step it took")
+	# The game goes down here: nothing closes the session.
+	OS.remove_logger(r._catcher)
+	r._catcher = null
+	r._log.close()
+	r._log = null
+	assert_true(FileAccess.file_exists(DevTools.BOT_MARKER), "the marker outlives it")
+	DevTools._recover_bot()
+	assert_false(FileAccess.file_exists(DevTools.BOT_MARKER), "the next boot clears it")
+	assert_eq(Profiles.active_id, before, "puts the player's profile back")
+	assert_false(Profiles.has_profile(bot_id), "and removes the bot's")
+	var crash: String = FileAccess.get_file_as_string(r.dir + "CRASH.md")
+	assert_string_contains(crash, "the last step it took", "CRASH.md says what it was doing")
+	assert_string_contains(FileAccess.get_file_as_string(r.dir + "report.md"),
+		"The game stopped during this session", "and the report says so at the top")
+	assert_true(FileAccess.file_exists(r.dir + "last_save.json"),
+		"keeping the run as it was last saved, before the bot's profile goes")

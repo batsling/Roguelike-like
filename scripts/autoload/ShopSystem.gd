@@ -570,29 +570,47 @@ func is_bombed(game_id: StringName) -> bool:
 # Isaac's Shopkeeper, bombed (once a shop; he is gone after): 1% Steam Sale, and
 # the rest split in thirds between nothing, 1-5 gold and a spider on the board.
 # Returns what happened: "steam_sale", "gold", "spider" or "nothing".
+#
+# LUCK LEANS ON IT (the owner, 3 Dec 2026). The four outcomes sit on one scale
+# from worst to best — a spider on the board, nothing, gold, the Steam Sale — in
+# bands the size they always were (33 / 33 / 33 / 1 out of 100), and the roll is
+# Stats.roll_range on that scale, so Luck keeps the better of its rolls; the 1-5
+# gold is rolled the same way. At 0 Luck the odds are exactly the ones above.
 func bomb(game_id: StringName) -> String:
 	if not can_bomb(game_id):
 		return ""
 	GameState.bombs -= 1
 	GameState.emit_signal("stats_changed")
 	shop_for(game_id)["bombed"] = true
-	var roll: int = randi() % 100
-	var out: String = "nothing"
-	if roll == 99:
-		var sale: ItemData = Data.get_item2(STEAM_SALE)
-		if sale != null:
-			GameState.add_item(sale)
-			out = "steam_sale"
-	elif roll >= 66:
-		var spider: GoalEnemyData = Data.get_goal_enemy(SPIDER)
-		if spider != null:
-			GameLoop2.spawn_to_stack(spider)
-			out = "spider"
-	elif roll >= 33:
-		GameState.change_gold(1 + randi() % 5)
-		out = "gold"
+	var rng: RandomNumberGenerator = Stats.run_rng()
+	var out: String = bomb_outcome(Stats.roll_range(rng, 0, 99, Stats.Favour.HIGH))
+	match out:
+		"steam_sale":
+			var sale: ItemData = Data.get_item2(STEAM_SALE)
+			if sale != null:
+				GameState.add_item(sale)
+			else:
+				out = "nothing"
+		"spider":
+			var spider: GoalEnemyData = Data.get_goal_enemy(SPIDER)
+			if spider != null:
+				GameLoop2.spawn_to_stack(spider)
+			else:
+				out = "nothing"
+		"gold":
+			GameState.change_gold(Stats.roll_range(rng, 1, 5, Stats.Favour.HIGH))
 	shop_changed.emit(game_id)
 	return out
+
+# Which outcome a bomb roll of 0-99 lands on, worst to best (see `bomb`).
+static func bomb_outcome(roll: int) -> String:
+	if roll >= 99:
+		return "steam_sale"
+	if roll >= 66:
+		return "gold"
+	if roll >= 33:
+		return "nothing"
+	return "spider"
 
 const STEAM_SALE := &"steam_sale"
 const SPIDER := &"spider"
@@ -692,7 +710,7 @@ func headline(game_id: StringName) -> String:
 	left += remaining_loot(game_id).size() + remaining_packs(game_id).size()
 	if left == 0:
 		return "You cleared this shop out. A Scramble would restock it."
-	return "You left %d thing%s on this shelf." % [left, "" if left == 1 else "s"]
+	return "You left %s on this shelf." % [Plural.count(left, "thing")]
 
 
 # The remaining stock, one "Name — Rarity · N gold" line each. Empty until the

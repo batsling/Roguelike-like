@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/ember-knights.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ember Knights.url"
 steam_page = "https://store.steampowered.com/app/1135230/Ember_Knights/"
+win_rate = 50.6
+win_proof = "https://steamcommunity.com/stats/1135230/achievements/"

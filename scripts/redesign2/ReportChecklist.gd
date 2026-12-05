@@ -108,6 +108,7 @@ func populate_play_panel() -> void:
 	_page._clear(_launch)
 	_page._clear(_box)
 	reset_state()
+	_card_memo = {}
 	var game: GameData = _page._chosen["game"]
 	# "Open the real game" — launches the executable/shortcut in the game's
 	# file_location column (falling back to its store page). Only games with a
@@ -299,6 +300,7 @@ func populate_play_panel() -> void:
 			_add_ghost_rows(int(inst))
 	# …and everything finished, under everything still to do.
 	_flush_sunk()
+	_card_memo = null
 
 # ONE ROW PER CARRIED WEAPON: its goal, whose it is, and what ticking it pays.
 # Keyed by the weapon's own uid (WeaponSystem.goal_key), so two Hero Swords are two
@@ -1307,7 +1309,7 @@ func _status_mark(status: StatusData, stacks: int, which: StringName,
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(count)
-	HoverCard.attach(frame, status.hover_card(which, stacks, nullified, games, any_time))
+	HoverCard.attach(frame, _status_card(status, which, stacks, nullified, games, any_time))
 	return frame
 
 # Every per-game checklist binding, dropped together. Five parallel arrays that
@@ -1790,9 +1792,23 @@ func _flush_sunk() -> void:
 			_box.add_child(node)
 	_sunk.clear()
 
+# ONE REBUILD OWED, HOWEVER MANY ASK. A single tick can reach this from several
+# places (the row, the goal it completes, the body it defeats), and each used to
+# queue a rebuild of its own — the whole list built three and four times over at
+# the end of the frame, 5,000 nodes at a time on a crowded board (the play bot,
+# 4 Dec 2026). The first asks; the rest find it already owed.
+var _rebuild_owed: bool = false
+
 func _rebuild_soon() -> void:
+	if _rebuild_owed or _page == null or not is_instance_valid(_page):
+		return
+	_rebuild_owed = true
+	_rebuild_now.call_deferred()
+
+func _rebuild_now() -> void:
+	_rebuild_owed = false
 	if _page != null and is_instance_valid(_page):
-		_page.call_deferred("_populate_play_panel")
+		_page._populate_play_panel()
 
 # Everything a resolved row has in common on the page: say what happened, and
 # repaint the board, which may have just lost a body and gained a piece of loot.
@@ -1801,8 +1817,7 @@ func _announce(line: String, color: Color) -> void:
 	Notifications.notify(line, color)
 	if _page == null or not is_instance_valid(_page):
 		return
-	if _page._board != null:
-		_page._board.refresh()
+	_page.refresh_board()
 	_page._refresh_stats()
 
 func reset_state() -> void:
@@ -1826,6 +1841,27 @@ func reset_state() -> void:
 	_sunk.clear()
 	levelup_check = null
 	mask_levelup_checks.clear()
+	_card_memo = null
+
+# A STATUS'S HOVER CARD, BUILT ONCE PER REBUILD AND SHARED (5 Dec 2026). Every
+# status chip on this list carries its card, built when the row is: on a 92-body
+# board that was ~460 cards, ~20 ms of a rebuild, for a few dozen different ones
+# (twenty bodies Marked ×1 all carry the same card). The card depends only on its
+# arguments and on the run, which does not move while the list is being built, so
+# a rebuild keeps each one it has made (`populate_play_panel` and
+# `populate_standing` switch this on for their length; null = off, built fresh).
+# Nothing writes to a card once attached, so the nodes can share one.
+var _card_memo = null
+
+func _status_card(status: StatusData, which: StringName, stacks: int,
+		nullified: bool, games: int, any_time: bool) -> Dictionary:
+	if _card_memo == null:
+		return status.hover_card(which, stacks, nullified, games, any_time)
+	var key: String = "%s|%s|%d|%d|%d|%d" % [String(status.id), String(which), stacks,
+		int(nullified), games, int(any_time)]
+	if not (_card_memo as Dictionary).has(key):
+		_card_memo[key] = status.hover_card(which, stacks, nullified, games, any_time)
+	return _card_memo[key]
 
 # The checklist while you're CHOOSING: the goals already on you — the character's
 # level-up challenge, and every follower's outstanding goal (any of which you may
@@ -1843,6 +1879,7 @@ func populate_standing() -> void:
 	_page._clear(_launch)
 	_page._clear(_box)
 	reset_state()
+	_card_memo = {}
 	_box.add_child(_verify_head_row("Goals"))
 
 	# THE SAME TWO SECTIONS THE REPORT STEP DRAWS, in the same order and with the
@@ -1933,6 +1970,7 @@ func populate_standing() -> void:
 	if GameLoop2.stack.is_empty() and GameState.status_objectives().is_empty():
 		var none := _verify_head("Nothing is following you — pick a game and take on its goal.")
 		_box.add_child(none)
+	_card_memo = null
 
 # ONE FOLLOWER'S ROWS ON THE STANDING LIST, read-only. `at_the_end` is whether
 # the win is what settles its goal (§7.7) — the rows are otherwise identical, and
@@ -2410,7 +2448,7 @@ func _buff_strip(entry: Dictionary) -> Control:
 			UITheme.flat(UITheme.BG, 3, 1, 1, UITheme.GOLD.lerp(UITheme.BORDER, 0.35)))
 		chip.add_child(UITheme.timed_art(Cosmetics.status_art(sd), BUFF_ICON_SIZE,
 			int(row.get("games", 0)) > 0))
-		HoverCard.attach(chip, sd.hover_card(StatusData.ENEMY, int(row["stacks"]),
+		HoverCard.attach(chip, _status_card(sd, StatusData.ENEMY, int(row["stacks"]),
 			false, int(row.get("games", 0)), GameLoop2.answered_any_time(entry)))
 		flow.add_child(chip)
 	if rows.size() > shown:
@@ -2523,6 +2561,11 @@ func _counter_controls(counter: Dictionary, color: Color, locked: bool) -> Contr
 		spin.add_child(minus)
 	if spin.get_child_count() > 0:
 		line.add_child(spin)
+	else:
+		# A LOCKED counter has no buttons, and the column built for them was dropped
+		# unfreed: an orphan per locked counter row per repaint of the checklist (the
+		# play bot's empty boxes, 4 Dec 2026).
+		spin.free()
 
 	var tally := Label.new()
 	tally.text = "%d / %d" % [at, target]

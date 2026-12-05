@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/post-void.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Post Void.url"
 steam_page = "https://store.steampowered.com/app/1285670/Post_Void/"
+win_rate = 19.8
+win_proof = "https://steamcommunity.com/stats/1285670/achievements/"

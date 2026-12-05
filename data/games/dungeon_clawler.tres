@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungeon-clawler.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeon Clawler.url"
 steam_page = "https://store.steampowered.com/app/2356780/Dungeon_Clawler/"
+win_rate = 51.9
+win_proof = "https://steamcommunity.com/stats/2356780/achievements/"
+win_note = "No plain win; the easiest is \"Scrappy\": Win a run with Scrappy"

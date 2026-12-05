@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/patch-quest.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Patch Quest.url"
 steam_page = "https://store.steampowered.com/app/1347970/Patch_Quest/"
+win_rate = 6.5
+win_proof = "https://steamcommunity.com/stats/1347970/achievements/"
+win_note = "The ending: \"The End?\": Leave the island with the King’s Crown. You return as a hero"

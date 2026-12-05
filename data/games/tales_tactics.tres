@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tales-tactics.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tales And Tactics.url"
 steam_page = "https://store.steampowered.com/app/1652250/Tales_Tactics/"
+win_rate = 32.7
+win_proof = "https://steamcommunity.com/stats/1652250/achievements/"
+win_note = "No plain win; the easiest is \"Chaotic Evil\": Win a run with at least 8 Curse (a strict condition, so the real rate is higher)"

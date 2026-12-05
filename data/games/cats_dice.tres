@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/cats-dice.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Cats & Dice.url"
 steam_page = "https://store.steampowered.com/app/3128280/Cats__Dice/"
+win_rate = 9.9
+win_proof = "https://steamcommunity.com/stats/3128280/achievements/"
+win_note = "No plain win; the easiest is \"Hard-earned Win!\": Win a run in Hard mode (a strict condition, so the real rate is higher)"

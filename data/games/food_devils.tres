@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/food-devils.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2861730/Food_Devils/"
+win_rate = 38.4
+win_proof = "https://steamcommunity.com/stats/2861730/achievements/"

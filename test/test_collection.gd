@@ -1695,3 +1695,20 @@ func test_a_game_page_shows_its_game_on_the_map() -> void:
 		await wait_frames(1)
 		assert_null(col._detail_box.find_child("ShowOnMap", true, false),
 			"a game the drawing lacks has no button")
+
+# RARE IS PURPLE (the owner, 4 Dec 2026). The page coloured events, objects and
+# shopkeepers off a palette of its own whose Rare was blue, while the items,
+# trinkets, bags and weapons on the next tab were purple. One palette now.
+func test_a_rarity_word_is_the_same_colour_as_an_item_of_that_rarity() -> void:
+	var col := _new_collection()
+	for i in range(UITheme.RARITY_NAMES.size()):
+		var word: String = UITheme.RARITY_NAMES[i]
+		assert_eq(col._rarity_color_by_name(word), UITheme.rarity_color(i),
+			"%s matches the shared palette" % word)
+		assert_eq(col._rarity_color_by_name(word), UITheme.ITEM_CLASS_COLORS[i],
+			"and an item of that rarity")
+	var rare: Color = col._rarity_color_by_name("Rare")
+	assert_gt(rare.r, rare.g, "Rare is purple: more red than green")
+	assert_gt(rare.b, rare.g, "and more blue than green")
+	assert_eq(col._rarity_color_by_name("Rare"), RarityStyle.color(2),
+		"the same purple the trinket, bag and weapon cards use")

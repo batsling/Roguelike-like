@@ -106,27 +106,8 @@ func ensure_colors() -> void:
 	var potions: Array = Data.all_potions()
 	if potions.is_empty():
 		return
-	var bag: Array = COLORS.duplicate()
-	bag.shuffle()
-	var taken_names: Dictionary = {}
-	var deal: Array = []
-	for base in bag:
-		var nm: String = color_name(base)
-		if taken_names.has(nm):
-			continue
-		taken_names[nm] = true
-		deal.append(base)
-		if deal.size() >= potions.size():
-			break
-	if deal.size() < potions.size():
-		# More potions than distinct colours — the sheet outgrew the art. Bind what
-		# can be bound rather than leaving some potions colourless further down.
-		push_warning("PotionSystem: %d potions but only %d distinct colours"
-			% [potions.size(), deal.size()])
-	for i in range(potions.size()):
-		if i >= deal.size():
-			break
-		GameState.potion_color_map[String(potions[i].id)] = deal[i]
+	GameState.potion_color_map.merge(LootSystem.deal_looks(potions, COLORS,
+		color_name, "PotionSystem"))
 
 # The vial a potion wears this run ("Swirly_NetHack"), or "" if never dealt one.
 func color_for(id: StringName) -> String:
@@ -136,18 +117,15 @@ func color_for(id: StringName) -> String:
 # The potion a vial means this run, or null.
 func potion_for_color(base: String) -> PotionData:
 	ensure_colors()
-	for id in GameState.potion_color_map.keys():
-		if String(GameState.potion_color_map[id]) == base:
-			return Data.get_potion(StringName(id))
-	return null
+	var id: StringName = LootSystem.look_owner(GameState.potion_color_map, base)
+	return Data.get_potion(id) if id != &"" else null
 
 # The vials this run dealt to nothing — 21 of them, and the fact the whole
 # identification design rests on, so a test can assert it rather than trusting the
 # arithmetic.
 func unused_colors() -> Array:
 	ensure_colors()
-	var used: Array = GameState.potion_color_map.values()
-	return COLORS.filter(func(c): return not used.has(c))
+	return LootSystem.unused_looks(GameState.potion_color_map, COLORS)
 
 # ===========================================================================
 # Identification (the potion TYPE's, and it covers both verbs)
@@ -586,8 +564,8 @@ func _throw_tile(op: Dictionary, cells: Array, out: Dictionary) -> bool:
 			laid += 1
 	if laid <= 0:
 		return false
-	out["logs"].append("%s covers %d square%s." % [
-		tile.display_name, laid, "" if laid == 1 else "s"])
+	out["logs"].append("%s covers %s." % [
+		tile.display_name, Plural.count(laid, "square")])
 	return true
 
 # DAMAGE, per body and NOT as a bomb (§4.4). Bodies first, then the ground: a mine
@@ -611,8 +589,8 @@ func _throw_damage(op: Dictionary, cells: Array, out: Dictionary) -> bool:
 			dmg, hits, "y" if hits == 1 else "ies",
 			"" if destroyed == 0 else " — %d destroyed" % destroyed])
 	if mines > 0:
-		out["logs"].append("The blast sets off %d unit%s on the ground." % [
-			mines, "" if mines == 1 else "s"])
+		out["logs"].append("The blast sets off %s on the ground." % [
+			Plural.count(mines, "unit")])
 	return hits > 0 or mines > 0
 
 # A STATUS ON EVERY BODY THE AREA COVERS, with the potion's clock if it authored

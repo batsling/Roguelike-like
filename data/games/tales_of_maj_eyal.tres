@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tales-of-majeyal.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tales of Maj'Eyal.url"
 steam_page = "https://store.steampowered.com/app/259680/Tales_of_MajEyal/"
+win_rate = 3.8
+win_proof = "https://steamcommunity.com/stats/259680/achievements/"
+win_note = "One of the endings, the most common: \"Evil denied\": Won ToME by preventing the Void portal from opening"

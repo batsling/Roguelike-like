@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/pathogenic.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3808690/Pathogenic/"
+win_rate = 27.8
+win_proof = "https://steamcommunity.com/stats/3808690/achievements/"
+win_note = "The final boss: \"Heart\": Defeat the Heart boss"

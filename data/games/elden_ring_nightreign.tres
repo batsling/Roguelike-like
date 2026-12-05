@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/elden-ring-nightreign.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\ELDEN RING NIGHTREIGN.url"
 steam_page = "https://store.steampowered.com/app/2622380/ELDEN_RING_NIGHTREIGN/"
+win_rate = 50.2
+win_proof = "https://steamcommunity.com/stats/2622380/achievements/"

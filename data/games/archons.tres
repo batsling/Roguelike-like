@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/archons.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Archons.url"
 steam_page = "https://store.steampowered.com/app/2779570/Archons/"
+win_rate = 23.1
+win_proof = "https://steamcommunity.com/stats/2779570/achievements/"

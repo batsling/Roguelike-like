@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/boyfriend-dungeon.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Boyfriend Dungeon.url"
 steam_page = "https://store.steampowered.com/app/674930/Boyfriend_Dungeon/"
+win_rate = 42.5
+win_proof = "https://steamcommunity.com/stats/674930/achievements/"
+win_note = "The ending: \"Summer's End\": Fly home"

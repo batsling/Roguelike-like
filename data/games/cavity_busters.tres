@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/cavity-busters.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Cavity Busters.url"
 steam_page = "https://store.steampowered.com/app/1084220/Cavity_Busters/"
+win_rate = 11.1
+win_proof = "https://steamcommunity.com/stats/1084220/achievements/"

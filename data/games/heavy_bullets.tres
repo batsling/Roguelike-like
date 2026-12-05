@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/heavy-bullets.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Heavy Bullets.url"
 steam_page = "https://store.steampowered.com/app/297120/Heavy_Bullets/"
+win_rate = 4.5
+win_proof = "https://steamcommunity.com/stats/297120/achievements/"

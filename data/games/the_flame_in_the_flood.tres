@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-flame-in-the-flood.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Flame in the Flood.url"
 steam_page = "https://store.steampowered.com/app/318600/The_Flame_in_the_Flood/"
+win_rate = 2.5
+win_proof = "https://steamcommunity.com/stats/318600/achievements/"
+win_note = "No plain win; the easiest is \"Animal Friend\": Complete the campaign without killing any animals (a strict condition, so the real rate is higher)"

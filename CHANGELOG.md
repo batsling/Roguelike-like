@@ -11,6 +11,590 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Two things CI caught before the pull request (5 Dec 2026).**
+  - *An event's fit ran on a closed event.* The check added this morning, which
+    fails a run on any error outside a test, went red in CI on both pushes since:
+    `EventModal2._fit_now` asked for the window size on an event no longer in the
+    tree. A test resumed on the same frame signal the fit was waiting for, closed
+    the event and ended. GUT took the test node out of the tree, and the fit (next
+    in line on that signal) ran on an event queued for deletion. The fit now does
+    nothing once its event is out of the tree, which also covers a player closing
+    an event on the frame its fit was due. `test_deal_rooms.gd` hosts its event on
+    a node that is freed with the test. The check prints four frames of the call
+    chain now, not one, because one frame said where and not why.
+  - *Echo Form copied the piece that handed it over.* `LootSystem._spend` read
+    Echo Form's owed copies after the piece resolved. When Shrug it Off's random
+    card came up Echo Form (about one use in fifty), the Shrug ran twice: 6
+    Shields for 3, an intermittent in `test_players.gd`. In the game this could
+    not happen, because a card handed over waits on the drop screen until the use
+    is over. With nothing listening for the offer (headless), it landed mid-use.
+    The copies are counted before the piece resolves now, so both agree: what you
+    held when you used the piece owes them. Test in `test_card_system.gd`, which
+    fails without the fix.
+
+- **A pick for several asks HOW MANY of an identical thing (5 Dec 2026).** The
+  owner asked for a number selector for the case where the player is asked to
+  pick several items and holds more than one of the same item, whether or not
+  that case comes up yet. It came up in three places, and a fourth was waiting:
+  - *Relics in the strip.* Identical relics already shared one ×N tile, but a pick
+    split the stack back into a tile per copy: 40 Lunches, 40 tiles. Now the stack
+    stays one tile. A pick for one takes any copy with a click. A pick for several
+    puts a "-  2  +" above the stack where a Use button would sit (`CountStepper`,
+    `OwnedPick.set_count`), and a click on the tile adds one, or puts them all
+    back once no more fit. No card asks for several relics today, so this is the
+    case that was waiting.
+  - *The list pickers.* Remove Curse listed three Injuries as three rows, an
+    evolution's "Choose 2 to use" listed every Duplicator, and the destroy grid
+    shown on the reward screen listed every copy. Each draws identical things as
+    one row now, "Injury ×3", with how many beside it (`LootUseModal._tally`).
+    The count on every row stops where the total would.
+  - *What counts as identical* is `PackStrip.identical_key`. For relics it is the
+    strip's stacking rule. For pack pieces it is every field except where the
+    piece sits, and never a weapon, since each carries its own uid and roll.
+  - The pack keeps one click per piece. Two copies there differ by where they sit,
+    because of the neighbour rules, so which one you click is part of the answer.
+  - The answer is unchanged: the copies themselves, the first `n` of each set, so
+    nothing that opens a pick had to change. Tests in `test_count_picks.gd`.
+
+- **Three things the session's review found to tighten (5 Dec 2026).** The owner
+  asked for all of them:
+  - *An error raised outside any test fails the run.* GUT fails a test for an
+    error raised while it runs, and only then. A teardown, a deferred call landing
+    between tests, or a freed screen still on a signal is filed under no test, and
+    the totals stay green. That is how the closed map's `get_viewport()` on null
+    reached the branch beside 4,005 passing tests. `test/post_run_hook.gd` (GUT's
+    post-run hook, wired in `.gutconfig.json` and in `tools/gut.sh`'s one-file
+    runs) prints each with the script line that raised it, and the owner chose to
+    fail the run on any. The full suite has none today. A known, harmless one goes
+    in the hook's `IGNORED` list with its reason.
+  - *The two memos added for the 92-body freezes check themselves in debug
+    builds.* Each trusts that nothing it remembers changes while it is held:
+    `GameState._pack_memo` for one batch of pickups, `GameLoop2.hold_auras` for
+    one repaint. A change that broke that would show as a wrong number, not an
+    error. Now, when the batch or the hold ends, a debug build works the answers
+    out again, once, and `push_error`s any that differ. That is free, since it
+    happens once per hold, and it is also a test failure. Tests in
+    `test_mask_and_duplicator.gd` and `test_enemy_abilities.gd` (a swap mid-batch
+    and an aura granted mid-hold are reported; an untouched batch or hold is
+    quiet).
+  - *The report checklist builds ~10% faster on a crowded board* (92 bodies:
+    342 → 305 ms median). The tick box and the finish flag were drawn into a new
+    Image on every row. They are now one texture per look (`UITheme.check_icon`,
+    `finish_flag`). A status's hover card is composed once per build, not once per
+    body that has it (`ReportChecklist._status_card`). The rest is node count:
+    ~2,900 nodes for 301 rows. 196 of those rows are clause rows, mostly one
+    clause repeated under every body. `docs/performance-backlog.md` has the
+    numbers and the two ways on from here.
+  - The `verify` skill gained a recipe for the loot window and a drop offer, and
+    one for timing a screen on a bot's saved run, with the three things that
+    spoiled a measurement this session.
+
+- **An upgrade's +X is coloured in the piece's name: green up, red down (5 Dec
+  2026).** The owner asked for upgraded and downgraded items to show a green plus
+  or a red minus. Weapons and attacks already wore their +X twice: in the name
+  ("Wooden Sword +2") and on a chip in the art's top-left corner, light blue for
+  every plus and grey once a curse was lifted. Moving the colour onto the chip and
+  giving relics a matching pip was tried first. The owner then took both out (no
+  rule upgrades a relic today) and had the colour put in the name instead. Now the
+  "+2" on a tile is green, a "-1" red (cursed or not; the hover says which), and an
+  unidentified roll's "+?" or "+1?" light blue, since it could be either
+  (`LootGrid.name_plus`). The number is its own label beside the name
+  (`LootGrid.name_row`), sized each time the cell is (`_fit_name_row`), so in a
+  narrow cell the ellipsis cuts the name, "Lightning Ri… -2", and never the number.
+  That was the only reason the chip existed. The drop modal's line under a single
+  offer colours it the same way. Everything the chip's tooltip said (this game
+  only, cursed, downgraded, unknown) was already in the hover. Tests in
+  `test_weapons.gd` (each colour, nothing on the art, and a long name cut before
+  its number) and `test_loot_upgrade.gd`.
+
+- **Identical relics stack in the strip with a ×N count (5 Dec 2026).** The owner
+  asked whether several of the same item show as new ones; they showed as one tile
+  each, so a run with five Lunches had five identical Lunch tiles, and the bot's
+  Duplicator run had 3,226 — half a second to rebuild on every repaint, a quarter
+  more to lay out. Now identical copies share one tile, with "×5" in a pip in its
+  top-right corner and "×5 held" in its hover (`PackStrip.stacks`,
+  `PackStrip.count_badge`). Every copy is still its own item; this is only how
+  the strip draws them. A copy with something of its own to show stays alone: a
+  Use button or a charge bar (each is fired and charged on its own), a counter
+  (each counts on its own), an upgrade or a downgrade. A stack of Paddings wears
+  its "+4" worth in the bottom-right as before. While a pick is choosing relics, a
+  stack holding one it can take spreads back out to a tile per copy. On the
+  3,226-item save: 116 tiles, built in 51 ms (from 484) and laid out in 21 ms
+  (from 248). Tests in `test_items2.gd` (what stacks, in what order, and what
+  never does) and `test_overworld2.gd` (one token with ×3 and its hover; a pick
+  spreads its stack out).
+
+- **Two freezes from the old-rates bot runs: 255 Ultra Duplicators, and a 48 Hour
+  Energy on a 92-body board (5 Dec 2026).** Both were long runs that grew past what
+  the code assumed, and both are fixed without changing what anything does.
+  - **Ultra Duplicator's copies arrive in one pass.** The owner kept the
+    compounding (a Duplicator picked up while holding N arrives with N copies), and
+    one run reached 255 of them and a pack of 3,226 items. Every copy went through
+    `add_item` on its own — the whole pack's bonuses added up twice per copy, a
+    History line, an overlay note and an achievement check per copy — so a pickup
+    took 2.4–5 s and a chest froze for over 20. Now `GameState._add_copies` puts
+    every copy in the pack, adds the bonuses up once, then pays each copy's held
+    statuses and pickup effects in that order (so all the copies' Max Health is in
+    before any of their healing lands, which only ever leaves room for it). One
+    History line says what they brought ("Ultra Duplicator: an extra Lunch x255!
+    +510 Health, +510 Max Health"), one `item_acquired` carries their number
+    (`ctx.copies`), and the pack says it changed once. The copies' pickups also
+    share one look at the pack (`_pack_memo`): every Lunch asked the 3,500 items
+    whether a Salt Shaker, a Max Health scaler or a conditional relic was held, 5.5
+    ms a copy. And `set_max_hp` re-adds the pack's bonuses only when a held relic
+    scales off Max Health, as `set_gold` already did for Gold. Lunch at 255 copies:
+    5,085 ms → 57 ms.
+  - **A pill that changes the pack no longer re-lays it out per piece.** The bot
+    froze for 20 s pressing "Take Pill →" on a 48 Hour Energy, in a pack of 52
+    pieces in 20 bags beside a board of 92 bodies. Every change to the pack asks
+    each piece whether a move made its food ready, and that question laid the whole
+    pack out once for every passive row — 18 ms a piece, 0.9 s a change — and the
+    pill's charges changed the pack 18 times. `LootPassives.kill_progress` lays it
+    out once, and `GameState._note_ready_foods` hands the layout in for every piece
+    (905 ms → 2.5 ms).
+  - **A repaint of a crowded board reads the Bolster auras once.** Every body's
+    statuses include the auras of every other body, worked out on read so a dead
+    Bishop's Dexterity goes with it — which made reading the board O(n²), 14 ms a
+    pass at 92 bodies and a dozen passes a repaint. The page's repaint, the board's
+    paint and the checklist's builds now hold the auras for their length
+    (`GameLoop2.hold_auras`); the turn, a spawn, a re-roll and every test still
+    derive them fresh, and a board that changes size inside a hold is read again.
+    `AbilityData.first_spec` keeps which op each ability declares, so asking a body
+    whether it carries an op is a lookup. A repaint at 92 bodies: 269 → 129 ms. The
+    48 Hour Energy as a whole: 18 s → 0.65 s.
+  Still slow at 92 bodies, and noted in `docs/performance-backlog.md` §8: the
+  report checklist rebuilds its 300 rows (~0.7 s with the layout) whenever its
+  signature moves. Tests: `test_mask_and_duplicator.gd` (every copy pays, one
+  change to the pack, one line, a Salt Shaker on every copy, a pack that changes
+  mid-batch), `test_loot_passives.gd` (every piece's progress the same asked at
+  once) and `test_enemy_abilities.gd` (a held read sees the same auras and lets
+  go after).
+
+- **A checklist that cannot settle no longer crashes the game (5 Dec 2026).** The
+  test bot, playing 40 runs on the new win rates, crashed the game on run 9 just
+  after escaping a game it had been teleported off: "Message queue out of
+  memory", then a segfault inside `ChecklistFlow._layout`. The checklist's height
+  follows its width (a wrapped goal), and its width is decided from its height by
+  what is around it — the page's fit, the scroll it sits in, the scrollbars those
+  raise. Each of them answers the others through a deferred call, and Godot runs
+  every deferred call queued during a flush in that same flush, so a set of
+  answers that never agrees is a frame that never ends; the queue grows until
+  Godot runs out of room for it. `ChecklistFlow` now lays itself out at most
+  `LAYOUTS_PER_FRAME` (48) times a frame — an ordinary frame takes under ten —
+  and leaves the rest for the next one, so a loop that crashed the game costs a
+  frame's work instead, and the first time it happens it pushes an error naming
+  its last few layouts (width, columns, height). Which arrangement of the page
+  started the loop is NOT known yet: the bot's runs are not exact replays of a
+  seed, four more sessions (about 150 runs) did not meet it again, and a sweep of
+  board sizes, windows, teleports and escapes did not either. The error is how it
+  will be found: the bot files it as a serious finding and keeps the run's save
+  beside it. `test_checklist_flow.gd` builds a list that cannot settle (rows
+  shorter when narrower, a parent that narrows a list too tall for it) and
+  without the cap reproduces the crash exactly.
+  Smaller things from the same sessions. **The bot presses only what a
+  modal leaves clickable** (`PlayBot._clickable_root`): it pressed the game
+  card's ★ Rate through the rating modal's dim, stacked a second modal on the
+  first and filed "a screen would not close" against a state no player can
+  reach. **It never presses "Main menu"** either: a run that ended in the middle
+  of a use screen put the run-over screen on top, and the bot pressed its way
+  out of the run and filed that against the page. And
+  **`test_loot_upgrade.gd`'s downgraded Shrug it Off** failed in one shard of a
+  full run: the random card it deals can be After Image, which pays a
+  Shield on the same play — the third test that pair has caught
+  (`docs/test-flakes.md`).
+
+- **The real win for games whose achievements never say "beat the game", the
+  easiest one where there is none, and a `Win Note` column (5 Dec 2026).** The
+  owner: "For the ones that don't explicitly say beat a game generally and are
+  more specific can you do more research on it. Or use the lowest "win as x"
+  thing", then "Easiest one and then add a note column for it". Three changes,
+  and 518 games now have a figure where 286 did:
+  - **147 researched wins** in a new `research/win_achievements.csv`: the
+    achievement that IS the win for a game that names it only by its last boss,
+    its last place or its ending (Dead Cells' "Beat the Hand of the King" 40.4%,
+    Nuclear Throne's "Defeat the Nuclear Throne" 20.7%, Inscryption's "Complete
+    the finale" 41.0%, Streets of Rogue's "Complete Mayor Village" 25.6%), each
+    with its kind, its source and the words that settle it. Every one of the 296
+    such games with a wiki had its wiki searched for "final boss", "last boss",
+    "true ending" and "credits" and its achievement list read in order; the rest
+    from the list alone. A game whose achievements could not settle which boss is
+    last was left alone (Moon Hunters, Rogue Legacy 2). The rule-of-thumb is the
+    end most players reach (Returnal's Ophion, where the credits roll, not Act 3),
+    the most common copy where each hero has one, and never an easy mode.
+  - **The easiest win when there is no plain one**: the highest share, whatever
+    its condition. The 97 whose easiest win is under a strict condition (Haque's
+    "with every class") were `to check` and off the sheet; they are written now,
+    since the owner chose the easiest win over none. `to check` is left for the 8
+    guesses (the last of a numbered series of acts, a "Victory" that wins one
+    match).
+  - **`games` M `Win Note`**: what the figure is, blank for a plain win —
+    `No plain win; the easiest is "Ruby": Beat the game with the Ironclad`,
+    `The final boss: "Do No Evil": Defeat the One Who Waits`. It reaches the game
+    as `GameData.win_note`.
+  The rule itself learned "Win the Final Battle", "Complete the final mission",
+  "Complete the finale", "Watched the ending credits" and "The final boss has been
+  defeated", and stopped reading 20 Minutes Till Dawn's "Survive the full 20
+  minutes" as a strict condition (the 20 is the game's length).
+
+- **Every Steam game's win rate, with its proof, on the games sheet (5 Dec 2026).**
+  The owner asked whether a game's difficulty could be looked up somewhere, then:
+  "Do this research pass and then give each game on the excel sheet two new
+  columns for the win percentage and then the proof link". Steam's public
+  achievement pages give every achievement's share of the game's owners, and an
+  achievement that means winning the whole game is a lower bound on "has ever
+  won" — so `tools/win_rate_research.py` (the tenth research kind,
+  `docs/research.md` §6.9) read all 731 Steam games' pages, judged each
+  achievement and wrote the highest win into `games` K **`Win %`** and L **`Win
+  Proof`** (a link to the page). 286 games have a figure: Balatro 71.4, Slay the
+  Spire 56.0, Risk of Rain 2 52.1, Into the Breach 49.1, Hades 46.6, Noita 10.1,
+  Caves of Qud 2.0. 143 more are `to check`, which reach the sheet only with the
+  owner's `yes` in `Research.xlsx`'s new `win rates` sheet: 127 whose best win is
+  under a strict condition (Haque's "with every class", 0.8%), 11 guessed from the
+  last of a numbered series of acts (Returnal's "Finish Act 3"), and 5 whose name
+  says Victory over a description of one fight. 260 have achievements but none
+  that says winning (often a boss's name: Dead Cells, Cult of the Lamb), 42 have
+  none, and the 290 games with no Steam page (most Traditional games) have none.
+  Reading through the picks found false wins the first rules took, and each is
+  now a rule: a minigame (Cult of the Lamb's "Win a game of Knucklebones"), a
+  sports match ("Win an elite game with the mercy rule"), a part ("Clear the Upper
+  Story"), something else that earns it too ("Play three runs or beat the game"),
+  and "game" inside a bigger noun ("a Steamy Games poster collection"). The owner
+  corrects a row by overwriting its figure in that sheet; the next run keeps it.
+  The writing is `_xlsx_surgery` (cells, then the table, filter and sort range
+  widened to L, the dimension, spans and 286 hyperlinks by hand): only the games
+  sheet, its links and its table change, and all nine charts stay. It reaches the
+  game as `GameData.win_rate` / `win_proof` (`import-games-godot.py` reads K and
+  L), and **the test bot reads it**: a non-Traditional game with a figure is
+  beaten 50% of the time at the chart's lowest and 95% at its highest, by RANK,
+  not by the figure itself (which counts every owner, including those who played
+  ten minutes); one with none plays like the middle. Traditional games stay at
+  3%. `research.py new` runs it over newly added games.
+
+- **The test bot plays the way the owner said it should (5 Dec 2026).** Asked how
+  it should play, the owner answered four questions, and each answer is now a rule
+  in `scripts/dev/PlayBot.gd`, written up at its top:
+  WHO PLAYS: every player × character pair in turn and every Fracture 0–10 in turn
+  (it was a random pair, and Fracture 0 three runs in four). The run's seed is its
+  place in both cycles, so a seed always plays the same setup and two sessions on
+  different seeds start in different places; the player changes every run and the
+  character every third (the first try had it the other way round, and its first
+  12-run session was 12 runs of Retro Bat); 36 pairs against 11 Fractures meet
+  every combination within 396 runs. The Bot tab has a drop-down for each, plus the
+  style, and the command line takes `player=`, `character=`, `fracture=`, `style=`.
+  WHERE: the card nearest the Amulet nine times in ten (was six).
+  EACH GAME: "traditional games should usually almost never win, but are usually
+  easier to do goals in" — a Traditional game is beaten 3% of the time (its escape
+  opens after one lost run, so the rest cost about one) and ticks its goals from
+  up to six coin flips at 85%, and its level-up and status rows more often; any
+  other game is still beaten 80% of the time.
+  USING THINGS: a style rolled per run. *Use everything* spends every verb on every
+  offering, every bomb and push on a body, every usable piece of loot and every
+  active item each game, buys whatever it can pay for (debt and Health prices
+  included) and rerolls for more, bombs half the shops it may and takes every
+  chest and drop — to reach rare interactions fast. *Sensible* heals when Health
+  is at or under 40% (a piece or an active item whose use gives Health back,
+  `_heals`), buys one item and one piece at most out of its own gold, healing
+  first when low, keeps its bombs for bosses and never bombs a shop, and reaches
+  for a scramble or a Dash only when no card gets it nearer the Amulet. The run
+  table in `report.md` gains a style column, and its header names any pin.
+  ITS FIRST SESSION FOUND A BUG (12 runs, 66 games, seed 7000). Playing *use
+  everything* at a rift game whose one neighbour was Hack, with a free Rift Key
+  card also on offer, it bashed Hack (allowed: the rift card is still a way on)
+  and then Dashed — and a Dash lists only connected games that are neither bashed
+  nor rifts, so it opened an EMPTY list with the rift card put away behind it until
+  Cancel. `Overworld2.dash` now refuses, and says so, when there is nothing left
+  for it to list (`dash_total`), keeping the charge; and the bot, should it ever
+  meet an empty Dash list again, files it and cancels the Dash, as a player would,
+  instead of standing on it until the run is called stuck. Its two slow frames were
+  the machine under load.
+  The owner also asked whether a game's difficulty can be looked up somewhere:
+  Steam publishes, per game, the share of players who earned each achievement, so
+  a game's "win a run" achievement gives the share of its players who ever won
+  (Balatro 71%, Hades 47%, Caves of Qud 2%). Not wired in yet: which achievement
+  means "won" has to be picked per game.
+
+- **A test bot in the game that plays runs by itself and writes down what broke (4 Dec 2026).**
+  The owner asked for "a dev test mode version of the bot … that plays the game in
+  order to find bugs, issues, or crashes", like the one Tyler Glaiel describes for
+  Mewgenics. The bot that played the earlier bug-hunting sessions lived in a local
+  test scene; this is that bot made part of the game. Dev panel (`` ` ``) → **Bot**:
+  a number of runs, a seed (blank for a fresh one), Fast or Watch (a beat between
+  steps, to follow it), Start. Or unattended: `godot --path . -- --bot runs=50
+  seed=1000 quit`, which exits 1 when anything serious was found.
+  IT PLAYS THROUGH THE GAME'S OWN DOORS (`scripts/dev/PlayBot.gd`): a run starts the
+  way the menu starts one, every choice goes through the page's API or a button
+  on whatever screen is up, a camp leaves for the menu as a camp does and the run
+  comes back through the menu's own Continue. It plays on a profile of its own
+  ("Test Bot", emptied first and removed after), so a player's saves, stats and
+  unlocks are never touched; while it plays, nothing can launch a real game or
+  open a page (`GameData._bot_playing`), since it presses buttons it does not
+  know.
+  WHAT IT WRITES DOWN (`scripts/dev/BotReport.gd`, `user://bot_reports/<session>/`):
+  every engine and script error, caught through a Godot `Logger` with the script
+  backtrace; a page that stops moving or a screen that will not close; a rule of
+  the run broken (a counter below 0, Health over Max Health, Gold under a Credit
+  Card's limit, a run going on with no Health and no Shields, two bodies with one
+  id, a hole in the pack); a frame over two seconds; the node count climbing from
+  run to run. Findings are GROUPED by where they happen, each with the seed it
+  first happened on, what the bot was doing, the 14 steps before it and a
+  screenshot; run i plays seed + i and the bot's own choices come from that seed.
+  Every step is flushed to
+  `actions.log` as it is taken, and a session the game did not survive leaves a
+  marker the next boot turns into `CRASH.md` (the last steps and the tail of the
+  engine's log of that session) — and uses to put the player's profile back.
+  A FROZEN GAME IS WRITTEN DOWN TOO. A watchdog thread watches the main thread's
+  frames; one that has not ended for 20 s is filed as a hang, with what the bot was
+  doing and the run as it was last saved (`last_save.json`), and an unattended
+  session stuck for two minutes writes its report and ends itself rather than
+  sitting there. Every serious finding keeps the autosave as it stood the first
+  time it happened (`save_01.json`, …), and the Bot tab's **Play a finding again**
+  loads one straight into the run, so a finding is looked at in the state that
+  made it rather than replayed and hoped for — a seed only USUALLY replays, since
+  a run also rolls off the profile's lifetime stats (rift tallies, recent starts).
+  ITS FIRST SESSIONS (about 120 runs) FOUND:
+  - **A run stranded on a game with no roads out**, for good (seed 3207). The
+    Void's free rift card — and a Rift Key's card — is an off-map game that only
+    becomes reachable when picking the card lays its rift. The save kept a card's
+    game, slot and enemy and dropped `rift_key` / `free_rift`, so after a camp and
+    Continue the rift card came back an ordinary card: picking it travelled onto
+    Slayblade, laid nothing, and the offering was empty from then on. The
+    stay-or-return question lost its `stay` the same way, so after a reload both
+    of its cards meant "head back". `_serialize_choice` now writes the keys only
+    some cards carry, and the restore rebuilds the rift cards' destinations.
+  - **A crash opening a game's card** (Teamfight Tactics', at 720p): Godot's
+    message queue ran out and the game went down. The card's left column
+    scrolls, and its proof picture is as tall as the column is wide; a column a
+    few pixels too tall grew its scrollbar, which (the column's minimum width
+    counting the bar) changed its width in the row, which shrank the picture
+    under the limit, which took the bar away — round and round inside one
+    layout pass. It wrote no error, only a line on stderr, so the bot's notebook
+    held just its last step; the run it left behind was loaded and the card
+    opened, which crashed every time. Both scrolls a proof sits in now keep the
+    bar's lane (`SCROLL_MODE_RESERVE`: the game card's column and the map's card).
+  - **An engine error at every Study or Tinker camp.** A camp leaves for the menu
+    from inside the pick's answer, Godot takes the outgoing scene out of the tree
+    at once, and the closing redraw (and a deferred `_place_loot_overlay`) then
+    asked a page with no viewport where the loot window goes. Both now do nothing
+    on a page that is leaving.
+  - **"▶ Play the real game" was pressable by a bot**, which is how the launch
+    guard came about.
+  - Slow frames in the first run of a session were Godot compiling screens on
+    first use; the bot warms the page's on-demand screens before it starts, so a
+    slow frame it files is one a player would feel.
+  - What was the BOT's fault, and fixed in the bot: a body-aimed item (Staff of
+    Flame) lights no square, so it is fired at a body (`click_enemy`); and a
+    "choose N" grid is toggle cells, which `pressed.emit()` never toggles.
+  - **A run that slowed to one frame in 20 s** — what the watchdog's first
+    `hang` turned out to be. It held 1,029 relics, nearly all in pairs and
+    fours, ~150 of them Ultra Duplicators: a Duplicator gives one extra copy
+    PER DUPLICATOR held, the copies include Duplicators, so each one picked up
+    roughly doubles the count, and after that every relic arrives 150 times.
+    The owner kept it as it is: "it's supposed to be really strong" — so the
+    compounding is the design, and `GameState.add_item` says so.
+  STILL OPEN: one 10-run session froze after a Scroll of Create Monster on a
+  36-body board, before the watchdog existed. The scroll alone on that board runs
+  in ~150 ms; it may have been a Duplicator run, but nothing kept that run
+  to check. The next one is filed with its save.
+  `test_play_bot.gd`: a two-run session played under the test (any engine error
+  the game throws fails it, as GUT fails any test), an error filed with its seed
+  and its trail and grouped with the same error on another number, the bot's own
+  faults kept off the game's count, the run's rules checked, a serious finding
+  keeping its save, the watchdog filing a frame that never ends, and a session the
+  game did not survive written up at the next boot with the profile put back.
+  `test_rifts.gd` and `test_overworld2.gd` hold the rift card and the stay card
+  through a real save's JSON, and `test_game_choice_modal.gd` pins the lane kept by both
+  scrolls a proof sits in.
+
+- **The board's badges draw their symbols from one cache (4 Dec 2026).** A Label
+  shapes its own text every time one is made, and text holding a symbol from the
+  glyph subsets (♥ ⚔ 🛡 ☠ ▲ ▼ ▸) is the expensive kind: ~1.5 ms to build a Label
+  reading "♥3" against ~0.05 ms for one reading "3". The board builds two to four
+  per body on every repaint, so a crowded board spent most of its repaint shaping
+  the same dozen strings again. The owner asked to try the fix and see it. The
+  badges are `BadgeText` now (`scripts/ui/BadgeText.gd`): a Control styled through
+  the same theme overrides as the Label it replaced, which shapes each
+  (text, font, size) once into a shared TextLine and draws that. Board repaint on
+  a 33-body board went from ~38 ms to ~14 ms (Xvfb, same driver, two runs each).
+  NOTHING ELSE WAS MEANT TO MOVE, and it was checked pixel by pixel: 26 badge
+  styles (stat pills at every board font, the corner arrows, the boss skull, the
+  shield count), drawn once as a Label and once as a BadgeText under the game's
+  theme, plain and with Health, damage and shield icons worn — all 52 identical.
+  Getting there found four ways a Label is not just "a font and a string": its
+  overrides are only read through its own theme type (asking for "Label" by name
+  skipped them, hence the `theme_type_variation`); the theme chain hands a bare
+  Control a bordered `normal` box a Label never reaches; a line set entirely in
+  one shorter face (Px437's own "♥1" at 16) is CENTRED in the chain's height; and
+  a top-aligned Label counts its 3px line spacing when it centres a worn icon. A
+  worn icon is laid over the badge's own room (`Cosmetics.worn_glyph`), since
+  Cosmetics only watches Labels and Buttons. `test_badge_text.gd`: it measures as
+  the Label at every board size, shares one shaped line, wears the icons where the
+  Label put them, and no body on the board carries a symbol Label (fails on the
+  old code). The hero's "♥ 7/7" and the header's note are one Label a board and
+  stay Labels.
+
+- **A detour survives a reload (4 Dec 2026).** An event that posts the run off
+  to another game (`play_game`, §10) kept the way back and the payout only on the
+  page, and the page's save never wrote them. A detour is a whole game played for
+  real, so closing the game in the middle of one is ordinary — and the run came
+  back with no way home and no payout. When the detour's game was off the map
+  (most of what a tag can send you to), the run stood on a game with no edges:
+  an offering with nothing in it, for good. The play bot found one. The way back,
+  the payout and whether the far side is owed are saved now
+  (`capture_view_state`), a reload that owes the far side settles it once the
+  page is up, and the report marks it owed before its autosave rather than
+  after. `test_overworld2.gd`, two tests that fail without the fix.
+
+- **Memory has a ceiling, and the shield row a length (4 Dec 2026).** The owner
+  asked that memory climbing never become an issue. It was climbing: every
+  picture loaded on first read (an enemy's, an item's, a card's, an event's, a
+  character's, a location's) stayed with its resource for the whole session, and
+  so did everything made from one — UITheme's smoothed, enlarged and shrunk
+  copies, the costumes, the hats. The bot measured 12–18 MB a game with nothing
+  to stop it short of the whole art folder decoded (~3.8 GB); the Customization
+  screen alone could pin ~550 MB. All of it is kept in one place now,
+  `ArtCache`, under one byte budget (256 MB), coldest first. Over the budget a
+  picture is dropped, not destroyed: a screen still showing it keeps it, and the
+  next read loads it again (and finds the same picture while anything still holds
+  it). The art fields read through it (`GoalEnemyData.load_art`); a picture
+  ASSIGNED in code is still the resource's own. `test_art_cache.gd`.
+  **The shield row drew one sprite per shield, with no ceiling.** A bot run that
+  stacked Shields (the Max Health runaway's run) built ~460,000 controls in one
+  frame repainting it and overflowed Godot's message queue: a third crash, by a
+  road the repaint gates below did not cover. Past eight shields each pool is
+  now one sprite and its count (`×7000`), the timed ones still after the ones
+  that stay; a blow on a counted row counts it down. A repaint that changes no
+  shield builds nothing (the hero is repainted on every stat and Health signal).
+  `test_page_repaints.gd`.
+  **The empty boxes the bot kept finding** were the checklist's `+`/`−` column
+  on a counted goal ("Defeat 3 bugs"). Once the goal is answered the row is
+  locked and has no buttons, and the column built for them was dropped unfreed:
+  one orphan per locked counter row, every time the checklist repainted, which
+  in a long run with a crowded board is often. It is freed now
+  (`ReportChecklist._counter_controls`, `test_leaks.gd`).
+  **The board repainted once per body defeated.** Each defeat lays its drop and
+  redraws the board (`DropQueue.on_enemy_defeated`), so a blast or a chain that
+  defeats dozens in a frame drew dozens of boards: forty defeats built 5,275
+  nodes on a 12-body board, and the crashing runs stood 40–57 bodies.
+  `Overworld2.refresh_board` keeps the once-a-frame rule the page's other
+  repaints keep (forty now build what one does, 161), the checklist's own
+  "this one is down" goes through it, and a page repaint settles what it owed.
+  **Health, the stats and the purse repainted on every signal**, and one coin
+  payout can send hundreds: each Dragon Fruit owned fires on it, moving Max
+  Health twice and recomputing the stats, and a pack holding Padding relisted the
+  relic strip on every coin. The bot caught 1,000 of each in a frame and 100,000
+  new nodes with them. They go through one gate now (`Overworld2._once_a_frame`):
+  the first signal in a frame repaints at once, as before, and the rest are owed
+  to one repaint at the frame's end. **The reward table was built once per
+  chest**, each build bigger than the last (25,000 objects in a frame for ten
+  chests); the chests waiting are rolled first and put on it together
+  (`PostCombatScreen.add_chests`). **The checklist queued a rebuild per asker**,
+  and one tick can ask three or four times; one is owed now, however many ask
+  (`ReportChecklist._rebuild_soon`). `test_page_repaints.gd`, each test failing
+  without its fix.
+
+- **Bugs the play bot found (4 Dec 2026).** A bot that plays whole runs through
+  the real page turned up five; four are fixed here, each with a test that fails
+  without its fix.
+  **Credit Card stopped working beside any trinket.** `LootPassives.total`
+  summed a rule over every passive piece with `int(def.get(field))`, and a
+  trinket has no `gold_debt` field: `int(null)` is a script error, so the sum
+  ended at 0 and the shop wanted the gold again. A missing rule now counts 0
+  (`LootPassives._rule`).
+  **A thrown bottle could spend its neighbour.** The use screen and the board's
+  aim both kept the pack SLOT the bottle was armed from; a piece taken out
+  ahead of it while the player aimed slid everything down one, and the click
+  spent whatever took the slot (an Identify, with the bottle still carried).
+  Both keep the piece now and ask where it is when it lands
+  (`GameState.loot_index_of`, by identity; eleven hand-rolled copies of that
+  loop now call it). A bottle that has left the pack takes its aim with it and
+  spends nothing.
+  **Picture copies were kept per load, not per picture.** `UITheme`'s smoothed,
+  enlarged and shrunk copies were keyed by the texture object's id, and a
+  picture nothing holds is loaded again as a new object, so every reload made
+  and kept another copy. They are keyed by path now, and a picture with no path
+  keeps its copies on itself.
+  **Nodes nothing freed.** The bot watched the orphan count reach 556 in 31
+  games. A pack cell built a picture for a chest it never showed and a second
+  picture on the drop modal's single offer, the board's "off field" label was
+  taken out of the tree while nothing waits (an orphan while the board lived and
+  after it went; it is hidden now instead), and the boss notice dropped its
+  portrait row unfreed when no boss on the table had art. `test_leaks.gd` counts
+  orphans around each.
+  **The crash** was Godot's message queue overflowing: ~400,000 new controls
+  queued their layout in one frame and the engine segfaulted. One dump shows 252
+  pack changes in that frame, each repainting the whole board; the page now
+  repaints for the pack at most once a frame (the first change at once, the rest
+  folded into one repaint at the frame's end, `Overworld2._on_inventory_changed`).
+  Two other crashes showed no such burst, and the bot, set to report any frame
+  that builds thousands of nodes, found the second road to the same pile: the
+  run's own `loop_changed`, which repainted the page on every emission outside
+  an enemy turn. A Brimstone + Hot Bombs blast lays a tile on every cell of its
+  cross and stuns every body its rays cross, each an emission of its own: one
+  bomb, 40 repaints, 30,000 nodes in a frame. The loop's repaint keeps the same
+  once-a-frame rule now (`_on_loop_changed`); every action on the page already
+  ends in a repaint of its own, which settles what the frame owed, so only a
+  change made from outside the page waits for the frame's end.
+  A status change repainted the page straight off its own signal and was set
+  again on every change of Health (5,000 nodes in a frame from one game's
+  heals); it goes through the same gate now. `test_page_repaints.gd` holds all
+  three: forty changes in a frame build what one does. Tests that changed the
+  loop directly and read the page in the same frame now wait a frame or repaint
+  (the shared `open_at_first_offering` and `test_overworld2`'s `_pick_solo` end
+  in one).
+
+- **Rare is purple everywhere (4 Dec 2026).** The Collection coloured events,
+  objects and shopkeepers off a palette of its own with a blue Rare (and a paler
+  green and a deeper gold), while its own item, trinket, bag and weapon cards were
+  purple; the item reward screen had a third copy. Both read `UITheme`'s palette
+  now, and the reward screen colours an item's name by `UITheme.item_color` like
+  every other screen that draws one (a Boss relic red, a Starter cyan).
+
+- **One parent for every kind with a picture (3 Dec 2026).** Fourteen resource
+  classes declared `id`, `display_name`, `file` and the same `art_file()` word for
+  word, and the seven loot kinds `rarity` and `rarity_index()` as well; they
+  extend `ContentData` and `LootData` now (`scripts/resources/`), and
+  `test_redesign2.gd` fails if a script grows its own copy back. Every rarity
+  word, a loot kind's or an event's, is read by `RarityStyle.index_of`, which
+  `Data.rarity_index_of` and the Collection had each repeated with their own name
+  list. No `.tres` and no generator changed (`check_data_sync`: no drift).
+
+- **Luck reaches four more rolls (3 Dec 2026).** The sweep below found four
+  chances still rolled on a bare `randf()`, outside Luck; the owner put them in.
+  **The Crown's bonus level** and **a Fanny Pack's extra Charge** are rolled
+  `Favour.HIGH` — the outcome each is carried for. **Burn setting a carried
+  scroll alight** is `Favour.LOW`: positive Luck keeps the scroll safe (at 4 Luck
+  the 25% is about 1.6%), negative Luck makes it likelier. **Bombing Isaac's
+  Shopkeeper** now rolls on one scale from worst to best — a spider on the board,
+  nothing, 1-5 gold, the Steam Sale — in the bands it always had (33 / 33 / 33 /
+  1), so Luck keeps the better roll and the gold is rolled high too; at 0 Luck
+  the odds are unchanged (`ShopSystem.bomb_outcome`). Each rolls on its own rng
+  seeded off the run's stream (`Stats.run_rng`, which the lost-run spawn already
+  did by hand), so a seeded run stays seeded. The identify drop and the enemy
+  status recoil stay outside Luck, as the owner decided.
+
+- **A consistency sweep: one copy of each rule (3 Dec 2026).** A pass over the
+  project for places that had stopped following its own stated rules, or that
+  carried their own copy of one.
+  **The generators share their cell helpers** (`tools/_sheet.py`): sixteen
+  scripts each carried `slugify` / `_clean` / `gd_str` / `rows`, in five
+  variants. Abilities, pills, statuses, mechanics and players never took a game's
+  name off an id (the 29 Nov rule), nor did the events, objects, curses and
+  shopkeepers that borrowed the status sheet's copy; now every content sheet
+  does. Song ids keep their own rule (`plain_slug`), since every player's unlocks
+  are keyed on them; cards keep spelling out `?`. `check_data_sync`: no drift.
+  **Every count goes through `Plural`**, as its header always said: 90 lines in
+  35 files tacked on an `s` by hand, and the wand's unit lines read "2 units dies
+  where it stands". `test_plural.gd` now reads the source and fails on a
+  hand-rolled one.
+  **The Luck chip and the full inventory described the old Luck** (a coin flip
+  per point) after the 1 Dec change to a sure reroll per two points; both now
+  quote `Stats.luck_summary`, built from the constants the roll uses.
+  **A status is drawn through `Cosmetics.status_art`** on the Goals Beaten view
+  and the report summary too, so a worn status icon shows there.
+  **Pills, potions and wands deal their looks one way**
+  (`LootSystem.deal_looks`), the same shuffle as before so a seed deals the same
+  alphabet. The docs' autoload count (29 / 30 / 30) is 31.
+
 - **Freeze Ball and Glacier, from Ball x Pit (2 Dec 2026).** Two weapons fired as
   Earthquake is (a ray from you, 1 bounce):
   **Freeze Ball**, Common 1x1 — Stun 1 and +1 Freeze to what it hits; goal "Use a

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/iratus-lord-of-the-dead.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Iratus Lord of the Dead.url"
 steam_page = "https://store.steampowered.com/app/807120/Iratus_Lord_of_the_Dead/"
+win_rate = 15.7
+win_proof = "https://steamcommunity.com/stats/807120/achievements/"
+win_note = "No plain win; the easiest is \"More Mortal Suffering!\": Complete the game on «More Pain!»"

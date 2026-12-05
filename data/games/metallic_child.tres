@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/metallic-child.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\METALLIC CHILD.url"
 steam_page = "https://store.steampowered.com/app/1490610/METALLIC_CHILD/"
+win_rate = 16
+win_proof = "https://steamcommunity.com/stats/1490610/achievements/"
+win_note = "The final chapter: \"Final Chapter\": Defeat all Metallic Childs"

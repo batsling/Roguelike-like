@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/heretics-fork.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Heretic's Fork.url"
 steam_page = "https://store.steampowered.com/app/2181610/Heretics_Fork/"
+win_rate = 62
+win_proof = "https://steamcommunity.com/stats/2181610/achievements/"
+win_note = "The final circle: \"Going in Circles\": Purge the final circle"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/brotato.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Brotato.url"
 steam_page = "https://store.steampowered.com/app/1942280/Brotato/"
+win_rate = 72.8
+win_proof = "https://steamcommunity.com/stats/1942280/achievements/"
+win_note = "No plain win; the easiest is \"Danger 0\": Win a run in Danger 0"

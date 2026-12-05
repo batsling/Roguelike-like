@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/nowhere-prophet.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Nowhere Prophet.url"
 steam_page = "https://store.steampowered.com/app/681730/Nowhere_Prophet/"
+win_rate = 18.1
+win_proof = "https://steamcommunity.com/stats/681730/achievements/"

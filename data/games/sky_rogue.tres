@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/sky-rogue.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sky Rogue.url"
 steam_page = "https://store.steampowered.com/app/381020/Sky_Rogue/"
+win_rate = 6.3
+win_proof = "https://steamcommunity.com/stats/381020/achievements/"

@@ -53,42 +53,27 @@ Unidentified.png at runtime (ScrollSystem), so a blank File is expected.
 """
 
 import argparse
-import os as _os_names, sys as _sys_names
-_sys_names.path.insert(0, _os_names.path.dirname(_os_names.path.abspath(__file__)))
-import _names  # noqa: E402
 import os
 import re
 
 import openpyxl
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    gd_str,
+    gd_value,
+    rows,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get(
-    "CARDS_XLSX", os.path.join(PROJECT_ROOT, "tools", "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "scrolls2.0")
 # The unidentified-name book (see names_tres). At the data root rather than inside
 # scrolls2.0/, because Data._load_dir keys everything in that folder by its `id`
 # and this is one singleton row, not a scroll — it is loaded by path, the way
 # MapView loads data/map_layout.tres.
 NAMES_PATH = os.path.join(PROJECT_ROOT, "data", "scroll_names.tres")
-
-
-def slugify(name: str) -> str:
-    # A name two games share carries its game (tools/_names.py); the id does not.
-    name = _names.strip_game(name)
-    s = str(name).strip().lower().replace("'", "")
-    s = re.sub(r"[^a-z0-9]+", "_", s)
-    return s.strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _clean(v):
-    s = ("" if v is None else str(v)).strip()
-    return "" if s.upper() in ("", "N/A", "NONE") else s
 
 
 # Who an `apply_status` clause can land on. The four board words are
@@ -237,20 +222,6 @@ def _pairs(tokens):
     return out
 
 
-def gd_value(v) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return str(v)
-    if isinstance(v, str):
-        return '"%s"' % gd_str(v)
-    if isinstance(v, list):
-        return "[" + ", ".join(gd_value(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{" + ", ".join('"%s": %s' % (gd_str(k), gd_value(val)) for k, val in v.items()) + "}"
-    raise TypeError(type(v))
-
-
 def scroll_tres(row) -> tuple:
     name = str(row["Scrolls"]).strip()
     sid = slugify(name)
@@ -290,14 +261,6 @@ def scroll_tres(row) -> tuple:
     lines.append("find_weight = %s" % gd_value(find_weight))
     lines.append("effect = %s" % gd_value(effect))
     return sid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or r[0] is None:
-            continue
-        yield dict(zip(headers, r))
 
 
 # --- the unidentified-name book --------------------------------------------

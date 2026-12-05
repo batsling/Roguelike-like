@@ -187,3 +187,25 @@ func test_the_clover_is_uncommon() -> void:
 	# Every roll reaches for a reroll per point, and that compounds — so it does
 	# not belong on the bottom rung of the ladder.
 	assert_eq(int(Data.get_item2(&"clover").rarity), int(ItemData.Rarity.UNCOMMON))
+
+
+# --- what the player is told -------------------------------------------------
+
+# The Luck chip and the full inventory quote Stats.luck_summary, built from the
+# constants the roll uses. Both used to describe the coin-per-point model after
+# the roll had moved on; these pin the words to the manual's ("Every 2 points of
+# Luck are one more roll for sure, and a point left over is a 50% chance at one
+# more").
+func test_the_luck_sentence_matches_the_roll() -> void:
+	assert_eq(Stats.luck_summary(1),
+		"Every roll in the run gets a 50% chance at one more roll, and the better result is kept.")
+	assert_eq(Stats.luck_summary(2),
+		"Every roll in the run gets 1 more roll for sure, and the better result is kept.")
+	assert_eq(Stats.luck_summary(3),
+		"Every roll in the run gets 1 more roll for sure and a 50% chance at another, and the better result is kept.")
+	assert_eq(Stats.luck_summary(4),
+		"Every roll in the run gets 2 more rolls for sure, and the better result is kept.")
+	assert_eq(Stats.luck_summary(-2),
+		"Every roll in the run gets 1 more roll for sure, and the worse result is kept.")
+	assert_string_contains(Stats.luck_summary(0), "Every 2 points of Luck are one more roll for sure")
+	assert_false(Stats.luck_summary(5).contains("coin"), "no trace of the replaced model")

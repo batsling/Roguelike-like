@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sword-of-the-necromancer-resurrection.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2782880/Sword_of_the_Necromancer_Resurrection/"
+win_rate = 3.7
+win_proof = "https://steamcommunity.com/stats/2782880/achievements/"
+win_note = "The final boss: \"Let's end this… Together!\": Defeat the Necromancer"

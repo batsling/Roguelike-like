@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/slots-daggers.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Slots & Daggers.url"
 steam_page = "https://store.steampowered.com/app/3631290/Slots__Daggers/"
+win_rate = 46.8
+win_proof = "https://steamcommunity.com/stats/3631290/achievements/"
+win_note = "The final floor: \"Kingslayer\": Complete the Final Floor"

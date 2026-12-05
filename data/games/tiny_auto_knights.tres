@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/tiny-auto-knights.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tiny Auto Knights.url"
 steam_page = "https://store.steampowered.com/app/3405540/Tiny_Auto_Knights"
+win_rate = 58.7
+win_proof = "https://steamcommunity.com/stats/3405540/achievements/"

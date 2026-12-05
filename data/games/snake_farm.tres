@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/snake-farm.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2491640/SNAKE_FARM/"
+win_rate = 18.3
+win_proof = "https://steamcommunity.com/stats/2491640/achievements/"
+win_note = "No plain win; the easiest is \"REAP WHAT YOU SOW\": WIN THE GAME WITH A LEVEL 6 SCYTHE (a strict condition, so the real rate is higher)"

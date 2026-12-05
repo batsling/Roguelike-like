@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sundered.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sundered Eldritch Edition.url"
 steam_page = "https://store.steampowered.com/app/535480/Sundered_Eldritch_Edition/"
+win_rate = 9.1
+win_proof = "https://steamcommunity.com/stats/535480/achievements/"
+win_note = "One of the endings, the most common: \"The Crawling Chaos\": Defeat Nyarlathotep"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/poker-quest.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1184820/Poker_Quest_Swords_and_Spades/"
+win_rate = 65.4
+win_proof = "https://steamcommunity.com/stats/1184820/achievements/"

@@ -1,5 +1,5 @@
 class_name TrinketData
-extends Resource
+extends LootData
 
 # Static definition of a TRINKET — the sixth games-first loot kind
 # (docs/loot-passives.md). Source-of-truth content lives in the `trinkets` sheet of
@@ -21,11 +21,8 @@ extends Resource
 # because a flag the runtime only reads off the relic shelf would be a trinket that
 # prints a promise and silently does nothing.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the same 0-3 ladder every drop
-# walks (rarity_index).
-@export var rarity: String = "Common"
+# id, display_name, file (art under res://images2.0/trinkets/) and rarity are
+# LootData's.
 # How many pack cells it covers, as Vector2i(columns, rows), unturned. The sheet
 # writes it "HxW", ROWS FIRST, as the art is painted: Broccoli's "2x1" is (1, 2),
 # standing. GameState.piece_size reads this, and the pack places any rectangle
@@ -35,9 +32,6 @@ extends Resource
 # The real game it is lifted from (the sheet's `Game` column).
 @export var source_game: String = ""
 @export var tags: PackedStringArray = PackedStringArray()
-# Art base name under res://images2.0/trinkets/.
-@export var file: String = ""
-
 # --- the passive, in ItemData's shape -------------------------------------------
 # Hooked effects: [{on: <TriggerBus signal>, <gates>, effects: [...]}].
 @export var triggers: Array = []
@@ -73,14 +67,6 @@ extends Resource
 # touching it.
 func is_food() -> bool:
 	return tags.has("food")
-
-
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # A trinket is ALWAYS passive: it has no use and nothing else to be.

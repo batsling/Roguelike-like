@@ -126,11 +126,7 @@ static func eat(thing) -> bool:
 			return false
 		GameState.remove_item_at(i)
 	elif thing is Dictionary:
-		var j: int = -1
-		for k in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[k], thing):
-				j = k
-				break
+		var j: int = GameState.loot_index_of(thing)
 		if j < 0 or not is_food(Achievements.loot_def(thing)):
 			return false
 		GameState.destroy_loot_at(j)

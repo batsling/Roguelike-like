@@ -23,6 +23,9 @@ extends Node
 #   EVENTS  start any authored event where you stand, and — the half that is
 #           really the point — say why each one is or is not turning up on its
 #           own. See _build_events_tab.
+#   BOT     the test bot (scripts/dev/PlayBot.gd): plays whole runs by itself on a
+#           profile of its own and writes down every error, stuck screen and
+#           broken rule it meets. Start / Stop, and the reports it wrote.
 #
 # Everything here goes through the SAME public API the game does (GameState.
 # apply_status, GameLoop2.spawn_to_stack, Overworld2.travel_to_game …) so a thing
@@ -31,9 +34,9 @@ extends Node
 
 const MAX_RESULTS := 120
 
-const TABS := ["grant", "run", "board", "flow", "events"]
+const TABS := ["grant", "run", "board", "flow", "events", "bot"]
 const TAB_LABELS := {"grant": "Grant", "run": "Run", "board": "Board",
-	"flow": "Flow", "events": "Events"}
+	"flow": "Flow", "events": "Events", "bot": "Bot"}
 # What the Grant tab is granting.
 const GRANT_KINDS := ["items", "scrolls", "pills", "potions", "cards", "wands",
 	"trinkets", "weapons", "bags", "statuses"]
@@ -56,6 +59,15 @@ var _stacks: int = 1
 # Board tab: what a spawn rolls, and the amount a Run-tab nudge moves.
 var _spawn_boss: bool = false
 var _step: int = 1
+# Bot tab: the session the Start button begins.
+var _bot_runs: int = 10
+var _bot_seed: String = ""
+var _bot_watch: bool = false
+# Pins: "" / -1 lets the bot cycle (player, character, Fracture) or roll (style).
+var _bot_player: String = ""
+var _bot_character: String = ""
+var _bot_fracture: int = -1
+var _bot_style: String = ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -179,8 +191,8 @@ func _rebuild() -> void:
 	if _body == null:
 		return
 	_hint.text = _hint_text()
-	# RUN has nothing to search — every control is on screen at once.
-	_search_row.visible = _tab != "run"
+	# RUN and BOT have nothing to search — every control is on screen at once.
+	_search_row.visible = _tab != "run" and _tab != "bot"
 	_rebuild_body()
 
 func _hint_text() -> String:
@@ -193,6 +205,8 @@ func _hint_text() -> String:
 			return "Move the run itself. Jumping does not resolve a game or touch the board."
 		"events":
 			return "Click an event to start it where you stand. Greyed rows say why one is not turning up on its own."
+		"bot":
+			return "Plays whole runs by itself and writes down every error, stuck screen and broken rule it meets."
 		_:
 			match _grant_kind:
 				"scrolls":
@@ -220,6 +234,8 @@ func _rebuild_body() -> void:
 			_build_flow_tab()
 		"events":
 			_build_events_tab()
+		"bot":
+			_build_bot_tab()
 		_:
 			_build_grant_tab()
 
@@ -250,6 +266,26 @@ func _radio_row(title: String, options: Array, current: String, on_pick: Callabl
 		var v: String = String(opt["value"])
 		b.pressed.connect(func() -> void: on_pick.call(v))
 		row.add_child(b)
+	return row
+
+# A label and a drop-down of `options` ({label, value}), for a choice with too
+# many answers for a row of buttons.
+func _choice_row(title: String, options: Array, current: String, on_pick: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	var l := Label.new()
+	l.text = title
+	l.custom_minimum_size = Vector2(90, 0)
+	l.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+	var pick := OptionButton.new()
+	for i in range(options.size()):
+		pick.add_item(String(options[i]["label"]), i)
+		if String(options[i]["value"]) == current:
+			pick.select(i)
+	pick.item_selected.connect(func(i: int) -> void: on_pick.call(String(options[i]["value"])))
+	row.add_child(pick)
 	return row
 
 # A labelled number with − / + buttons. `get_value` is read every repaint so the
@@ -286,6 +322,12 @@ func _row_button(label: String, detail: String, on_press: Callable) -> Control:
 	var btn := Button.new()
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.text = label if detail == "" else "%s      %s" % [label, detail]
+	# A long row (an engine error's text, in the Bot tab) is cut to the panel with
+	# an ellipsis and read in full on hover: as wide as its text, it pushed the
+	# whole body into a sideways scroll and cut every paragraph above it.
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	btn.tooltip_text = btn.text
 	btn.pressed.connect(on_press)
 	return btn
 
@@ -518,9 +560,8 @@ func _list_wands() -> void:
 		if query != "" and not label.to_lower().contains(query):
 			continue
 		var wand: WandData = w
-		rows.append({"label": label, "detail": "%s · %d charge%s · %s" % [
-			wand.rarity, wand.starting_charges(),
-			"" if wand.starting_charges() == 1 else "s", wand.description],
+		rows.append({"label": label, "detail": "%s · %s · %s" % [
+			wand.rarity, Plural.count(wand.starting_charges(), "charge"), wand.description],
 			"press": func() -> void:
 				GameState.add_wand_loot(wand.id)
 				_say("Added wand: %s" % wand.display_name, WandSystem.WAND_COLOR)})
@@ -915,7 +956,7 @@ func _build_events_tab() -> void:
 		why_none = "\nThis game has already paid its event."
 	_body.add_child(_note("Standing on: %s (%d connection%s)\nBag: %d/%d seen · last was %s%s" % [
 		game.display_name if game != null else "(nowhere)",
-		RunGraph.degree(here), "" if RunGraph.degree(here) == 1 else "s",
+		Plural.count(RunGraph.degree(here), "connection"),
 		seen, total,
 		String(GameState.last_event_id) if GameState.last_event_id != &"" else "nothing",
 		why_none]))
@@ -953,8 +994,7 @@ func _build_events_tab() -> void:
 			else "✗ " + ", ".join(why)
 		var e: EventData2 = ev
 		var nm: String = label
-		rows.append({"label": "%s   (%d choice%s)" % [label, ev.choices.size(),
-				"" if ev.choices.size() == 1 else "s"],
+		rows.append({"label": "%s   (%s)" % [label, Plural.count(ev.choices.size(), "choice")],
 			"detail": detail,
 			"press": func() -> void:
 				if scene.open_event(e):
@@ -1014,3 +1054,127 @@ func _build_events_tab() -> void:
 		+ "where one spawned by anything other than an event lives. The Donation "
 		+ "Machine's bank holds %d gold and does NOT reset with the run."
 		% ObjectSystem.bank()))
+
+# ---------------------------------------------------------------------------
+# BOT
+# ---------------------------------------------------------------------------
+
+const BOT_RUN_COUNTS := [1, 5, 10, 25, 100]
+const BOT_SESSIONS_SHOWN := 8
+
+func _build_bot_tab() -> void:
+	var bot: Node = DevTools.bot()
+	_body.add_child(_section("Test bot"))
+	_body.add_child(_note("It plays the real game — picks, games, shops, events, " +
+		"chests, camps, coming back through Continue — and files every engine or script " +
+		"error, stuck screen, broken rule of the run and slow frame, with the seed and " +
+		"the steps that led to it. It plays on a profile of its own (\"%s\", emptied " % bot.PROFILE_NAME +
+		"first and removed afterwards), so your saves, stats and unlocks are not touched. " +
+		"A run you are in is left as its last autosave has it: Continue picks it up."))
+	if bot.running:
+		_body.add_child(_note("Running: run %d of %d. The strip along the bottom of the " % [
+			bot._run_i, bot.runs] + "screen has its own Stop."))
+		_body.add_child(_mini("Stop the bot", func() -> void:
+			bot.stop()
+			_rebuild_body()))
+		return
+	var counts: Array = []
+	for n in BOT_RUN_COUNTS:
+		counts.append({"label": str(n), "value": str(n)})
+	_body.add_child(_radio_row("Runs", counts, str(_bot_runs), func(v: String) -> void:
+		_bot_runs = int(v)))
+	var seed_row := HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	var seed_lbl := Label.new()
+	seed_lbl.text = "Seed"
+	seed_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
+	seed_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	seed_row.add_child(seed_lbl)
+	var seed_edit := LineEdit.new()
+	seed_edit.placeholder_text = "random"
+	seed_edit.text = _bot_seed
+	seed_edit.custom_minimum_size = Vector2(160, 0)
+	seed_edit.text_changed.connect(func(t: String) -> void: _bot_seed = t.strip_edges())
+	seed_row.add_child(seed_edit)
+	_body.add_child(seed_row)
+	_body.add_child(_note("Run i plays seed + i. To look at a finding again, play its kept save below."))
+	_body.add_child(_radio_row("Speed", [{"label": "Fast", "value": "fast"},
+		{"label": "Watch", "value": "watch"}], "watch" if _bot_watch else "fast",
+		func(v: String) -> void: _bot_watch = v == "watch"))
+	# WHO PLAYS: each run takes the next player × character and the next Fracture
+	# unless one is pinned here; the style is rolled per run unless pinned.
+	var players: Array = [{"label": "Each in turn", "value": ""}]
+	for p in Data.all_players():
+		players.append({"label": p.display_name, "value": String(p.id)})
+	_body.add_child(_choice_row("Player", players, _bot_player,
+		func(v: String) -> void: _bot_player = v))
+	var chars: Array = Data.all_characters2()
+	chars.sort_custom(func(a, b) -> bool: return String(a.id) < String(b.id))
+	var char_opts: Array = [{"label": "Each in turn", "value": ""}]
+	for c in chars:
+		char_opts.append({"label": c.display_name, "value": String(c.id)})
+	_body.add_child(_choice_row("Character", char_opts, _bot_character,
+		func(v: String) -> void: _bot_character = v))
+	var fractures: Array = [{"label": "Each in turn", "value": "-1"}]
+	for f in range(Fracture.MAX + 1):
+		fractures.append({"label": str(f), "value": str(f)})
+	_body.add_child(_choice_row("Fracture", fractures, str(_bot_fracture),
+		func(v: String) -> void: _bot_fracture = int(v)))
+	_body.add_child(_choice_row("Style", [{"label": "Half and half", "value": ""},
+		{"label": "Use everything", "value": "everything"},
+		{"label": "Sensible", "value": "sensible"}], _bot_style,
+		func(v: String) -> void: _bot_style = v))
+	_body.add_child(_note("Use everything: every verb, bomb, piece of loot, item and " +
+		"buy it may. Sensible: heals when low, buys with its own gold, bombs bosses only."))
+	var start := Button.new()
+	start.text = "Start the bot"
+	start.pressed.connect(func() -> void:
+		_close()
+		DevTools.start_bot({"runs": _bot_runs, "seed": int(_bot_seed) if _bot_seed.is_valid_int() else 0,
+			"watch": _bot_watch, "player": _bot_player, "character": _bot_character,
+			"fracture": _bot_fracture, "style": _bot_style}))
+	_body.add_child(start)
+
+	var report_script = load(DevTools.BOT_REPORT_SCRIPT)
+	var sessions: Array = report_script.sessions()
+	_body.add_child(_section("Reports"))
+	if not bot.last_summary.is_empty():
+		var s: Dictionary = bot.last_summary
+		_body.add_child(_note("Last session: %s, %s, %s." % [Plural.count(int(s["runs"]), "run"),
+			Plural.count(int(s["games"]), "game"), s["headline"]]))
+	if sessions.is_empty():
+		_body.add_child(_note("None yet. Each session writes report.md (findings, most " +
+			"serious first, each with its seed and the steps before it), findings.json " +
+			"and actions.log into a folder of its own."))
+	for d in sessions.slice(0, BOT_SESSIONS_SHOWN):
+		var path: String = String(d)
+		_body.add_child(_row_button(path.trim_suffix("/").get_file(), report_script.headline_of(path),
+			func() -> void: OS.shell_open(ProjectSettings.globalize_path(path + "report.md"))))
+	_body.add_child(_mini("Open the reports folder", func() -> void:
+		DirAccess.make_dir_recursive_absolute(report_script.ROOT)
+		OS.shell_open(ProjectSettings.globalize_path(report_script.ROOT))))
+	# The run as it was last saved before each serious finding, from the latest
+	# sessions that kept any: loaded as the current run, the way Continue loads one.
+	var shown: int = 0
+	for d in sessions.slice(0, 3):
+		var saves: Array = report_script.saves_of(String(d))
+		if saves.is_empty():
+			continue
+		if shown == 0:
+			_body.add_child(_section("Play a finding again"))
+			_body.add_child(_note("Loads the run as it was last saved before the finding, " +
+				"as your current run (it replaces your own autosave once it moves)."))
+		for sv in saves:
+			var path: String = String(sv["path"])
+			_body.add_child(_row_button("▶ %s" % sv["label"], String(d).trim_suffix("/").get_file(),
+				func() -> void: _play_bot_save(path)))
+			shown += 1
+
+func _play_bot_save(path: String) -> void:
+	var data: Dictionary = SaveSystem._read_path(path)
+	if data.is_empty():
+		_say("That save could not be read.", UITheme.DANGER)
+		return
+	_close()
+	SaveSystem._apply_save_data(data)
+	get_tree().change_scene_to_file("res://scenes/redesign2/Overworld2.tscn")

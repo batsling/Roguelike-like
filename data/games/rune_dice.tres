@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rune-dice.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3542380/Rune_Dice/"
+win_rate = 96.8
+win_proof = "https://steamcommunity.com/stats/3542380/achievements/"
+win_note = "No plain win; the easiest is \"Damage Dealer\": Deal 500 damage across completed runs (a strict condition, so the real rate is higher)"

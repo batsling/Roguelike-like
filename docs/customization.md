@@ -283,6 +283,11 @@ On a 🏆, the Fracture level is written over the picture in `Fracture.COLOR`.
 - **Gold is ◉**: the purse chip, the shop's purse, prices and gold Reroll, the
   Steal action and the inventory's Gold line. A kind with nothing to earn says so
   on its row ("No icons to earn yet").
+- **The board's badges are not Labels** (`BadgeText`, 4 Dec 2026 — a Label
+  shaping ♥ or ⚔ per body was most of a crowded board's repaint), so the watch
+  never sees them. Each lays its own worn icon over its own room, asking
+  `Cosmetics.worn_glyph` for the same choice `apply_glyph` makes, and puts the
+  picture where a Label would have: the two were compared pixel for pixel.
 - **Text set after a node enters the tree** is not seen by the watch, so a site
   that rewrites its text calls `Cosmetics.apply_glyph(node)` itself: the board's
   Bomb button, both win banners, the "N Chests" heading, the Health and gold

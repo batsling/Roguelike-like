@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/a-robot-named-fight.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\A Robot Named Fight.url"
 steam_page = "https://store.steampowered.com/app/603530/A_Robot_Named_Fight/"
+win_rate = 23.8
+win_proof = "https://steamcommunity.com/stats/603530/achievements/"
+win_note = "The final boss: \"Mega Damage\": Defeat the Megabeast once"

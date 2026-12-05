@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rogueslide.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogueslide.url"
 steam_page = "https://store.steampowered.com/app/1443100/RogueSlide/"
+win_rate = 0.6
+win_proof = "https://steamcommunity.com/stats/1443100/achievements/"

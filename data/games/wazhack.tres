@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/wazhack.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\WazHack.url"
 steam_page = "https://store.steampowered.com/app/264160/WazHack/"
+win_rate = 6.2
+win_proof = "https://steamcommunity.com/stats/264160/achievements/"

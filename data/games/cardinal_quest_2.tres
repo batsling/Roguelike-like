@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/cardinal-quest-2.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/378030/Cardinal_Quest_2/"
+win_rate = 27.3
+win_proof = "https://steamcommunity.com/stats/378030/achievements/"
+win_note = "No plain win; the easiest is \"Hat Trick\": Win 3 games in a row (a strict condition, so the real rate is higher)"

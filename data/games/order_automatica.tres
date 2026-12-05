@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/order-automatica.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2105840/Order_Automatica/"
+win_rate = 81.1
+win_proof = "https://steamcommunity.com/stats/2105840/achievements/"

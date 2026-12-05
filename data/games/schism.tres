@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/schism.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Schism.url"
 steam_page = "https://store.steampowered.com/app/2084300/Schism/"
+win_rate = 7
+win_proof = "https://steamcommunity.com/stats/2084300/achievements/"
+win_note = "The final boss: \"Let there be Light\": Defeat the Dark God"

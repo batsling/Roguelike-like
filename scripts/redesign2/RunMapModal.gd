@@ -458,9 +458,9 @@ func _refresh_distance_label() -> void:
 		# ✦ Star chart button and it is the only thing on it that can give ground.
 		# "Optimal path from there" spent the whole row saying what the window's own
 		# title says, and then clipped to "Optimal …".
-		_dist_label.text = "%s: %d step%s" % [
+		_dist_label.text = "%s: %s" % [
 			"From there" if _preview else "Shortest path",
-			d, "" if d == 1 else "s"]
+			Plural.count(d, "step")]
 
 # Build (or rebuild, on zoom) the graph canvas. The drawing is RouteLadder's —
 # this only says WHICH route, at what zoom, and what a rung's click means here.
@@ -549,7 +549,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	var facts: Array = []
 	var left: int = RunGraph.route_length(id, _amulet)
 	if left >= 0:
-		facts.append(["From here to the Amulet", "%d step%s" % [left, "" if left == 1 else "s"]])
+		facts.append(["From here to the Amulet", Plural.count(left, "step")])
 
 	var actions: Array = []
 	if _atlas != null and is_instance_valid(_atlas):
