@@ -147,7 +147,7 @@ func test_an_upgraded_attack_wears_its_plus() -> void:
 	assert_string_contains(LootSystem.description(cleave), "Upgraded: +1 Stun")
 	var cell: Control = LootGrid.preview_cell(cleave)
 	add_child_autofree(cell)
-	assert_not_null(cell.find_child("Plus", true, false), "and the tile wears a chip")
+	assert_not_null(cell.find_child("Plus", true, false), "and the tile's name wears it, coloured")
 
 func test_a_this_game_upgrade_goes_when_the_game_does() -> void:
 	var cleave: Dictionary = Fixtures.card(self, &"cleave", 0)
@@ -334,8 +334,9 @@ func test_an_upgraded_unidentified_piece_reads_plus_one_question() -> void:
 	assert_string_ends_with(LootSystem.display_name(cleave), " +1?")
 	var cell: Control = LootGrid.preview_cell(cleave)
 	add_child_autofree(cell)
-	var chip: Node = cell.find_child("Plus", true, false)
-	assert_not_null(chip)
+	var plus: Label = cell.find_child("Plus", true, false)
+	assert_not_null(plus)
+	assert_eq(plus.text if plus != null else "", "+1?", "beside the name, in the unknown's blue")
 	assert_string_contains(LootSystem.description(cleave), "Upgraded: +1")
 
 func test_a_passive_card_is_identified_the_first_time_it_fires() -> void:

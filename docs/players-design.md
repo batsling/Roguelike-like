@@ -177,14 +177,16 @@ pack entry is made (`WeaponSystem.new_entry`): **−2 to +2 Stun**, weighted
 
 - **A starting weapon is never rolled**: the character's loadout and the
   genre's starting gear are handed over with `GameState.granting_start_kit` on.
-- **Hidden until the first swing.** The name reads "Hero Sword +?", the tile wears
-  a "+?" chip, and the card says the roll is unknown. The swing still lays it
+- **Hidden until the first swing.** The name reads "Hero Sword +?", the "+?" in
+  light blue on its tile (`LootGrid.name_row`), and the card says the roll is
+  unknown. The swing still lays it
   (`stun_for` adds a hidden roll), and the swing is what reveals it
   (`LootSystem.use_loot` → `WeaponSystem.reveal`). A **Scroll of Identify**
   reveals it too: an unknown weapon is unidentified, one fact per piece rather
   than per kind.
 - **Once known it is an upgrade or a downgrade**, in the same "+X" the Enchant
   scroll already used: "Hero Sword +1", "Hero Sword -2"; +0 is just "Hero Sword".
+  On its tile the number is green for a plus and red for a minus.
   A swing never lays less than 0 Stun.
 - **A known minus is CURSED**: `GameState.is_pinned` is true, and the piece stays
   exactly where it sits — no moving, turning, being swapped aside, dropping in

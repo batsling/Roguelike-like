@@ -176,9 +176,6 @@ func _item_token(item: ItemData, reporting: bool, held: int = 1) -> Control:
 		stack.add_child(badge)
 	if held > 1:
 		stack.add_child(count_badge(held))
-	var level: Control = upgrade_badge(item.upgrade_level)
-	if level != null:
-		stack.add_child(level)
 
 	var target_item: ItemData = item
 	tile.gui_input.connect(func(ev: InputEvent):
@@ -317,38 +314,6 @@ static func scaling_badge(item: ItemData) -> Control:
 # right belongs to the item's own number (a counter, a scaling worth), which a
 # stack of Paddings still wears; the top-right is free on a stacked tile, since
 # nothing with a Use button or a charge bar ever stacks.
-# AN UPGRADED OR DOWNGRADED RELIC wears its level in the TOP-LEFT corner: "+1" in
-# green, "-1" in red (the owner, 5 Dec 2026) — the corner and the colours a card
-# or a weapon in the pack wears its own in (LootGrid.plus_chip). The same round pip
-# as the strip's other numbers, sized for a 34px tile. null at 0. (No rule in the
-# game moves a relic's `upgrade_level` today; a save can carry one, and anything
-# that sets it later is drawn without another change here.)
-static func upgrade_badge(level: int) -> Control:
-	if level == 0:
-		return null
-	var accent: Color = UITheme.SUCCESS if level > 0 else UITheme.DANGER
-	var wrap := PanelContainer.new()
-	wrap.name = "UpgradeBadge"
-	wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	wrap.offset_left = -COUNTER_HANG
-	wrap.offset_top = -COUNTER_HANG
-	wrap.custom_minimum_size = Vector2(COUNTER_PIP, COUNTER_PIP)
-	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate: StyleBoxFlat = UITheme.flat(Color(UITheme.WELL, 0.92), COUNTER_PIP / 2, 0, 1,
-		accent)
-	plate.content_margin_left = UITheme.GAP_HAIR
-	plate.content_margin_right = UITheme.GAP_HAIR
-	wrap.add_theme_stylebox_override("panel", plate)
-	var label := Label.new()
-	label.text = "%+d" % level
-	label.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
-	label.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.25))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.add_child(label)
-	return wrap
-
 static func count_badge(held: int) -> Control:
 	var wrap := PanelContainer.new()
 	wrap.name = "CountBadge"
@@ -521,10 +486,6 @@ static func item_hover(item: ItemData, active: bool, ready: bool, reporting: boo
 	var counter: Dictionary = item.incremental_spec()
 	if not counter.is_empty():
 		sub += "  ·  %d/%d" % [item.counter_value, int(counter["every"])]
-	if item.upgrade_level > 0:
-		sub += "  ·  Upgraded %+d" % item.upgrade_level
-	elif item.upgrade_level < 0:
-		sub += "  ·  Downgraded %+d" % item.upgrade_level
 	var note: String = ""
 	if active:
 		if ready:

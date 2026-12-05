@@ -1560,24 +1560,6 @@ func test_a_stacked_tile_says_how_many_it_stands_for() -> void:
 	assert_eq(pip.anchor_top, 0.0, "the TOP-right corner — the bottom-right is the item's own number")
 	assert_eq(pip.anchor_right, 1.0)
 
-# An upgraded or downgraded relic wears its level top-left, "+1" green or "-1" red
-# (the owner, 5 Dec 2026), and its hover says it.
-func test_a_relic_wears_its_upgrade_top_left_in_green_or_red() -> void:
-	assert_null(PackStrip.upgrade_badge(0), "nothing at level 0")
-	var up: Control = PackStrip.upgrade_badge(2)
-	var up_label: Label = up.find_children("*", "Label", true, false)[0]
-	assert_eq(up_label.text, "+2")
-	assert_eq(up.anchor_left, 0.0, "the top-LEFT corner")
-	assert_eq(up.anchor_top, 0.0)
-	assert_eq((up.get_theme_stylebox("panel") as StyleBoxFlat).border_color, UITheme.SUCCESS)
-	var down: Control = PackStrip.upgrade_badge(-1)
-	assert_eq((down.find_children("*", "Label", true, false)[0] as Label).text, "-1")
-	assert_eq((down.get_theme_stylebox("panel") as StyleBoxFlat).border_color, UITheme.DANGER)
-	var heart: ItemData = Fixtures.give(self, &"hollow_heart")
-	heart.upgrade_level = -1
-	assert_string_contains(String(PackStrip.item_hover(heart, false, false, false)["subtitle"]),
-		"Downgraded -1")
-
 # --- the counter on the tile ------------------------------------------------
 #
 # An incremental relic's count is drawn on its own art in the pack (PackStrip,
