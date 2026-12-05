@@ -6496,6 +6496,14 @@ func _refresh(_a = null) -> void:
 	RankRewardQueue.settle()
 	if _board == null:
 		return
+	# A REPAINT READS THE BOARD A DOZEN TIMES and changes none of it, so the Bolster
+	# auras are worked out once for the lot (GameLoop2.hold_auras): on a board of 92
+	# that is most of a quarter-second repaint.
+	GameLoop2.hold_auras()
+	_repaint()
+	GameLoop2.release_auras()
+
+func _repaint() -> void:
 	_refresh_stats()
 	_refresh_items()
 	_refresh_route_strip()
@@ -7009,13 +7017,19 @@ func amulet_distance_text(hops: int) -> String:
 # caller left in here and exist for the tests, which drive the checklist through
 # the page the way a player does.
 
+# Both read every body's goal several times over and change none of them, so the
+# Bolster auras are held for the length of the build (see `_refresh`).
 func _populate_play_panel() -> void:
 	if _checklist != null:
+		GameLoop2.hold_auras()
 		_checklist.populate_play_panel()
+		GameLoop2.release_auras()
 
 func _populate_standing_checklist() -> void:
 	if _checklist != null:
+		GameLoop2.hold_auras()
 		_checklist.populate_standing()
+		GameLoop2.release_auras()
 
 func _resolve_event_goal_rows() -> void:
 	if _checklist != null:

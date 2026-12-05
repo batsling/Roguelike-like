@@ -676,6 +676,31 @@ whatever moved it, with the reason in the message.
   `VT323-UI.ttf` (keeping the em grid the font section of CLAUDE.md asks for).
 - The first open of the map and the Collection still builds ~300–500 ms of
   content (865 stars, covers) — content, not loading.
+- **Fixed 5 Dec 2026, three freezes the bot found in a long run, each a loop
+  inside a loop that content had grown into** (CHANGELOG, 5 Dec):
+  - *Ultra Duplicator's copies* each went through `add_item` — the whole pack's
+    bonuses re-added twice a copy. At 255 Duplicators and 3,226 items a pickup
+    took 2.4–5 s. Now `GameState._add_copies` mints them in one pass, and the
+    copies' pickups share one look at the pack (`_pack_memo`). Lunch 5,085 ms →
+    57 ms; a plain item 2,396 → ~45 ms.
+  - *A change to the pack asked every piece whether its food was ready*, and each
+    question laid the whole pack out once per passive row
+    (`LootPassives.kill_progress` → `loot_index_at_slot`): 18 ms a piece, 0.9 s a
+    change in a pack of 52 pieces in 20 bags. A 48 Hour Energy changed it 18 times
+    — a 17 s freeze. The pack is laid out once a call now, and `_note_ready_foods`
+    hands it in for every piece: 905 ms → 2.5 ms a change.
+  - *A body's statuses ask every other body whether it is a Bolsterer*
+    (`GameLoop2._bolster_auras`), so reading the board is O(n²): 14 ms a pass at
+    92 bodies, and a repaint makes a dozen passes. The page's repaint, the board's
+    paint and the checklist's builds hold the auras for their length
+    (`hold_auras` / `release_auras`); the turn and every test still derive them
+    fresh. A repaint at 92 bodies 269 ms → 129 ms; the 48 Hour Energy as a whole
+    18 s → ~0.65 s.
+- **Still open at 92 bodies** (the save from that run): the report checklist's
+  rebuild is ~310 ms and the layout it leaves for the next frame ~400 ms — 300
+  rows built again whenever the play panel's signature moves (a weapon charged
+  is enough). Incremental rows would fix it; it is a UI change, not a loop. The
+  board's paint is ~86 ms. Both are well under the bot's 2 s mark.
 
 ---
 

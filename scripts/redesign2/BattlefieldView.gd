@@ -1874,6 +1874,14 @@ func _chest_badge(count: int, size: int, boss: bool) -> Control:
 func refresh() -> void:
 	if _battlefield == null:
 		return
+	# Every body's damage, shield and pips read the Bolster auras of every other
+	# body; a paint changes none of them, so they are found once for the paint
+	# (GameLoop2.hold_auras).
+	GameLoop2.hold_auras()
+	_paint()
+	GameLoop2.release_auras()
+
+func _paint() -> void:
 	_fill_reward_strip()
 	# A crash the loop recorded outside a resolve. Deferred, because a resolve
 	# refreshes the board and THEN calls animate_resolve in the same frame, which

@@ -352,6 +352,26 @@ func test_food_never_counts_below_one() -> void:
 	_kill()
 	assert_eq(GameState.status_stacks(&"bleed"), 1, "every enemy now takes a stack off")
 
+# Asked about every piece at once (GameState._note_ready_foods, on every change to
+# the pack), the pack's passives and layout are handed in rather than worked out
+# per piece — the per-piece version froze a 52-piece pack for 17 s. The answers
+# are the same either way.
+func test_the_progress_of_every_piece_is_the_same_asked_at_once() -> void:
+	Fixtures.card(self, &"blueprint", 0)
+	Fixtures.trinket(self, &"cupcake", 1)
+	Fixtures.trinket(self, &"garlic", 3)
+	Fixtures.trinket(self, &"goat_hoof", 5)
+	_kill(2)
+	var rows: Array = LootPassives.active()
+	var layout: Array = GameState.loot_layout()
+	var answered: int = 0
+	for i in range(GameState.loot_items.size()):
+		var alone: Dictionary = LootPassives.kill_progress(i)
+		assert_eq(LootPassives.kill_progress(i, rows, layout), alone, "piece %d" % i)
+		if not alone.is_empty():
+			answered += 1
+	assert_eq(answered, 3, "the Blueprint-cupcake, the cupcake and the garlic count charges")
+
 func test_a_blueprint_copying_a_food_is_that_food() -> void:
 	Fixtures.card(self, &"blueprint", 0)
 	Fixtures.trinket(self, &"cupcake", 1)

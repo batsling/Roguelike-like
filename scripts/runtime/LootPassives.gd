@@ -543,10 +543,22 @@ static func every_for(trig: Dictionary, row: Dictionary) -> int:
 # docs/loot-passives.md §18 — Clumsy leaves after 3).
 const COUNTED_HOOKS := {"enemy_killed": "charge", "game_beaten": "game", "game_won": "game"}
 
-static func kill_progress(index: int) -> Dictionary:
-	for row in active():
-		if int(row.get("slot", -1)) < 0 \
-				or GameState.loot_index_at_slot(int(row["slot"])) != index:
+#
+# THE PACK IS READ ONCE A CALL, NOT ONCE A ROW (5 Dec 2026). It used to ask
+# `loot_index_at_slot` for every passive row, and that lays the whole pack out each
+# time — 18 ms a piece in a pack of 52 pieces in 20 bags, and GameState asks about
+# EVERY piece on every change to the pack (`_note_ready_foods`), so a 48 Hour Energy
+# that changed it 18 times froze the game for 17 s. A caller asking about every
+# piece hands in `rows` (active()) and `layout` (GameState.loot_layout()) so they
+# are worked out once for the lot; empty means "work them out".
+static func kill_progress(index: int, rows: Array = [], layout: Array = []) -> Dictionary:
+	if rows.is_empty():
+		rows = active()
+	if layout.is_empty():
+		layout = GameState.loot_layout()
+	for row in rows:
+		var slot: int = int(row.get("slot", -1))
+		if slot < 0 or slot >= layout.size() or int(layout[slot]) != index:
 			continue
 		var it: ItemData = row["item"]
 		for i in range(it.triggers.size()):

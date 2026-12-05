@@ -2052,8 +2052,11 @@ func set_max_hp(new_max: int, heal_to_full: bool = false) -> void:
 	emit_signal("hp_changed", hp, max_hp)
 	# SCALING items keyed off max_hp (Beefy Ring) need a refresh whenever
 	# the pool moves outside of the inventory-recompute path. Guarded by
-	# old_max != max_hp so a no-op set doesn't churn the cache.
-	if old_max != max_hp:
+	# old_max != max_hp so a no-op set doesn't churn the cache — and, as
+	# set_gold is, by there being such an item at all: every Lunch an Ultra
+	# Duplicator copied re-added the whole pack's bonuses through here, ~9 ms
+	# each in a pack of 3,700 (5 Dec 2026), for a rule no relic carries.
+	if old_max != max_hp and scales_with("max_hp"):
 		_recompute_item_bonuses()
 
 func change_max_hp(delta: int) -> void:
@@ -2149,12 +2152,20 @@ func set_gold(new_gold: int, debt_ok: bool = false) -> void:
 
 # Does any owned relic have a `scaling` rule read off run stat `stat`?
 func scales_with(stat: String) -> bool:
+	var key: String = "scales:" + stat
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var found: bool = false
 	for it in inventory:
+		if found:
+			break
 		if it is ItemData:
 			for rule in (it as ItemData).scaling:
 				if String(rule.get("of", "")) == stat:
-					return true
-	return false
+					found = true
+					break
+	_pack_memo_keep(key, found)
+	return found
 
 # What one `scaling` rule is worth right now (Padding's "+1 max_hp per 10 gold"
 # at 25 Gold is 2). The one sum, read by the recompute and by the number drawn on
@@ -2459,10 +2470,14 @@ func enemy_health_bonus() -> int:
 # permanent point of `stat`. Summed across the inventory so duplicate Snowballs
 # stack. 0 for the common no-amplifier case.
 func stat_gain_bonus_for(stat: String) -> int:
+	var key: String = "gain:" + stat
+	if _pack_memo_has(key):
+		return _pack_memo[key]
 	var bonus: int = 0
 	for it in inventory:
 		if it is ItemData and not it.stat_gain_bonus.is_empty():
 			bonus += int(it.stat_gain_bonus.get(stat, 0))
+	_pack_memo_keep(key, bonus)
 	return bonus
 
 # Salt Shaker: a Max Health GAIN of `v` as it actually lands — `v` plus every
@@ -3725,15 +3740,7 @@ func add_item(template: ItemData) -> ItemData:
 		GameStats.mark_seen("item", template.id)   # in the pack is seen (Collection)
 	if template == null:
 		return null
-	var inst: ItemData = _append_item_internal(template, 0)
-	# Charged actives start full (Isaac-style) unless the item opts out.
-	if inst.is_charged():
-		inst.current_charge = inst.max_charge() if inst.starts_charged else 0
-	# An incremental relic counts from zero, whenever in the run it is taken —
-	# the template's counter is a schema default and never a tally, but a copy
-	# minted from a duplicated INSTANCE (Duplicator, the dev panel) would inherit
-	# one, so the slot is zeroed here rather than trusted.
-	inst.counter_value = 0
+	var inst: ItemData = _mint_item(template)
 	# Snapshot the run resources BEFORE anything the pickup does lands, so the
 	# pickup can REPORT what it changed. An item's payload is its passive
 	# stat_bonuses (a passive +1 Bash, folded in by the recompute below) plus its
@@ -3746,18 +3753,7 @@ func add_item(template: ItemData) -> ItemData:
 	# recompute just folded in, and for the same reason: it is held UP by the
 	# slot. remove_item_at takes it back down.
 	_apply_status_bonuses(inst, 1)
-	# Fire item_acquired triggers AFTER the inventory + stat recompute so
-	# the pickup hook sees the new max_hp (Lunch's +8 HP lands on top of
-	# the +8 Max HP its stat_bonuses just contributed). Scene-less — only
-	# handlers that don't need a combat scene (gain_hp, gain_gold, …) are
-	# valid here.
-	for trig in inst.triggers:
-		if String(trig.get("on", "")) != "item_acquired":
-			continue
-		for effect in trig.get("effects", []):
-			EffectSystem.apply(effect, {
-				"source": null, "target": null, "scene": null, "card": null,
-			})
+	_fire_item_acquired(inst)
 	# Everything the pickup moved — passive stat_bonuses and item_acquired effects
 	# alike — in one player-facing line.
 	var gained: String = describe_resource_gains(before)
@@ -3766,10 +3762,10 @@ func add_item(template: ItemData) -> ItemData:
 		GameLog.add("%s: %s" % [inst.display_name, gained], Color(0.7, 1.0, 0.7))
 	TriggerBus.emit_signal("item_acquired", {"item": inst})
 	emit_signal("inventory_changed")
-	# ULTRA DUPLICATOR: one extra copy per Duplicator held. A copy is minted
-	# through this same function (so a Lunch's +2 Max Health lands twice, as two
-	# Lunches would), but it never copies itself — `_duplicating` is the guard —
-	# and the Duplicator just picked up does not count toward its own copy.
+	# ULTRA DUPLICATOR: one extra copy per Duplicator held. A copy pays everything
+	# the item pays (so a Lunch's +2 Max Health lands twice, as two Lunches would),
+	# but it never copies itself — `_duplicating` is the guard — and the Duplicator
+	# just picked up does not count toward its own copy.
 	# IT COMPOUNDS ON PURPOSE: a Duplicator picked up while holding N arrives with N
 	# copies of itself, so the count roughly doubles each time. The test bot's run
 	# that reached ~150 of them was raised with the owner, who kept it (4 Dec 2026:
@@ -3777,16 +3773,101 @@ func add_item(template: ItemData) -> ItemData:
 	if not _duplicating:
 		var copies: int = item_duplicates(inst)
 		if copies > 0:
-			_duplicating = true
-			for _i in range(copies):
-				add_item(template)
-			_duplicating = false
-			Notifications.notify("Ultra Duplicator: an extra %s%s!" % [inst.display_name,
-				(" x%d" % copies) if copies > 1 else ""], Color(0.7, 1.0, 0.7))
+			_add_copies(template, copies)
 	return inst
+
+# A fresh instance of `template` in the pack, set up the way every pickup starts.
+func _mint_item(template: ItemData) -> ItemData:
+	var inst: ItemData = _append_item_internal(template, 0)
+	# Charged actives start full (Isaac-style) unless the item opts out.
+	if inst.is_charged():
+		inst.current_charge = inst.max_charge() if inst.starts_charged else 0
+	# An incremental relic counts from zero, whenever in the run it is taken —
+	# the template's counter is a schema default and never a tally, but a copy
+	# minted from a duplicated INSTANCE (Duplicator, the dev panel) would inherit
+	# one, so the slot is zeroed here rather than trusted.
+	inst.counter_value = 0
+	return inst
+
+# Fire item_acquired triggers AFTER the inventory + stat recompute so
+# the pickup hook sees the new max_hp (Lunch's +8 HP lands on top of
+# the +8 Max HP its stat_bonuses just contributed). Scene-less — only
+# handlers that don't need a combat scene (gain_hp, gain_gold, …) are
+# valid here.
+func _fire_item_acquired(inst: ItemData) -> void:
+	for trig in inst.triggers:
+		if String(trig.get("on", "")) != "item_acquired":
+			continue
+		for effect in trig.get("effects", []):
+			EffectSystem.apply(effect, {
+				"source": null, "target": null, "scene": null, "card": null,
+			})
+
+# THE DUPLICATOR'S COPIES, MINTED IN ONE PASS (5 Dec 2026). They used to go
+# through add_item one at a time, and every one re-added the bonuses of the whole
+# pack — twice, since inventory_changed recomputes too — and raised its own
+# "Acquired" toast, overlay note and achievement check. That is nothing at one
+# Duplicator and a freeze at the 255 the test bot's run reached: a pack of 3,226
+# items took 2.4–5 s a pickup and froze on a chest for over 20 s. Now every copy
+# is put in the pack, the bonuses are added up ONCE, and then each copy pays its
+# held statuses and its pickup effects, in that order — the copies' Max Health is
+# all in before any of their healing lands, which only ever leaves room for it.
+# One line says what they brought, one item_acquired carries their number
+# (`copies`), and the pack says it changed once. The owner kept the compounding
+# and agreed to this (5 Dec 2026): same strength, same end state.
+func _add_copies(template: ItemData, copies: int) -> void:
+	_duplicating = true
+	var before: Dictionary = run_resource_snapshot()
+	var made: Array = []
+	for _i in range(copies):
+		made.append(_mint_item(template))
+	_recompute_item_bonuses()
+	for c in made:
+		_apply_status_bonuses(c, 1)
+	_pack_memo_size = inventory.size()
+	for c in made:
+		_fire_item_acquired(c)
+	_pack_memo_size = -1
+	_pack_memo.clear()
+	var shown: String = template.display_name
+	var gained: String = describe_resource_gains(before)
+	var line: String = "Ultra Duplicator: an extra %s%s!" % [shown,
+		(" x%d" % copies) if copies > 1 else ""]
+	if gained != "":
+		line += " " + gained
+		GameLog.add("%s x%d: %s" % [shown, copies, gained], Color(0.7, 1.0, 0.7))
+	Notifications.notify(line, Color(0.7, 1.0, 0.7))
+	TriggerBus.emit_signal("item_acquired", {"item": made[0], "copies": copies})
+	emit_signal("inventory_changed")
+	_duplicating = false
 
 # True while add_item is minting Ultra Duplicator copies, so a copy is not copied.
 var _duplicating: bool = false
+
+# THE PACK'S STANDING ANSWERS, KEPT FOR ONE BATCH OF COPIES. Every Lunch a
+# Duplicator copies asks the whole pack the same four questions while its +2 Max
+# Health lands — is there a Salt Shaker (stat_gain_bonus_for), a relic that scales
+# off Max Health (scales_with), a relic whose statuses wait on Health (twice) —
+# and at 3,500 items that was 5.5 ms a copy, 1.4 s for 255 of them. The answers
+# depend only on WHICH items are held, and nothing a pickup effect does changes
+# that except adding or taking an item, so `_add_copies` turns this on around
+# the copies' pickups (`_pack_memo_size` = the pack's size; -1 = off), and a pack
+# that changes size mid-batch starts the memo over. Off everywhere else.
+var _pack_memo: Dictionary = {}
+var _pack_memo_size: int = -1
+
+func _pack_memo_has(key: String) -> bool:
+	if _pack_memo_size < 0:
+		return false
+	if inventory.size() != _pack_memo_size:
+		_pack_memo.clear()
+		_pack_memo_size = inventory.size()
+		return false
+	return _pack_memo.has(key)
+
+func _pack_memo_keep(key: String, value: Variant) -> void:
+	if _pack_memo_size >= 0:
+		_pack_memo[key] = value
 
 # How many extra copies of `obtained` the held Ultra Duplicators owe: one per
 # Duplicator in the pack, not counting `obtained` itself.
@@ -3928,17 +4009,25 @@ var _applied_conditional_statuses: Dictionary = {}
 
 func _conditional_statuses_wanted() -> Dictionary:
 	var want: Dictionary = {}
-	for it in inventory:
-		if not (it is ItemData):
-			continue
-		var item: ItemData = it
-		if item.status_condition.is_empty() or item.status_bonuses.is_empty():
-			continue
+	for item in _conditional_status_items():
 		if not item.status_condition_met():
 			continue
 		for k in item.status_bonuses.keys():
 			want[String(k)] = int(want.get(String(k), 0)) + int(item.status_bonuses[k])
 	return want
+
+# The held relics whose statuses wait on a condition (Whore of Babylon). Which
+# ones are held is a pack question; whether each condition is met is asked fresh.
+func _conditional_status_items() -> Array:
+	if _pack_memo_has("conditional"):
+		return _pack_memo["conditional"]
+	var items: Array = []
+	for it in inventory:
+		if it is ItemData and not (it as ItemData).status_condition.is_empty() \
+				and not (it as ItemData).status_bonuses.is_empty():
+			items.append(it)
+	_pack_memo_keep("conditional", items)
+	return items
 
 func _sync_conditional_statuses() -> void:
 	var want: Dictionary = _conditional_statuses_wanted()
@@ -3978,8 +4067,12 @@ var _ready_foods: Array = []
 
 func _note_ready_foods() -> void:
 	var now: Array = []
+	# Every piece is asked about, so the pack's passives and layout are worked out
+	# once for all of them (see LootPassives.kill_progress).
+	var rows: Array = LootPassives.active()
+	var layout: Array = loot_layout()
 	for i in range(loot_items.size()):
-		var p: Dictionary = LootPassives.kill_progress(i)
+		var p: Dictionary = LootPassives.kill_progress(i, rows, layout)
 		if not p.is_empty() and bool(p.get("ready", false)):
 			now.append(loot_items[i])
 			if not _ready_foods.any(func(e): return is_same(e, loot_items[i])):
@@ -4008,8 +4101,10 @@ func adopt_pack_statuses() -> void:
 	_applied_pack_statuses = LootPassives.desired_statuses()
 	# …and the food it was saved with ready is not news (see _note_ready_foods).
 	_ready_foods = []
+	var rows: Array = LootPassives.active()
+	var layout: Array = loot_layout()
 	for i in range(loot_items.size()):
-		if bool(LootPassives.kill_progress(i).get("ready", false)):
+		if bool(LootPassives.kill_progress(i, rows, layout).get("ready", false)):
 			_ready_foods.append(loot_items[i])
 
 # BIN a carried piece — the one place that says a piece was thrown away rather

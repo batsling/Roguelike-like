@@ -8432,11 +8432,51 @@ func _reveal(entry: Dictionary) -> void:
 # funnel every other reader uses — so a Bolstered enemy's damage, shield and
 # movement all account for it, and its pips draw it, without any of them knowing
 # the aura exists.
+#
+# DERIVED ON READ IS O(n) A BODY, so a whole board read is O(n²): every body's
+# statuses ask every other body whether it is a Bolsterer. Nothing at 10 bodies; at
+# the 92 a test-bot run reached (5 Dec 2026) it was 14 ms a pass, and one repaint
+# of the page reads the board a dozen times over — a quarter of a second for every
+# click, and seconds for a pill that changed the pack 18 times. So a READ of the
+# whole board (the page's repaint, the checklist's signature) holds the auras for
+# its length — `hold_auras` / `release_auras`, nested by a count — and inside it
+# the givers are found once. Outside a hold nothing is kept: the turn, a spawn, a
+# re-roll and every test still derive it fresh, exactly as before. A board that
+# changes size inside a hold is looked at again.
+var _aura_holds: int = 0
+var _aura_givers: Array = []         # [{instance, id, stacks}] for this hold
+var _aura_givers_size: int = -1      # stack.size() when taken; -1 = not taken
+
+func hold_auras() -> void:
+	_aura_holds += 1
+
+func release_auras() -> void:
+	_aura_holds = maxi(0, _aura_holds - 1)
+	if _aura_holds == 0:
+		_aura_givers = []
+		_aura_givers_size = -1
+
 func _bolster_auras(exclude: int) -> Dictionary:
+	var givers: Array
+	if _aura_holds > 0 and _aura_givers_size == stack.size():
+		givers = _aura_givers
+	else:
+		givers = _aura_givers_now()
+		if _aura_holds > 0:
+			_aura_givers = givers
+			_aura_givers_size = stack.size()
 	var out: Dictionary = {}
-	for entry in stack:
-		if int(entry.get("instance", 0)) == exclude:
+	for g in givers:
+		if int(g["instance"]) == exclude:
 			continue          # "all OTHER enemies" — a Bolsterer never buffs itself
+		var id: StringName = g["id"]
+		out[id] = int(out.get(id, 0)) + int(g["stacks"])
+	return out
+
+# Every body on the board lending an aura, as [{instance, id, stacks}].
+func _aura_givers_now() -> Array:
+	var givers: Array = []
+	for entry in stack:
 		# `aura_status Y X` — the status it hands out, and how many stacks of it.
 		var row: Dictionary = entry_op_row(entry, &"aura_status")
 		if row.is_empty():
@@ -8447,8 +8487,9 @@ func _bolster_auras(exclude: int) -> Dictionary:
 		var id: StringName = StringName(args[0])
 		if id == &"":
 			continue
-		out[id] = int(out.get(id, 0)) + maxi(1, int(args[1]))
-	return out
+		givers.append({"instance": int(entry.get("instance", 0)), "id": id,
+			"stacks": maxi(1, int(args[1]))})
+	return givers
 
 # --- FIREPROOF -------------------------------------------------------------
 

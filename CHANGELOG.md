@@ -11,6 +11,52 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Two freezes from the old-rates bot runs: 255 Ultra Duplicators, and a 48 Hour
+  Energy on a 92-body board (5 Dec 2026).** Both were long runs that grew past what
+  the code assumed, and both are fixed without changing what anything does.
+  - **Ultra Duplicator's copies arrive in one pass.** The owner kept the
+    compounding (a Duplicator picked up while holding N arrives with N copies), and
+    one run reached 255 of them and a pack of 3,226 items. Every copy went through
+    `add_item` on its own — the whole pack's bonuses added up twice per copy, a
+    History line, an overlay note and an achievement check per copy — so a pickup
+    took 2.4–5 s and a chest froze for over 20. Now `GameState._add_copies` puts
+    every copy in the pack, adds the bonuses up once, then pays each copy's held
+    statuses and pickup effects in that order (so all the copies' Max Health is in
+    before any of their healing lands, which only ever leaves room for it). One
+    History line says what they brought ("Ultra Duplicator: an extra Lunch x255!
+    +510 Health, +510 Max Health"), one `item_acquired` carries their number
+    (`ctx.copies`), and the pack says it changed once. The copies' pickups also
+    share one look at the pack (`_pack_memo`): every Lunch asked the 3,500 items
+    whether a Salt Shaker, a Max Health scaler or a conditional relic was held, 5.5
+    ms a copy. And `set_max_hp` re-adds the pack's bonuses only when a held relic
+    scales off Max Health, as `set_gold` already did for Gold. Lunch at 255 copies:
+    5,085 ms → 57 ms.
+  - **A pill that changes the pack no longer re-lays it out per piece.** The bot
+    froze for 20 s pressing "Take Pill →" on a 48 Hour Energy, in a pack of 52
+    pieces in 20 bags beside a board of 92 bodies. Every change to the pack asks
+    each piece whether a move made its food ready, and that question laid the whole
+    pack out once for every passive row — 18 ms a piece, 0.9 s a change — and the
+    pill's charges changed the pack 18 times. `LootPassives.kill_progress` lays it
+    out once, and `GameState._note_ready_foods` hands the layout in for every piece
+    (905 ms → 2.5 ms).
+  - **A repaint of a crowded board reads the Bolster auras once.** Every body's
+    statuses include the auras of every other body, worked out on read so a dead
+    Bishop's Dexterity goes with it — which made reading the board O(n²), 14 ms a
+    pass at 92 bodies and a dozen passes a repaint. The page's repaint, the board's
+    paint and the checklist's builds now hold the auras for their length
+    (`GameLoop2.hold_auras`); the turn, a spawn, a re-roll and every test still
+    derive them fresh, and a board that changes size inside a hold is read again.
+    `AbilityData.first_spec` keeps which op each ability declares, so asking a body
+    whether it carries an op is a lookup. A repaint at 92 bodies: 269 → 129 ms. The
+    48 Hour Energy as a whole: 18 s → 0.65 s.
+  Still slow at 92 bodies, and noted in `docs/performance-backlog.md` §8: the
+  report checklist rebuilds its 300 rows (~0.7 s with the layout) whenever its
+  signature moves. Tests: `test_mask_and_duplicator.gd` (every copy pays, one
+  change to the pack, one line, a Salt Shaker on every copy, a pack that changes
+  mid-batch), `test_loot_passives.gd` (every piece's progress the same asked at
+  once) and `test_enemy_abilities.gd` (a held read sees the same auras and lets
+  go after).
+
 - **A checklist that cannot settle no longer crashes the game (5 Dec 2026).** The
   test bot, playing 40 runs on the new win rates, crashed the game on run 9 just
   after escaping a game it had been teleported off: "Message queue out of
