@@ -32,12 +32,15 @@ For how the project is laid out and how its systems fit together, see
   beside it. `test_checklist_flow.gd` builds a list that cannot settle (rows
   shorter when narrower, a parent that narrows a list too tall for it) and
   without the cap reproduces the crash exactly.
-  Two smaller things from the same sessions. **The bot presses only what a
+  Smaller things from the same sessions. **The bot presses only what a
   modal leaves clickable** (`PlayBot._clickable_root`): it pressed the game
   card's ★ Rate through the rating modal's dim, stacked a second modal on the
   first and filed "a screen would not close" against a state no player can
-  reach. And **`test_loot_upgrade.gd`'s downgraded Shrug it Off** failed in one
-  shard of a full run: the random card it deals can be After Image, which pays a
+  reach. **It never presses "Main menu"** either: a run that ended in the middle
+  of a use screen put the run-over screen on top, and the bot pressed its way
+  out of the run and filed that against the page. And
+  **`test_loot_upgrade.gd`'s downgraded Shrug it Off** failed in one shard of a
+  full run: the random card it deals can be After Image, which pays a
   Shield on the same play — the third test that pair has caught
   (`docs/test-flakes.md`).
 

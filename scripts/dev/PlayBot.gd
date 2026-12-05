@@ -81,8 +81,12 @@ const COUNTERS := ["bash", "push", "transmute", "scramble", "bombs", "keys",
 const BACK_WORDS := ["cancel", "back", "close", "✕", "×", "skip", "leave", "no"]
 # Never pressed: what closes the game or leaves it. (Launching a real game or
 # opening a page is refused by the game itself while the bot plays — GameData
-# ._bot_playing — so a button this list misses still goes nowhere.)
-const NEVER_WORDS := ["quit", "desktop", "play the real game", "open source", "steam"]
+# ._bot_playing — so a button this list misses still goes nowhere.) "Main menu"
+# is the run-over screen's, met when a run ends in the middle of a use screen the
+# bot is pressing through: it filed "the page left the run" against itself twice
+# in one session (5 Dec 2026).
+const NEVER_WORDS := ["quit", "desktop", "play the real game", "open source", "steam",
+	"main menu"]
 # The two ways a run spends its things; "" rolls one per run, half and half.
 const STYLE_EVERYTHING := "everything"
 const STYLE_SENSIBLE := "sensible"
