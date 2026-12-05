@@ -401,8 +401,7 @@ func _build_folder_row() -> Control:
 		if written == "":
 			where.text = "Couldn't write %s." % ProjectSettings.globalize_path(Radio.export_path())
 		else:
-			where.text = "Listed %d song file%s in %s" % [Radio.last_export_count,
-				"" if Radio.last_export_count == 1 else "s", written]
+			where.text = "Listed %s in %s" % [Plural.count(Radio.last_export_count, "song file"), written]
 		where.tooltip_text = where.text)
 	row.add_child(export_btn)
 	return box
@@ -742,8 +741,7 @@ func _character_row(ch: CharacterData) -> Control:
 		if not Radio.is_unlocked(s):
 			locked += 1
 	var name := Label.new()
-	name.text = "%s  —  %d song%s from their game locked" % [ch.display_name, locked,
-		"" if locked == 1 else "s"]
+	name.text = "%s  —  %s from their game locked" % [ch.display_name, Plural.count(locked, "song")]
 	name.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 	name.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -783,8 +781,8 @@ func _game_row(game: StringName, songs: Array) -> Control:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(text)
 	var name := Label.new()
-	name.text = "%s  —  %d song%s locked" % [
-		_game_name(game) if game != &"" else "No game", songs.size(), "" if songs.size() == 1 else "s"]
+	name.text = "%s  —  %s locked" % [
+		_game_name(game) if game != &"" else "No game", Plural.count(songs.size(), "song")]
 	name.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 	name.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

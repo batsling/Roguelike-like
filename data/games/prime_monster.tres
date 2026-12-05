@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/prime-monster.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3214480/Prime_Monster/"
+win_rate = 73.1
+win_proof = "https://steamcommunity.com/stats/3214480/achievements/"
+win_note = "No plain win; the easiest is \"Sir Chopper\": Complete a run with Chopper Badstone"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/caveblazers.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Caveblazers.url"
 steam_page = "https://store.steampowered.com/app/452060/Caveblazers/"
+win_rate = 7.4
+win_proof = "https://steamcommunity.com/stats/452060/achievements/"

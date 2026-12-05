@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/uma-musume-pretty-derby.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Umamusume Pretty Derby.url"
 steam_page = "https://store.steampowered.com/app/3224770/Umamusume_Pretty_Derby/"
+win_rate = 39.2
+win_proof = "https://steamcommunity.com/stats/3224770/achievements/"

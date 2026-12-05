@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/kernel-hearts.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2902170/Kernel_Hearts/"
+win_rate = 21.9
+win_proof = "https://steamcommunity.com/stats/2902170/achievements/"

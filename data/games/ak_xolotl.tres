@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/ak-xolotl.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\AK-xolotl Together.url"
 steam_page = "https://store.steampowered.com/app/1479140/AKxolotl_Together/"
+win_rate = 16.6
+win_proof = "https://steamcommunity.com/stats/1479140/achievements/"

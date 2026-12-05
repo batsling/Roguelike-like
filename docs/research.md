@@ -3,7 +3,7 @@
 The project is a graph of real games, and each of them has more to give than its
 place on the map: who it influenced, what it is about, and the monsters, items,
 events, heroes, statuses and places this game can borrow. Research is how that
-gets found. It is organised as **nine kinds**, one system, one entry point
+gets found. It is organised as **ten kinds**, one system, one entry point
 (`tools/research.py`), one review workbook (`tools/Research.xlsx`) and one ledger.
 
 | kind | the question asked of a game | rows land on | how it is researched |
@@ -18,9 +18,11 @@ gets found. It is organised as **nine kinds**, one system, one entry point
 | locations | which places or map objects could become a location or object | `locations`, `objects` | its wiki, by hand: §6.6 |
 | location effects | what a location could DO, from this game's own content — not from any one source game | `locations` (Description, Effect) | by hand from the project, not a wiki: §6.7 |
 | icons | which of its own pictures (a heart, a coin, a key…) could be worn as an icon here | `images2.0/icons/<Kind>/` — an art folder, not a sheet | **when the owner asks**, with `tools/icon_research.py`: §6.8 |
+| win rates | what share of its Steam players have ever won it, and the page that says so | `games` (Win %, Win Proof, Win Note) — **written by the script**, as the owner asked | `tools/win_rate_research.py`, from Steam's achievement figures, plus the researched wins in `research/win_achievements.csv`: §6.9 |
 
 **The rule that does not change:** nothing goes into `tools/Roguelikes.xlsx`
-until the owner has said `yes` to it. `Research.xlsx` is a **brainstorming
+until the owner has said `yes` to it. (Win rates are the one exception, and the
+owner made it: they asked for the figures on the games sheet, §6.9.) `Research.xlsx` is a **brainstorming
 sheet**: research produces candidates, and the owner decides which become
 content and copies them across by hand.
 
@@ -466,6 +468,103 @@ python3 tools/icon_research.py apply                           # after the owner
   Loop Hero's chest came on black: the background was flood-filled away from
   the border at the art's native size, keeping the 1px outline.
 
+### 6.9 win rates → `research/win_rates.csv` and the `games` sheet
+
+**The one kind that writes `Roguelikes.xlsx` itself**, because the owner asked
+for exactly that (5 Dec 2026): "Do this research pass and then give each game on
+the excel sheet two new columns for the win percentage and then the proof link".
+`tools/win_rate_research.py` reads each Steam game's public achievements page
+(`https://steamcommunity.com/stats/<app>/achievements/`), which lists every
+achievement with the share of the game's owners who have earned it, and picks
+the achievements that mean **winning the whole game**: a verb of winning applied
+to a run, the game, a campaign or an escape attempt, a victory, an ending, the
+final boss, the credits. Not a battle, a floor, an act or one fight; not
+anything a tutorial, a demo or an easy mode hands out. Every such achievement is
+a lower bound on "has ever won" (nobody beats the game with the Silent without
+beating it), so the figure is the **highest** of them, condition or not.
+
+The columns: `games` K **`Win %`** (a number, 71.4 = 71.4%), L **`Win Proof`**
+(a link to that page) and M **`Win Note`** (what the figure is; blank for a
+plain win). They reach the game as `GameData.win_rate` (-1 for none),
+`win_proof` and `win_note`, and the test bot reads the rate
+(`PlayBot._beat_chance`: a rank, not a chance, since the figure counts owners
+who barely played). Read the figure as "of everyone who owns it on Steam, this
+share has won at least once".
+
+**When there is no plain win, the figure is the EASIEST win there is** (the
+owner, 5 Dec 2026, asked to research the real win of every game whose
+achievements don't say "beat the game", or else to use the lowest "win as X",
+then: "Easiest one and then add a note column for it"). Easiest means the
+highest share: "Beat the game with the Ironclad" at 56% rather than "with the
+Defect" at 44%, since that is the nearest to "ever won". The note says so —
+`No plain win; the easiest is "Ruby": Beat the game with the Ironclad` — and
+adds "a strict condition, so the real rate is higher" when even the easiest is
+something like "Beat the game five times".
+
+**Researched wins: `research/win_achievements.csv`.** A game whose win is named
+only by its last boss ("Beat the Hand of the King"), its last place ("Escape
+Tartarus", "Complete Mayor Village") or its ending's own name is invisible to the
+rule. Those were looked up one by one, in the game's wiki where it has one
+(`research/wikis.json`; a search of it for "final boss", "last boss", "true
+ending" and "credits"), else from the whole achievement list read in order, and
+each is a row: `Game`, `Achievement` (its exact name), `Kind` (`the final boss`,
+`the ending`, `the final boss, on Normal`…), `Source` (the wiki page, or the
+game's own Steam achievements) and `Evidence` (the words that settle it). An
+achievement listed there counts as a plain win, and its note is its kind:
+`The final boss: "The last rampart falls...": Beat the Hand of the King`. **To fix
+a game the rule misses, add a row**; the next run picks it up. The rules used in
+choosing:
+
+- the end of the game the way most players reach it: the final boss of a normal
+  run, not the true ending behind it (Dead Cells' Hand of the King, not the
+  Collector; Returnal's Ophion, where the credits roll, not Act 3);
+- where every character or region has its own copy, the most common one
+  (Absolum's Azra beaten as Galandra);
+- never an easy mode, for the same reason the rule leaves them out (FTL's
+  Federation Victory on Normal, not on Easy);
+- a game left alone when its achievements could not settle which boss is last
+  (Moon Hunters, Star of Providence, Rogue Legacy 2): it keeps the easiest
+  conditioned win, or none.
+
+Review in `Research.xlsx`'s `win rates` sheet: one row per game with the
+achievement it came from, its `Condition` (blank for a plain "Win a run"), the
+other wins found, the `Note`, and a `Status` (`found`, `found (researched)`,
+`found (a condition: a lower bound)`, `found (a strict condition: far below)`,
+`to check: …`, `no win achievement`, `no achievements`, `no Steam page`).
+
+**A `to check` row reaches the games sheet only with the owner's `yes`** in
+`Owner`. Two kinds, both guesses:
+
+- *the last numbered act found*: no achievement says winning, but a series does
+  ("Finish Act I", "Finish Act II", "Finish ACT IV"), and the highest may be the
+  end. It may not be (a DLC act is never taken, but an optional one could be).
+- *the name says winning, the description a part*: "Victory — Win a match".
+
+(A win under a strict condition — Haque's only one is "Beat the game with every
+class", at 0.8% — used to be a third kind. It is a true lower bound, and the
+owner chose the easiest win over none, so it is written now, with its note.)
+
+The rules also turn down, outright: a minigame ("Win a game of Knucklebones",
+"3 games against Thomas"), a sports game's match ("the mercy rule"), an
+achievement another way earns too ("Play three runs or beat the game"), and a
+whole-game word that is part of a bigger noun ("a Steamy Games poster
+collection", "a post game dungeon"). `--game <name>` shows how each achievement
+of one game was judged. **To correct one** in the sheet, overwrite its `Win %`,
+`Achievement`, `Proof` or `Note`: the next run reads the sheet first, takes it
+as `Picked By` owner and never recomputes that row. **To keep one off the games
+sheet**, write `no` in `Owner`.
+
+```bash
+python3 tools/win_rate_research.py               # sync, fetch what isn't cached, pick, write CSV + Research.xlsx
+python3 tools/win_rate_research.py --apply       # ...and the games sheet's three columns, then re-import
+python3 tools/win_rate_research.py --game Hades  # one game's achievements, each with how it was judged
+python3 tools/win_rate_research.py --refresh     # every page again: the figures move as people play
+```
+
+A game with no Steam page has no figure: most Traditional games. NetHack's and
+Crawl's public servers publish wins per game played, which is a different
+measure and is not mixed into this column.
+
 ## 7. When games are added
 
 CLAUDE.md's porting steps hand off to one command:
@@ -475,7 +574,8 @@ python3 tools/research.py new
 ```
 
 It takes every game with no ledger entry, runs `influence_research.py new`
-(connections) and `tag_research.py` (tags), finds the new games' wikis, writes
+(connections), `tag_research.py` (tags) and `win_rate_research.py --apply` (win
+rates, §6.9: straight onto the games sheet), finds the new games' wikis, writes
 a brief for each, and prints the hand work left. Then, for each new game:
 
 1. **connections**: read `.influence_work/new_games.md`, search the web per game

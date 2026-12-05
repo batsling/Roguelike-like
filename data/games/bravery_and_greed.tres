@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/bravery-and-greed.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Bravery and Greed.url"
 steam_page = "https://store.steampowered.com/app/943370/Bravery_and_Greed/"
+win_rate = 14.7
+win_proof = "https://steamcommunity.com/stats/943370/achievements/"

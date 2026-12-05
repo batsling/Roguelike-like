@@ -342,6 +342,26 @@ func test_echo_form_is_not_echo_chamber() -> void:
 		"the card grants no history depth — that is the relic's")
 	assert_eq(GameState.extra_loot_copies(), 1, "and the relic would grant none of this")
 
+# A PIECE THAT HANDS OVER AN ECHO FORM IS NOT COPIED BY IT (5 Dec 2026): the
+# copies are owed by what was held when the piece was used. Shrug it Off's random
+# card came up Echo Form about one use in fifty, and with nothing listening for the
+# offer it landed mid-use and the Shrug ran twice (test_players caught it in CI as
+# 6 Shields for 3). Here the offer is answered with an Echo Form on purpose, at the
+# moment a drop screen would be asked.
+func test_an_echo_form_the_piece_itself_hands_over_copies_the_next_game_not_this_use() -> void:
+	GameState.add_card_loot(&"shrug_it_off")
+	var shrug: Dictionary = GameState.loot_items[-1]
+	GameState.shields = 0
+	var hand_over := func(_entries: Array): GameState.add_card_loot(&"echo_form")
+	GameState.loot_offered.connect(hand_over)
+	LootSystem.use_loot(GameState.loot_items.find(shrug), {})
+	GameState.loot_offered.disconnect(hand_over)
+	assert_true(GameState.loot_items.any(func(e): return StringName(e.get("id", "")) == &"echo_form"),
+		"the Echo Form arrived during the use")
+	assert_eq(GameState.shields, 1, "Shrug it Off ran once: the Echo Form was not held when it was used")
+	GameLoop2.beat_game(false)
+	assert_eq(GameState.extra_loot_copies(), 1, "it copies the next game's first piece instead")
+
 func test_the_three_teleports_hand_back_a_request_rather_than_moving_you() -> void:
 	var wants: Dictionary = {
 		&"ride_the_bus": "type", &"ix_the_hermit": "shop", &"0_the_fool": "start"}

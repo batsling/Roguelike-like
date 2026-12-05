@@ -402,6 +402,25 @@ func test_crown_bonus_level_up() -> void:
 	var crown: ItemData = Data.get_item2(&"crown")
 	assert_almost_eq(crown.bonus_level_up_chance, 0.5, 0.001)
 
+# The extra level is what a Crown is held for, so Luck is for it (the owner,
+# 3 Dec 2026): 2 Luck is two rolls at the 50%, a bonus level three times in four.
+func test_luck_lands_the_crowns_bonus_level_more_often() -> void:
+	GameState.add_item(Data.get_item2(&"crown"))
+	var page = preload("res://scripts/redesign2/Overworld2.gd").new()
+	seed(20261203)
+	var plain: int = 0
+	var lucky: int = 0
+	for _i in range(400):
+		GameState.luck = 0
+		plain += int(page._roll_bonus_level_up())
+		GameState.luck = 2
+		lucky += int(page._roll_bonus_level_up())
+	GameState.luck = 0
+	randomize()
+	page.free()
+	assert_between(plain, 160, 240, "a coin with no Luck")
+	assert_between(lucky, 260, 340, "three in four at 2 Luck")
+
 func test_snowball_amplifies_transmute() -> void:
 	var snow: ItemData = Data.get_item2(&"snowball")
 	assert_eq(int(snow.stat_gain_bonus.get("transmute", 0)), 1)
@@ -980,3 +999,69 @@ func test_a_perfect_wording_still_reads_as_a_perfected_game() -> void:
 	assert_false(page._means_perfected(manager.level_up_condition),
 		"a currency goal is not a perfected game")
 	page.free()
+
+# ===========================================================================
+# THE SHARED PARENTS (docs/architecture.md, "Data as Godot Resources"). Fourteen
+# resource classes each declared `id`, `display_name`, `file` and `art_file()`
+# word for word, and the seven loot kinds `rarity` and `rarity_index()` too; they
+# live once on ContentData and LootData now (3 Dec 2026). These pin the family
+# and keep a fifteenth copy from growing back.
+# ===========================================================================
+
+func _loot_kinds() -> Array:
+	return [ScrollData, PotionData, CardData, WeaponData, WandData, BagData, TrinketData]
+
+func _other_art_kinds() -> Array:
+	return [CharacterData, ObjectData, TileEffectData, EventData2, GoalEnemyData,
+		StatusData, UnitData]
+
+func test_every_art_bearing_kind_names_its_art_one_way() -> void:
+	for kind in _loot_kinds() + _other_art_kinds():
+		var r: Resource = kind.new()
+		var name: String = r.get_script().get_global_name()
+		assert_true(r is ContentData, "%s is ContentData" % name)
+		r.display_name = "Erratic Deck's"
+		assert_eq(r.art_file(), "ErraticDecks", "%s de-spaces its name with no File" % name)
+		r.file = "OwnArt"
+		assert_eq(r.art_file(), "OwnArt", "%s takes File when the sheet gave one" % name)
+
+func test_the_loot_kinds_read_rarity_off_one_ladder() -> void:
+	for kind in _loot_kinds():
+		var r: Resource = kind.new()
+		var name: String = r.get_script().get_global_name()
+		assert_true(r is LootData, "%s is LootData" % name)
+		assert_eq(r.rarity_index(), 0, "%s starts Common" % name)
+		r.rarity = " rare"
+		assert_eq(r.rarity_index(), 2, "%s reads the word the shared way" % name)
+		assert_eq(Data.rarity_index_of(r), 2, "and Data agrees")
+	for kind in _other_art_kinds():
+		assert_false(kind.new() is LootData, "%s is not loot" % kind.new().get_script().get_global_name())
+
+func test_no_script_grows_its_own_art_rule_back() -> void:
+	var scripts: Array = []
+	_collect_gd("res://scripts", scripts)
+	assert_gt(scripts.size(), 100, "the scan found the scripts")
+	for path in scripts:
+		var src: String = FileAccess.get_file_as_string(path)
+		if not path.ends_with("/ContentData.gd"):
+			assert_false(src.contains("func art_file("),
+				"%s declares art_file — extend ContentData instead" % path)
+		if not path.ends_with("/LootData.gd"):
+			assert_false(src.contains("func rarity_index("),
+				"%s declares rarity_index — extend LootData instead" % path)
+
+func _collect_gd(dir_path: String, out: Array) -> void:
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var name: String = dir.get_next()
+	while name != "":
+		if not name.begins_with("."):
+			var full: String = dir_path.path_join(name)
+			if dir.current_is_dir():
+				_collect_gd(full, out)
+			elif name.ends_with(".gd"):
+				out.append(full)
+		name = dir.get_next()
+	dir.list_dir_end()

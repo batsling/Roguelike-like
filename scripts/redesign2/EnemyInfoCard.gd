@@ -120,7 +120,7 @@ func setup(entry: Dictionary, col: int, position_note: String = "") -> void:
 	# §4.6) — chipped by a bomb, or GROWN by a thrown Fruit Juice, which is the one
 	# thing in the game that moves it.
 	var ceiling: int = GameLoop2.entry_max_health(entry)
-	var hp_note: String = "%d goal%s to defeat" % [hp, "" if hp == 1 else "s"]
+	var hp_note: String = "%s to defeat" % [Plural.count(hp, "goal")]
 	if hp < ceiling:
 		hp_note = "%d of %d goals to defeat" % [hp, ceiling]
 	stat_col.add_child(_stat_row("♥", "Health", hp_note, Color(1.0, 0.5, 0.5)))
@@ -181,7 +181,7 @@ func setup(entry: Dictionary, col: int, position_note: String = "") -> void:
 		# stacks are WORTH against this board, which is the only reason this row is
 		# here. It wears the status's own art rather than a symbol of its own, so
 		# the two places Stun appears on this card are recognisably the same thing.
-		var worth: String = "sits out your next %d lost run%s" % [stun, "" if stun == 1 else "s"]
+		var worth: String = "sits out your next %s" % [Plural.count(stun, "lost run")]
 		var sd: StatusData = Data.get_status(&"stun")
 		stat_col.add_child(_stat_row_art(Cosmetics.status_art(sd),
 			sd.display_name if sd != null else "Stun", worth, Color(0.6, 0.8, 1.0)))

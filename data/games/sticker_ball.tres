@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/sticker-ball.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\STICKERBALL.url"
 steam_page = "https://store.steampowered.com/app/3537690/_STICKERBALL/"
+win_rate = 11.8
+win_proof = "https://steamcommunity.com/stats/3537690/achievements/"

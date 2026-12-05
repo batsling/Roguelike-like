@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/mana-spark.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mana Spark.url"
 steam_page = "https://store.steampowered.com/app/630720/Mana_Spark/"
+win_rate = 8.8
+win_proof = "https://steamcommunity.com/stats/630720/achievements/"

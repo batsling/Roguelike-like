@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-ouroboros-king.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Ouroboros King.url"
 steam_page = "https://store.steampowered.com/app/2096510/The_Ouroboros_King/"
+win_rate = 44.3
+win_proof = "https://steamcommunity.com/stats/2096510/achievements/"
+win_note = "The final boss: \"Defeat the Coven\": Defeat the Coven and stop their plans"

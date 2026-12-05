@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/across-the-obelisk.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Across the Obelisk.url"
 steam_page = "https://store.steampowered.com/app/1385380/Across_the_Obelisk/"
+win_rate = 47.4
+win_proof = "https://steamcommunity.com/stats/1385380/achievements/"

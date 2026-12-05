@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/20-minutes-till-dawn.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\20 Minutes Till Dawn.url"
 steam_page = "https://store.steampowered.com/app/1966900/20_Minutes_Till_Dawn/"
+win_rate = 73.2
+win_proof = "https://steamcommunity.com/stats/1966900/achievements/"

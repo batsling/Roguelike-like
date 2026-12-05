@@ -1,5 +1,5 @@
 class_name StatusData
-extends Resource
+extends ContentData
 
 # Static definition of a STATUS — the games-first redesign's balance lever
 # (docs/games-first-redesign.md §13). A status is first of all a CLAUSE bolted
@@ -53,8 +53,7 @@ extends Resource
 const PLAYER := &"player"
 const ENEMY := &"enemy"
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 
 # Buff or Debuff (the sheet's Type column), lowercased. FLAVOUR ONLY — see the
 # header. Kept because it is how the player thinks about a status and how the
@@ -186,8 +185,9 @@ func cancels_status(other: StringName) -> bool:
 @export var player_combat_text: String = ""
 @export var player_combat: Dictionary = {}
 
-# Art base name under res://images2.0/statuses/ (the sheet's Image column).
-@export var file: String = ""
+# The art base name (`file`, ContentData) is under res://images2.0/statuses/ (the
+# sheet's Image column).
+
 @export var image: Texture2D
 
 # --- kind (flavour) -------------------------------------------------------
@@ -198,8 +198,6 @@ func is_buff() -> bool:
 func is_debuff() -> bool:
 	return kind == &"debuff"
 
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 # --- sides ----------------------------------------------------------------
 
@@ -375,7 +373,7 @@ func hover_card(which: StringName, stacks: int, nullified: bool = false,
 	var mode: StringName = mode_for(which)
 	var good: bool = is_bonus(which) or is_goal(which) or is_alternative(which) \
 		or is_every_game(which)
-	var sub: String = "%s stack%s" % [stacks, "" if stacks == 1 else "s"]
+	var sub: String = Plural.count(stacks, "stack")
 	if is_capped():
 		sub += " of %d" % max_stacks
 	match mode:

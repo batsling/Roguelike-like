@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/march-of-the-living.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/458000/March_of_the_Living/"
+win_rate = 9.9
+win_proof = "https://steamcommunity.com/stats/458000/achievements/"
+win_note = "No plain win; the easiest is \"Elliot\": Complete a successful journey with Elliot"

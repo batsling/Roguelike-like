@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/block-tower-td.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Block Tower TD.url"
 steam_page = "https://store.steampowered.com/app/2427570/Block_Tower_TD/"
+win_rate = 0.8
+win_proof = "https://steamcommunity.com/stats/2427570/achievements/"
+win_note = "No plain win; the easiest is \"All Towers\": Win the game by unlocking all towers on Medium or Hard difficulty on Forest Map (a strict condition, so the real rate is higher)"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pebble-knights.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3087930/Pebble_Knights/"
+win_rate = 47
+win_proof = "https://steamcommunity.com/stats/3087930/achievements/"

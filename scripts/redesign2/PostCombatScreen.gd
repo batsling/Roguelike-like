@@ -457,8 +457,7 @@ func unclaimed_text() -> String:
 	if int(u["chests"]) > 0:
 		parts.append("%s to open" % Plural.count(int(u["chests"]), "chest"))
 	if int(u["loot"]) > 0:
-		parts.append("%d piece%s of loot on the table" % [int(u["loot"]),
-			"" if int(u["loot"]) == 1 else "s"])
+		parts.append("%s on the table" % Plural.count(int(u["loot"]), "piece of loot", "pieces of loot"))
 	return " · ".join(parts)
 
 # The way out, PRESSED. Leaves at once when nothing is unclaimed; otherwise the
@@ -1200,9 +1199,21 @@ func _sum_glyph(text: String) -> Control:
 # It goes ON THE TABLE as a chest (ChestLoot); its gold is paid when it opens,
 # so `_gold` is no longer used.
 func add_chest(items: Array, _gold: int = 0, pool: String = "") -> void:
-	if _done or items.is_empty():
+	add_chests([{"offer": items, "pool": pool}])
+
+# Several at once — `[{offer: Array, pool: String}]` — put on the table in ONE
+# add, so the table is built once for all of them rather than once per chest
+# (Overworld2._hand_chests_to_post_game).
+func add_chests(chests: Array) -> void:
+	if _done:
 		return
-	add_loot([ChestLoot.make(items, false, pool)])
+	var entries: Array = []
+	for c in chests:
+		var items: Array = c.get("offer", [])
+		if not items.is_empty():
+			entries.append(ChestLoot.make(items, false, String(c.get("pool", ""))))
+	if not entries.is_empty():
+		add_loot(entries)
 
 # Taking and leaving go back through the page, which owns the inventory, the log
 # and the toast — this screen decides nothing about a relic beyond which one was

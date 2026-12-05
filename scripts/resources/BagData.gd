@@ -1,5 +1,5 @@
 class_name BagData
-extends Resource
+extends LootData
 
 # Static definition of a BAG — the seventh games-first loot kind
 # (docs/loot-passives.md §6). Source-of-truth content lives in the `bags` sheet of
@@ -18,10 +18,8 @@ extends Resource
 # one gate only a bag can pass is `if_in_bag`: the hook's piece was spent from one
 # of THIS bag's cells (Potion Belt).
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the shared 0-3 drop ladder.
-@export var rarity: String = "Common"
+# id, display_name, file (art under res://images2.0/bags/) and rarity are
+# LootData's.
 # The footprint as Vector2i(columns, rows), unrotated. The sheet writes it "HxW",
 # ROWS FIRST, as the enemies sheet does and as the art is painted — the Potion
 # Belt's "4x1" is (1, 4), standing (tools/generate_bag2_tres.py). Always a
@@ -30,9 +28,6 @@ extends Resource
 @export_multiline var description: String = ""
 # The real game it is lifted from (the sheet's `Game` column).
 @export var source_game: String = ""
-# Art base name under res://images2.0/bags/.
-@export var file: String = ""
-
 # --- the passive, in ItemData's shape (see TrinketData) -------------------------
 @export var triggers: Array = []
 @export var stat_bonuses: Dictionary = {}
@@ -45,14 +40,6 @@ extends Resource
 # Fanny Pack: a charge landing on a piece inside this bag has this chance to land
 # a second time (docs/loot-passives.md §12). 0 for every other bag.
 @export var charge_bonus_chance: float = 0.0
-
-
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # How many cells it adds to the pack.

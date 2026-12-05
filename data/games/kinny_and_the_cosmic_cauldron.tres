@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/kinny-and-the-cosmic-cauldron.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3330210/Kinny_and_the_Cosmic_Cauldron/"
+win_rate = 61.3
+win_proof = "https://steamcommunity.com/stats/3330210/achievements/"

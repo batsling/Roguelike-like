@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/merge-maestro.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Merge Maestro.url"
 steam_page = "https://store.steampowered.com/app/3519530/Merge_Maestro/"
+win_rate = 82.1
+win_proof = "https://steamcommunity.com/stats/3519530/achievements/"

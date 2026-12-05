@@ -246,7 +246,7 @@ var aiming_item: ItemData:
 var throwing_loot: Dictionary:
 	get: return _aim.get("entry", {}) if aim_use() == &"loot" else {}
 var _throw_index: int:
-	get: return int(_aim.get("index", -1)) if aim_use() == &"loot" else -1
+	get: return _loot_aim_index(_aim) if aim_use() == &"loot" else -1
 var body_pick:
 	get: return _aim.get("pick") if aim_use() == &"pick" else null
 # The bodies an armed verb can be pointed at, as a set of instance handles.
@@ -986,8 +986,8 @@ func _refresh_pressure() -> void:
 		_pressure_why.text = "Standing ON %s (%s)" % [GameState.goal_word(),
 			RunDifficulty.band_name(pressure)]
 	else:
-		_pressure_why.text = "%s %d hop%s (%s)" % [goal,
-			hops, "" if hops == 1 else "s", RunDifficulty.band_name(pressure)]
+		_pressure_why.text = "%s %s (%s)" % [goal,
+			Plural.count(hops, "hop"), RunDifficulty.band_name(pressure)]
 
 	var price: Dictionary = GameLoop2.end_of_game_price()
 	var owed: int = int(price["bodies"])
@@ -1182,7 +1182,7 @@ func disarm(redraw: bool = true) -> void:
 		return
 	var was: Dictionary = _take_aim()
 	if StringName(was.get("use", &"")) == &"loot":
-		loot_throw_cancelled.emit(was.get("entry", {}), int(was.get("index", -1)))
+		loot_throw_cancelled.emit(was.get("entry", {}), _loot_aim_index(was))
 	if redraw:
 		refresh()
 
@@ -1219,9 +1219,14 @@ func _check_aim() -> void:
 			elif GameLoop2.stack.is_empty():
 				_take_aim()
 		&"loot":
-			if aim_cells(throw_request()).is_empty():
+			# A CARRIED piece that has left the pack while it was being aimed — put
+			# down, binned, eaten — is not in your hand any more, and the aim goes
+			# with it. Asked by IDENTITY (`_loot_aim_index`), as a slot number kept
+			# from the arming would now name whatever slid into the gap.
+			var gone: bool = _loot_aim_carried(_aim) and _loot_aim_index(_aim) < 0
+			if gone or aim_cells(throw_request()).is_empty():
 				var was: Dictionary = _take_aim()
-				loot_throw_cancelled.emit(was.get("entry", {}), int(was.get("index", -1)))
+				loot_throw_cancelled.emit(was.get("entry", {}), _loot_aim_index(was))
 
 # --- the uses, as the overworld and the toolbar arm them --------------------
 
@@ -1276,18 +1281,28 @@ func cancel_item_aim() -> void:
 		disarm()
 
 # A PIECE OF LOOT: the next square clicked is where the bottle lands, the wand is
-# pointed, the weapon swings or the card is played. `index` is the pack slot it
-# will be spent out of, or -1 for a loose piece. It aims at ground, so an empty
+# pointed, the weapon swings or the card is played. `piece` is the PACK'S OWN
+# Dictionary it will be spent out of, or {} for a loose piece — the piece, not its
+# slot number, because the pack can change while the player aims and a kept index
+# would then name its neighbour (`_loot_aim_index`). It aims at ground, so an empty
 # board is no obstacle (§4.2); what it needs is a legal square, which a weapon's or
 # a wand's own Aim may fence (`throw_request`).
 #
 # NO CONFIRMATION FOLLOWS THE CLICK (decision #27): arming and clicking are two
 # deliberate acts, and a dialog between them would sit in front of the fastest
 # board verb in the game.
-func begin_loot_throw(entry: Dictionary, index: int = -1) -> bool:
+func begin_loot_throw(entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if entry.is_empty() or aim_cells(throw_request(entry)).is_empty():
 		return false
-	return arm({"use": &"loot", "entry": entry.duplicate(true), "index": index})
+	return arm({"use": &"loot", "entry": entry.duplicate(true), "piece": piece})
+
+# Whether a loot aim was armed on a piece from the pack (not a loose one).
+static func _loot_aim_carried(aim: Dictionary) -> bool:
+	return not (aim.get("piece", {}) as Dictionary).is_empty()
+
+# Where a loot aim's piece sits in the pack NOW, or -1 — loose, or gone.
+static func _loot_aim_index(aim: Dictionary) -> int:
+	return GameState.loot_index_of(aim.get("piece", {})) if _loot_aim_carried(aim) else -1
 
 func cancel_loot_throw() -> void:
 	if not throwing_loot.is_empty():
@@ -1764,6 +1779,16 @@ func _build() -> void:
 	off_lbl.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	off_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	off_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	off_lbl.position = Vector2(-8, -18)
+	off_lbl.size = Vector2(OFFGRID_TOKEN + 16, 16)
+	# HIDDEN, NOT TAKEN OUT, while nothing waits. It used to be detached from the
+	# box between uses, and a node out of the tree is an orphan however it is held:
+	# freeing the board left it behind (one per board ever built), and while the
+	# board lived the play bot counted it as a leak (4 Dec 2026). The lane's
+	# walkers only read children carrying an `instance` meta, so it stands among
+	# the tokens harmlessly.
+	off_lbl.visible = false
+	_offgrid_box.add_child(off_lbl)
 	_battlefield.add_child(_offgrid_box)
 	_offgrid_label = off_lbl
 
@@ -1828,7 +1853,7 @@ func _fill_reward_strip() -> void:
 		_reward_strip.add_child(word)
 	_reward_strip.tooltip_text = "What beating this game pays as it stands: %s%s." % [
 		Data.chest_sizes_text(preview.get("chests", [])),
-		(", and %d piece%s of loot off the board" % [loot.size(), "" if loot.size() == 1 else "s"])
+		(", and %s off the board" % [Plural.count(loot.size(), "piece of loot", "pieces of loot")])
 			if not loot.is_empty() else ""]
 
 # One chest SIZE on the strip: its count, then the popup's own badge — the gift,
@@ -1849,6 +1874,14 @@ func _chest_badge(count: int, size: int, boss: bool) -> Control:
 func refresh() -> void:
 	if _battlefield == null:
 		return
+	# Every body's damage, shield and pips read the Bolster auras of every other
+	# body; a paint changes none of them, so they are found once for the paint
+	# (GameLoop2.hold_auras).
+	GameLoop2.hold_auras()
+	_paint()
+	GameLoop2.release_auras()
+
+func _paint() -> void:
 	_fill_reward_strip()
 	# A crash the loop recorded outside a resolve. Deferred, because a resolve
 	# refreshes the board and THEN calls animate_resolve in the same frame, which
@@ -1897,9 +1930,10 @@ func refresh() -> void:
 	# stale token would answer for an enemy that has already walked onto the grid,
 	# the advance would measure as "didn't move", and the slide would never play.
 	for c in _offgrid_box.get_children():
+		if c == _offgrid_label:
+			continue
 		_offgrid_box.remove_child(c)
-		if c != _offgrid_label:
-			c.queue_free()
+		c.queue_free()
 
 	# Enemies standing on the board, drawn BACK-TO-FRONT: a body lower on the grid
 	# is nearer the viewer, so it paints over the ones above it where their
@@ -1970,12 +2004,9 @@ func refresh() -> void:
 				more.size = Vector2(26, 18)
 				host.add_child(more)
 	if _offgrid_label != null:
-		if _offgrid_label.get_parent() != null:
-			_offgrid_label.get_parent().remove_child(_offgrid_label)
-		if not by_lane.is_empty():
-			_offgrid_box.add_child(_offgrid_label)
-			_offgrid_label.position = Vector2(-8, -18)
-			_offgrid_label.size = Vector2(OFFGRID_TOKEN + 16, 16)
+		_offgrid_label.visible = not by_lane.is_empty()
+		# Over the tokens, which were all added after it.
+		_offgrid_box.move_child(_offgrid_label, -1)
 
 	_draw_last_strike()
 
@@ -3055,7 +3086,14 @@ func _click_cell(cell: Vector2i) -> void:
 				bomb_cell_requested.emit(cell)
 		&"loot":
 			var thrown: Dictionary = _take_aim()
-			loot_thrown_at_cell.emit(thrown.get("entry", {}), int(thrown.get("index", -1)), cell)
+			var at: int = _loot_aim_index(thrown)
+			# Gone from the pack since the last redraw asked (`_check_aim`): put
+			# away, never landed as a loose piece nobody holds.
+			if _loot_aim_carried(thrown) and at < 0:
+				loot_throw_cancelled.emit(thrown.get("entry", {}), -1)
+				refresh()
+				return
+			loot_thrown_at_cell.emit(thrown.get("entry", {}), at, cell)
 		&"item":
 			item_aimed_at_cell.emit(_take_aim().get("item"), cell)
 		_:
@@ -3180,8 +3218,8 @@ func _refresh_frozen_arrows() -> void:
 		for c in b.pressed.get_connections():
 			b.pressed.disconnect(c["callable"])
 		var reach: int = GameLoop2.frozen_push_reach(anchor, dir)
-		b.tooltip_text = "Slide the frozen %s %d cell%s this way — free, and only once." % [
-			e.display_name if e != null else "body", reach, "" if reach == 1 else "s"]
+		b.tooltip_text = "Slide the frozen %s %s this way — free, and only once." % [
+			e.display_name if e != null else "body", Plural.count(reach, "cell")]
 		b.set_meta("frozen_group", frozen_target)
 		b.pressed.connect(func():
 			frozen_target = 0
@@ -3915,21 +3953,45 @@ const SHIELD_PIP := HERO_PIP
 # carry the clock badge that every temporary thing in the run carries. Position
 # and badge say the same thing twice — the further from the portrait a shield is,
 # the sooner it goes — which is what makes the row readable without its tooltip.
+#
+# PAST SHIELD_PIPS_MAX THE ROW IS COUNTED, NOT DRAWN (4 Dec 2026). One sprite per
+# shield had no ceiling, and a run that stacks Shields — Dexterity on every gain,
+# a pack of game-selected Shield pieces — reached a count where one repaint built
+# hundreds of thousands of sprites in a frame and the game ran out of room for
+# its own deferred calls and crashed (the play bot, twice). Above the ceiling each
+# pool is ONE sprite with its count beside it, the way a status pip carries its
+# stacks: still permanent first and bare, temporary after it with the clock.
+const SHIELD_PIPS_MAX := 8
+# What the row was last built from, so a repaint that changes nothing builds
+# nothing: the hero is repainted on every stat and Health signal, several to a
+# frame when a pack of pieces fires at once.
+var _shields_drawn: String = ""
+
 func _fill_shields() -> void:
 	if _hero_shields == null:
 		return
-	# remove_child BEFORE queue_free, for the same reason _fill_status_strip does
-	# it: two refreshes in one frame would otherwise draw every shield twice.
-	for child in _hero_shields.get_children():
-		_hero_shields.remove_child(child)
-		child.queue_free()
 	var left: int = _shields_shown.x if _shields_shown.x >= 0 else GameState.shields
 	var bonus: int = _shields_shown.y if _shields_shown.y >= 0 else GameState.bonus_shields
-	for _i in range(bonus):
-		_hero_shields.add_child(UITheme.timed_art(Cosmetics.shield_art(), SHIELD_PIP, false))
-	for _i in range(left):
-		_hero_shields.add_child(UITheme.timed_art(Cosmetics.shield_art(true), SHIELD_PIP, true,
-			HERO_CLOCK))
+	var kept_art: Texture2D = Cosmetics.shield_art()
+	var temp_art: Texture2D = Cosmetics.shield_art(true)
+	var sig: String = "%d|%d|%d|%d|%s" % [left, bonus, kept_art.get_instance_id() if kept_art else 0,
+		temp_art.get_instance_id() if temp_art else 0, UITheme.main_scale()]
+	if sig != _shields_drawn:
+		_shields_drawn = sig
+		# remove_child BEFORE queue_free, for the same reason _fill_status_strip does
+		# it: two refreshes in one frame would otherwise draw every shield twice.
+		for child in _hero_shields.get_children():
+			_hero_shields.remove_child(child)
+			child.queue_free()
+		var counted: bool = left + bonus > SHIELD_PIPS_MAX
+		for _i in range(1 if counted and bonus > 0 else bonus):
+			_hero_shields.add_child(UITheme.timed_art(kept_art, SHIELD_PIP, false))
+		if counted and bonus > 0:
+			_hero_shields.add_child(_shield_count(bonus))
+		for _i in range(1 if counted and left > 0 else left):
+			_hero_shields.add_child(UITheme.timed_art(temp_art, SHIELD_PIP, true, HERO_CLOCK))
+		if counted and left > 0:
+			_hero_shields.add_child(_shield_count(left))
 	_hero_shields.visible = left + bonus > 0
 	_hero_shields.tooltip_text = ("%s (the ones with a clock on them) — each stops "
 		+ "one hit outright, however big, and they go when you report this game.") \
@@ -3937,6 +3999,14 @@ func _fill_shields() -> void:
 	if bonus > 0:
 		_hero_shields.tooltip_text += ("\n%s carry no clock: they are used after the "
 			+ "timed ones, and nothing takes them but a hit.") % GameState.shields_text(bonus)
+
+# The "×N" beside a counted pool's one sprite. Not a shield itself, so it is
+# marked and `standing_shields` passes over it.
+func _shield_count(n: int) -> BadgeText:
+	var l := _corner_badge("×%d" % n, Color.WHITE, UITheme.FONT_LEAD)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.set_meta(&"shield_count", true)
+	return l
 
 # --- status pips (§13) ----------------------------------------------------
 #
@@ -4040,10 +4110,12 @@ static func stat_badge_drop(font: int) -> int:
 # that constraint. It also gives each number an EDGE: two bodies standing side by
 # side used to run their badges together into one string ("♥1.♥1").
 #
-# Still a Label (a Label draws a `normal` stylebox), so everything that finds a
-# badge by walking the row for Labels keeps finding it.
-func _stat_badge(text: String, accent: Color, font_size: int) -> Label:
-	var l := Label.new()
+# A BadgeText, not a Label (4 Dec 2026): styled exactly as the Label was — it
+# reads the same theme overrides and draws the `normal` stylebox — but it shapes
+# "♥1" once for the whole board rather than once per body per repaint, which on
+# a crowded board was most of what a repaint cost (see BadgeText).
+func _stat_badge(text: String, accent: Color, font_size: int) -> BadgeText:
+	var l := BadgeText.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.3))
@@ -4156,8 +4228,11 @@ func _fill_status_strip(strip: HBoxContainer, rows: Array, which: StringName,
 # rather than what it is painted, and the two badges that genuinely need their
 # colour on screen — the multi-swing ⚔ and the ability ! — override it themselves
 # at the call site, where the reason is written down.
-func _corner_badge(text: String, color: Color, font_size: int = 12) -> Label:
-	var l := Label.new()
+#
+# A BadgeText for the same reason the stat badges are: ▲ ▼ ▸ ☠ are all symbols the
+# body font lacks, the expensive kind of text for a Label to shape.
+func _corner_badge(text: String, color: Color, font_size: int = 12) -> BadgeText:
+	var l := BadgeText.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", Color.WHITE)
@@ -4444,19 +4519,28 @@ func standing_shields() -> Array:
 	if _hero_shields == null:
 		return out
 	for child in _hero_shields.get_children():
-		if not child.has_meta(&"breaking"):
+		if not child.has_meta(&"breaking") and not child.has_meta(&"shield_count"):
 			out.append(child)
 	return out
 
 func _break_one_shield() -> void:
 	if _hero_shields == null or _hero_shields.get_child_count() == 0:
 		return
+	var was_counted: bool = _shields_shown.x + _shields_shown.y > SHIELD_PIPS_MAX
 	if _shields_shown.x > 0:
 		_shields_shown.x -= 1
 	elif _shields_shown.y > 0:
 		_shields_shown.y -= 1
 	else:
 		return
+	if was_counted:
+		# A COUNTED ROW LOSES A NUMBER, not a sprite: the count goes down by one
+		# and the row flinches, as the pip row did when it was a single label.
+		_fill_shields()
+		_pop_shield_pips()
+		return
+	# The row about to lose a sprite no longer matches what it was built from.
+	_shields_drawn = ""
 	var node: Control = _hero_shields.get_child(_hero_shields.get_child_count() - 1)
 	if node == null or not is_instance_valid(node):
 		return

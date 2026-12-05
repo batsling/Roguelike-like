@@ -228,6 +228,53 @@ func test_bolster_is_an_aura_that_dies_with_the_body_granting_it() -> void:
 	assert_eq(int(GameLoop2.entry_statuses_effective(plain).get(&"dexterity", 0)), 0,
 		"kill it and the board loses the aura at once")
 
+# A READ OF THE WHOLE BOARD holds the auras (GameLoop2.hold_auras): the givers are
+# found once rather than once a body, which was O(n²) and a quarter-second repaint
+# at 92 bodies. Inside the hold the answer is the same, a board that loses a body
+# is looked at again, and outside it nothing is kept.
+func test_a_held_read_sees_the_same_auras_and_lets_go_after() -> void:
+	var bishop: Dictionary = _put(_enemy([_ability(&"bolster", 1, &"dexterity", "Dexterity")]),
+		Vector2i(2, 0))
+	var plain: Dictionary = _put(_enemy(), Vector2i(1, 1))
+	var other: Dictionary = _put(_enemy(), Vector2i(3, 2))
+	GameLoop2.hold_auras()
+	GameLoop2.hold_auras()   # nested, as the page's repaint holds around the board's
+	assert_eq(int(GameLoop2.entry_statuses_effective(plain).get(&"dexterity", 0)), 1,
+		"held, the aura is still there")
+	assert_eq(int(GameLoop2.entry_statuses_effective(bishop).get(&"dexterity", 0)), 0,
+		"and still not on the Bolsterer")
+	GameLoop2.despawn(int(bishop["instance"]))
+	assert_eq(int(GameLoop2.entry_statuses_effective(plain).get(&"dexterity", 0)), 0,
+		"a board that changed size inside the hold is read again")
+	GameLoop2.release_auras()
+	GameLoop2.release_auras()
+	assert_eq(GameLoop2._aura_givers_size, -1, "the last release lets go")
+	# Outside a hold, a body that BECOMES a Bolsterer (no change in the board's size)
+	# lends its aura on the very next read.
+	assert_eq(int(GameLoop2.entry_statuses_effective(other).get(&"strength", 0)), 0)
+	GameLoop2.grant_ability(int(plain["instance"]), &"bolster", 2, &"strength", "Strength")
+	assert_eq(int(GameLoop2.entry_statuses_effective(other).get(&"strength", 0)), 2)
+
+# A hold is for reads. A body that GAINS an aura inside one leaves the board the
+# same size, so the hold would keep answering without it: the release says so.
+func test_an_aura_changed_inside_a_hold_is_reported_when_it_ends() -> void:
+	var plain: Dictionary = _put(_enemy(), Vector2i(1, 1))
+	var other: Dictionary = _put(_enemy(), Vector2i(3, 2))
+	GameLoop2.hold_auras()
+	assert_eq(int(GameLoop2.entry_statuses_effective(other).get(&"strength", 0)), 0,
+		"no aura yet, and the hold keeps that")
+	GameLoop2.grant_ability(int(plain["instance"]), &"bolster", 2, &"strength", "Strength")
+	GameLoop2.release_auras()
+	assert_push_error("an aura hold kept the givers", "the stale hold is reported")
+
+func test_a_hold_with_nothing_changed_in_it_is_quiet() -> void:
+	_put(_enemy([_ability(&"bolster", 1, &"dexterity", "Dexterity")]), Vector2i(2, 0))
+	var other: Dictionary = _put(_enemy(), Vector2i(3, 2))
+	GameLoop2.hold_auras()
+	assert_eq(int(GameLoop2.entry_statuses_effective(other).get(&"dexterity", 0)), 1)
+	GameLoop2.release_auras()
+	assert_push_error_count(0, "a hold that only read says nothing")
+
 # --- resistance ------------------------------------------------------------
 
 func test_fireproof_refuses_burn_and_nothing_else() -> void:

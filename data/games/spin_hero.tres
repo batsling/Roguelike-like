@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/spin-hero.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Spin Hero.url"
 steam_page = "https://store.steampowered.com/app/2917350/Spin_Hero/"
+win_rate = 48.8
+win_proof = "https://steamcommunity.com/stats/2917350/achievements/"
+win_note = "The final boss: \"Beat The Final Stage\": Complete the final stage by defeating the final boss"

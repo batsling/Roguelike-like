@@ -53,6 +53,7 @@ import openpyxl
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_status_tres as dsl  # noqa: E402  (slugify, gd_str, rows)
 from generate_song_tres import game_index  # noqa: E402
+from _sheet import clean as _clean  # noqa: E402  (tools/_sheet.py: the generators' one copy)
 
 PROJECT_ROOT = dsl.PROJECT_ROOT
 XLSX_PATH = dsl.XLSX_PATH
@@ -81,10 +82,6 @@ LOOT_KINDS = ("scroll", "pill", "potion", "card", "wand", "trinket", "bag", "wea
 RARITIES = ("common", "uncommon", "rare", "legendary")
 CURRENCIES = ("gold", "health")
 DEFAULT_SLOTS = 3
-
-
-def _clean(v) -> str:
-    return dsl._clean(v)
 
 
 def _list(v) -> list:

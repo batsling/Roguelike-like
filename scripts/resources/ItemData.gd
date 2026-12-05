@@ -659,17 +659,17 @@ func smelts() -> bool:
 # run whether a run showed it or not (docs/performance-backlog.md §8). Reading and
 # assigning `image` work as before.
 @export var image_path: String = ""
+# Not kept here once read: ArtCache holds it, under one budget (GoalEnemyData.image).
 var _image: Texture2D = null
-var _image_loaded: bool = false
+var _image_set: bool = false
 var image: Texture2D:
 	get:
-		if not _image_loaded:
-			_image_loaded = true
-			_image = GoalEnemyData.load_art(image_path)
-		return _image
+		if _image_set:
+			return _image
+		return GoalEnemyData.load_art(image_path)
 	set(value):
 		_image = value
-		_image_loaded = true
+		_image_set = true
 		# Kept by path too, so a duplicate() (which copies exports only) has it.
 		if value != null and value.resource_path != "":
 			image_path = value.resource_path

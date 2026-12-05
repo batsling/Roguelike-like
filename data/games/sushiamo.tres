@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/sushiamo.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4555040/Sushiamo/"
+win_rate = 85
+win_proof = "https://steamcommunity.com/stats/4555040/achievements/"

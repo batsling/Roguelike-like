@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/plinbo.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Plinbo.url"
 steam_page = "https://store.steampowered.com/app/3948580/Plinbo_Roguelike_Plinko/"
+win_rate = 4
+win_proof = "https://steamcommunity.com/stats/3948580/achievements/"
+win_note = "No plain win; the easiest is \"Minimalist\": Win a run with a max token limit of 1"

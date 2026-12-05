@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/streets-of-rogue.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Streets of Rogue.url"
 steam_page = "https://store.steampowered.com/app/512900/Streets_of_Rogue/"
+win_rate = 25.6
+win_proof = "https://steamcommunity.com/stats/512900/achievements/"
+win_note = "The last level: \"You Rule\": Complete Mayor Village"

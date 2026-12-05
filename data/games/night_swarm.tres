@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/night-swarm.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Night Swarm.url"
 steam_page = "https://store.steampowered.com/app/3668370/Night_Swarm/"
+win_rate = 6.9
+win_proof = "https://steamcommunity.com/stats/3668370/achievements/"
+win_note = "No plain win; the easiest is \"Fall of Hell\": Defeat the final boss on the hardest difficulty (a strict condition, so the real rate is higher)"

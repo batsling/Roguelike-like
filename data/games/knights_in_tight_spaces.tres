@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/knights-in-tight-spaces.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Knights in Tight Spaces.url"
 steam_page = "https://store.steampowered.com/app/2315400/Knights_in_Tight_Spaces/"
+win_rate = 1
+win_proof = "https://steamcommunity.com/stats/2315400/achievements/"
+win_note = "No plain win; the easiest is \"Class Act\": Complete the game with every starting archetype (a strict condition, so the real rate is higher)"

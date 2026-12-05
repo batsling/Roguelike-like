@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/zoominoes.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Zoominoes.url"
 steam_page = "https://store.steampowered.com/app/3282420/Zoominoes/"
+win_rate = 56.1
+win_proof = "https://steamcommunity.com/stats/3282420/achievements/"
+win_note = "No plain win; the easiest is \"Specialist\": Win a run where every animal in your deck is the same color (a strict condition, so the real rate is higher)"

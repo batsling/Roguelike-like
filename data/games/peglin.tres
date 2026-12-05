@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/peglin.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Peglin.url"
 steam_page = "https://store.steampowered.com/app/1296610/Peglin/"
+win_rate = 59.8
+win_proof = "https://steamcommunity.com/stats/1296610/achievements/"
+win_note = "One of the final bosses, the most common: \"Won't Get Ruined Again\": Defeat the Qaballistic Ruins"

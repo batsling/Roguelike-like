@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/korridor.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\KORRIDOR.url"
 steam_page = "https://store.steampowered.com/app/3739580/KORRIDOR/"
+win_rate = 10.8
+win_proof = "https://steamcommunity.com/stats/3739580/achievements/"
+win_note = "No plain win; the easiest is \"Cathar\": Defeat the final boss without having ever bought meat or body parts (a strict condition, so the real rate is higher)"

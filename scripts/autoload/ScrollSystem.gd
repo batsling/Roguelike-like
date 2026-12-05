@@ -493,7 +493,7 @@ func op_text(effect: Dictionary) -> String:
 			var curses: int = int(effect.get("count", 1))
 			if curses < 0:
 				return "Lift every curse on you."
-			return "Choose %d curse%s to lift." % [curses, "" if curses == 1 else "s"]
+			return "Choose %s to lift." % [Plural.count(curses, "curse")]
 		"stun_enemies":
 			return "Choose %d following enemy to Stun." % int(effect.get("count", 1))
 		"teleport":

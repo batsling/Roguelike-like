@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/enter-the-gungeon.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Enter the Gungeon.url"
 steam_page = "https://store.steampowered.com/app/311690/Enter_the_Gungeon/"
+win_rate = 8.2
+win_proof = "https://steamcommunity.com/stats/311690/achievements/"
+win_note = "No plain win; the easiest is \"Beast Master\": Complete the game with Beast Mode on"

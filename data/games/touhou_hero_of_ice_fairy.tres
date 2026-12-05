@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/touhou-hero-of-ice-fairy.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1955830/Touhou_Hero_of_Ice_Fairy/"
+win_rate = 33.9
+win_proof = "https://steamcommunity.com/stats/1955830/achievements/"

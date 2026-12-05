@@ -1171,7 +1171,7 @@ func _flush_hits() -> void:
 	_hit_pending = false
 	if dealt <= 0 and absorbed <= 0:
 		return
-	var broke: String = "%d shield%s" % [shields, "" if shields == 1 else "s"]
+	var broke: String = Plural.count(shields, "shield")
 	if dealt <= 0:
 		_note("info", "%s held — %d damage stopped" % [broke, absorbed])
 		return
@@ -1198,7 +1198,10 @@ func _on_game_beaten(ctx: Dictionary) -> void:
 func _on_item_acquired(ctx: Dictionary) -> void:
 	var item = ctx.get("item")
 	if item != null and "display_name" in item:
-		_note("good", "Found %s" % item.display_name)
+		# Ultra Duplicator's copies come as one item_acquired with their number.
+		var copies: int = int(ctx.get("copies", 0))
+		_note("good", "Found %s" % item.display_name if copies <= 0
+			else "Ultra Duplicator: %d more %s" % [copies, item.display_name])
 
 func _on_curse_applied(ctx: Dictionary) -> void:
 	var curse = ctx.get("curse")

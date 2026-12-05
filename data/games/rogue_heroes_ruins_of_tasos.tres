@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rogue-heroes-ruins-of-tasos.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Heroes Ruins of Tasos.url"
 steam_page = "https://store.steampowered.com/app/787810/Rogue_Heroes_Ruins_of_Tasos/"
+win_rate = 17.1
+win_proof = "https://steamcommunity.com/stats/787810/achievements/"
+win_note = "The final boss: \"Hero of Tasos\": Defeat Omega Titan and save Tasos"

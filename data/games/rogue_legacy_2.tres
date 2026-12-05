@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rogue-legacy-2.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Legacy 2.url"
 steam_page = "https://store.steampowered.com/app/1253920/Rogue_Legacy_2/"
+win_rate = 0.8
+win_proof = "https://steamcommunity.com/stats/1253920/achievements/"
+win_note = "No plain win; the easiest is \"Thanatophobia\": Complete the game in 15 lives or less in Thanatophobia mode (a strict condition, so the real rate is higher)"

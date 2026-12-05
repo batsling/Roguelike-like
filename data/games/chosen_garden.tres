@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/chosen-garden.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3923750/Chosen_Garden/"
+win_rate = 45.3
+win_proof = "https://steamcommunity.com/stats/3923750/achievements/"
+win_note = "No plain win; the easiest is \"Apprentice\": Win a game at Difficulty ≥3 (a strict condition, so the real rate is higher)"

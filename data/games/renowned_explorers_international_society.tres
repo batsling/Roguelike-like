@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/renowned-explorers-international-society.png
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Renowned Explorers International Society.url"
 steam_page = "https://store.steampowered.com/app/296970/Renowned_Explorers_International_Society/"
+win_rate = 66.9
+win_proof = "https://steamcommunity.com/stats/296970/achievements/"
+win_note = "No plain win; the easiest is \"Tyrannical Explorer\": Complete an expedition with an aggressive playstyle"

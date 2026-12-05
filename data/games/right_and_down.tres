@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/right-and-down.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Right and Down.url"
 steam_page = "https://store.steampowered.com/app/2008050/Right_and_Down/"
+win_rate = 47.7
+win_proof = "https://steamcommunity.com/stats/2008050/achievements/"
+win_note = "No plain win; the easiest is \"Dungeon 1 Victory!\": Win your first game in Dungeon 1"

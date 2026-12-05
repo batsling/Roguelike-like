@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/bloodshed.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Bloodshed.url"
 steam_page = "https://store.steampowered.com/app/2747550/Bloodshed/"
+win_rate = 41.2
+win_proof = "https://steamcommunity.com/stats/2747550/achievements/"
+win_note = "The ending: \"Final Curtain—For Now!\": Defeat the boss of Episode I. You’ve faced the epitome of horror—take a bow, survivor. This act is just the beginning"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tower-escape.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tower Escape.url"
 steam_page = "https://store.steampowered.com/app/2009860/Tower_Escape/"
+win_rate = 21.8
+win_proof = "https://steamcommunity.com/stats/2009860/achievements/"
+win_note = "Escaping the tower, on Medium: \"It Ain't Easy\": Escape the Tower on Medium"

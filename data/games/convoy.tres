@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/convoy.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Convoy.url"
 steam_page = "https://store.steampowered.com/app/318230/Convoy/"
+win_rate = 24.1
+win_proof = "https://steamcommunity.com/stats/318230/achievements/"
+win_note = "The final boss: \"Made It\": Defeat the boss"

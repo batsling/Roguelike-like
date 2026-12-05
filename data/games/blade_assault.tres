@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/blade-assault.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Blade Assault.url"
 steam_page = "https://store.steampowered.com/app/1367300/Blade_Assault/"
+win_rate = 14.9
+win_proof = "https://steamcommunity.com/stats/1367300/achievements/"
+win_note = "The final boss: \"Panus’ Identity\": Defeat the chapter 6 final boss, Ouranos"

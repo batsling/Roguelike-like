@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/teleglitch.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Teleglitch Die More Edition.url"
 steam_page = "https://store.steampowered.com/app/234390/Teleglitch_Die_More_Edition/"
+win_rate = 2.1
+win_proof = "https://steamcommunity.com/stats/234390/achievements/"

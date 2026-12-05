@@ -1,5 +1,5 @@
 class_name EventData2
-extends Resource
+extends ContentData
 
 # An EVENT (docs/event-sheet-authoring.md) — the payoff for walking into a corner
 # of the map. Roughly 40% of the graph's games are leaves, so visiting one is a
@@ -14,8 +14,8 @@ extends Resource
 # NOT `EventData` / data/events — that is the combat-era d20 event system this
 # replaces (§12).
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file (art under res://images2.0/events/) are
+# ContentData's.
 # The real game this is lifted from. Flavour credit, and the target when
 # `where` is "game".
 @export var source_game: String = ""
@@ -46,11 +46,6 @@ extends Resource
 # Which bag the event is drawn from. EventSystem rolls the rarity ladder on
 # arrival and then draws from that rung's unseen events; see roll_for_arrival.
 @export var rarity: String = "Common"
-# Art base name under res://images2.0/events/.
-@export var file: String = ""
-
-var _art: Texture2D = null
-var _art_loaded: bool = false            # so a missing/broken name is tried once
 
 # LAZY, AND A PATH RATHER THAN AN `@export var image: Texture2D`: an ExtResource resolves EAGERLY when `Data` loads the folder, so a typed
 # export would decode every event's art on every boot and every headless test run
@@ -58,14 +53,14 @@ var _art_loaded: bool = false            # so a missing/broken name is tried onc
 #
 # The OBS overlay is what wants it: since the goals card draws each row's own art
 # (§9), an event's row needs a picture the same way a body's row has a face.
+#
+# Not kept here once read: ArtCache holds it, under one budget, and remembers a
+# name with no picture so it is tried once (GoalEnemyData.image).
 var image: Texture2D:
 	get:
-		if not _art_loaded:
-			_art_loaded = true
-			var path: String = "res://images2.0/events/%s.png" % file
-			if file != "" and ResourceLoader.exists(path):
-				_art = load(path)
-		return _art
+		if file == "":
+			return null
+		return ArtCache.load_art("res://images2.0/events/%s.png" % file)
 
 # --- what it says ----------------------------------------------------------
 
@@ -136,10 +131,6 @@ var image: Texture2D:
 
 func tier_allows(tier_name: String) -> bool:
 	return tier_tags.is_empty() or tier_tags.has(tier_name.to_lower())
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # A choice's gate is one of two shapes, told apart by whether it carries a

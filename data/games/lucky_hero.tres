@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/lucky-hero.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Lucky Hero.url"
 steam_page = "https://store.steampowered.com/app/2404510/Lucky_Hero/"
+win_rate = 59.2
+win_proof = "https://steamcommunity.com/stats/2404510/achievements/"
+win_note = "No plain win; the easiest is \"Novice Warrior\": Beat the game with the Warrior"

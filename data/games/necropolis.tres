@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/necropolis.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Necropolis.url"
 steam_page = "https://store.steampowered.com/app/384490/NECROPOLIS_BRUTAL_EDITION/"
+win_rate = 15.6
+win_proof = "https://steamcommunity.com/stats/384490/achievements/"
+win_note = "The ending: \"True Adventurer\": Escape the Necropolis"

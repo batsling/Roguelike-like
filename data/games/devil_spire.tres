@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/devil-spire.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Devil Spire.url"
 steam_page = "https://store.steampowered.com/app/1861290/Devil_Spire/"
+win_rate = 11.5
+win_proof = "https://steamcommunity.com/stats/1861290/achievements/"
+win_note = "No plain win; the easiest is \"Ascend to Purgatory\": Beat Ascent on Normal or higher"

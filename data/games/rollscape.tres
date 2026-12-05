@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rollscape.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\RollScape.url"
 steam_page = "https://store.steampowered.com/app/2904290/RollScape/"
+win_rate = 65.8
+win_proof = "https://steamcommunity.com/stats/2904290/achievements/"
+win_note = "No plain win; the easiest is \"Champion\": Win a run in Standard Mode"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/the-king-is-watching.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The King is Watching.url"
 steam_page = "https://store.steampowered.com/app/2753900/The_King_is_Watching/"
+win_rate = 73
+win_proof = "https://steamcommunity.com/stats/2753900/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/the-binding-of-isaac.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Binding of Isaac.url"
 steam_page = "https://store.steampowered.com/app/113200/The_Binding_of_Isaac/"
+win_rate = 22.1
+win_proof = "https://steamcommunity.com/stats/113200/achievements/"

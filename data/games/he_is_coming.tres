@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/he-is-coming.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\He is Coming.url"
 steam_page = "https://store.steampowered.com/app/2824490/He_is_Coming/"
+win_rate = 58.6
+win_proof = "https://steamcommunity.com/stats/2824490/achievements/"
+win_note = "The final boss of the first region: \"Woodland Cleared\": Defeat the Woodland Abomination"

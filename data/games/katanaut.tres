@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/katanaut.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3032830/Katanaut/"
+win_rate = 0.8
+win_proof = "https://steamcommunity.com/stats/3032830/achievements/"
+win_note = "No plain win; the easiest is \"Till Death Do We Part\": Finish a run using the Endvow katana"

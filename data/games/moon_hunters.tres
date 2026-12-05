@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/moon-hunters.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Moon Hunters.url"
 steam_page = "https://store.steampowered.com/app/320040/Moon_Hunters/"
+win_rate = 7.9
+win_proof = "https://steamcommunity.com/stats/320040/achievements/"
+win_note = "No plain win; the easiest is \"The Final Victory\": Defeat the Sun God for all time (a strict condition, so the real rate is higher)"

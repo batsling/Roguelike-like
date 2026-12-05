@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/drapline.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\DRAPLINE.url"
 steam_page = "https://store.steampowered.com/app/3103780/DRAPLINE/"
+win_rate = 73.6
+win_proof = "https://steamcommunity.com/stats/3103780/achievements/"

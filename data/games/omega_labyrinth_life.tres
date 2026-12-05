@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/omega-labyrinth-life.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Omega Labyrinth Life.url"
 steam_page = "https://store.steampowered.com/app/1163600/Omega_Labyrinth_Life/"
+win_rate = 9.5
+win_proof = "https://steamcommunity.com/stats/1163600/achievements/"
+win_note = "The final battle: \"I Came, I Saw, I Conquered\": Emerged victorious in the final battle"

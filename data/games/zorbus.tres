@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/zorbus.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Zorbus.url"
 steam_page = "https://store.steampowered.com/app/2125420/Zorbus/"
+win_rate = 1.3
+win_proof = "https://steamcommunity.com/stats/2125420/achievements/"
+win_note = "No plain win; the easiest is \"Exemplary Human\": Completed the game as a human"

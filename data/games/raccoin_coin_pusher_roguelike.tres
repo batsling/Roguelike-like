@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/raccoin-coin-pusher-roguelike.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\RACCOIN Coin Pusher Roguelike.url"
 steam_page = "https://store.steampowered.com/app/3784030/RACCOIN_Coin_Pusher_Roguelike/"
+win_rate = 41.5
+win_proof = "https://steamcommunity.com/stats/3784030/achievements/"

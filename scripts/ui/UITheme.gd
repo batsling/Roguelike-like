@@ -922,38 +922,56 @@ static func crisp_tex(tex: Texture2D, size: int, force: bool = false) -> Texture
 # it ends up holding may be the copy.
 const FIT_OVERHANG := 1.25      # pixel art may stand this far past the box at 1x
 
-static var _smooth: Dictionary = {}      # source texture's id -> its mipmapped copy
-static var _upscaled: Dictionary = {}    # "id|k" -> the source drawn k times its size
+# EVERY COPY BELOW IS KEPT BY THE PICTURE'S PATH, never by the texture object's id
+# (the play bot, 4 Dec 2026: ~45 MB a game, never given back). A picture loaded from
+# disk is a new object every time the last thing holding it lets go — and the
+# copies here are what the screens hold, not the original — so an id-keyed cache
+# made a fresh copy on every reload and kept every one it had ever made. A path is
+# the same picture however often it is loaded, so the cache stops at one copy per
+# picture and size. A picture with NO path (one composed at runtime: a hat on a
+# portrait) keeps its copies on ITSELF, as meta, and they go when it goes.
+#
+# The path-keyed copies are ArtCache's (the same day): one byte budget for every
+# picture the game keeps, so a long session's copies cannot climb without end.
+const COPY_KEY := "copy:"
+
+static func _kept_copy(tex: Texture2D, tag: String, make: Callable) -> Texture2D:
+	if tex.resource_path == "":
+		var meta := StringName("ui_copy_" + tag)
+		if not tex.has_meta(meta):
+			tex.set_meta(meta, make.call())
+		return tex.get_meta(meta)
+	var key: String = COPY_KEY + tex.resource_path + "|" + tag
+	var kept: Texture2D = ArtCache.fetch(key)
+	if kept != null:
+		return kept
+	return ArtCache.keep(key, make.call())
+
+# How many copies are kept — for the test that it stops growing.
+static func kept_copy_count() -> int:
+	return ArtCache.count(COPY_KEY)
 
 static func smooth_copy(tex: Texture2D) -> Texture2D:
 	if tex == null:
 		return null
-	var key: int = tex.get_instance_id()
-	if _smooth.has(key):
-		return _smooth[key]
-	var out: Texture2D = tex
-	var img: Image = tex.get_image()
-	if img != null and not img.is_empty():
+	return _kept_copy(tex, "smooth", func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null or img.is_empty():
+			return tex
 		if img.is_compressed():
 			img.decompress()
 		img.generate_mipmaps()
-		out = ImageTexture.create_from_image(img)
-	_smooth[key] = out
-	return out
+		return ImageTexture.create_from_image(img))
 
 static func _upscaled_copy(tex: Texture2D, k: int) -> Texture2D:
-	var key := "%d|%d" % [tex.get_instance_id(), k]
-	if _upscaled.has(key):
-		return _upscaled[key]
-	var out: Texture2D = tex
-	var img: Image = tex.get_image()
-	if img != null and not img.is_empty():
+	return _kept_copy(tex, "x%d" % k, func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null or img.is_empty():
+			return tex
 		if img.is_compressed():
 			img.decompress()
 		img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
-		out = ImageTexture.create_from_image(img)
-	_upscaled[key] = out
-	return out
+		return ImageTexture.create_from_image(img))
 
 static func fit_art(tr: TextureRect, tex: Texture2D, side: float) -> void:
 	tr.set_meta(&"source", tex.resource_path if tex != null else "")
@@ -1005,8 +1023,9 @@ const SMALL_ART_MAX := 128
 # picture allows: an earlier cut shrank to twice the size and let the GPU halve
 # it again with LINEAR, which softened it twice ("the image looks blurry").
 # `side` is in screen pixels, so a caller passes its canvas size times
-# `screen_scale(node)`. A picture already that small comes back as it is.
-static var _shrunk: Dictionary = {}
+# `screen_scale(node)`. A picture already that small comes back as it is. Kept
+# like every copy here (`_kept_copy`): by path, or on a path-less picture itself —
+# its RID was the key once, and a RID is reused after the texture is freed.
 
 # How many screen pixels one canvas pixel is: the window's stretch of the fixed
 # 1280x720 canvas (project.godot, stretch/mode canvas_items).
@@ -1035,20 +1054,16 @@ static func shrunk(tex: Texture2D, side: int) -> Texture2D:
 	# bigger than that is shrunk.
 	if maxi(w, h) <= want or maxi(w, h) <= SMALL_ART_MAX:
 		return tex
-	var key := "%s@%d" % [tex.resource_path if tex.resource_path != "" else str(tex.get_rid()), want]
-	if _shrunk.has(key):
-		return _shrunk[key]
-	var img: Image = tex.get_image()
-	if img == null:
-		return tex
-	img = img.duplicate()
-	if img.is_compressed():
-		img.decompress()
-	var s: float = float(want) / float(maxi(w, h))
-	img.resize(maxi(1, roundi(w * s)), maxi(1, roundi(h * s)), Image.INTERPOLATE_LANCZOS)
-	var out := ImageTexture.create_from_image(img)
-	_shrunk[key] = out
-	return out
+	return _kept_copy(tex, "at%d" % want, func() -> Texture2D:
+		var img: Image = tex.get_image()
+		if img == null:
+			return tex
+		img = img.duplicate()
+		if img.is_compressed():
+			img.decompress()
+		var s: float = float(want) / float(maxi(w, h))
+		img.resize(maxi(1, roundi(w * s)), maxi(1, roundi(h * s)), Image.INTERPOLATE_LANCZOS)
+		return ImageTexture.create_from_image(img))
 
 static func is_small_art(tex: Texture2D) -> bool:
 	return tex != null and maxi(tex.get_width(), tex.get_height()) <= SMALL_ART_MAX
@@ -1083,8 +1098,23 @@ const CHECK_BORDER := 3              # border thickness
 # the distinction being drawn. The COLOURS stay identical across both shapes, so
 # ticked still reads as ticked at a glance and only the silhouette says which
 # kind of row it is.
+#
+# DRAWN ONCE PER LOOK AND SHARED (5 Dec 2026). It is painted pixel by pixel in
+# GDScript, 0.05-0.2 ms a call, and the report checklist asked for four of them
+# for every round box it built — a rebuild of a 92-body board drew the same eight
+# pictures over a hundred times. There are only eight looks (ticked, dim, armed),
+# nothing changes a texture once made, so each is drawn the first time it is
+# asked for and handed out after that.
+static var _check_icons: Dictionary = {}
+
 static func check_icon(ticked: bool, dim: bool = false,
 		armed: bool = false) -> ImageTexture:
+	var key: int = int(ticked) | int(dim) << 1 | int(armed) << 2
+	if not _check_icons.has(key):
+		_check_icons[key] = _draw_check_icon(ticked, dim, armed)
+	return _check_icons[key]
+
+static func _draw_check_icon(ticked: bool, dim: bool, armed: bool) -> ImageTexture:
 	var n := CHECK_ICON
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var border: Color = SUCCESS if ticked else GOLD.lerp(TEXT_DIM, 0.30)
@@ -1144,7 +1174,18 @@ static func check_icon(ticked: bool, dim: bool = false,
 #
 # Drawn, not a glyph, so it needs no `tools/build_glyph_font.py` rebuild and
 # cannot fall through to a host font search (CLAUDE.md).
+#
+# Shared per (size, tint), for check_icon's reason: one is drawn for every body row
+# the win settles, and it is the same picture every time.
+static var _finish_flags: Dictionary = {}
+
 static func finish_flag(size: int, tint: Color = GOLD) -> ImageTexture:
+	var key: String = "%d|%s" % [size, tint.to_html()]
+	if not _finish_flags.has(key):
+		_finish_flags[key] = _draw_finish_flag(size, tint)
+	return _finish_flags[key]
+
+static func _draw_finish_flag(size: int, tint: Color) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var s: float = size / 22.0        # the shape is authored at 22px

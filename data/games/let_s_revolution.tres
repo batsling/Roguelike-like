@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/lets-revolution.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Let's! Revolution!.url"
 steam_page = "https://store.steampowered.com/app/2111090/Lets_Revolution/"
+win_rate = 72.6
+win_proof = "https://steamcommunity.com/stats/2111090/achievements/"
+win_note = "The final boss: \"Party Crasher\": Defeat the King"

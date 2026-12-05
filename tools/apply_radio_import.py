@@ -55,7 +55,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _xlsx_surgery import Workbook  # noqa: E402
 import generate_song_tres as songs  # noqa: E402
-import generate_status_tres as dsl  # noqa: E402
+from _sheet import plain_slug  # noqa: E402  (a song's id, as generate_song_tres makes it)
 
 ROOT = songs.PROJECT_ROOT
 XLSX = songs.XLSX_PATH
@@ -151,7 +151,7 @@ def plan(export: dict, grid: list, overrides: dict) -> tuple:
         name = str(row[col["Name"]] or "").strip()
         artist = str(row[col["Artist"]] or "").strip()
         if name:
-            known[dsl.slugify("%s %s" % (name, artist) if artist else name)] = row
+            known[plain_slug("%s %s" % (name, artist) if artist else name)] = row
 
     rows, report, unmatched, repointed = [], [], {}, 0
     for entry in export.get("files", []):
@@ -174,7 +174,7 @@ def plan(export: dict, grid: list, overrides: dict) -> tuple:
 
         title = str(entry.get("title") or "").strip() or title_from_file(rel, game)
         artist = str(entry.get("artist") or "").strip()
-        sid = dsl.slugify("%s %s" % (title, artist) if artist else title)
+        sid = plain_slug("%s %s" % (title, artist) if artist else title)
         if sid in known:
             row = known[sid]
             old = str(row[col["File"]] or "").strip()
@@ -184,7 +184,7 @@ def plan(export: dict, grid: list, overrides: dict) -> tuple:
                 # (or folder) in the Name; a real duplicate is still skipped.
                 tell = game or (folders[-1] if folders else "")
                 renamed = "%s (%s)" % (title, tell) if tell else ""
-                rid = dsl.slugify("%s %s" % (renamed, artist) if artist else renamed)
+                rid = plain_slug("%s %s" % (renamed, artist) if artist else renamed)
                 if not renamed or rid in known:
                     report.append("  SKIPPED %s: %r by %r is already a song, playing %s"
                                   % (rel, title, artist or "?", old))

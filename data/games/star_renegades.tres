@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/star-renegades.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Star Renegades.url"
 steam_page = "https://store.steampowered.com/app/651670/Star_Renegades/"
+win_rate = 24.7
+win_proof = "https://steamcommunity.com/stats/651670/achievements/"
+win_note = "A run won: \"Freedom Fighter\": Victorious 1 time"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/colt-canyon.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Colt Canyon.url"
 steam_page = "https://store.steampowered.com/app/940710/Colt_Canyon/"
+win_rate = 7.7
+win_proof = "https://steamcommunity.com/stats/940710/achievements/"

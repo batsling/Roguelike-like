@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/nubbys-number-factory.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Nubby's Number Factory.url"
 steam_page = "https://store.steampowered.com/app/3191030/Nubbys_Number_Factory/"
+win_rate = 2.7
+win_proof = "https://steamcommunity.com/stats/3191030/achievements/"
+win_note = "No plain win; the easiest is \"Tony Slayer\": Beat the game at least once on every supervisor (a strict condition, so the real rate is higher)"

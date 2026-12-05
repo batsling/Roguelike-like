@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/master-of-piece.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3009310/Master_of_Piece/"
+win_rate = 49.2
+win_proof = "https://steamcommunity.com/stats/3009310/achievements/"
+win_note = "No plain win; the easiest is \"The Last Lineage\": Clear the game with Sigmund"

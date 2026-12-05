@@ -1,5 +1,5 @@
 class_name GoalEnemyData
-extends Resource
+extends ContentData
 
 # Static definition of a GOAL-ENEMY — the games-first redesign's replacement for
 # the combat enemy stat block (docs/games-first-redesign.md §7). One goal-enemy
@@ -16,8 +16,7 @@ extends Resource
 # EnemyData (which is slated for the archive cut, §11) so goal-enemies carry none
 # of the dead combat fields.
 
-@export var id: StringName
-@export var display_name: String
+# id, display_name and file are ContentData's.
 
 # The game TYPE this enemy spawns on — Action / Deckbuilder / Traditional /
 # Strategy (§6.1). Determines which type's goal pool it was rolled from. Stored
@@ -178,19 +177,20 @@ func ability_ids() -> Array:
 @export var phase_files: PackedStringArray = PackedStringArray()
 # Each phase's picture by PATH, loaded on first read (`phase_images`) — see `image`.
 @export var phase_image_paths: PackedStringArray = PackedStringArray()
+# Read through ArtCache every time rather than kept on the resource (see `image`).
 var _phase_images: Array = []
-var _phase_images_loaded: bool = false
+var _phase_images_set: bool = false      # assigned in code, not loaded by path
 var phase_images: Array:
 	get:
-		if not _phase_images_loaded:
-			_phase_images_loaded = true
-			_phase_images = []
-			for p in phase_image_paths:
-				_phase_images.append(_load_art(p))
-		return _phase_images
+		if _phase_images_set:
+			return _phase_images
+		var out: Array = []
+		for p in phase_image_paths:
+			out.append(_load_art(p))
+		return out
 	set(value):
 		_phase_images = value
-		_phase_images_loaded = true
+		_phase_images_set = true
 
 func phase_count() -> int:
 	return maxi(1, phases)
@@ -265,9 +265,9 @@ func tag_list() -> PackedStringArray:
 @export var shape_cols: int = 1
 @export var shape_mask: PackedInt32Array = PackedInt32Array([1])
 
-# Art base name under res://images2.0/enemies/ (the sheet's File column). Resolves
-# to images2.0/enemies/<file>.png; falls back to a placeholder when missing (§10.1).
-@export var file: String = ""
+# The art base name (`file`, ContentData) resolves to
+# images2.0/enemies/<file>.png; falls back to a placeholder when missing (§10.1).
+
 # THE PICTURE LOADS ON FIRST READ, from `image_path`. It used to be an exported
 # Texture2D, which Godot resolves the moment the .tres loads: every enemy's and
 # every boss's art (22 MB of PNG, bosses at up to 520x720) was decoded at boot
@@ -275,17 +275,21 @@ func tag_list() -> PackedStringArray:
 # after the songs. The same fix the game covers had (GameData.cover_image).
 # Assigning `image` still works, for tests and for code that builds an enemy.
 @export var image_path: String = ""
+#
+# …AND IT IS NOT KEPT HERE. A picture read by path is ArtCache's, under its one
+# budget, so a long session cannot pin every enemy it has ever stood up (the
+# owner, 4 Dec 2026). One ASSIGNED in code is this resource's own, null included
+# (an enemy built without art stays without it).
 var _image: Texture2D = null
-var _image_loaded: bool = false
+var _image_set: bool = false
 var image: Texture2D:
 	get:
-		if not _image_loaded:
-			_image_loaded = true
-			_image = _load_art(image_path)
-		return _image
+		if _image_set:
+			return _image
+		return _load_art(image_path)
 	set(value):
 		_image = value
-		_image_loaded = true
+		_image_set = true
 
 # A content picture by path, or null when there is none: what every lazily-loaded
 # art field here, on ItemData and on CharacterData, reads through.
@@ -293,9 +297,7 @@ static func load_art(path: String) -> Texture2D:
 	return _load_art(path)
 
 static func _load_art(path: String) -> Texture2D:
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
+	return ArtCache.load_art(path)
 
 # Shared 0-3 tier ordering (Low/Medium/High/Insane), matching RunDifficulty.Tier
 # so a game's tier and an enemy's tier compare directly.
@@ -313,9 +315,6 @@ func tier_index() -> int:
 func is_boss() -> bool:
 	return boss
 
-# Art base name, falling back to the de-spaced display name when `file` is unset.
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 # --- footprint helpers ----------------------------------------------------
 

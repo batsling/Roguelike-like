@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/revita.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Revita.url"
 steam_page = "https://store.steampowered.com/app/1175460/Revita/"
+win_rate = 31.9
+win_proof = "https://steamcommunity.com/stats/1175460/achievements/"
+win_note = "The final boss: \"Tower Dweller\": Beat the Ticking Towertop"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/stray-path.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Stray Path.url"
 steam_page = "https://store.steampowered.com/app/2531940/Stray_Path/"
+win_rate = 48.8
+win_proof = "https://steamcommunity.com/stats/2531940/achievements/"

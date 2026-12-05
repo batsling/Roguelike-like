@@ -352,6 +352,26 @@ func test_food_never_counts_below_one() -> void:
 	_kill()
 	assert_eq(GameState.status_stacks(&"bleed"), 1, "every enemy now takes a stack off")
 
+# Asked about every piece at once (GameState._note_ready_foods, on every change to
+# the pack), the pack's passives and layout are handed in rather than worked out
+# per piece — the per-piece version froze a 52-piece pack for 17 s. The answers
+# are the same either way.
+func test_the_progress_of_every_piece_is_the_same_asked_at_once() -> void:
+	Fixtures.card(self, &"blueprint", 0)
+	Fixtures.trinket(self, &"cupcake", 1)
+	Fixtures.trinket(self, &"garlic", 3)
+	Fixtures.trinket(self, &"goat_hoof", 5)
+	_kill(2)
+	var rows: Array = LootPassives.active()
+	var layout: Array = GameState.loot_layout()
+	var answered: int = 0
+	for i in range(GameState.loot_items.size()):
+		var alone: Dictionary = LootPassives.kill_progress(i)
+		assert_eq(LootPassives.kill_progress(i, rows, layout), alone, "piece %d" % i)
+		if not alone.is_empty():
+			answered += 1
+	assert_eq(answered, 3, "the Blueprint-cupcake, the cupcake and the garlic count charges")
+
 func test_a_blueprint_copying_a_food_is_that_food() -> void:
 	Fixtures.card(self, &"blueprint", 0)
 	Fixtures.trinket(self, &"cupcake", 1)
@@ -467,6 +487,24 @@ func test_a_credit_card_buys_into_debt() -> void:
 	var price: int = ShopSystem.price_of(ShopSystem.stock(gid)[0])
 	assert_not_null(ShopSystem.buy(gid, 0), "5 Gold buys a %d-Gold relic on credit" % price)
 	assert_eq(GameState.gold, 5 - price)
+
+# The rule is a card's alone, so the other kinds have no `gold_debt` at all. The
+# sum used to read that missing field as an error, which ended it at 0: carrying
+# any trinket, weapon or bag beside the card took its credit away.
+func test_a_credit_card_still_works_beside_a_trinket() -> void:
+	Fixtures.card(self, &"credit_card", 0)
+	Fixtures.trinket(self, Data.all_trinkets()[0].id, 1)
+	assert_eq(LootPassives.active().size(), 2, "both pieces are at work")
+	assert_eq(GameState.gold_debt_limit(), 20, "the trinket adds nothing and takes nothing away")
+	var gid: StringName = _shop_with_one_relic_at(15)
+	GameState.set_gold(5)
+	assert_true(ShopSystem.can_afford(ShopSystem.stock(gid)[0]), "still buys on credit")
+
+func test_a_rule_no_piece_declares_totals_zero() -> void:
+	Fixtures.trinket(self, Data.all_trinkets()[0].id, 0)
+	assert_eq(LootPassives.total("gold_debt"), 0)
+	assert_eq(LootPassives.total("no_such_rule"), 0)
+	assert_true(LootPassives.holders("gold_debt").is_empty())
 
 func test_the_debt_stops_at_minus_twenty() -> void:
 	Fixtures.card(self, &"credit_card", 0)

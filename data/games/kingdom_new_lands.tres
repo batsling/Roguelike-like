@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/kingdom-new-lands.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Kingdom New Lands.url"
 steam_page = "https://store.steampowered.com/app/496300/Kingdom_New_Lands/"
+win_rate = 60.1
+win_proof = "https://steamcommunity.com/stats/496300/achievements/"

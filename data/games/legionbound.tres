@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/legionbound.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4283360/Legionbound/"
+win_rate = 16.7
+win_proof = "https://steamcommunity.com/stats/4283360/achievements/"
+win_note = "The final boss: \"The End\": Defeat the Endbringer in Adventure Mode"

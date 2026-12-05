@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/star-of-providence.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Star of Providence.url"
 steam_page = "https://store.steampowered.com/app/603960/Star_of_Providence/"
+win_rate = 4.1
+win_proof = "https://steamcommunity.com/stats/603960/achievements/"
+win_note = "No plain win; the easiest is \"Blessed One\": Won the game as Overlord"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/endless-alice.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Endless Alice.url"
 steam_page = "https://store.steampowered.com/app/1425000/Endless_Alice/"
+win_rate = 16.5
+win_proof = "https://steamcommunity.com/stats/1425000/achievements/"
+win_note = "No plain win; the easiest is \"Victory...?\": Defeat the final boss on Hard difficulty or higher with any character (a strict condition, so the real rate is higher)"

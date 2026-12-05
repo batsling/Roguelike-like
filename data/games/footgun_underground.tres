@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/footgun-underground.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Footgun Underground.url"
 steam_page = "https://store.steampowered.com/app/2206240/Footgun_Underground/"
+win_rate = 8.6
+win_proof = "https://steamcommunity.com/stats/2206240/achievements/"

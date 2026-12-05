@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/mystery-chronicle-one-way-heroics.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mystery Chronicle One Way Heroics.url"
 steam_page = "https://store.steampowered.com/app/409000/Mystery_Chronicle_One_Way_Heroics/"
+win_rate = 1.3
+win_proof = "https://steamcommunity.com/stats/409000/achievements/"
+win_note = "No plain win; the easiest is \"You have completed your Greatest Adventure!\": Acquire all trophies (a strict condition, so the real rate is higher)"

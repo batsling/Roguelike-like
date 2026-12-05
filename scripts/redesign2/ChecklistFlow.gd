@@ -31,9 +31,56 @@ var columns: int = 1:
 
 var _min_h: float = 0.0
 
+# A LAYOUT THAT CANNOT SETTLE IS HELD TO THE NEXT FRAME, NOT CHASED FOREVER. The
+# list's height follows its width (a wrapped goal), and its width is decided by
+# what is around it from its height: the page's fit (Overworld2._fit_checklist),
+# the scroll it sits in, the scrollbars those raise. Each of them answers the
+# others through a DEFERRED call, and Godot runs every deferred call queued while
+# it is flushing in that same flush — so a set of answers that never agrees is a
+# frame that never ends. The test bot met one (5 Dec 2026, a run that had just
+# escaped a game after a teleport): the queue grew until Godot ran out of room
+# for it ("Message queue out of memory") and the game crashed in here. An
+# ordinary frame lays this list out under ten times; past LAYOUTS_PER_FRAME the
+# rest waits for the next frame, which a loop that would have crashed the game
+# turns into one that costs a frame's work, and the first time it happens it is
+# reported with what the list was doing, so the case can be found and fixed.
+const LAYOUTS_PER_FRAME := 48
+var _frame: int = -1
+var _layouts: int = 0
+var _held: bool = false
+var _hold_reported: bool = false
+# The last few layouts, (width, columns, height) each, for that report: a list
+# that cannot settle is a list going back and forth between two answers.
+var _recent: Array = []
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN:
+		var frame: int = Engine.get_process_frames()
+		if frame != _frame:
+			_frame = frame
+			_layouts = 0
+		_layouts += 1
+		if _layouts > LAYOUTS_PER_FRAME:
+			_hold()
+			return
 		_layout()
+
+func _hold() -> void:
+	if _held:
+		return
+	_held = true
+	if not _hold_reported:
+		_hold_reported = true
+		push_error(("ChecklistFlow: the checklist was laid out %d times in one frame "
+			+ "without settling, so the rest waits for the next frame. %d rows, the "
+			+ "last layouts (width, columns, height): %s") % [
+			_layouts - 1, _rows().size(), str(_recent)])
+	if is_inside_tree():
+		get_tree().process_frame.connect(_release, CONNECT_ONE_SHOT)
+
+func _release() -> void:
+	_held = false
+	queue_sort()
 
 func _get_minimum_size() -> Vector2:
 	return Vector2(0, _min_h)
@@ -86,6 +133,9 @@ func _layout() -> void:
 		fit_child_in_rect(rows[i], Rect2(col * (cw + COLUMN_GAP), y, cw, h))
 		y += h + sep
 		tallest = maxf(tallest, y - sep)
+	_recent.append([snappedf(size.x, 0.1), columns, snappedf(tallest, 0.1)])
+	if _recent.size() > 6:
+		_recent.pop_front()
 	if not is_equal_approx(tallest, _min_h):
 		_min_h = tallest
 		update_minimum_size()

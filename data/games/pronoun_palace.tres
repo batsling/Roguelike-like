@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pronoun-palace.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3618850/Pronoun_Palace/"
+win_rate = 79.3
+win_proof = "https://steamcommunity.com/stats/3618850/achievements/"

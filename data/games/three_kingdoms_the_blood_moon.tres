@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/three-kingdoms-the-blood-moon.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Three Kingdoms The Blood Moon.url"
 steam_page = "https://store.steampowered.com/app/2746910/Three_Kingdoms_The_Blood_Moon/"
+win_rate = 29
+win_proof = "https://steamcommunity.com/stats/2746910/achievements/"
+win_note = "No plain win; the easiest is \"Quit Drinking\": Beat the game without any drinking (a strict condition, so the real rate is higher)"

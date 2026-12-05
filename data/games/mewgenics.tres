@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/mewgenics.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mewgenics.url"
 steam_page = "https://store.steampowered.com/app/686060/Mewgenics/"
+win_rate = 3.9
+win_proof = "https://steamcommunity.com/stats/686060/achievements/"

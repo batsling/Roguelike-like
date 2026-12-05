@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/barda.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3664320/BARDA_Backpack_Roguelike/"
+win_rate = 38.3
+win_proof = "https://steamcommunity.com/stats/3664320/achievements/"

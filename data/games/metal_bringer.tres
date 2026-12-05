@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/metal-bringer.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2334170/Metal_Bringer/"
+win_rate = 24.1
+win_proof = "https://steamcommunity.com/stats/2334170/achievements/"
+win_note = "The first ending: \"The Fall of S.I.V.A.\": Destroy S.I.V.A. and reach the false end"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/path-of-achra.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Path of Achra.url"
 steam_page = "https://store.steampowered.com/app/2128270/Path_of_Achra/"
+win_rate = 67.4
+win_proof = "https://steamcommunity.com/stats/2128270/achievements/"

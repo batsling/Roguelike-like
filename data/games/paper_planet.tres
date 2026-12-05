@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/paper-planet.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Paper Planet.url"
 steam_page = "https://store.steampowered.com/app/1504250/Paper_Planet/"
+win_rate = 23.5
+win_proof = "https://steamcommunity.com/stats/1504250/achievements/"
+win_note = "No plain win; the easiest is \"Speedrunner\": Beat a normal run in 12 minutes or less (a strict condition, so the real rate is higher)"

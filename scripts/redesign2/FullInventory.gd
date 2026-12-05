@@ -185,8 +185,7 @@ func _character_column(width: float = 250.0) -> Control:
 		col.add_child(_line("🛡  %s" % GameState.shields_text(GameState.bonus_shields),
 			BattlefieldView.SHIELD_BLUE, "Shields that never expire."))
 	var luck: int = Stats.get_value(&"luck")
-	col.add_child(_line("🍀  Luck  %d" % luck, Color(0.5, 0.85, 0.5),
-		"Every roll in the run gets that many coin flips, and the better result is kept."))
+	col.add_child(_line("🍀  Luck  %d" % luck, Color(0.5, 0.85, 0.5), Stats.luck_summary(luck)))
 
 	col.add_child(_section("Resources"))
 	var grid := GridContainer.new()

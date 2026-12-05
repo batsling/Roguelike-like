@@ -60,13 +60,7 @@ const GAME_STATUS_OPTIONS := [
 	["All", "all"], ["Completed", "completed"],
 	["Not Completed", "uncompleted"], ["Amulet Won", "amulet"],
 ]
-const ITEM_RARITY_NAMES := ["Common", "Uncommon", "Rare", "Legendary"]
 const ITEM_KIND_NAMES := ["Passive", "Triggered", "Usable", "Weapon", "Scaling", "Pickup", "Charged"]
-
-const RARITY_COLORS := [
-	Color(0.72, 0.72, 0.72), Color(0.45, 0.85, 0.5),
-	Color(0.4, 0.6, 1.0), Color(1.0, 0.7, 0.25),
-]
 
 const ACCENT := UITheme.ACCENT
 const PANEL_BG := Color(UITheme.BG_DEEP, 0.62)
@@ -603,6 +597,9 @@ func _game_cover_plate(g: GameData) -> Control:
 	var rect: TextureRect = plate.find_child("Cover", true, false) as TextureRect
 	if rect == null or not ResourceLoader.exists(g.cover_path):
 		return plate
+	if not _art_threads():
+		rect.texture = g.cover_image
+		return plate
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(g.cover_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(g.cover_path)
@@ -727,7 +724,7 @@ func _footprint_text(e: GoalEnemyData) -> String:
 	var box: String = "%d x %d" % [e.footprint_rows(), e.footprint_cols()]
 	var cells: int = e.footprint_cells().size()
 	if cells == e.footprint_rows() * e.footprint_cols():
-		return "%s  •  %d cell%s of the board" % [box, cells, "" if cells == 1 else "s"]
+		return "%s  •  %s of the board" % [box, Plural.count(cells, "cell")]
 	return "%s  •  %d cells, the rest is a gap" % [box, cells]
 
 func _label(text: String, color: Color, size: int = 12, bold_center: bool = false, wrap: bool = false) -> Label:
@@ -1839,8 +1836,8 @@ func _show_game_detail(g: GameData) -> void:
 	var amulets: int = GameStats.amulet_wins(g.id)
 	var record := _label("⚔ %d    👑 %d" % [beaten, amulets],
 		UITheme.GOLD if beaten > 0 or amulets > 0 else Color(0.6, 0.6, 0.65), 13)
-	record.tooltip_text = "Beaten %d time%s  ·  %d Amulet win%s" % [
-		beaten, "" if beaten == 1 else "s", amulets, "" if amulets == 1 else "s"]
+	record.tooltip_text = "Beaten %s  ·  %s" % [
+		Plural.count(beaten, "time"), Plural.count(amulets, "Amulet win")]
 	stats.add_child(record)
 	var songs := _songs_button(g)
 	if songs != null:
@@ -2036,7 +2033,7 @@ func _game_card(g: GameData, extra: String = "") -> Dictionary:
 	var lines: Array = []
 	if extra != "":
 		lines.append(extra)
-	lines.append("⚔ beaten %d    👑 %d Amulet win%s" % [beaten, amulets, "" if amulets == 1 else "s"]
+	lines.append("⚔ beaten %d    👑 %s" % [beaten, Plural.count(amulets, "Amulet win")]
 		if beaten > 0 or amulets > 0 else "Not beaten yet")
 	return {"title": g.display_name, "accent": _game_type_color(int(g.type)),
 		"art_path": g.cover_path,
@@ -2550,8 +2547,8 @@ func _loadout_pieces(ch: CharacterData) -> Array:
 			var n: int = int(spec.get("count", 1))
 			var tag: String = String(spec.get("tag", "")).replace("_", " ")
 			out.append({"kind": kind, "id": &"", "tex": null, "text": "",
-				"name": "%d random %s%s%s" % [n, (tag + " ") if tag != "" else "", kind,
-					"" if n == 1 else "s"]})
+				"name": "%d random %s%s" % [n, (tag + " ") if tag != "" else "",
+					Plural.word(n, kind)]})
 	return out
 
 # One piece of the loadout: its picture, its card on the hover, its page on a
@@ -3857,15 +3854,16 @@ const EVENT_WHERE_NAMES := {
 	"game": "Its own game",
 }
 
-# Events name their rarity as a STRING on the sheet ("Common"), where items carry
-# it as an index. One lookup against the ladder both already share, so an event
-# and an item of the same rarity are the same colour.
+# Events, objects and shopkeepers name their rarity as a STRING on the sheet
+# ("Common"), where items carry it as an index. Both read off the one ladder and
+# the one palette (UITheme.RARITY), so an event and an item of the same rarity are
+# the same colour — Rare is purple everywhere (the owner, 4 Dec 2026). This page
+# had its own copy with a blue Rare until then.
 func _rarity_index_by_name(name: String) -> int:
-	var i: int = ITEM_RARITY_NAMES.find(name.strip_edges().capitalize())
-	return i if i >= 0 else 0
+	return RarityStyle.index_of(name)
 
 func _rarity_color_by_name(name: String) -> Color:
-	return RARITY_COLORS[clampi(_rarity_index_by_name(name), 0, RARITY_COLORS.size() - 1)]
+	return UITheme.rarity_color(_rarity_index_by_name(name))
 
 func _event_accent(ev: EventData2) -> Color:
 	return _rarity_color_by_name(ev.rarity)
@@ -3915,12 +3913,26 @@ func _art_into(rect: TextureRect, path: String, longest: int = EVENT_ART_MAX) ->
 		return
 	if not ResourceLoader.exists(path):
 		return
+	if not _art_threads():
+		_event_art_cache[path] = _shrink_event_art(load(path) as Texture2D, longest)
+		_set_event_art(rect, _event_art_cache[path])
+		return
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
 	_event_art_waiting.append({"path": path, "rect": rect, "max": longest})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
+
+# NOT IN A HEADLESS RUN, for TitleLetters.request's reason: the headless
+# renderer's texture storage is not safe across threads, and a loader thread
+# making a texture while the main thread made one (`_shrink_event_art`'s copy)
+# left one of them null — "Parameter "t" is null", and the 600px original drawn
+# because the shrink had no image to read (test_collection, once in a full
+# parallel run, 4 Dec 2026). There is no screen to keep smooth there, so the
+# picture loads where it is asked for.
+static func _art_threads() -> bool:
+	return DisplayServer.get_name() != "headless"
 
 func _poll_event_art() -> void:
 	var still: Array = []
@@ -4153,7 +4165,7 @@ func _event_choice_block(c: Dictionary, ac: Color) -> Control:
 	if not goal.is_empty():
 		var games: int = int(goal.get("games", 0))
 		vb.add_child(_label("Goal: %s%s" % [String(goal.get("condition", "")),
-			"" if games <= 0 else " (%d game%s)" % [games, "" if games == 1 else "s"]],
+			"" if games <= 0 else " (%s)" % [Plural.count(games, "game")]],
 			Color(0.95, 0.85, 0.5), 11, false, true))
 	var curse: Dictionary = c.get("curse", {}) if c.get("curse") is Dictionary else {}
 	if not curse.is_empty():
@@ -4727,14 +4739,14 @@ func _arrive_words(rule) -> String:
 	var n: int = int(rule.get("count", 1))
 	match String(rule.get("op", "")):
 		"spawn_enemy":
-			return "%d random %s-tagged %s walk%s on" % [n, String(rule.get("tag", "")),
-				"enemy" if n == 1 else "enemies", "s" if n == 1 else ""]
+			return "%d random %s-tagged %s %s on" % [n, String(rule.get("tag", "")),
+				Plural.word(n, "enemy", "enemies"), Plural.word(n, "walks", "walk")]
 		"place_tile":
-			return "%d %s tile%s on random squares" % [n, String(rule.get("tile", "")),
-				"" if n == 1 else "s"]
+			return "%d %s %s on random squares" % [n, String(rule.get("tile", "")),
+				Plural.word(n, "tile")]
 		"place_unit":
-			var s: String = "%d random %s-tagged object%s on random squares" % [n,
-				String(rule.get("tag", "")), "" if n == 1 else "s"]
+			var s: String = "%d random %s-tagged %s on random squares" % [n,
+				String(rule.get("tag", "")), Plural.word(n, "object")]
 			if String(rule.get("favour", "")) != "":
 				s += " (%d%% chance each is %s)" % [int(rule.get("favour_pct", 0)),
 					String(rule.get("favour", "")).capitalize()]
@@ -4762,5 +4774,4 @@ func _action_words(action) -> String:
 	var cut: int = t.rfind(" (")
 	if cut > 0:
 		t = t.substr(0, cut)
-	return "%s — up to %d time%s" % [t, int(action.get("limit", 1)),
-		"" if int(action.get("limit", 1)) == 1 else "s"]
+	return "%s — up to %s" % [t, Plural.count(int(action.get("limit", 1)), "time")]

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/despots-game-dystopian-battle-simulator.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Despot's Game Dystopian Battle Simulator.url"
 steam_page = "https://store.steampowered.com/app/1227280/Despots_Game_Dystopian_Battle_Simulator/"
+win_rate = 36.6
+win_proof = "https://steamcommunity.com/stats/1227280/achievements/"

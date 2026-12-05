@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/stories-from-the-outbreak.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Stories from the Outbreak.url"
 steam_page = "https://store.steampowered.com/app/1968630/Stories_from_the_Outbreak/"
+win_rate = 33.9
+win_proof = "https://steamcommunity.com/stats/1968630/achievements/"
+win_note = "The escape: \"Stories from the Outbreak\": Escape Latvia as any survivor"

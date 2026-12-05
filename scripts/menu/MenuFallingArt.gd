@@ -513,8 +513,8 @@ static func name_keys(r: Resource) -> Array:
 	for prefix in ["scroll_of_", "potion_of_", "wand_of_"]:
 		if id.begins_with(prefix):
 			out.append(_stem_key(id.trim_prefix(prefix)))
-	if r.has_method("art_file"):
-		out.append(_stem_key(String(r.call("art_file"))))
+	if r is ContentData:
+		out.append(_stem_key((r as ContentData).art_file()))
 	return out
 
 static func _stem_key(s: String) -> String:

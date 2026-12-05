@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/space-grunts.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Space Grunts.url"
 steam_page = "https://store.steampowered.com/app/371430/Space_Grunts/"
+win_rate = 3.6
+win_proof = "https://steamcommunity.com/stats/371430/achievements/"

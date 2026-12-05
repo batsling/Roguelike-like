@@ -1,5 +1,5 @@
 class_name WeaponData
-extends Resource
+extends LootData
 
 # Static definition of a WEAPON — the eighth games-first loot kind
 # (docs/loot-passives.md §12). Source-of-truth content lives in the `weapons`
@@ -16,10 +16,8 @@ extends Resource
 # Anything else that charges loot charges it too (Charged Penny, Hairpin, 48 Hour
 # Energy, a Fanny Pack) — GameState.chargeable_things.
 
-@export var id: StringName
-@export var display_name: String
-# "Common" | "Uncommon" | "Rare" | "Legendary" — the shared 0-3 drop ladder.
-@export var rarity: String = "Common"
+# id, display_name, file (art under res://images2.0/weapons/) and rarity are
+# LootData's.
 # Pack footprint as Vector2i(columns, rows), unturned. The sheet writes "HxW",
 # ROWS FIRST, as trinkets and bags do: Hero Sword's "2x1" is (1, 2), standing.
 @export var size: Vector2i = Vector2i.ONE
@@ -91,12 +89,6 @@ extends Resource
 
 @export var source_game: String = ""
 @export var tags: PackedStringArray = PackedStringArray()
-# Art base name under res://images2.0/weapons/.
-@export var file: String = ""
-
-
-func rarity_index() -> int:
-	return RarityStyle.index_of(rarity)
 
 
 # Whether any roll can find it — a drop, a chest, a shop, a starting kit. N/A is
@@ -104,10 +96,6 @@ func rarity_index() -> int:
 # the Regent's start and Forge, scripts/runtime/Forge.gd).
 func is_findable() -> bool:
 	return rarity.strip_edges().to_upper() != "N/A"
-
-
-func art_file() -> String:
-	return file if file != "" else display_name.replace(" ", "").replace("'", "")
 
 
 # Whether it does anything from its slot beyond being swung. Lil' Bomber does not.

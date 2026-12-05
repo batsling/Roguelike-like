@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/abyssus.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Abyssus.url"
 steam_page = "https://store.steampowered.com/app/1721110/Abyssus/"
+win_rate = 62.9
+win_proof = "https://steamcommunity.com/stats/1721110/achievements/"

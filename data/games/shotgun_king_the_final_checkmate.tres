@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shotgun-king-the-final-checkmate.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shotgun King The Final Checkmate.url"
 steam_page = "https://store.steampowered.com/app/1972440/Shotgun_King_The_Final_Checkmate/"
+win_rate = 65
+win_proof = "https://steamcommunity.com/stats/1972440/achievements/"
+win_note = "The final boss: \"Complete\": Kill The White King"

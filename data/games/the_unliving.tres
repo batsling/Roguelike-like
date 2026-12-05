@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/the-unliving.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Unliving.url"
 steam_page = "https://store.steampowered.com/app/986040/The_Unliving/"
+win_rate = 3.4
+win_proof = "https://steamcommunity.com/stats/986040/achievements/"

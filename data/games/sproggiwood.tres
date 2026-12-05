@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sproggiwood.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sproggiwood.url"
 steam_page = "https://store.steampowered.com/app/311720/Sproggiwood/"
+win_rate = 7.4
+win_proof = "https://steamcommunity.com/stats/311720/achievements/"
+win_note = "The final boss, on Normal: \"Civilizer-in-Chiefest\": Defeat Surma on Normal"

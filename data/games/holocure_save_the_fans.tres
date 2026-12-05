@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/holocure-save-the-fans.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\HoloCure - Save the Fans!.url"
 steam_page = "https://store.steampowered.com/app/2420510/HoloCure__Save_the_Fans/"
+win_rate = 81.3
+win_proof = "https://steamcommunity.com/stats/2420510/achievements/"

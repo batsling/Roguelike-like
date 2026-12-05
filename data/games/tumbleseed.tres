@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/tumbleseed.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/457890/TumbleSeed/"
+win_rate = 1.3
+win_proof = "https://steamcommunity.com/stats/457890/achievements/"
+win_note = "The ending: \"TumbleSeed\": Save the mountain"

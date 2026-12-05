@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/roll.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Roll.url"
 steam_page = "https://store.steampowered.com/app/1585910/Roll/"
+win_rate = 7.3
+win_proof = "https://steamcommunity.com/stats/1585910/achievements/"
+win_note = "No plain win; the easiest is \"Keep it Simple, Stupid I\": Finish a game with <10 dice (a strict condition, so the real rate is higher)"

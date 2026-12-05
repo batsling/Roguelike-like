@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/emberward.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Emberward.url"
 steam_page = "https://store.steampowered.com/app/2459550/Emberward/"
+win_rate = 31
+win_proof = "https://steamcommunity.com/stats/2459550/achievements/"
+win_note = "No plain win; the easiest is \"Flawless Victory\": Win a run without taking any damage (a strict condition, so the real rate is higher)"

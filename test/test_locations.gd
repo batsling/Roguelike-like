@@ -7,7 +7,7 @@ extends GutTest
 # out again so nothing leaks.
 
 const Page := preload("res://test/helpers/run_page.gd")
-const Fx := preload("res://test/helpers/fixtures.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 const REWARD_SCREEN := "res://scripts/ui/RewardScreen.gd"
 
 func before_each() -> void:
@@ -134,16 +134,16 @@ func test_when_entered_waits_for_the_next_game_picked() -> void:
 	assert_eq(GameLoop2.tiles.size(), 0, "dealing it lights nothing yet")
 	assert_eq(GameLoop2.stack.size(), before, "and stands nobody up")
 	assert_true(GameLoop2.location_arrival_due, "its arrival is waiting")
-	Fx.choose_solo(Fx.enemy(1))
+	Fixtures.choose_solo(Fixtures.enemy(1))
 	assert_eq(GameLoop2.tiles.size(), 2, "the next game picked lands it")
 	assert_false(GameLoop2.location_arrival_due)
 	var lit: int = GameLoop2.tiles.size()
-	Fx.choose_solo(Fx.enemy(1))
+	Fixtures.choose_solo(Fixtures.enemy(1))
 	assert_eq(GameLoop2.tiles.size(), lit, "and only once: the game after lights no more")
 
 func test_a_scramble_is_not_entering() -> void:
 	_enter(&"dross")
-	GameLoop2.choose_game(Fx.enemy(1), &"", -1, false, false)
+	GameLoop2.choose_game(Fixtures.enemy(1), &"", -1, false, false)
 	assert_eq(GameLoop2.units.size(), 0, "a re-deal of the same pick enters nothing")
 	assert_true(GameLoop2.location_arrival_due)
 
@@ -166,17 +166,17 @@ func test_the_hive_stands_two_bugs() -> void:
 func test_a_poop_is_a_wall_a_body_strikes_instead_of_walking_into() -> void:
 	var cell := Vector2i(2, 0)
 	GameLoop2.apply_unit(cell, &"poop")
-	var inst: int = Fx.body(Vector2i(3, 0))
+	var inst: int = Fixtures.body(Vector2i(3, 0))
 	var entry: Dictionary = GameLoop2.entry_for(inst)
 	assert_false(GameLoop2.fits_at(entry["enemy"], 0, 2, inst), "nothing can stand on it")
 	GameLoop2._advance_stack()
-	assert_eq(Fx.col_of(inst), 3, "the body did not step")
+	assert_eq(Fixtures.col_of(inst), 3, "the body did not step")
 	assert_eq(int(GameLoop2.units[cell]["health"]), 2, "it struck the poop instead, for its 1")
 
 func test_a_body_hits_a_poop_for_what_it_would_hit_you_for() -> void:
 	var cell := Vector2i(2, 0)
 	GameLoop2.apply_unit(cell, &"golden_poop")      # 5 Health
-	var inst: int = Fx.body(Vector2i(3, 0))
+	var inst: int = Fixtures.body(Vector2i(3, 0))
 	var entry: Dictionary = GameLoop2.entry_for(inst)
 	(entry["enemy"] as GoalEnemyData).damage = 3
 	GameLoop2.apply_status_to(inst, &"strength", 1)

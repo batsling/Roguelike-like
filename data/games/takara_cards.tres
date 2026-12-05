@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/takara-cards.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Takara Cards.url"
 steam_page = "https://store.steampowered.com/app/1932210/Takara_Cards/"
+win_rate = 5.4
+win_proof = "https://steamcommunity.com/stats/1932210/achievements/"

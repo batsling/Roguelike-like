@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/ball-x-pit.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\BALL x PIT.url"
 steam_page = "https://store.steampowered.com/app/2062430/BALL_x_PIT/"
+win_rate = 25.6
+win_proof = "https://steamcommunity.com/stats/2062430/achievements/"

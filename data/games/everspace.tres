@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/everspace.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\EVERSPACE™.url"
 steam_page = "https://store.steampowered.com/app/396750/EVERSPACE/?curator_clanid=44055518"
+win_rate = 1.2
+win_proof = "https://steamcommunity.com/stats/396750/achievements/"
+win_note = "No plain win; the easiest is \"Enhanced Victory\": Finish a run having both the Predetermination and Sensory Overload enhancements equipped (a strict condition, so the real rate is higher)"

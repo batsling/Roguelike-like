@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/broomsweeper.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\BroomSweeper.url"
 steam_page = "https://store.steampowered.com/app/3473250/BroomSweeper/"
+win_rate = 22.8
+win_proof = "https://steamcommunity.com/stats/3473250/achievements/"
+win_note = "No plain win; the easiest is \"Swift Shift\": Beat the game in under 15 minutes (a strict condition, so the real rate is higher)"

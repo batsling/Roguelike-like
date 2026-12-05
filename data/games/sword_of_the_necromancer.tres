@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/sword-of-the-necromancer.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Sword of the Necromancer.url"
 steam_page = "https://store.steampowered.com/app/1243890/Sword_of_the_Necromancer/"
+win_rate = 4.1
+win_proof = "https://steamcommunity.com/stats/1243890/achievements/"
+win_note = "The final boss: \"Let's end this… Together!\": Defeat the Necromancer"

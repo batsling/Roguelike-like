@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/slayblade.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Slayblade.url"
 steam_page = "https://store.steampowered.com/app/4117730/Slayblade/"
+win_rate = 6.9
+win_proof = "https://steamcommunity.com/stats/4117730/achievements/"
+win_note = "No plain win; the easiest is \"You can go and pee now\": Beat a run with Small Bladder Modifier"

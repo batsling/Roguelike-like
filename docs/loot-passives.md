@@ -359,9 +359,11 @@ to a hook, so each is a field on the card read by total across every working pie
   Shields".
 - **Echo Form** (`echo_first_loot 1`): the **first** piece of loot used in each
   game plays one additional copy per Echo Form. `GameState.loot_uses_this_game`
-  counts this game's copyable uses. `LootSystem._spend` reads the owed copies,
-  counts the use, then resolves the copies, and `GameLoop2` zeroes the count as
-  the game resolves. The count is saved, so a mid-game reload does not hand the
+  counts this game's copyable uses. `LootSystem._spend` reads the owed copies
+  BEFORE the piece resolves (what you held when you used it owes them, so an Echo
+  Form the piece itself hands over copies the next game's first piece, not this
+  one), counts the use, then resolves the copies, and `GameLoop2` zeroes the count
+  as the game resolves. The count is saved, so a mid-game reload does not hand the
   copy out twice. A wand zap counts like any other use and is copied (§9). The
   copy leaves a toast: "Echo Form: Luck Up again".
 
@@ -673,8 +675,8 @@ wherever it lands.
   Weapon** (`enchant_weapon random 1`) gives a random weapon in the pack +1; it
   moves, saves and evolves with the piece, and the hover says "Upgraded: +1
   Stun". **An upgraded weapon wears its +X**: its name everywhere is "Sword +1"
-  (`LootSystem.display_name`, through `WeaponSystem.plus_suffix`) and its tile
-  carries a "+1" chip on the art's top-left corner (`LootGrid._add_plus`).
+  (`LootSystem.display_name`, through `WeaponSystem.plus_suffix`), and on its
+  tile the "+1" is coloured beside the name (`LootGrid.name_row`, §19).
   `WeaponSystem.plus_of` is the one number both read (it asks
   `LootUpgrade.bonus_of`). With no weapon carried, the scroll does nothing and
   stays unread.
@@ -1038,12 +1040,19 @@ to them stacking indefinitely."* Slay the Spire's Upgrade, translated.
   `cards_used_this_game` (`LootUpgrade.clear_game_bonuses`), however the game
   ended. Both ride a weapon's evolution and are saved with the pack.
 - **How it shows:** an upgraded card wears its +X like a weapon — "Cleave +1"
-  face up, the "+1" chip on its tile, and "Upgraded: +1 Stun to each Stun it
+  face up, the "+1" coloured on its tile, and "Upgraded: +1 Stun to each Stun it
   applies." (or "+1 Shield to each Shield it gives", and so on per type) under its
   description. An upgraded piece whose roll is still HIDDEN reads **"Cleave +1?"**
   (the owner, 17 Nov 2026; `WeaponSystem.hidden_plus`): the upgrade is known, the
   question mark is the roll on top. A this-game upgrade is in the same +X, and the
-  chip's tooltip says how much of it goes when the game ends.
+  hover says how much of it goes when the game ends. **On a tile the +X is
+  coloured in the name** (the owner, 5 Dec 2026): green for a plus, red for a
+  minus (cursed or with the curse lifted), light blue for a hidden roll's "+?" or
+  "+1?", which could be either (`LootGrid.name_plus`, `HIDDEN_PLUS_COLOR`). It is
+  its own label beside the name (`LootGrid.name_row`), so a long name is what an
+  ellipsis cuts ("Lightning Ri… -2"), never the number. The drop modal's line
+  under a single offer colours it the same way. It used to be a chip on the art's
+  top-left corner as well; the owner had it folded into the name.
 - **The numbers in its text are live** (the owner, 20 Nov 2026;
   `scripts/runtime/LiveNumbers.gd`): "Apply Stun 1" on a +1 Cleave reads "Apply
   Stun 2", in **green** above the sheet's number and **red** below it (a known

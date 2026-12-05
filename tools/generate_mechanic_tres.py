@@ -33,28 +33,20 @@ import re
 import sys
 
 import openpyxl
+from _sheet import (  # noqa: E402  (tools/_sheet.py: the generators' one copy)
+    clean as _clean,
+    filled_rows as rows,
+    gd_str,
+    slugify,
+    XLSX_PATH,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-XLSX_PATH = os.environ.get("CARDS_XLSX", os.path.join(SCRIPT_DIR, "Roguelikes.xlsx"))
 OUT_DIR = os.path.join(PROJECT_ROOT, "data", "mechanics")
 PLAYER_DATA = os.path.join(PROJECT_ROOT, "scripts", "resources", "PlayerData.gd")
 SHEET = "mechanics"
 HEADERS = ("Name", "Description")
-
-
-def slugify(name: str) -> str:
-    s = str(name).strip().lower().replace("'", "")
-    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
-
-
-def gd_str(s) -> str:
-    s = "" if s is None else str(s)
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
-
-
-def _clean(v) -> str:
-    return ("" if v is None else str(v)).strip()
 
 
 def sheet_mechanics(wb) -> dict:
@@ -99,14 +91,6 @@ def mechanic_tres(row: dict, order: int) -> tuple:
         "order = %d" % order,
     ]
     return mid, "\n".join(lines) + "\n"
-
-
-def rows(sheet):
-    headers = [str(c.value).strip() if c.value is not None else "" for c in sheet[1]]
-    for r in sheet.iter_rows(min_row=2, values_only=True):
-        if not r or all(v is None or str(v).strip() == "" for v in r):
-            continue
-        yield dict(zip(headers, r))
 
 
 def main():

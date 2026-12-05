@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pogo-rogue.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Pogo Rogue.url"
 steam_page = "https://store.steampowered.com/app/2870280/Pogo_Rogue/"
+win_rate = 4.2
+win_proof = "https://steamcommunity.com/stats/2870280/achievements/"

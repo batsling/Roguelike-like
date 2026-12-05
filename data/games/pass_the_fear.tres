@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/pass-the-fear.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3561220/Pass_the_Fear/"
+win_rate = 74.4
+win_proof = "https://steamcommunity.com/stats/3561220/achievements/"
+win_note = "No plain win; the easiest is \"First Victory\": Clear Normal difficulty"

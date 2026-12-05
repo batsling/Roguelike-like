@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/9-kings.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\9 Kings.url"
 steam_page = "https://store.steampowered.com/app/2784470/9_Kings/"
+win_rate = 94.3
+win_proof = "https://steamcommunity.com/stats/2784470/achievements/"

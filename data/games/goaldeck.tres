@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/goaldeck.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4638590/Goaldeck/"
+win_rate = 0.1
+win_proof = "https://steamcommunity.com/stats/4638590/achievements/"
+win_note = "No plain win; the easiest is \"Thousand Wins\": Won Thousand games (a strict condition, so the real rate is higher)"

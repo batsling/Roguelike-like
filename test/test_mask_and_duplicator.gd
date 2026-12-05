@@ -84,6 +84,98 @@ func test_two_duplicators_make_two_copies_and_no_more() -> void:
 	assert_eq(GameState._count_items(&"anchor"), 1 + held,
 		"one copy per Duplicator held; the copies do not copy each other")
 
+# THE COPIES ARE MINTED IN ONE PASS (GameState._add_copies). Each used to go
+# through add_item on its own — the whole pack's bonuses added up twice per copy,
+# a toast, an overlay note and an achievement check per copy — which froze a run
+# holding 255 Duplicators. The result is what it was; the work is once.
+func test_every_copy_pays_its_pickup() -> void:
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	var before: int = GameState.max_hp
+	Fixtures.give(self, &"lunch")
+	assert_eq(GameState._count_items(&"lunch"), 1 + held)
+	assert_eq(GameState.max_hp, before + 2 * (1 + held), "+2 Max Health from every Lunch")
+
+func test_the_copies_arrive_as_one_change_to_the_pack() -> void:
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	assert_gt(held, 1, "more than one Duplicator, so more than one copy")
+	watch_signals(GameState)
+	watch_signals(TriggerBus)
+	Fixtures.give(self, &"anchor")
+	assert_signal_emit_count(GameState, "inventory_changed", 2,
+		"once for the item, once for all its copies")
+	assert_signal_emit_count(TriggerBus, "item_acquired", 2)
+	var ctx: Dictionary = get_signal_parameters(TriggerBus, "item_acquired")[0]
+	assert_eq(int(ctx.get("copies", 0)), held, "the second carries how many copies")
+
+func test_the_copies_are_said_once() -> void:
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	Notifications.clear()
+	Fixtures.give(self, &"anchor")
+	var acquired: int = 0
+	var duplicated: int = 0
+	for n in Notifications.history:
+		var t: String = String(n.get("text", ""))
+		if t.begins_with("Acquired"):
+			acquired += 1
+		if t.begins_with("Ultra Duplicator"):
+			duplicated += 1
+	assert_eq(acquired, 1, "the item is announced, its copies are not one by one")
+	assert_eq(duplicated, 1, "one line for all the copies")
+
+# The copies' pickups share one look at the pack (GameState._pack_memo): a Salt
+# Shaker held still adds to every copy's Max Health, and the look ends with the
+# batch, so a Shaker taken afterwards counts from its first gain.
+func test_a_salt_shaker_adds_to_every_copy() -> void:
+	Fixtures.give(self, &"salt_shaker")
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	var shakers: int = GameState._count_items(&"salt_shaker")
+	var before: int = GameState.max_hp
+	Fixtures.give(self, &"lunch")
+	assert_eq(GameState.max_hp, before + (2 + shakers) * (1 + held),
+		"+2 and the Shakers' +%d from every Lunch" % shakers)
+	assert_eq(GameState._pack_memo_size, -1, "the look at the pack ends with the batch")
+	var gain: int = GameState.max_hp_gain(2)
+	Fixtures.give(self, &"salt_shaker")
+	assert_gt(GameState.max_hp_gain(2), gain, "a Shaker taken after the batch counts at once")
+
+func test_a_pack_that_changes_mid_batch_is_looked_at_again() -> void:
+	GameState._pack_memo_size = GameState.inventory.size()
+	var gain: int = GameState.max_hp_gain(2)
+	GameState.inventory.append(Data.get_item2(&"salt_shaker").duplicate(true))
+	assert_eq(GameState.max_hp_gain(2), gain + 1, "a new piece in the pack is seen")
+	GameState._pack_memo_size = -1
+	GameState._pack_memo.clear()
+
+# A piece SWAPPED for another mid-batch leaves the pack the same size, so the memo
+# would keep its old answer: the batch's end works every answer out again and says
+# so (a debug build, which the suite is).
+func test_a_piece_swapped_mid_batch_is_reported_when_the_batch_ends() -> void:
+	Fixtures.give(self, &"anchor")
+	GameState._pack_memo_size = GameState.inventory.size()
+	var gain: int = GameState.stat_gain_bonus_for("max_hp")
+	var at: int = GameState.inventory.size() - 1
+	GameState.inventory[at] = Data.get_item2(&"salt_shaker").duplicate(true)
+	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain,
+		"same size: the memo still answers from before the swap")
+	GameState._check_pack_memo()
+	assert_push_error("the pack memo kept 'gain:max_hp'", "and the batch's end says so")
+	GameState._pack_memo_size = -1
+	GameState._pack_memo.clear()
+	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain + 1, "out of the batch, it is seen")
+
+func test_a_batch_with_nothing_swapped_is_quiet() -> void:
+	Fixtures.give(self, &"salt_shaker")
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"lunch")
+	assert_push_error_count(0, "the copies' batch checked its memo and found it true")
+
 func test_without_the_duplicator_one_is_one() -> void:
 	Fixtures.give(self, &"anchor")
 	assert_eq(GameState._count_items(&"anchor"), 1)

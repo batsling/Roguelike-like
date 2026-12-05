@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/hellcard.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\HELLCARD.url"
 steam_page = "https://store.steampowered.com/app/1201540/HELLCARD/"
+win_rate = 64.3
+win_proof = "https://steamcommunity.com/stats/1201540/achievements/"

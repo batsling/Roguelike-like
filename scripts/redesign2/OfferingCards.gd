@@ -275,8 +275,8 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 	var dash_flag := Label.new()
 	if bool(choice.get("repeat", false)):
 		dash_flag.text = "⚡ +%d DASH" % _page.REPEAT_BEAT_DASH
-		dash_flag.tooltip_text = ("You have played %s already this run — go back and beat it and it pays %d Dash charge%s."
-			% [game.display_name, _page.REPEAT_BEAT_DASH, "" if _page.REPEAT_BEAT_DASH == 1 else "s"])
+		dash_flag.tooltip_text = ("You have played %s already this run — go back and beat it and it pays %s."
+			% [game.display_name, Plural.count(_page.REPEAT_BEAT_DASH, "Dash charge")])
 	else:
 		dash_flag.text = ""
 	dash_flag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -293,8 +293,8 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 	if key_n > 0:
 		var key_flag := Label.new()
 		key_flag.text = "🗝%d" % key_n
-		key_flag.tooltip_text = ("A Rift Key would open a road at %d place%s on this game's route to the Amulet — open the card to see where."
-			% [key_n, "" if key_n == 1 else "s"])
+		key_flag.tooltip_text = ("A Rift Key would open a road at %s on this game's route to the Amulet — open the card to see where."
+			% [Plural.count(key_n, "place")])
 		key_flag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		key_flag.custom_minimum_size = Vector2(0, BADGE_LINE)
 		key_flag.add_theme_font_size_override("font_size", BADGE_FONT)

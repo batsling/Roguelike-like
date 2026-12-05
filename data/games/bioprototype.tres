@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/bioprototype.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3689520/Bioprototype/"
+win_rate = 34.3
+win_proof = "https://steamcommunity.com/stats/3689520/achievements/"
+win_note = "No plain win; the easiest is \"Research Complete\": Complete a game in Stage 1"

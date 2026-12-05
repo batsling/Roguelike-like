@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungeons-of-blood-and-dream.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeons of Blood and Dream.url"
 steam_page = "https://store.steampowered.com/app/2488590/Dungeons_of_Blood_and_Dream/"
+win_rate = 5.1
+win_proof = "https://steamcommunity.com/stats/2488590/achievements/"
+win_note = "The ending: \"ENDING 1: ESCAPED\": Escaped the Mind Prison"

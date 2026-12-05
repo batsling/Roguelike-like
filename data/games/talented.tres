@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/talented.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Talented.url"
 steam_page = "https://store.steampowered.com/app/2435090/Talented/"
+win_rate = 89.8
+win_proof = "https://steamcommunity.com/stats/2435090/achievements/"

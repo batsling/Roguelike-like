@@ -127,8 +127,14 @@ def write_game_tres(game: dict) -> None:
         f'owned = {"true" if game["owned"] else "false"}',
         f'file_location = "{_escape(game["file_location"])}"',
         f'steam_page = "{_escape(game["steam_page"])}"',
-        "",
     ]
+    # Win % / Win Proof (tools/win_rate_research.py): only when the sheet has a
+    # figure, so a game without one keeps GameData's -1 and its file is unchanged.
+    if game["win_rate"] is not None:
+        lines += [f'win_rate = {game["win_rate"]:g}', f'win_proof = "{_escape(game["win_proof"])}"']
+        if game["win_note"]:
+            lines.append(f'win_note = "{_escape(game["win_note"])}"')
+    lines += [""]
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
@@ -162,6 +168,11 @@ def main() -> int:
         owned_cell = row[7] if len(row) > 7 else None
         file_location_cell = row[8] if len(row) > 8 else None
         steam_page_cell = row[9] if len(row) > 9 else None
+        # Win %, Win Proof and Win Note (cols 10/11/12), written by
+        # tools/win_rate_research.py.
+        win_cell = row[10] if len(row) > 10 else None
+        proof_cell = row[11] if len(row) > 11 else None
+        note_cell = row[12] if len(row) > 12 else None
 
         gid = id_for(name)
         type_key = (str(type_cell).strip().lower() if type_cell else "traditional")
@@ -183,6 +194,9 @@ def main() -> int:
             "owned": _truthy(owned_cell),
             "file_location": (str(file_location_cell).strip() if file_location_cell else ""),
             "steam_page": (str(steam_page_cell).strip() if steam_page_cell else ""),
+            "win_rate": (round(float(win_cell), 1) if isinstance(win_cell, (int, float)) else None),
+            "win_proof": (str(proof_cell).strip() if proof_cell else ""),
+            "win_note": (str(note_cell).strip() if note_cell else ""),
             "games_influenced": [],  # filled in pass 2
             "influence_sources": [],   # index-aligned with games_influenced
             "influence_relations": [],

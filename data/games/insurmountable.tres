@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/insurmountable.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Insurmountable.url"
 steam_page = "https://store.steampowered.com/app/1385100/Insurmountable/"
+win_rate = 12.5
+win_proof = "https://steamcommunity.com/stats/1385100/achievements/"
+win_note = "The final mountain's peak: \"On top of the world\": Climb the peak of the final Mountain"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-binding-of-isaac-rebirth.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Binding of Isaac Rebirth.url"
 steam_page = "https://store.steampowered.com/app/250900/The_Binding_of_Isaac_Rebirth/"
+win_rate = 18.7
+win_proof = "https://steamcommunity.com/stats/250900/achievements/"
+win_note = "The final chapter, with Isaac: \"Options?\": Complete the final chapter with Isaac"

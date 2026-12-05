@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/guntouchables.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\GUNTOUCHABLES.url"
 steam_page = "https://store.steampowered.com/app/2543510/GUNTOUCHABLES/"
+win_rate = 56.9
+win_proof = "https://steamcommunity.com/stats/2543510/achievements/"

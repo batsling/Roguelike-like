@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/rogue-fp.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\ROGUE-FP.url"
 steam_page = "https://store.steampowered.com/app/2343160/ROGUEFP/"
+win_rate = 0.3
+win_proof = "https://steamcommunity.com/stats/2343160/achievements/"
+win_note = "The win on the easiest difficulty: \"I'm in the Fighters Guild! 1\": Escape the dungeon with the Amulet of Yendor on the Fledgling difficulty"

@@ -70,6 +70,10 @@ func clear() -> void:
 # ------------------------------------------------------------------
 
 func _on_item_acquired(ctx: Dictionary) -> void:
+	# Ultra Duplicator's copies arrive as one item_acquired carrying their number,
+	# and GameState._add_copies has already said so in its own line.
+	if int(ctx.get("copies", 0)) > 0:
+		return
 	var it = ctx.get("item")
 	if it is ItemData:
 		notify("Acquired %s." % it.display_name, Color(0.6, 0.85, 1.0))

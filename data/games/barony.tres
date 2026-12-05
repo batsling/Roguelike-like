@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/barony.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Barony.url"
 steam_page = "https://store.steampowered.com/app/371970/Barony/"
+win_rate = 7
+win_proof = "https://steamcommunity.com/stats/371970/achievements/"
+win_note = "No plain win; the easiest is \"In Greater Numbers\": Win the game with at least two players alive (a strict condition, so the real rate is higher)"

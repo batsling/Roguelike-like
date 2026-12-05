@@ -412,6 +412,37 @@ func test_the_bomb_odds_are_thirds_and_one_percent() -> void:
 		assert_between(int(seen.get(k, 0)), 90, 175, "%s about a third" % k)
 	assert_lt(int(seen.get("steam_sale", 0)), 15, "Steam Sale about 1%")
 
+# Luck leans on a bomb (the owner, 3 Dec 2026): the four outcomes sit worst to
+# best on one 0-99 scale, in bands the size they always were.
+func test_the_bomb_outcomes_run_worst_to_best_in_the_old_bands() -> void:
+	var bands: Dictionary = {}
+	var order: Array = []
+	for roll in range(100):
+		var out: String = ShopSystem.bomb_outcome(roll)
+		bands[out] = int(bands.get(out, 0)) + 1
+		if order.is_empty() or order.back() != out:
+			order.append(out)
+	assert_eq(order, ["spider", "nothing", "gold", "steam_sale"], "worst to best")
+	assert_eq(bands, {"spider": 33, "nothing": 33, "gold": 33, "steam_sale": 1})
+
+func test_luck_steers_a_bomb_toward_the_better_outcomes() -> void:
+	# 4 Luck is three rolls on the scale, the best kept: a spider needs all three
+	# under 33 (about 4%), gold or better takes one of three over 65 (about 71%).
+	seed(20261203)
+	var seen: Dictionary = {}
+	for i in range(300):
+		var node: StringName = _stand(_real(&"shopkeeper_isaac"))
+		GameLoop2.reset()
+		GameState.luck = 4
+		GameState.bombs = 1
+		var got: String = ShopSystem.bomb(node)
+		seen[got] = int(seen.get(got, 0)) + 1
+		GameState.inventory.clear()
+	randomize()
+	assert_lt(int(seen.get("spider", 0)), 30, "a spider is rare: %s" % seen)
+	assert_gt(int(seen.get("gold", 0)) + int(seen.get("steam_sale", 0)), 170,
+		"and gold the usual find: %s" % seen)
+
 func test_isaacs_room_has_a_donation_machine_while_it_is_open() -> void:
 	var node: StringName = _stand(_real(&"shopkeeper_isaac"))
 	ObjectSystem.reset_run()

@@ -738,8 +738,16 @@ func _fit() -> void:
 	if not get_tree().process_frame.is_connected(_fit_now):
 		get_tree().process_frame.connect(_fit_now, CONNECT_ONE_SHOT)
 
+# OUT OF THE TREE BY THE TIME IT LANDS, it does nothing: there is no window to
+# fit against, and asking for one is an engine error. It happened in the suite
+# (5 Dec 2026, raised outside any test): a test resumed on the same process_frame
+# this fit was waiting for, closed the event and ended, GUT took the test node out
+# of the tree, and the fit — next in line on that one signal — ran on a modal that
+# was queued for deletion but not yet gone. A player closing an event on the frame
+# its fit was due is the same case.
 func _fit_now() -> void:
-	if _panel == null or not is_instance_valid(_panel):
+	if _panel == null or not is_instance_valid(_panel) or not is_inside_tree() \
+			or is_queued_for_deletion():
 		return
 	var wanted: float = _right.get_combined_minimum_size().y
 	var cap: float = _panel_size().y - HEADER_ALLOWANCE

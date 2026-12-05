@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-rogue-prince-of-persia.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\The Rogue Prince of Persia.url"
 steam_page = "https://store.steampowered.com/app/2717880/The_Rogue_Prince_of_Persia/"
+win_rate = 12.2
+win_proof = "https://steamcommunity.com/stats/2717880/achievements/"
+win_note = "The ending: \"Kingdom saved!\": Congratulations Prince, you saved your kingdom by avoiding the war"

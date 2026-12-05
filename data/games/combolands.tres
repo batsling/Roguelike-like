@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/combolands.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4075620/Combolands_Roguelike_Citybuilder/"
+win_rate = 76
+win_proof = "https://steamcommunity.com/stats/4075620/achievements/"
+win_note = "No plain win; the easiest is \"Agricultural Victory\": Win a run with the agricultural guild"

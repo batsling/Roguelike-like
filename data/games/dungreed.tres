@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/dungreed.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungreed.url"
 steam_page = "https://store.steampowered.com/app/753420/Dungreed/"
+win_rate = 3.5
+win_proof = "https://steamcommunity.com/stats/753420/achievements/"
+win_note = "No plain win; the easiest is \"On a diet!\": Complete an adventure with no more than 5 food (a strict condition, so the real rate is higher)"

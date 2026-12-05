@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/solitairica.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Solitairica.url"
 steam_page = "https://store.steampowered.com/app/463980/Solitairica/"
+win_rate = 27.1
+win_proof = "https://steamcommunity.com/stats/463980/achievements/"
+win_note = "The final boss: \"Myriodd Liberated!\": Defeat Emperor Stuck"

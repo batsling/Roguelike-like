@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/hadean-tactics.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hadean Tactics.url"
 steam_page = "https://store.steampowered.com/app/1260590/Hadean_Tactics/"
+win_rate = 40.7
+win_proof = "https://steamcommunity.com/stats/1260590/achievements/"
+win_note = "No plain win; the easiest is \"Canonized I\": Win a run with Corruption"

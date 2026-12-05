@@ -2404,10 +2404,10 @@ func lost_run_spawn_rung() -> float:
 # Negative Luck points the same machine the other way. The guaranteed last rung
 # stays guaranteed — every roll of a certainty hits — so Luck shortens a bad
 # evening's streak of free losses but never removes the ladder's ceiling. The rng
-# is seeded off the global one so a test that seeds `seed()` still gets one answer.
+# is seeded off the global one so a test that seeds `seed()` still gets one answer
+# (Stats.run_rng).
 func _roll_lost_run_spawn() -> int:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = randi()
+	var rng: RandomNumberGenerator = Stats.run_rng()
 	if not Stats.roll_chance(rng, lost_run_spawn_rung() * 100.0, Stats.Favour.LOW):
 		lost_run_spawn_step = mini(lost_run_spawn_step + 1, maxi(0, lost_run_spawn_ladder.size() - 1))
 		return 0
@@ -5726,7 +5726,7 @@ func strike_countdown_text(entry: Dictionary) -> String:
 		return "off field — walks on when there is room"
 	if runs == 0:
 		return "strikes on your next lost run"
-	return "strikes after %d more lost run%s" % [runs, "" if runs == 1 else "s"]
+	return "strikes after %s" % [Plural.count(runs, "more lost run")]
 
 # Total damage the stack would deal for ONE LOST RUN — the "how bad is this going
 # to be" number for the board's strip and the HUD (§9). The front line and
@@ -8432,11 +8432,67 @@ func _reveal(entry: Dictionary) -> void:
 # funnel every other reader uses — so a Bolstered enemy's damage, shield and
 # movement all account for it, and its pips draw it, without any of them knowing
 # the aura exists.
+#
+# DERIVED ON READ IS O(n) A BODY, so a whole board read is O(n²): every body's
+# statuses ask every other body whether it is a Bolsterer. Nothing at 10 bodies; at
+# the 92 a test-bot run reached (5 Dec 2026) it was 14 ms a pass, and one repaint
+# of the page reads the board a dozen times over — a quarter of a second for every
+# click, and seconds for a pill that changed the pack 18 times. So a READ of the
+# whole board (the page's repaint, the checklist's signature) holds the auras for
+# its length — `hold_auras` / `release_auras`, nested by a count — and inside it
+# the givers are found once. Outside a hold nothing is kept: the turn, a spawn, a
+# re-roll and every test still derive it fresh, exactly as before. A board that
+# changes size inside a hold is looked at again.
+var _aura_holds: int = 0
+var _aura_givers: Array = []         # [{instance, id, stacks}] for this hold
+var _aura_givers_size: int = -1      # stack.size() when taken; -1 = not taken
+
+func hold_auras() -> void:
+	_aura_holds += 1
+
+func release_auras() -> void:
+	_aura_holds = maxi(0, _aura_holds - 1)
+	if _aura_holds == 0:
+		_check_aura_hold()
+		_aura_givers = []
+		_aura_givers_size = -1
+
+# THE HOLD IS CHECKED AS IT ENDS, in a debug build: the givers it kept are found
+# again and compared. A hold is for READS, and the size test catches a body added
+# or taken; this catches what it cannot — a body that gained or lost its aura, or
+# whose stacks changed, inside the hold with the board the same size. Once per
+# hold, so the hold keeps its speed. (A board that changed size since the givers
+# were taken is not checked: the next read would have found them again anyway.)
+func _check_aura_hold() -> void:
+	if not OS.is_debug_build() or _aura_givers_size < 0 or _aura_givers_size != stack.size():
+		return
+	var now: Array = _aura_givers_now()
+	if now != _aura_givers:
+		push_error(("[GameLoop2] an aura hold kept the givers %s, but the board now has %s: "
+			+ "something changed a body's aura inside a hold, which is meant for reads "
+			+ "only (hold_auras).") % [_aura_givers, now])
+
 func _bolster_auras(exclude: int) -> Dictionary:
+	var givers: Array
+	if _aura_holds > 0 and _aura_givers_size == stack.size():
+		givers = _aura_givers
+	else:
+		givers = _aura_givers_now()
+		if _aura_holds > 0:
+			_aura_givers = givers
+			_aura_givers_size = stack.size()
 	var out: Dictionary = {}
-	for entry in stack:
-		if int(entry.get("instance", 0)) == exclude:
+	for g in givers:
+		if int(g["instance"]) == exclude:
 			continue          # "all OTHER enemies" — a Bolsterer never buffs itself
+		var id: StringName = g["id"]
+		out[id] = int(out.get(id, 0)) + int(g["stacks"])
+	return out
+
+# Every body on the board lending an aura, as [{instance, id, stacks}].
+func _aura_givers_now() -> Array:
+	var givers: Array = []
+	for entry in stack:
 		# `aura_status Y X` — the status it hands out, and how many stacks of it.
 		var row: Dictionary = entry_op_row(entry, &"aura_status")
 		if row.is_empty():
@@ -8447,8 +8503,9 @@ func _bolster_auras(exclude: int) -> Dictionary:
 		var id: StringName = StringName(args[0])
 		if id == &"":
 			continue
-		out[id] = int(out.get(id, 0)) + maxi(1, int(args[1]))
-	return out
+		givers.append({"instance": int(entry.get("instance", 0)), "id": id,
+			"stacks": maxi(1, int(args[1]))})
+	return givers
 
 # --- FIREPROOF -------------------------------------------------------------
 

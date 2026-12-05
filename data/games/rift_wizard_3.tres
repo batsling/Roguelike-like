@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rift-wizard-3.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4366330/Rift_Wizard_3/"
+win_rate = 29
+win_proof = "https://steamcommunity.com/stats/4366330/achievements/"

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/menace-from-the-deep.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Menace from the Deep.url"
 steam_page = "https://store.steampowered.com/app/2644610/Menace_from_the_Deep/"
+win_rate = 31.2
+win_proof = "https://steamcommunity.com/stats/2644610/achievements/"
+win_note = "The campaign's end: \"The End?\": Complete the campaign mode story"

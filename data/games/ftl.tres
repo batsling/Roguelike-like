@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/ftl.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\FTL Faster Than Light.url"
 steam_page = "https://store.steampowered.com/app/212680/FTL_Faster_Than_Light/"
+win_rate = 10.4
+win_proof = "https://steamcommunity.com/stats/212680/achievements/"
+win_note = "The final boss, on Normal: \"Federation Victory (Normal)\": Beat the boss on Normal"

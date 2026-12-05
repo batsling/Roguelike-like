@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shiren-the-wanderer-the-mystery-dungeon-of-s
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shiren the Wanderer The Mystery Dungeon of Serpentcoil Island.url"
 steam_page = "https://store.steampowered.com/app/2178480/Shiren_the_Wanderer_The_Mystery_Dungeon_of_Serpentcoil_Island/"
+win_rate = 67.9
+win_proof = "https://steamcommunity.com/stats/2178480/achievements/"
+win_note = "The main dungeon: \"Serpentcoil Island Completion\": Defeated Jakaku and completed Serpentcoil Island"

@@ -15,12 +15,13 @@ const COLORS := [
 	Color(1.00, 0.80, 0.30),  # Legendary
 ]
 
-# A rarity name as its index on that ladder: "Common" 0 .. "Legendary" 3, and
-# anything unrecognised Common. The one copy of what every loot resource's
-# `rarity_index()` answers (cards, scrolls, potions, wands, trinkets, bags,
-# weapons all store their rarity as the sheet's word).
+# A rarity name as its index on that ladder: "Common" 0 .. "Legendary" 3, case
+# and surrounding spaces ignored, and anything unrecognised Common — a typo in
+# the sheet should make a thing common, not make it vanish. The one copy of what
+# LootData.rarity_index() answers, and of how Data and the Collection read an
+# event's, object's or shopkeeper's rarity word.
 static func index_of(rarity: String) -> int:
-	match rarity.to_lower():
+	match rarity.strip_edges().to_lower():
 		"uncommon":
 			return 1
 		"rare":

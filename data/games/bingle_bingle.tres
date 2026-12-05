@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/bingle-bingle.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Bingle Bingle.url"
 steam_page = "https://store.steampowered.com/app/2789810/Bingle_Bingle/"
+win_rate = 10.5
+win_proof = "https://steamcommunity.com/stats/2789810/achievements/"

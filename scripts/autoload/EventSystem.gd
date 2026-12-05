@@ -553,11 +553,11 @@ func offered_card() -> Dictionary:
 func take_offered_card() -> bool:
 	if _offered_card.is_empty():
 		return false
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], _offered_card):
-			GameState.remove_loot_at(i)
-			return true
-	return false
+	var at: int = GameState.loot_index_of(_offered_card)
+	if at < 0:
+		return false
+	GameState.remove_loot_at(at)
+	return true
 
 
 func offered_potion() -> Dictionary:
@@ -573,11 +573,11 @@ func offered_relic() -> StringName:
 func take_offered_potion() -> bool:
 	if _offered_potion.is_empty():
 		return false
-	for i in range(GameState.loot_items.size()):
-		if is_same(GameState.loot_items[i], _offered_potion):
-			GameState.remove_loot_at(i)
-			return true
-	return false
+	var at: int = GameState.loot_index_of(_offered_potion)
+	if at < 0:
+		return false
+	GameState.remove_loot_at(at)
+	return true
 
 
 # And the rolled relic. Returns WHICH one went, so the payout in the same breath

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/nigate-tale.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1048350/Nigate_Tale/"
+win_rate = 2.4
+win_proof = "https://steamcommunity.com/stats/1048350/achievements/"
+win_note = "No plain win; the easiest is \"Super-est Roy\": Complete the game with all of the weapons (a strict condition, so the real rate is higher)"

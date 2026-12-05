@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/crypt-of-the-necrodancer.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crypt of the NecroDancer.url"
 steam_page = "https://store.steampowered.com/app/247080/Crypt_of_the_NecroDancer/"
+win_rate = 7.8
+win_proof = "https://steamcommunity.com/stats/247080/achievements/"
+win_note = "The last zone: \"In The Zone (4)\": Complete zone 4 with solo Cadence"

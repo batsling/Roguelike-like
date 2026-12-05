@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/the-spirit-lift.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\THE SPIRIT LIFT.url"
 steam_page = "https://store.steampowered.com/app/1727590/THE_SPIRIT_LIFT/"
+win_rate = 25.4
+win_proof = "https://steamcommunity.com/stats/1727590/achievements/"
+win_note = "No plain win; the easiest is \"Unlock Every Character\": Unlock every character by completing multiple runs (a strict condition, so the real rate is higher)"

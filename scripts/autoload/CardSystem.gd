@@ -344,8 +344,7 @@ func _bounce(status: StringName, stacks: int, bounces: int, out: Dictionary,
 		out["logs"].append("No enemy is there to take it.")
 		return
 	tally["hit"] = int(tally.get("hit", 0)) + hits
-	out["logs"].append("It bounces %d time%s: +%d %s each." % [hits,
-		"" if hits == 1 else "s", stacks, word])
+	out["logs"].append("It bounces %s: +%d %s each." % [Plural.count(hits, "time"), stacks, word])
 
 # Fiend Fire, Second Wind: "destroy all OTHER loot in this row" — every piece with
 # a cell in the pack row the card was played out of (the card has already left
@@ -362,18 +361,13 @@ func _destroy_row(out: Dictionary, ctx: Dictionary, tally: Dictionary) -> void:
 	# §18), and is not counted as burned.
 	var victims: Array = pieces_in_row(slot).filter(func(e): return GameState.can_destroy(e))
 	for entry in victims:
-		var at: int = -1
-		for i in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[i], entry):
-				at = i
-				break
-		GameState.destroy_loot_at(at)
+		GameState.destroy_loot_at(GameState.loot_index_of(entry))
 	tally["destroyed"] = int(tally.get("destroyed", 0)) + victims.size()
 	if victims.is_empty():
 		out["logs"].append("Nothing else is in its row.")
 	else:
-		out["logs"].append("Destroyed %d piece%s of loot in its row." % [
-			victims.size(), "" if victims.size() == 1 else "s"])
+		out["logs"].append("Destroyed %s in its row." % [
+			Plural.count(victims.size(), "piece of loot", "pieces of loot")])
 
 
 # The carried pieces with a cell in the same pack row as `slot` (live entries, in
@@ -432,7 +426,7 @@ func charge_chosen(thing, amount: int) -> String:
 		return "%s is already full." % name
 	# One effect that charged something (Hairpin's count, docs/achievements.md).
 	GameStats.note_effect_charge()
-	return "%s takes %d Charge%s." % [name, amount, "" if amount == 1 else "s"]
+	return "%s takes %s." % [name, Plural.count(amount, "Charge")]
 
 
 # EXHUME's pick: the piece at `at` on the run's destroyed pile comes back.
@@ -587,7 +581,7 @@ func _gain_loot(effect: Dictionary, out: Dictionary) -> void:
 		return
 	GameState.offer_loot(kind, count)
 	var what: String = "card" if kind == "card" else "piece"
-	out["logs"].append("%d more %s%s." % [count, what, "" if count == 1 else "s"])
+	out["logs"].append("%d more %s." % [count, Plural.word(count, what)])
 
 
 func _gain_identified_loot(kind: String, count: int, out: Dictionary) -> void:

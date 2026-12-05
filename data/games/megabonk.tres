@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/megabonk.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Megabonk.url"
 steam_page = "https://store.steampowered.com/app/3405340/Megabonk/"
+win_rate = 23.5
+win_proof = "https://steamcommunity.com/stats/3405340/achievements/"
+win_note = "No plain win; the easiest is \"Energy Core\": Defeat the Final Boss 2 times (a strict condition, so the real rate is higher)"

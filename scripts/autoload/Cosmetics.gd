@@ -618,6 +618,29 @@ func apply_glyph(c: Variant) -> void:
 		c.resized.connect(_place_glyph.bind(c))
 	_place_glyph(c)
 
+# THE SAME SWAP FOR A NODE THAT DRAWS ITS OWN TEXT (BadgeText, the board's ♥ ⚔ 🛡):
+# not a Label, so node_added never brings it here. The first glyph in `text` a worn
+# icon stands in for, as {at, glyph, texture, room} — `room` being the spaces to
+# write in its place — or {} when nothing in it is worn. `node` is asked for its
+# level and for whether its ⚔ is damage (`as_damage`), as a Label would be.
+func worn_glyph(text: String, font: Font, fs: int, node: Node) -> Dictionary:
+	if not _any_icon_worn() or font == null:
+		return {}
+	var at := -1
+	var found := ""
+	var tex: Texture2D = null
+	for g in _glyphs_of(node):
+		var i := text.find(g)
+		if i >= 0 and (at < 0 or i < at):
+			var t: Texture2D = glyph_texture(g, glyph_level_of(node, g))
+			if t != null:
+				at = i
+				found = g
+				tex = t
+	if found == "":
+		return {}
+	return {"at": at, "glyph": found, "texture": tex, "room": _room(font, fs)}
+
 # The spaces a picture is laid over, at this font.
 func _room(font: Font, fs: int) -> String:
 	var side: float = font.get_height(fs) * ICON_SCALE

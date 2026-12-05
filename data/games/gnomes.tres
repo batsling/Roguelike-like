@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/gnomes.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Gnomes.url"
 steam_page = "https://store.steampowered.com/app/3133060/Gnomes/"
+win_rate = 39
+win_proof = "https://steamcommunity.com/stats/3133060/achievements/"
+win_note = "A win as one faction, the easiest: \"Rogues Victory\": Survive day 16 as the Rogues"

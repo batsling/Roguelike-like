@@ -33,26 +33,27 @@ const WORK_SIZE := 512
 # At or under this, a picture is pixel art and scales up with hard edges.
 const PIXEL_ART_MAX := 32
 
-static var _cache: Dictionary = {}
+# The composed pictures are ArtCache's, under the budget every kept picture shares.
+const KEY := "hat:"
 
 # `pic` wearing `hat` at `spot`, or `pic` itself when there is no hat or no spot.
 static func wear(pic: Texture2D, hat: Texture2D, spot: Vector4) -> Texture2D:
 	if pic == null or hat == null or spot.z <= 0.0:
 		return pic
-	var key := "%s|%s|%s" % [_id(pic), _id(hat), spot]
-	if _cache.has(key):
-		return _cache[key]
+	var key := KEY + "%s|%s|%s" % [_id(pic), _id(hat), spot]
+	var kept: Texture2D = ArtCache.fetch(key)
+	if kept != null:
+		return kept
 	var out: Texture2D = pic
 	var p := _image(pic)
 	var h := _image(hat)
 	if p != null and h != null:
 		var img := compose(p, h, spot)
 		out = ImageTexture.create_from_image(img)
-	_cache[key] = out
-	return out
+	return ArtCache.keep(key, out)
 
 static func clear_cache() -> void:
-	_cache.clear()
+	ArtCache.forget(KEY)
 
 # The composed image. Public for the tests, which check where the hat landed.
 static func compose(pic: Image, hat: Image, spot: Vector4) -> Image:

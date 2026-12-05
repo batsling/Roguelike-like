@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/genome-guardian.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Genome Guardian.url"
 steam_page = "https://store.steampowered.com/app/2891310/Genome_Guardian/"
+win_rate = 72.9
+win_proof = "https://steamcommunity.com/stats/2891310/achievements/"
+win_note = "No plain win; the easiest is \"Dice Turret\": Achieve victory in Extract mode"

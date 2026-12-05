@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/nuclear-throne.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Nuclear Throne.url"
 steam_page = "https://store.steampowered.com/app/242680/Nuclear_Throne/"
+win_rate = 20.7
+win_proof = "https://steamcommunity.com/stats/242680/achievements/"
+win_note = "The final boss: \"Throne Sitter\": Defeat the Nuclear Throne"

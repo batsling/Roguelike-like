@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/terraformers.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Terraformers.url"
 steam_page = "https://store.steampowered.com/app/1244800/Terraformers/"
+win_rate = 11.3
+win_proof = "https://steamcommunity.com/stats/1244800/achievements/"
+win_note = "No plain win; the easiest is \"Crimson Wind\": Win a game after accepting the bribe from the Martian Mafia (a strict condition, so the real rate is higher)"

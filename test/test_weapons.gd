@@ -559,24 +559,85 @@ func test_enchant_weapon_gives_a_weapon_stun_for_the_rest_of_the_run() -> void:
 	assert_eq(WeaponSystem.stun_bonus_of(Fixtures.at(5)), 1, "and it moves with the piece")
 
 # The owner, 11 Nov 2026: "when a weapon gets upgraded through the scroll or any
-# other means, it should get a +X on it" — in its name, and as a chip on its tile.
+# other means, it should get a +X on it" — in its name, coloured on its tile.
 func test_an_upgraded_weapon_wears_its_plus() -> void:
 	var sword: Dictionary = _weapon(&"wooden_sword", 4)
 	var plain: String = LootSystem.display_name(sword)
 	assert_false(plain.contains("+"), "nothing to wear before an upgrade")
 	var bare: Control = LootGrid.preview_cell(sword)
 	add_child_autofree(bare)
-	assert_null(bare.find_child("Plus", true, false), "and no chip")
+	assert_null(bare.find_child("Plus", true, false), "and nothing beside its name")
+	assert_null(bare.find_child("NameRow", true, false), "which is one plain label")
 	ScrollSystem.read_scroll(Data.get_scroll(&"scroll_of_enchant_weapon"))
 	ScrollSystem.read_scroll(Data.get_scroll(&"scroll_of_enchant_weapon"))
 	assert_eq(WeaponSystem.plus_of(sword), 2)
 	assert_eq(LootSystem.display_name(sword), plain + " +2", "the name says it")
 	assert_string_contains(String(LootSystem.hover_card(sword).get("title", "")), "+2")
-	var cell: Control = LootGrid.preview_cell(sword)
+	var name: Dictionary = _name_of(sword)
+	assert_eq(name.get("name"), plain, "the tile's name is the name alone")
+	assert_eq(name.get("plus"), "+2", "with the +2 beside it")
+
+# GREEN UP, RED DOWN (the owner, 5 Dec 2026: "have the upgrade or downgrade number
+# colored"), in the name rather than on a chip; a roll not yet learned stays the
+# light blue "+?".
+func _name_of(entry: Dictionary) -> Dictionary:
+	var cell: Control = LootGrid.preview_cell(entry)
 	add_child_autofree(cell)
-	var chip: Node = cell.find_child("Plus", true, false)
-	assert_not_null(chip, "and the tile wears a chip")
-	assert_eq((chip as Label).text if chip is Label else str((chip as Node).find_children("*", "Label", true, false)[0].text), "+2")
+	var row: Node = cell.find_child("NameRow", true, false)
+	if row == null:
+		return {}
+	var plus: Label = row.get_node("Plus")
+	return {"name": (row.get_child(0) as Label).text, "plus": plus.text,
+		"color": plus.get_theme_color("font_color"),
+		"on_art": cell.find_child("SpanArt", true, false) != null
+			and cell.find_child("SpanArt", true, false).find_child("Plus", true, false) != null}
+
+func test_the_plus_is_green_the_minus_red_and_an_unknown_roll_blue() -> void:
+	var sword: Dictionary = _weapon(&"wooden_sword", 4)
+	sword["stun_bonus"] = 2
+	var up: Dictionary = _name_of(sword)
+	assert_eq(up.get("plus"), "+2")
+	assert_eq(up.get("color"), UITheme.SUCCESS, "green for up")
+	assert_false(bool(up.get("on_art")), "and nothing on the art's corner any more")
+	sword.erase("stun_bonus")
+	sword["roll"] = -1
+	sword["roll_known"] = true
+	var cursed: Dictionary = _name_of(sword)
+	assert_eq(cursed.get("plus"), "-1")
+	assert_eq(cursed.get("color"), UITheme.DANGER, "red for down")
+	sword["uncursed"] = true
+	assert_eq(_name_of(sword).get("color"), UITheme.DANGER,
+		"still red with the curse lifted — the hover says that part")
+	sword["roll_known"] = false
+	var hidden: Dictionary = _name_of(sword)
+	assert_eq(hidden.get("plus"), "+?")
+	assert_eq(hidden.get("color"), LootGrid.HIDDEN_PLUS_COLOR, "not green: it could be either")
+
+# A tile's name is one clipped line. The ellipsis eats the NAME, never the number
+# beside it — the reason the +X used to be a chip on the art.
+func test_a_long_name_is_cut_short_before_its_plus_is() -> void:
+	var sword: Dictionary = _weapon(&"wooden_sword", 4)
+	sword["stun_bonus"] = 2
+	var cell: Control = LootGrid._cell_body(sword, Callable(), false)
+	var box := Control.new()
+	box.size = Vector2(60, LootSlot.cell_height())
+	add_child_autofree(box)
+	box.add_child(cell)
+	cell.size = box.size
+	await wait_process_frames(2)
+	var row: HBoxContainer = cell.find_child("NameRow", true, false)
+	assert_not_null(row)
+	var name: Label = row.get_child(0)
+	var plus: Label = row.get_node("Plus")
+	var full: float = name.get_theme_font("font").get_string_size(name.text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, name.get_theme_font_size("font_size")).x
+	assert_lt(name.custom_minimum_size.x, full, "the name is cut short in a narrow cell")
+	assert_gt(name.custom_minimum_size.x, 0.0, "but not to nothing")
+	assert_eq(plus.size.x, plus.get_combined_minimum_size().x, "the +2 keeps all its room")
+	assert_lte(row.get_combined_minimum_size().x, cell.size.x, "and the row fits the cell")
+	cell.size = Vector2(400, cell.size.y)
+	await wait_process_frames(2)
+	assert_eq(name.custom_minimum_size.x, ceilf(full) + 1.0, "a wide cell shows the whole name")
 
 func test_enchant_weapon_with_no_weapon_does_nothing_and_stays_unread() -> void:
 	var scroll: ScrollData = Data.get_scroll(&"scroll_of_enchant_weapon")

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/near-mint.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4660470/Near_Mint/"
+win_rate = 34.5
+win_proof = "https://steamcommunity.com/stats/4660470/achievements/"
+win_note = "No plain win; the easiest is \"Shielded by Faith\": Win a Run with the Verdigris Paladin"

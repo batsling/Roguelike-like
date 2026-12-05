@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/heroes-of-hammerwatch.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Heroes of Hammerwatch.url"
 steam_page = "https://store.steampowered.com/app/677120/Heroes_of_Hammerwatch/"
+win_rate = 30.8
+win_proof = "https://steamcommunity.com/stats/677120/achievements/"
+win_note = "The main ending: \"Forsaken Tower\": Beat the Forsaken Tower"

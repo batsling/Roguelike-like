@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/cult-of-the-lamb.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Cult of the Lamb.url"
 steam_page = "https://store.steampowered.com/app/1313140/Cult_of_the_Lamb/"
+win_rate = 29
+win_proof = "https://steamcommunity.com/stats/1313140/achievements/"
+win_note = "The final boss: \"Do No Evil\": Defeat the One Who Waits"

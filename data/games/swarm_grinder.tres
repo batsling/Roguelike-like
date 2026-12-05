@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/swarm-grinder.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Swarm Grinder.url"
 steam_page = "https://store.steampowered.com/app/1375900/Swarm_Grinder/"
+win_rate = 65.7
+win_proof = "https://steamcommunity.com/stats/1375900/achievements/"

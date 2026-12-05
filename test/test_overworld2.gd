@@ -103,6 +103,11 @@ func _pick_solo(index: int) -> void:
 	_pick_enemies(index)
 	if GameLoop2.second_body_instance() > 0:
 		GameLoop2.despawn(GameLoop2.second_body_instance())
+		# …and the checklist caught up with it. The pick painted this frame, so
+		# the escort's despawn is owed to the frame's end (_on_loop_changed), and
+		# until then its row is still on the list: a test reading
+		# `_fulfil_checks[0]` could be handed the escort, no longer on the board.
+		_ui._refresh()
 	_disarm_board()
 
 # Make the body `instance` die to ONE goal hit: 1 Health, no shield.
@@ -436,7 +441,9 @@ func test_defeat_drop_is_asked_about_on_the_screen_the_game_ends_on() -> void:
 		"the chest was answered")
 	assert_ne(screen.chest(), chest, "and it is not the one still asking")
 	assert_eq(GameState.inventory.size(), inv_before + 1, "taking it adds the item")
-	assert_eq(_ui._items_box.get_child_count(), GameState.inventory.size(),
+	# A token per STACK: a chest can repeat a relic already carried, and identical
+	# copies share a tile (PackStrip.stacks).
+	assert_eq(_ui._items_box.get_child_count(), PackStrip.stacks(GameState.inventory).size(),
 		"and the pack strip above the board holds a token for it")
 	Page.leave_post_game(_ui)
 
@@ -1277,6 +1284,20 @@ func test_cancel_dash_restores_the_limited_offering() -> void:
 	assert_eq(GameState.dash_charges, 1, "cancel didn't spend a charge")
 	assert_eq(_ui._choices.size(), capped, "offering back to the capped set")
 
+# The test bot's find (5 Dec 2026): at a rift game whose one neighbour it had
+# bashed, a Dash opened an empty list and put the Rift Key card away behind it.
+# With nothing left to list, a Dash does not open.
+func test_a_dash_with_nothing_left_to_list_does_not_open() -> void:
+	GameState.dash_charges = 1
+	for gid in RunGraph.neighbors(GameState.current_game_id):
+		if not GameLoop2.is_bashed(gid):
+			GameLoop2.bashed.append(gid)
+	assert_eq(_ui.dash_total(), 0, "every connected game is bashed")
+	_ui.dash()
+	assert_false(_ui._dash_mode, "so the Dash does not open")
+	assert_eq(GameState.dash_charges, 1, "and keeps its charge")
+	GameLoop2.bashed.clear()
+
 # --- Bash and Transmute, armed and aimed (§4) ------------------------------
 #
 # Both verbs need a target, and for a long time that was the reason they had no
@@ -1739,6 +1760,9 @@ func test_the_checklist_follows_a_reroll_of_the_board() -> void:
 	if swapped <= 0:
 		pending("nothing else in this body's bucket for it to become")
 		return
+	# The page follows the loop by the END of the frame: this one has painted
+	# already, so the re-roll's repaint is owed to the frame's end.
+	await wait_process_frames(1)
 	var after: String = Page.text_of(_ui._verify_box)
 	var names_after: Array = []
 	for entry in GameLoop2.stack:
@@ -2939,7 +2963,7 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 	stub.set_script(script)
 	add_child_autofree(stub)
 	var entry: Dictionary = {"type": "potion", "id": Data.all_potions()[0].id}
-	if not _ui.begin_loot_throw(stub, entry, -1):
+	if not _ui.begin_loot_throw(stub, entry):
 		cover.queue_free()
 		pending("the board had no square to throw at")
 		return
@@ -2950,6 +2974,72 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 	assert_true(cover.visible, "and the screen it came from is back once the aim is put away")
 	assert_false(_ui.is_peeking())
 	cover.queue_free()
+
+# THE PACK MOVES WHILE A THROW IS AIMED (found by the play bot, 4 Dec 2026). The
+# use screen and the board each kept the SLOT the bottle was armed from, and a
+# piece taken out ahead of it moved every index after it down one — so the click
+# spent whatever slid into the slot (a Scroll of Identify) and the aimed bottle
+# stayed in the pack. Both now keep the piece and ask where it is when it lands.
+func _pack_for_a_throw() -> Dictionary:
+	GameState.loot_items.clear()
+	var throwable: PotionData = null
+	for p in Data.all_potions():
+		if _ui._board.begin_loot_throw({"type": "potion", "id": p.id}):
+			_ui._board.disarm(false)
+			throwable = p
+			break
+	if throwable == null:
+		return {}
+	var scrolls: Array = Data.all_scrolls()
+	GameState.add_scroll_loot(scrolls[0].id)
+	GameState.add_potion_loot(throwable.id)
+	GameState.add_scroll_loot(scrolls[1].id)
+	return GameState.loot_items[1]
+
+func test_a_throw_spends_the_bottle_aimed_when_the_pack_shifts_under_it() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var last: Dictionary = GameState.loot_items[2]
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	modal._arm_throw()
+	assert_true(_ui._board.is_aiming(), "the bottle is aimed")
+	GameState.remove_loot_at(0)
+	assert_true(_ui._board.is_aiming(), "a different piece leaving does not put the aim away")
+	assert_eq(_ui._board._throw_index, 0, "and the aim follows the bottle down a slot")
+	var cells: Array = _ui._board.aim_cells(_ui._board.throw_request())
+	_ui._board._click_cell(cells[0])
+	await wait_frames(2)
+	assert_eq(GameState.loot_index_of(bottle), -1, "the bottle aimed is the piece spent")
+	assert_ne(GameState.loot_index_of(last), -1, "and the scroll that slid into its slot is still carried")
+	if is_instance_valid(modal):
+		modal._finish()
+
+func test_a_bottle_that_leaves_the_pack_mid_aim_takes_the_aim_with_it() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var toast_from: int = Notifications.history.size()
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	modal._arm_throw()
+	GameState.remove_loot_at(1)
+	await wait_frames(2)
+	assert_false(_ui._board.is_aiming(), "nothing left in hand, nothing left aimed")
+	assert_eq(GameState.loot_items.size(), 2, "and neither scroll was spent in its place")
+	assert_true(_toasts_since(toast_from).contains("no longer in your pack"),
+		"it says why: %s" % _toasts_since(toast_from))
+	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
+		"and the screen for it is gone, not waiting on a choice it can't offer")
 
 func test_a_teleport_says_where_it_put_you() -> void:
 	# THE PIECE THAT USED TO SAY NOTHING. A teleport is the one op on either
@@ -4500,6 +4590,8 @@ func _labels_under(node: Node) -> Array:
 	for child in node.get_children():
 		if child is Label:
 			out.append(String((child as Label).text))
+		elif child is BadgeText:
+			out.append(String((child as BadgeText).text))
 		elif child is CheckBox:
 			out.append(String((child as CheckBox).text))
 		out.append_array(_labels_under(child))
@@ -4860,8 +4952,8 @@ func test_the_pack_is_one_small_token_per_item() -> void:
 	assert_not_null(heart)
 	GameState.add_item(heart)
 	_ui._refresh_items()
-	assert_eq(_ui._items_box.get_child_count(), GameState.inventory.size(),
-		"one token per carried item")
+	assert_eq(_ui._items_box.get_child_count(), PackStrip.stacks(GameState.inventory).size(),
+		"one token per carried item (identical copies share one)")
 	var token: Control = _ui._items_box.get_child(_ui._items_box.get_child_count() - 1)
 	assert_lte(token.get_combined_minimum_size().x, 60.0,
 		"and a token is small enough that a packful fits above the board")
@@ -4870,6 +4962,60 @@ func test_the_pack_is_one_small_token_per_item() -> void:
 	for other in _ui._items_box.get_children():
 		assert_lte((other as Control).get_combined_minimum_size().x, 60.0,
 			"every token is a token, not a row")
+
+# IDENTICAL RELICS SHARE A TOKEN with a ×N on it (the owner, 5 Dec 2026) — during
+# a pick too: a click on the token takes a copy the pick wants, and a pick for
+# several counts them on it (test_count_picks.gd).
+func _tokens_titled(title: String) -> Array:
+	var out: Array = []
+	for token in _ui._items_box.get_children():
+		if token.has_meta(HoverCard.META) \
+				and String(token.get_meta(HoverCard.META).get("title", "")) == title:
+			out.append(token)
+	return out
+
+func test_identical_relics_stack_into_one_token_with_a_count() -> void:
+	var heart: ItemData = Data.get_item2(&"hollow_heart")
+	for _i in range(3):
+		GameState.add_item(heart)
+	_ui._refresh_items()
+	var tokens: Array = _tokens_titled(heart.display_name)
+	assert_eq(tokens.size(), 1, "three Hollow Hearts, one token")
+	var pip: Control = (tokens[0] as Control).find_child("CountBadge", true, false)
+	assert_not_null(pip, "wearing a count")
+	if pip == null:
+		return
+	assert_eq((pip.find_children("*", "Label", true, false)[0] as Label).text, "×3")
+	assert_string_contains(String(tokens[0].get_meta(HoverCard.META).get("subtitle", "")),
+		"×3 held", "and the hover says it too")
+
+func test_a_pick_that_wants_one_copy_takes_it_from_the_one_token() -> void:
+	var heart: ItemData = Data.get_item2(&"hollow_heart")
+	var copies: Array = []
+	for _i in range(3):
+		copies.append(GameState.add_item(heart))
+	var answer: Array = []
+	var started: bool = _ui.begin_owned_pick({"candidates": [copies[1]], "count": 1},
+		func(chosen: Array): answer.append_array(chosen))
+	assert_true(started, "the pick is asked in the strip")
+	if not started:
+		return
+	var tokens: Array = _tokens_titled(heart.display_name)
+	assert_eq(tokens.size(), 1, "the stack stays one token while the pick chooses from it")
+	if tokens.is_empty():
+		return
+	assert_null((tokens[0] as Node).find_child("PickCount", true, false),
+		"and wears no count: one is wanted")
+	var tile: Control = (tokens[0] as Node).get_child((tokens[0] as Node).get_child_count() - 1)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	tile.gui_input.emit(ev)
+	await wait_frames(2)
+	assert_null(_ui.owned_pick(), "one click answered it")
+	assert_eq(answer.size(), 1)
+	assert_true(answer.size() == 1 and is_same(answer[0], copies[1]),
+		"the copy the pick wanted, though the token is drawn as the first")
 
 func test_the_pack_stays_in_the_right_column_in_both_phases() -> void:
 	assert_true(_ui._right_col.is_ancestor_of(_ui._inv_wrap), "choosing: the pack is on the right")
@@ -5121,6 +5267,9 @@ func test_claimed_loot_updates_the_screen_immediately() -> void:
 	_ui._drop_queue.append(drop)
 	_ui._collect_drop(drop)
 	assert_eq(GameState.max_hp, max_before + 4, "the pickup's effect landed")
+	# In the frame it lands in: a second Health change in one frame is painted at
+	# the frame's end, before the frame is drawn (Overworld2._once_a_frame).
+	await wait_process_frames(1)
 	assert_true(_ui._board._hero_hp.text.contains("%d/%d" % [GameState.hp, GameState.max_hp]),
 		"and the hero already shows it: %s" % _ui._board._hero_hp.text)
 
@@ -5130,6 +5279,7 @@ func test_the_verb_chips_follow_a_gain_without_a_loop_resolve() -> void:
 	# hand you a charge between one frame and the next.
 	var before: String = Page.text_of(_ui._select_stats)
 	GameState.grant_run_stat("dash", 2)      # emits stats_changed, no loop tick
+	await wait_process_frames(1)              # painted by the end of this frame
 	var after: String = Page.text_of(_ui._select_stats)
 	assert_ne(after, before, "the chips repaint off the stat change")
 	assert_true(after.contains("Dash %d" % GameState.dash_charges),
@@ -5983,15 +6133,15 @@ func test_the_two_stat_badges_share_one_row_so_they_cannot_overlap() -> void:
 	var inst: int = int(GameLoop2.stack[0]["instance"])
 	var badges: Control = _ui._board._badges_for_instance(inst)
 	assert_not_null(badges, "the body has a badge holder")
-	var hp: Label = null
-	var dmg: Label = null
+	var hp: BadgeText = null
+	var dmg: BadgeText = null
 	for row in badges.get_children():
 		if not (row is HBoxContainer):
 			continue
 		for c in row.get_children():
-			if c is Label and String((c as Label).text).begins_with("♥"):
+			if c is BadgeText and String((c as BadgeText).text).begins_with("♥"):
 				hp = c
-			elif c is Label and String((c as Label).text).begins_with("⚔"):
+			elif c is BadgeText and String((c as BadgeText).text).begins_with("⚔"):
 				dmg = c
 	assert_not_null(hp, "the health badge is in a row")
 	assert_not_null(dmg, "and so is the damage badge")
@@ -8310,6 +8460,73 @@ func test_an_ordinary_arrival_still_hands_over_its_event() -> void:
 	_ui.report(false)
 	assert_not_null(_ui._pending_event, "an event still fires where the run routed to")
 	assert_false(_ui._pending_detour)
+
+# A DETOUR RIDES THE SAVE (4 Dec 2026). The way back and the payout lived only on
+# the page, so a run reloaded in the middle of one — a detour is a whole game, and
+# closing the game during it is ordinary — lost both, and a detour to an off-map
+# game left the run standing on a node with no edges: an offering with nothing in
+# it, for good. The play bot found it.
+func _through_a_save() -> void:
+	var view = JSON.parse_string(JSON.stringify(_ui.capture_view_state()))
+	_ui._play_return_to = &""
+	_ui._play_payload = []
+	_ui._play_payload_text = ""
+	_ui._pending_detour = false
+	_ui._detour_beaten = false
+	_ui.restore_view_state(view as Dictionary)
+
+func test_a_detour_in_flight_comes_back_from_a_save() -> void:
+	var back: StringName = _neighbour_of_here()
+	if back == &"":
+		pending("the run did not reach this case (back == &'')")
+		return
+	_ui._play_return_to = back
+	_ui._play_payload = [{"type": "gain_gold", "value": 5}]
+	_ui._play_payload_text = "+5 Gold"
+	_through_a_save()
+	assert_eq(_ui._play_return_to, back, "the way back")
+	assert_eq(_ui._play_payload.size(), 1, "the payout")
+	assert_eq(_ui._play_payload_text, "+5 Gold")
+	assert_false(_ui._pending_detour, "still in flight: nothing owed until it is reported")
+
+func test_a_reload_owing_the_far_side_of_an_off_map_detour_walks_home() -> void:
+	var back: StringName = GameState.current_game_id
+	var off: Array = RunGraph.off_map_ids()
+	if back == &"" or off.is_empty():
+		pending("no off-map game in this catalogue")
+		return
+	# Played and reported at an off-map game; the reload lands before the far side.
+	GameState.set_current_game(StringName(off[0]))
+	_ui._play_return_to = back
+	_ui._pending_detour = true
+	_ui._detour_beaten = true
+	_through_a_save()
+	await wait_process_frames(2)
+	assert_false(_ui._pending_detour, "the far side was settled after the reload")
+	assert_eq(GameState.current_game_id, back, "and the run walked home from a game with no way on")
+	assert_gt(_ui._choices.size(), 0, "to an offering with something in it")
+
+# The STAY-OR-RETURN question comes back from a save still meaning what it says:
+# its "stay" card lost its flag in the save, so both cards came back as "head back".
+func test_the_stay_card_still_stays_after_a_reload() -> void:
+	var back: StringName = _neighbour_of_here()
+	if back == &"":
+		pending("the run did not reach this case (back == &'')")
+		return
+	var here: StringName = GameState.current_game_id
+	_ui._return_choice = back
+	_ui._build_return_choices()
+	_through_a_save()
+	var stay := -1
+	for i in _ui._choices.size():
+		if bool(_ui._choices[i].get("stay", false)):
+			stay = i
+	assert_gt(stay, -1, "one card still says stay")
+	if stay < 0:
+		return
+	assert_eq(StringName(_ui._choices[stay]["slot"]), here, "the card for where the run stands")
+	_ui._take_return_choice(stay)
+	assert_eq(GameState.current_game_id, here, "and taking it keeps the run where it was")
 
 # --- starting an event from the dev panel -----------------------------------
 #

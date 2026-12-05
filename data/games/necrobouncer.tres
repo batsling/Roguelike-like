@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/necrobouncer.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\NecroBouncer.url"
 steam_page = "https://store.steampowered.com/app/1786830/NecroBouncer/"
+win_rate = 73.2
+win_proof = "https://steamcommunity.com/stats/1786830/achievements/"

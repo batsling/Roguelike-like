@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/putrid-shot-ultra.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\PUTRID SHOT ULTRA.url"
 steam_page = "https://store.steampowered.com/app/2053360/PUTRID_SHOT_ULTRA/"
+win_rate = 5.5
+win_proof = "https://steamcommunity.com/stats/2053360/achievements/"
+win_note = "No plain win; the easiest is \"Gamer Detected\": Complete a run with a challenge level of 3 or higher (a strict condition, so the real rate is higher)"

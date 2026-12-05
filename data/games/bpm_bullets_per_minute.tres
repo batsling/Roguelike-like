@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/bpm-bullets-per-minute.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\BPM BULLETS PER MINUTE.url"
 steam_page = "https://store.steampowered.com/app/1286350/BPM_BULLETS_PER_MINUTE/"
+win_rate = 17.1
+win_proof = "https://steamcommunity.com/stats/1286350/achievements/"
+win_note = "No plain win; the easiest is \"Göll - Of War\": Complete the game on hard as Göll (a strict condition, so the real rate is higher)"

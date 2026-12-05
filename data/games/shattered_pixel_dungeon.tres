@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/shattered-pixel-dungeon.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Shattered Pixel Dungeon.url"
 steam_page = "https://store.steampowered.com/app/1769170/Shattered_Pixel_Dungeon/"
+win_rate = 20.7
+win_proof = "https://steamcommunity.com/stats/1769170/achievements/"

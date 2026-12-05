@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/disfigure.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Disfigure.url"
 steam_page = "https://store.steampowered.com/app/2083160/Disfigure/"
+win_rate = 14.5
+win_proof = "https://steamcommunity.com/stats/2083160/achievements/"
+win_note = "No plain win; the easiest is \"MINIGUN EXPERT\": Complete the game on hard mode using the minigun (a strict condition, so the real rate is higher)"

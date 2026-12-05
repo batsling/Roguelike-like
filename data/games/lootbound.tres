@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/lootbound.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3091140/Lootbound/"
+win_rate = 56.8
+win_proof = "https://steamcommunity.com/stats/3091140/achievements/"
+win_note = "No plain win; the easiest is \"No One Left Behind\": Complete a run without any companion deaths (a strict condition, so the real rate is higher)"

@@ -1135,11 +1135,7 @@ func light_influence(index: int) -> int:
 func light_targets(entries: Array) -> int:
 	clear_influence()
 	for e in entries:
-		var at: int = -1
-		for i in range(GameState.loot_items.size()):
-			if is_same(GameState.loot_items[i], e):
-				at = i
-				break
+		var at: int = GameState.loot_index_of(e)
 		var anchor: int = GameState.loot_slot_of(at) if at >= 0 else -1
 		if anchor < 0 or anchor >= get_child_count():
 			continue
@@ -1213,7 +1209,7 @@ func _slot(slot_index: int, index: int, entry: Dictionary) -> LootSlot:
 		# The count, said as a picture — and said in the right number of words. It
 		# used to promise "room for one more" on all six free slots at once.
 		var free: int = GameState.loot_space()
-		slot.tooltip_text = "Empty — room for %d more piece%s." % [free, "" if free == 1 else "s"]
+		slot.tooltip_text = "Empty — room for %s." % [Plural.count(free, "more piece")]
 		if allow_reorder and GameState.loot_items.size() > 0:
 			slot.tooltip_text += "  Drag a piece here to put it in this slot."
 		if allow_take and not GameState.loot_is_full():
@@ -1333,7 +1329,6 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 		span.custom_minimum_size = Vector2(0, LootSlot.ART_BAND)
 		col.add_child(span)
 		_add_progress(span, extras)
-		_add_plus(span, entry)
 		# A WEAPON is a big piece that is USED (docs/loot-passives.md §12): its charge
 		# in the corner, and Swing / Evolve where a trinket says "Passive".
 		if LootSystem.is_weapon(entry):
@@ -1371,53 +1366,21 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.add_child(centre)
-	# BIGGER IN THE PACK, where the name and the button are laid OVER the picture
-	# rather than stacked under it, so the art gets the whole square.
-	var art: TextureRect = LootSystem.art_tex(entry, LootSlot.ART_BIG, face_up)
-	# …AND THE WHOLE SQUARE on the drop modal's single offer, which has nothing else
-	# in its cell (the owner, 14 Nov 2026: "make sure the image fits the whole
-	# square"): the cell's inner side, edge to edge, its aspect kept. Not through
-	# `art_box`, whose horse-dose third would push a capsule past the frame; the
-	# "Horse Pill" chip under the cell says that instead.
-	if not with_name:
-		art = UITheme.crisp_tex(LootSystem.art_texture(entry, face_up), LootSlot.CELL - LootSlot.PAD * 2)
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# BIG PAINTED ART IS SHRUNK THROUGH ITS MIPMAPS. A curse card's picture is a
-	# 512px painting drawn at 64; scaled straight down it breaks into stair-steps.
-	# `fit_art` hands it the mipmapped copy and the filter that reads it, the same
-	# rule every other picture drawn far under its size goes through. Pixel art
-	# (every card face, scroll and pill) keeps the crisp path it was already on.
-	# On the single offer, pixel art goes through `fit_art` too, which draws it at a
-	# WHOLE multiple of its own size in the square rather than at a fractional
-	# stretch that doubles some of its pixels and not others.
-	var tex: Texture2D = art.texture
-	if tex != null and (not with_name or not UITheme.is_small_art(tex)):
-		UITheme.fit_art(art, tex, float(art.custom_minimum_size.x))
-	# THE PICTURE TURNS WITH THE PIECE (`rot`, docs/loot-passives.md §2). A
-	# container resets its children's rotation, so the art sits in a plain Control
-	# of its own size and turns about its middle inside it.
-	var turn_box := Control.new()
-	turn_box.custom_minimum_size = art.custom_minimum_size
-	turn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.name = "Art"
-	art.size = art.custom_minimum_size
-	art.pivot_offset = art.custom_minimum_size * 0.5
-	art.rotation = posmod(int(entry.get("rot", 0)), 4) * PI * 0.5
-	turn_box.add_child(art)
 	# A CHEST WEARS ITS POPUP'S BADGE in the pack and on the table too (the owner,
 	# 18 Nov 2026): the gift with the glow behind it and its stars arced over it
 	# (ItemDropModal.gift_badge), so it is the same chest everywhere it appears.
+	# Decided FIRST: a picture built for a chest and then not used was a node
+	# nothing owned, one per chest per redraw (the play bot, 4 Dec 2026).
 	if ChestLoot.is_chest(entry):
 		var badge: Control = ItemDropModal.gift_badge("🎁", ChestLoot.rank(entry),
 			ChestLoot.is_boss(entry), not with_name)
 		badge.name = "ChestBadge"
 		centre.add_child(badge)
 	else:
-		centre.add_child(turn_box)
+		centre.add_child(_cell_art(entry, with_name, face_up))
 
 	var known: bool = LootSystem.is_identified(entry)
 	_add_progress(band, extras)
-	_add_plus(band, entry)
 	# THE PREFERENCE, IN ITS OWN COLOUR, ON THE ART — the corner the pack strip draws
 	# a relic's counter in, for the same reason: the fact belongs to the picture of
 	# the thing, so a grid can be read in one glance without any cell growing a
@@ -1531,6 +1494,43 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 			bottom = use
 	return _overlaid(col, band, _name_label(entry, face_up), bottom)
 
+# A one-cell piece's picture, in the box that turns it with the piece.
+static func _cell_art(entry: Dictionary, with_name: bool, face_up: bool) -> Control:
+	# BIGGER IN THE PACK, where the name and the button are laid OVER the picture
+	# rather than stacked under it, so the art gets the whole square.
+	# …AND THE WHOLE SQUARE on the drop modal's single offer, which has nothing else
+	# in its cell (the owner, 14 Nov 2026: "make sure the image fits the whole
+	# square"): the cell's inner side, edge to edge, its aspect kept. Not through
+	# `art_box`, whose horse-dose third would push a capsule past the frame; the
+	# "Horse Pill" chip under the cell says that instead. One or the other is built,
+	# never both and one dropped: a dropped one was a node nothing freed.
+	var art: TextureRect = LootSystem.art_tex(entry, LootSlot.ART_BIG, face_up) if with_name \
+		else UITheme.crisp_tex(LootSystem.art_texture(entry, face_up), LootSlot.CELL - LootSlot.PAD * 2)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# BIG PAINTED ART IS SHRUNK THROUGH ITS MIPMAPS. A curse card's picture is a
+	# 512px painting drawn at 64; scaled straight down it breaks into stair-steps.
+	# `fit_art` hands it the mipmapped copy and the filter that reads it, the same
+	# rule every other picture drawn far under its size goes through. Pixel art
+	# (every card face, scroll and pill) keeps the crisp path it was already on.
+	# On the single offer, pixel art goes through `fit_art` too, which draws it at a
+	# WHOLE multiple of its own size in the square rather than at a fractional
+	# stretch that doubles some of its pixels and not others.
+	var tex: Texture2D = art.texture
+	if tex != null and (not with_name or not UITheme.is_small_art(tex)):
+		UITheme.fit_art(art, tex, float(art.custom_minimum_size.x))
+	# THE PICTURE TURNS WITH THE PIECE (`rot`, docs/loot-passives.md §2). A
+	# container resets its children's rotation, so the art sits in a plain Control
+	# of its own size and turns about its middle inside it.
+	var turn_box := Control.new()
+	turn_box.custom_minimum_size = art.custom_minimum_size
+	turn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.name = "Art"
+	art.size = art.custom_minimum_size
+	art.pivot_offset = art.custom_minimum_size * 0.5
+	art.rotation = posmod(int(entry.get("rot", 0)), 4) * PI * 0.5
+	turn_box.add_child(art)
+	return turn_box
+
 # THE NAME AND THE BUTTON LAID OVER THE PICTURE, not stacked under it. A pack
 # cell used to spend 40 of its 96 inner pixels on a name line and a Use button
 # below a 40px picture; laid over it, the picture gets the whole square and the
@@ -1538,9 +1538,11 @@ static func _cell_body(entry: Dictionary, use_cb: Callable, locked_now: bool,
 # cell; the name rides the top edge on a dark scrim, `bottom` (Use / Zap / Swing /
 # Passive, or null) the bottom edge. The art's corner chips stay clear of both:
 # its band is inset by the name line above and the button below.
-static func _overlaid(col: VBoxContainer, art: Control, name: Label, bottom: Control) -> Control:
+static func _overlaid(col: VBoxContainer, art: Control, name: Control, bottom: Control) -> Control:
 	col.remove_child(art)
-	col.queue_free()
+	# Freed NOW, not queued: it was never in the tree and nothing else holds it,
+	# and a queued one counted as an orphan until the frame ended.
+	col.free()
 	var stack := Control.new()
 	stack.name = "CellBody"
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1601,13 +1603,20 @@ static func _overlaid(col: VBoxContainer, art: Control, name: Label, bottom: Con
 	fade.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	fade.offset_bottom = LootSlot.NAME_LINE + 6
 	stack.add_child(fade)
-	name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	name.add_theme_constant_override("outline_size", 4)
+	# The name, and the coloured +X beside it when it wears one (`name_row`).
+	for label in ([name] if name is Label else name.get_children()):
+		(label as Control).add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+		(label as Control).add_theme_constant_override("outline_size", 4)
 	name.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE)
 	name.offset_left = 3
 	name.offset_right = -3
 	name.offset_top = 1
 	stack.add_child(name)
+	if name is HBoxContainer:
+		# On every resize of the cell, and once it is on screen in case it was sized
+		# before it got there (the fit needs the theme's font, which needs the tree).
+		stack.resized.connect(_fit_name_row.bind(name))
+		name.tree_entered.connect(_fit_name_row.bind(name), CONNECT_DEFERRED)
 	if bottom != null:
 		stack.add_child(bottom)
 		# PLACED AT ITS MINIMUM, and again whenever that changes: a preset sizes the
@@ -1689,47 +1698,72 @@ static func _passive_plate(text: String, tip: String) -> Control:
 	plate.tooltip_text = tip
 	return plate
 
-# AN UPGRADED WEAPON'S +X, on the art's top-LEFT corner (the owner, 11 Nov 2026) —
-# and an upgraded ATTACK's, which is the same rule (LootUpgrade).
-# The name says it too (LootSystem.display_name), but a tile's name is one clipped
-# line and "Lightning Ri…" loses exactly the two characters that matter. Top-left
-# because top-right is the food's progress and the bottom two are the charge's
-# and the Preference's.
-const PLUS_COLOR := Color(0.62, 0.86, 1.0)
+# AN UPGRADED PIECE'S +X IS COLOURED IN ITS NAME (the owner, 5 Dec 2026: "turn the
+# '+2' … into that. Like have the upgrade or downgrade number colored"): "Cleave
+# +1" with the "+1" in green, "-1" in red, and a roll not learned yet ("+?", "+1?")
+# in light blue, since it could turn out to be either. Weapons and attacks, the two
+# kinds that wear a +X (LootSystem.display_name). From 11 Nov to 5 Dec 2026 it was
+# a chip on the art's top-left corner as well, which said the same thing twice.
+#
+# THE NUMBER IS ITS OWN LABEL beside the name, not part of it. A tile's name is one
+# clipped line, and "Lightning Ri…" would lose exactly the two characters that
+# matter — the reason the chip was there. In the row it is the NAME the ellipsis
+# eats, never the number (`_fit_name_row`).
+const HIDDEN_PLUS_COLOR := Color(0.62, 0.86, 1.0)
 
-static func _add_plus(on: Control, entry: Dictionary) -> void:
-	# AN UNIDENTIFIED WEAPON (docs/players-design.md §5) wears "+?" until its first
-	# swing, and a downgraded one its minus — red while it is cursed.
-	var chip: Control = null
-	if not WeaponSystem.roll_known(entry):
-		# " +1?" once it has been upgraded on top of the hidden roll.
-		chip = UITheme.chip(WeaponSystem.hidden_plus(entry).strip_edges(), PLUS_COLOR,
-			UITheme.FONT_SMALL)
-		var up: int = LootUpgrade.bonus_of(entry)
-		chip.tooltip_text = "%sUnidentified: anywhere from -2 to +2 more. %s it to find out." % [
-			"Upgraded +%d. " % up if up > 0 else "",
-			"Swing" if WeaponSystem.is_weapon(entry) else (
-				"Trigger" if LootPassives.is_passive(entry) else "Play")]
-	else:
-		var n: int = WeaponSystem.plus_of(entry)
-		if n > 0:
-			chip = UITheme.chip("+%d" % n, PLUS_COLOR, UITheme.FONT_SMALL)
-			var this_game: int = LootUpgrade.game_bonus(entry)
-			chip.tooltip_text = "Upgraded: +%d for the rest of the run." % (n - this_game) \
-				if this_game <= 0 else ("Upgraded: +%d, %d of it for this game only."
-					% [n, this_game])
-		elif n < 0:
-			var cursed: bool = WeaponSystem.is_cursed(entry)
-			chip = UITheme.chip("-%d" % absi(n), UITheme.DANGER if cursed else UITheme.TEXT_DIM,
-				UITheme.FONT_SMALL)
-			chip.tooltip_text = ("Cursed: %d, and stuck where it sits until the curse "
-				+ "is lifted.") % n if cursed else ("Downgraded: %d. The curse is "
-				+ "lifted; it gives at least 1.") % n
-	if chip == null:
+# {name, text, color} for a piece wearing a +X — "Cleave", "+1", green — or {}
+# when it wears none (not upgraded, nothing rolled, or a card face down).
+static func name_plus(entry: Dictionary, face_up: bool = true) -> Dictionary:
+	var suffix: String = WeaponSystem.plus_suffix(entry)
+	var full: String = LootSystem.display_name(entry, face_up)
+	if suffix == "" or not full.ends_with(suffix):
+		return {}
+	var color: Color = HIDDEN_PLUS_COLOR if not WeaponSystem.roll_known(entry) \
+		else (UITheme.SUCCESS if WeaponSystem.plus_of(entry) > 0 else UITheme.DANGER)
+	return {"name": full.left(full.length() - suffix.length()),
+		"text": suffix.strip_edges(), "color": color}
+
+# The name and its coloured +X side by side, centred: `name` as it is given, and a
+# "Plus" label in the +X's colour at the same size. Shared with the drop modal's
+# line under a single offer, so the number is the same colour on both.
+static func name_row(name: Label, plus: Dictionary) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "NameRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name.text = String(plus["name"])
+	row.add_child(name)
+	var tag := Label.new()
+	tag.name = "Plus"
+	tag.text = String(plus["text"])
+	tag.add_theme_font_size_override("font_size", name.get_theme_font_size("font_size"))
+	tag.add_theme_color_override("font_color", plus["color"])
+	tag.vertical_alignment = name.vertical_alignment
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tag)
+	return row
+
+# A CLIPPED LABEL ASKS FOR NO WIDTH, so in a row it would be squeezed to its
+# ellipsis. The name is given its own width, up to what is left of the cell once
+# the number has its room. Called whenever the cell is resized (`_overlaid`); a
+# static method with the row bound, not a lambda (see `_place_bottom`).
+static func _fit_name_row(row: Variant) -> void:
+	if not is_instance_valid(row) or not (row as Control).is_inside_tree():
 		return
-	chip.name = "Plus"
-	chip.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	on.add_child(chip)
+	var r: HBoxContainer = row
+	var parent: Control = r.get_parent_control()
+	if parent == null or r.get_child_count() < 2:
+		return
+	var name: Label = r.get_child(0)
+	var tag: Control = r.get_child(1)
+	var room: float = parent.size.x + r.offset_right - r.offset_left \
+		- tag.get_combined_minimum_size().x - r.get_theme_constant("separation")
+	var want: float = ceilf(name.get_theme_font("font").get_string_size(name.text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, name.get_theme_font_size("font_size")).x) + 1.0
+	var width: float = clampf(want, 0.0, maxf(0.0, room))
+	if not is_equal_approx(name.custom_minimum_size.x, width):
+		name.custom_minimum_size.x = width
 
 # A WEAPON'S CHARGE, "1/3", in the bottom-left corner — green once it can swing.
 static func _weapon_chip(entry: Dictionary) -> Control:
@@ -1793,8 +1827,9 @@ static func _weapon_button(entry: Dictionary, use_cb: Callable, locked_now: bool
 	use.pressed.connect(use_cb)
 	return use
 
-# The piece's name, one line under the art.
-static func _name_label(entry: Dictionary, face_up: bool) -> Label:
+# The piece's name, one line under the art — a row with its +X coloured beside it
+# when it wears one (`name_row`).
+static func _name_label(entry: Dictionary, face_up: bool) -> Control:
 	var name := Label.new()
 	name.text = LootSystem.display_name(entry, face_up)
 	# FONT_SMALL, and an unknown piece in TEXT_DIM rather than TEXT_FAINT: at 10px
@@ -1815,7 +1850,12 @@ static func _name_label(entry: Dictionary, face_up: bool) -> Label:
 	name.custom_minimum_size = Vector2(0, LootSlot.NAME_LINE)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return name
+	var plus: Dictionary = name_plus(entry, face_up)
+	if plus.is_empty():
+		return name
+	var row: HBoxContainer = name_row(name, plus)
+	row.custom_minimum_size = Vector2(0, LootSlot.NAME_LINE)
+	return row
 
 # HOW FAR ALONG AN ENEMY-DEFEAT TRIGGER IS — "2/6" — on the art's top-right corner
 # (docs/loot-passives.md §11). The corner the incremental relics' counts are read in

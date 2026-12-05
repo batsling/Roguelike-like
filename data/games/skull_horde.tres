@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/skull-horde.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Skull Horde.url"
 steam_page = "https://store.steampowered.com/app/3199360/Skull_Horde/"
+win_rate = 38.7
+win_proof = "https://steamcommunity.com/stats/3199360/achievements/"
+win_note = "No plain win; the easiest is \"Unbound\": Complete a run without accepting any Oaths (a strict condition, so the real rate is higher)"

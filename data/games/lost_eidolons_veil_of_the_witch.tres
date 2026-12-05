@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/lost-eidolons-veil-of-the-witch.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2530490/Lost_Eidolons_Veil_of_the_Witch/"
+win_rate = 52.3
+win_proof = "https://steamcommunity.com/stats/2530490/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/double-dragon-gaiden-rise-of-the-dragons.png
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Double Dragon Gaiden Rise of the Dragons.url"
 steam_page = "https://store.steampowered.com/app/1967260/Double_Dragon_Gaiden_Rise_Of_The_Dragons/"
+win_rate = 29.9
+win_proof = "https://steamcommunity.com/stats/1967260/achievements/"

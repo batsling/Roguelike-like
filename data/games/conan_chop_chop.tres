@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/conan-chop-chop.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Conan Chop Chop.url"
 steam_page = "https://store.steampowered.com/app/1061880/Conan_Chop_Chop/"
+win_rate = 4.9
+win_proof = "https://steamcommunity.com/stats/1061880/achievements/"
+win_note = "The final boss, with the most common hero: \"Conan the Cimmerian\": Defeat Xaltotun as Conan"
