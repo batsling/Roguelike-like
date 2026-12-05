@@ -52,6 +52,100 @@ func test_a_short_session_plays_its_runs_and_writes_them_up() -> void:
 	assert_string_contains(log_text, "new run, seed 1000", "every step is logged")
 	assert_false(FileAccess.file_exists(DevTools.BOT_MARKER), "a finished session leaves no marker")
 	assert_eq(host.get_child_count(), 0, "and takes its page with it")
+	if data is Dictionary:
+		for r in data["runs"]:
+			assert_true(bot.STYLES.has(String(r.get("style", ""))), "each run says how it played")
+
+# The other style, pinned, so a session of each is played whatever the seed rolls.
+func test_a_session_that_uses_everything_plays_through() -> void:
+	var host := Node.new()
+	add_child_autofree(host)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	assert_true(bot.start({"runs": 1, "seed": 2000, "max_games": 4, "host": host,
+		"isolate": false, "style": "everything"}), "a session starts")
+	await wait_for_signal(bot.finished, 240.0, "the session finishes")
+	_dirs.append(bot.last_summary.get("dir", ""))
+	var dir: String = String(bot.last_summary.get("dir", ""))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(dir + "findings.json"))
+	assert_true(data is Dictionary, "findings.json is JSON")
+	if data is Dictionary:
+		assert_eq(String(data["runs"][0]["style"]), "everything", "the pinned style is played")
+		var faults: Array = (data["findings"] as Array).filter(func(f) -> bool:
+			return String(f.get("kind", "")) == "bot")
+		assert_eq(faults.size(), 0, "and the bot never trips over itself doing it: %s" % [faults])
+
+# WHO PLAYS (the owner, 5 Dec 2026): every pair and every Fracture in turn.
+func test_runs_take_every_player_and_character_and_fracture_in_turn() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var players: int = Data.all_players().size()
+	var chars: int = Data.all_characters2().size()
+	assert_gt(players * chars, 1, "there is more than one pair to cycle")
+	var pairs: Dictionary = {}
+	var fractures: Dictionary = {}
+	for s in range(5000, 5000 + players * chars):
+		var setup: Dictionary = bot._setup_for(s)
+		pairs["%s/%s" % [setup["player"].id, setup["character"].id]] = true
+		fractures[int(setup["fracture"])] = true
+	assert_eq(pairs.size(), players * chars, "as many runs as pairs play every pair once")
+	assert_eq(fractures.size(), mini(players * chars, Fracture.MAX + 1),
+		"and step through the Fractures")
+	assert_eq(bot._setup_for(5003)["character"], bot._setup_for(5003)["character"],
+		"a seed always plays the same setup")
+	var first: Dictionary = {}
+	for s in range(5000, 5000 + players):
+		first[bot._setup_for(s)["player"].id] = true
+	assert_eq(first.size(), players, "and a session as short as the players sees each of them")
+
+func test_a_pin_holds_its_part_still() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var p: StringName = Data.all_players()[-1].id
+	bot.pin_player = p
+	bot.pin_fracture = 4
+	var chars: Dictionary = {}
+	for s in range(100, 112):
+		var setup: Dictionary = bot._setup_for(s)
+		assert_eq(setup["player"].id, p, "the pinned player plays every run")
+		assert_eq(int(setup["fracture"]), 4, "at the pinned Fracture")
+		chars[setup["character"].id] = true
+	assert_eq(chars.size(), mini(12, Data.all_characters2().size()),
+		"while the characters still take turns")
+	bot.pin_player = &"no_such_player"
+	assert_ne(bot._setup_for(100)["player"], null, "a pin that names nothing is left out")
+
+# "Traditional games should usually almost never win, but are usually easier to do
+# goals in" (the owner, 5 Dec 2026).
+func test_a_traditional_game_is_rarely_beaten_but_ticks_more_goals() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	var trad := GameData.new()
+	trad.type = GameData.GameType.TRADITIONAL
+	var action := GameData.new()
+	action.type = GameData.GameType.ACTION
+	var t: Dictionary = bot._game_odds(trad, 5)
+	var a: Dictionary = bot._game_odds(action, 5)
+	assert_lt(float(t["beat"]), 0.1, "a Traditional game is almost never beaten")
+	assert_gt(float(a["beat"]), 0.5, "any other usually is")
+	assert_gt(float(t["flips"]) * float(t["p"]), float(a["flips"]) * float(a["p"]),
+		"and a Traditional game ticks more of its goals")
+
+func test_healing_is_told_apart() -> void:
+	var potion := PotionData.new()
+	potion.quaff = [{"op": "gain_hp", "value": 5}]
+	var card := CardData.new()
+	card.effect = [{"op": "stun", "value": 1}]
+	var item := ItemData.new()
+	item.triggers = [{"on": "item_used", "effects": [{"type": "heal_full"}]}]
+	var passive := ItemData.new()
+	passive.triggers = [{"on": "gold_gained", "effects": [{"type": "gain_hp", "value": 1}]}]
+	var bot = load(BOT_SCRIPT)
+	assert_true(bot._heals(potion), "a potion that gives Health back heals")
+	assert_false(bot._heals(card), "a card that stuns does not")
+	assert_true(bot._heals(item), "an active item that heals when used heals")
+	assert_false(bot._heals(passive), "one that heals on its own, not when used, does not")
+	assert_false(bot._heals(null), "and nothing is not healing")
 
 func test_an_error_is_filed_with_the_seed_and_the_steps_before_it() -> void:
 	var r = _report()

@@ -22,15 +22,22 @@ extends Node
 # a marker that DevTools reads at the next boot to switch back (BotReport
 # .recover_crash).
 #
-# HOW IT PLAYS. Each game: it ticks K goals, K drawn as min(4, n) coin flips at
-# p = n / (n + 2) for n bodies on the board, logs 0-4 lost runs, uses a bomb, a
-# push, a piece of loot or an active item now and then, ticks the level-up and
-# status rows sometimes, and reports the game beaten 80% of the time (otherwise
-# loses runs until it may escape). Between games: shops 70% of the times it can,
-# uses a verb now and then, heads for the Amulet 60% of the time, makes camp and
-# comes back 15% of the time. Everything a screen asks (hauls, chests, drops,
-# curses, events, picks, aims) is answered; a screen it does not know gets a
-# random button, forward-looking ones first.
+# HOW IT PLAYS — the owner's answers of 5 Dec 2026, each where it is used:
+#   who        every player × character in turn and every Fracture 0-10 in turn,
+#              from where the seed puts it (_setup_for); the Bot tab or the command
+#              line pins any of the three
+#   where      the card nearest the Amulet nine times in ten, any card the tenth
+#   each game  a Traditional game is almost never beaten but ticks more of its
+#              goals; any other is beaten four times in five (_game_odds). It logs
+#              0-4 lost runs, ticks K goals, sometimes the level-up and status rows
+#   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
+#              push, piece of loot, active item and shop buy whenever it may, to
+#              hit rare interactions fast; SENSIBLE heals when low, buys only what
+#              it can pay for in gold, keeps its bombs for bosses, eats when hungry
+#              and reaches for a verb when no card gets it nearer the Amulet
+# It makes camp and comes back 15% of the time. Everything a screen asks (hauls,
+# chests, drops, curses, events, picks, aims) is answered; a screen it does not
+# know gets a random button, forward-looking ones first.
 #
 # WHAT IT WATCHES FOR, besides every engine and script error (the report's logger):
 #   stuck      the page stops moving, a screen will not close, an offering has no
@@ -75,6 +82,23 @@ const BACK_WORDS := ["cancel", "back", "close", "✕", "×", "skip", "leave", "n
 # opening a page is refused by the game itself while the bot plays — GameData
 # ._bot_playing — so a button this list misses still goes nowhere.)
 const NEVER_WORDS := ["quit", "desktop", "play the real game", "open source", "steam"]
+# The two ways a run spends its things; "" rolls one per run, half and half.
+const STYLE_EVERYTHING := "everything"
+const STYLE_SENSIBLE := "sensible"
+const STYLES := [STYLE_EVERYTHING, STYLE_SENSIBLE]
+# Where it goes: the card nearest the Amulet, but for one time in ten.
+const AMULET_FIRST := 0.9
+# A game's odds by its kind (_game_odds).
+const BEAT_CHANCE := 0.8
+const TRADITIONAL_BEAT_CHANCE := 0.03
+# SENSIBLE reaches for healing at or under this share of Max Health.
+const LOW_HEALTH := 0.4
+# EVERYTHING's caps on one game or one shop, so a pack of 40 pieces or a purse
+# that never empties still lets the run move on.
+const EVERYTHING_LOOT := 8
+const EVERYTHING_ITEMS := 6
+const EVERYTHING_BOMBS := 4
+const EVERYTHING_BUYS := 10
 
 var running: bool = false
 var report = null                    # the session's BotReport
@@ -83,8 +107,14 @@ var runs: int = 10
 var seed0: int = 0
 var watch: bool = false
 var max_games: int = MAX_GAMES
+# Pins from the Bot tab or the command line: empty (or -1) cycles / rolls.
+var pin_player: StringName = &""
+var pin_character: StringName = &""
+var pin_fracture: int = -1
+var pin_style: String = ""
 
 var _stop: bool = false
+var _style: String = STYLE_SENSIBLE
 var _host: Node = null               # a test mounts the page here instead of as the scene
 var _isolate: bool = true
 var _quit: bool = false
@@ -126,7 +156,9 @@ func _ready() -> void:
 # Options: runs, seed (0 = a fresh one), watch (a beat between steps, to follow
 # it), max_games (a run's cap), quit (exit when done, with code 1 if anything
 # serious was found), isolate (false: stay on the active profile — tests), host (a
-# node to mount the page under instead of changing scene — tests).
+# node to mount the page under instead of changing scene — tests); and the pins,
+# player / character (an id) / fracture (0-10) / style (everything, sensible),
+# each left out to cycle or roll it.
 func start(opts: Dictionary = {}) -> bool:
 	if running:
 		return false
@@ -139,6 +171,12 @@ func start(opts: Dictionary = {}) -> bool:
 	_host = opts.get("host", null)
 	_isolate = bool(opts.get("isolate", true))
 	_quit = bool(opts.get("quit", false))
+	pin_player = StringName(opts.get("player", ""))
+	pin_character = StringName(opts.get("character", ""))
+	pin_fracture = clampi(int(opts.get("fracture", -1)), -1, Fracture.MAX)
+	pin_style = String(opts.get("style", ""))
+	if not STYLES.has(pin_style):
+		pin_style = ""
 	_stop = false
 	running = true
 	_session()
@@ -150,7 +188,9 @@ func stop() -> void:
 
 func _session() -> void:
 	report = load(REPORT_SCRIPT).new()
-	report.begin({"runs": runs, "seed": seed0, "watch": watch, "max_games": max_games})
+	report.begin({"runs": runs, "seed": seed0, "watch": watch, "max_games": max_games,
+		"player": String(pin_player), "character": String(pin_character),
+		"fracture": pin_fracture, "style": pin_style})
 	_last_tick = Time.get_ticks_msec()
 	_build_strip()
 	_prev_bypass = Achievements.bypass
@@ -349,17 +389,18 @@ func _play_run(run_seed: int) -> Dictionary:
 	seed(run_seed)
 	_game_i = 0
 	_sync_ctx("")
-	var players: Array = Data.all_players()
-	var player = players[_rng.randi_range(0, players.size() - 1)]
-	var chars: Array = Data.all_characters2()
-	var ch = chars[_rng.randi_range(0, chars.size() - 1)]
-	var fracture: int = _rng.randi_range(1, 10) if _rng.randf() < 0.25 else 0
+	var setup: Dictionary = _setup_for(run_seed)
+	var player = setup["player"]
+	var ch = setup["character"]
+	var fracture: int = int(setup["fracture"])
+	_style = pin_style if pin_style != "" else STYLES[_rng.randi_range(0, STYLES.size() - 1)]
 	var row: Dictionary = {"run": _run_i, "seed": run_seed, "character": String(ch.id),
-		"player": String(player.id), "fracture": fracture, "amulet": "", "result": "cap",
-		"games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false, "kills": 0,
-		"lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
+		"player": String(player.id), "fracture": fracture, "style": _style, "amulet": "",
+		"result": "cap", "games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false,
+		"kills": 0, "lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
 		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0}
-	await _act("new run, seed %d: %s as %s, Fracture %d" % [run_seed, player.id, ch.id, fracture])
+	await _act("new run, seed %d: %s as %s, Fracture %d, %s" % [run_seed, player.id, ch.id,
+		fracture, _style])
 	GameStats.set_player_fracture_pick(player.id, fracture)
 	RunConfig.reset()
 	RunConfig.apply({"seed": run_seed})
@@ -423,6 +464,36 @@ func _play_run(run_seed: int) -> Dictionary:
 		row["result"] = "won" if GameLoop2.won else "died"
 	await _act("run over: %s after %d games" % [row["result"], _game_i])
 	return _end_row(row, t0)
+
+# WHO PLAYS, IN TURN (the owner, 5 Dec 2026): every player × character pair in
+# order, and the Fractures 0-10 in order, so a session covers them rather than
+# leaving it to the dice. The run's seed is its place in both, so runs step through
+# them, a session on another seed starts somewhere else, and a seed always plays
+# the same setup. The player changes every run and the character every
+# players-th run, so even a short session sees every player (with the character
+# changing slowest, a 12-run session was 12 runs of one player). With 3 players and
+# 12 characters the cycles are 36 and 11 long, so every pair meets every Fracture
+# within 396 runs. A pin holds its part still; a pin that names nothing is said
+# and left out.
+func _setup_for(run_seed: int) -> Dictionary:
+	var players: Array = _pinned(Data.all_players(), pin_player, "player")
+	var chars: Array = Data.all_characters2()
+	chars.sort_custom(func(a, b) -> bool: return String(a.id) < String(b.id))
+	chars = _pinned(chars, pin_character, "character")
+	var k: int = posmod(run_seed, players.size() * chars.size())
+	@warning_ignore("integer_division")
+	var c: int = k / players.size()
+	return {"player": players[k % players.size()], "character": chars[c],
+		"fracture": pin_fracture if pin_fracture >= 0 else posmod(run_seed, Fracture.MAX + 1)}
+
+func _pinned(all: Array, pin: StringName, what: String) -> Array:
+	if pin == &"":
+		return all
+	var hit: Array = all.filter(func(x) -> bool: return x.id == pin)
+	if hit.is_empty():
+		print("TEST BOT: no %s called %s, so every %s takes a turn" % [what, pin, what])
+		return all
+	return hit
 
 func _end_row(row: Dictionary, t0: int) -> Dictionary:
 	row["games"] = _game_i
@@ -541,9 +612,11 @@ func _check_growth() -> void:
 
 func _choose_next(row: Dictionary) -> void:
 	_doing = "offering"
-	# A shop here, or a full shop bar to open one with: walk in most of the time.
+	# A shop here, or a full shop bar to open one with: EVERYTHING always walks in,
+	# SENSIBLE most of the time.
 	var here: StringName = GameState.current_game_id
-	if (_ui._shop_here != &"" or ShopSystem.can_open_at(here)) and _rng.randf() < 0.7:
+	if (_ui._shop_here != &"" or ShopSystem.can_open_at(here)) \
+			and (_style == STYLE_EVERYTHING or _rng.randf() < 0.7):
 		await _shop(row)
 		if _left():
 			return
@@ -551,40 +624,25 @@ func _choose_next(row: Dictionary) -> void:
 		await _act("answer the way back")
 		_ui.pick(_rng.randi_range(0, _ui._choices.size() - 1))
 		return
-	# The verbs, now and then.
-	var roll: float = _rng.randf()
-	if roll < 0.08 and GameState.scramble > 0:
-		await _act("scramble")
-		_ui.scramble()
-	elif roll < 0.14 and GameState.bash > 0 and not _ui._choices.is_empty():
-		await _act("bash")
-		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))
-	elif roll < 0.18 and GameState.transmute > 0 and not _ui._choices.is_empty():
-		await _act("transmute")
-		_ui.transmute_choice(_rng.randi_range(0, _ui._choices.size() - 1))
-	elif roll < 0.24 and GameState.dash_charges > 0:
-		await _act("dash")
-		_ui.dash()
-	await _settle(row)
+	if _style == STYLE_EVERYTHING:
+		await _every_verb(row)
+	else:
+		await _sensible_verb(row)
 	if _left() or _ui._phase != _ui.Phase.SELECT:
 		return
 	if _ui._choices.is_empty():
 		report.record("stuck", "an offering with no cards", "", "",
-			"at %s, neighbours %s, keys %d" % [here, RunGraph.neighbors(here), GameState.keys])
+			"at %s, neighbours %s, keys %d, dash %s" % [here, RunGraph.neighbors(here),
+				GameState.keys, _ui._dash_mode])
+		# An empty Dash list has a Cancel, and a player would press it.
+		if _ui._dash_mode:
+			_ui.cancel_dash()
 		return
-	# Head for the Amulet more often than not, like a player with a map.
+	# HEAD FOR THE AMULET (the owner, 5 Dec 2026), like a player with a map, and
+	# wander one time in ten.
 	var idx: int = _rng.randi_range(0, _ui._choices.size() - 1)
-	if _rng.randf() < 0.6:
-		var best: int = 1 << 30
-		for i in range(_ui._choices.size()):
-			var c: Dictionary = _ui._choices[i]
-			if bool(c.get("amulet", false)):
-				idx = i
-				break
-			var steps: int = _ui.steps_to_amulet(StringName(c.get("slot", &"")))
-			if steps >= 0 and steps < best:
-				best = steps
-				idx = i
+	if _rng.randf() < AMULET_FIRST and _nearest_card() >= 0:
+		idx = _nearest_card()
 	var slot: String = String(_ui._choices[idx].get("slot", ""))
 	if _rng.randf() < 0.5:
 		await _act("open the card for %s and travel" % slot)
@@ -600,6 +658,75 @@ func _choose_next(row: Dictionary) -> void:
 		_ui.pick(idx)
 	await _frames(1)
 
+# The card nearest the Amulet (the Amulet's own card first), or -1 when no card's
+# road to it is known.
+func _nearest_card() -> int:
+	var idx: int = -1
+	var best: int = 1 << 30
+	for i in range(_ui._choices.size()):
+		var steps: int = _card_steps(_ui._choices[i])
+		if steps >= 0 and steps < best:
+			best = steps
+			idx = i
+	return idx
+
+# Hops from a card to the Amulet: 0 on the Amulet's own card, -1 when unknown.
+func _card_steps(c: Dictionary) -> int:
+	if bool(c.get("amulet", false)):
+		return 0
+	return _ui.steps_to_amulet(StringName(c.get("slot", &"")))
+
+func _offering_gone() -> bool:
+	return _left() or _ui._phase != _ui.Phase.SELECT
+
+# EVERYTHING: each verb it holds, once on every offering.
+func _every_verb(row: Dictionary) -> void:
+	if GameState.transmute > 0 and not _ui._choices.is_empty():
+		await _act("transmute")
+		_ui.transmute_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+		await _settle(row)
+	if _offering_gone():
+		return
+	if GameState.bash > 0 and not _ui._choices.is_empty():
+		await _act("bash")
+		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+		await _settle(row)
+	if _offering_gone():
+		return
+	if GameState.scramble > 0:
+		await _act("scramble")
+		_ui.scramble()
+		await _settle(row)
+	if _offering_gone():
+		return
+	# Last: a Dash puts an armed verb down (Overworld2.dash).
+	if GameState.dash_charges > 0:
+		await _act("dash")
+		_ui.dash()
+		await _settle(row)
+
+# SENSIBLE: a scramble, or failing that a Dash, when no card on offer gets it
+# nearer the Amulet than where it stands; a bash or a transmute now and then.
+func _sensible_verb(row: Dictionary) -> void:
+	var here_steps: int = _ui.steps_to_amulet(GameState.current_game_id)
+	var near: int = _nearest_card()
+	var best: int = _card_steps(_ui._choices[near]) if near >= 0 else -1
+	var no_help: bool = here_steps > 0 and (best < 0 or best >= here_steps)
+	var roll: float = _rng.randf()
+	if no_help and GameState.scramble > 0:
+		await _act("scramble: no card gets nearer the Amulet")
+		_ui.scramble()
+	elif no_help and GameState.dash_charges > 0:
+		await _act("dash: no card gets nearer the Amulet")
+		_ui.dash()
+	elif roll < 0.05 and GameState.bash > 0 and not _ui._choices.is_empty():
+		await _act("bash")
+		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+	elif roll < 0.10 and GameState.transmute > 0 and not _ui._choices.is_empty():
+		await _act("transmute")
+		_ui.transmute_choice(_rng.randi_range(0, _ui._choices.size() - 1))
+	await _settle(row)
+
 func _shop(row: Dictionary) -> void:
 	await _act("open the shop")
 	var modal = _ui.press_shop_bar()
@@ -611,28 +738,14 @@ func _shop(row: Dictionary) -> void:
 	var shelf = modal.shelf()
 	var id: StringName = modal.node_id()
 	if shelf != null:
-		for _t in range(3):
-			if not is_instance_valid(shelf) or _left():
-				break
-			var stock: Array = ShopSystem.stock(id)
-			if not stock.is_empty() and _rng.randf() < 0.6:
-				var i: int = _rng.randi_range(0, stock.size() - 1)
-				await _act("buy item %d of %d" % [i + 1, stock.size()])
-				shelf.buy(i)
-				await _settle(row)
-			if not is_instance_valid(shelf) or _left():
-				break
-			var loot: Array = ShopSystem.loot_stock(id)
-			if not loot.is_empty() and _rng.randf() < 0.6:
-				var j: int = _rng.randi_range(0, loot.size() - 1)
-				await _act("buy loot %d of %d" % [j + 1, loot.size()])
-				shelf.buy_loot(j)
-				await _settle(row)
-			if is_instance_valid(shelf) and not _left() and _rng.randf() < 0.15:
-				await _act("reroll the shop")
-				shelf.reroll()
-				await _settle(row)
-	if _rng.randf() < 0.1 and is_instance_valid(modal) and not _left():
+		if _style == STYLE_EVERYTHING:
+			await _buy_everything(shelf, id, row)
+		else:
+			await _buy_sensibly(shelf, id, row)
+	# A bomb on the shop: EVERYTHING half the times it may; SENSIBLE keeps its bombs
+	# for bosses.
+	if _style == STYLE_EVERYTHING and is_instance_valid(modal) and not _left() \
+			and ShopSystem.can_bomb(id) and _rng.randf() < 0.5:
 		await _act("bomb the shop")
 		modal.bomb()
 		await _settle(row)
@@ -642,13 +755,128 @@ func _shop(row: Dictionary) -> void:
 		modal.close()
 	await _settle(row)
 
+# EVERYTHING: buy whatever it can pay for (a Credit Card's debt and Health
+# prices included), items and loot, and reroll when nothing is left it can buy.
+func _buy_everything(shelf, id: StringName, row: Dictionary) -> void:
+	var rerolls: int = 0
+	for _t in range(EVERYTHING_BUYS):
+		if not is_instance_valid(shelf) or _left():
+			return
+		var i: int = _shop_pick(ShopSystem.stock(id), false)
+		if i >= 0:
+			await _act("buy item %d" % (i + 1))
+			shelf.buy(i)
+			await _settle(row)
+			continue
+		var j: int = _shop_pick(ShopSystem.loot_stock(id), false)
+		if j >= 0:
+			await _act("buy loot %d" % (j + 1))
+			shelf.buy_loot(j)
+			await _settle(row)
+			continue
+		if rerolls >= 2:
+			return
+		rerolls += 1
+		await _act("reroll the shop")
+		if not shelf.reroll():
+			return
+		await _settle(row)
+
+# SENSIBLE: one item and one piece of loot at most, paid out of its own gold (no
+# debt, and Health only with plenty to spare), healing first when Health is low;
+# a reroll now and then.
+func _buy_sensibly(shelf, id: StringName, row: Dictionary) -> void:
+	var low: bool = _health_low()
+	var i: int = _shop_pick(ShopSystem.stock(id), true, low)
+	if i >= 0 and (low or _rng.randf() < 0.6):
+		await _act("buy item %d" % (i + 1))
+		shelf.buy(i)
+		await _settle(row)
+	if not is_instance_valid(shelf) or _left():
+		return
+	var j: int = _shop_pick(ShopSystem.loot_stock(id), true, low)
+	if j >= 0 and (low or _rng.randf() < 0.5):
+		await _act("buy loot %d" % (j + 1))
+		shelf.buy_loot(j)
+		await _settle(row)
+	if is_instance_valid(shelf) and not _left() and _rng.randf() < 0.1:
+		await _act("reroll the shop")
+		shelf.reroll()
+		await _settle(row)
+
+# A random unsold slot of a shop row the bot can pay for, or -1. `own_way`: out of
+# its own gold, or in Health with over 60% left after; `heal_first`: a slot that
+# heals, when there is one.
+func _shop_pick(rows: Array, own_way: bool, heal_first: bool = false) -> int:
+	var ok: Array = []
+	var heals: Array = []
+	for k in range(rows.size()):
+		var r: Dictionary = rows[k]
+		if bool(r.get("sold", false)) or not ShopSystem.can_afford(r):
+			continue
+		if own_way:
+			var price: int = ShopSystem.price_of(r)
+			if ShopSystem.pays_in_health(r):
+				if GameState.hp - price <= int(GameState.max_hp * 0.6):
+					continue
+			elif GameState.gold < price:
+				continue
+		ok.append(k)
+		var def: Resource = Data.get_item2(StringName(r["item"])) if r.has("item") \
+			else Achievements.loot_def(r.get("entry", {}))
+		if _heals(def):
+			heals.append(k)
+	if heal_first and not heals.is_empty():
+		return heals[_rng.randi_range(0, heals.size() - 1)]
+	return ok[_rng.randi_range(0, ok.size() - 1)] if not ok.is_empty() else -1
+
+func _health_low() -> bool:
+	return GameState.hp <= int(GameState.max_hp * LOW_HEALTH)
+
+# Whether using a piece of loot, or firing an active item, gives Health back.
+static func _heals(def) -> bool:
+	if def == null:
+		return false
+	if def is ItemData:
+		for t in def.triggers:
+			if t is Dictionary and String(t.get("on", "")) == "item_used" \
+					and _has_heal(t.get("effects", [])):
+				return true
+		return false
+	for field in ["effect", "quaff"]:
+		var eff = def.get(field)
+		if eff is Array and _has_heal(eff):
+			return true
+	return false
+
+static func _has_heal(effects) -> bool:
+	if not (effects is Array):
+		return false
+	for e in effects:
+		if e is Dictionary and String(e.get("op", e.get("type", ""))) in ["gain_hp", "heal_full"]:
+			return true
+	return false
+
 # --- one game ------------------------------------------------------------------
 
-func _kill_count(n: int) -> int:
+# HOW A GAME GOES, BY ITS KIND (the owner, 5 Dec 2026: "traditional games should
+# usually almost never win, but are usually easier to do goals in"). A Traditional
+# game is beaten 3% of the time, its goals are ticked from up to six coin flips
+# at 85%, and the level-up and status rows are ticked more often; any other game is
+# beaten 80% of the time, with up to four flips at n / (n + 2) for n bodies on the
+# board. A Traditional game's escape opens after one lost run
+# (GameLoop2.escape_after_lost_runs), so one it does not beat costs it about one.
+func _game_odds(game: GameData, n: int) -> Dictionary:
+	if game != null and game.type == GameData.GameType.TRADITIONAL:
+		return {"beat": TRADITIONAL_BEAT_CHANCE, "flips": mini(6, n), "p": 0.85,
+			"levelup": 0.6, "rows": 0.45}
+	return {"beat": BEAT_CHANCE, "flips": mini(4, n), "p": float(n) / float(n + 2),
+		"levelup": 0.35, "rows": 0.25}
+
+func _kill_count(odds: Dictionary) -> int:
 	var k: int = 0
-	var p: float = float(n) / float(n + 2)
-	for _i in range(mini(4, n)):
-		if _rng.randf() < p:
+	for _i in range(int(odds["flips"])):
+		if _rng.randf() < float(odds["p"]):
 			k += 1
 	return k
 
@@ -674,9 +902,10 @@ func _play_game(row: Dictionary) -> void:
 	var n: int = GameLoop2.stack.size()
 	row["peak_board"] = maxi(int(row["peak_board"]), n)
 	row["max_tier"] = maxi(int(row["max_tier"]), int(_ui._current_tier()))
-	var k: int = _kill_count(n)
+	var odds: Dictionary = _game_odds(game, n)
+	var k: int = _kill_count(odds)
 	var lost: int = _lost_runs()
-	var beat: bool = _rng.randf() < 0.8
+	var beat: bool = _rng.randf() < float(odds["beat"])
 	await _act("play %s: %d on the board, %d to kill, %d lost runs, %s" % [gid, n, k, lost,
 		"beat it" if beat else "escape"])
 	# Kills spread through the evening: some before the lost runs, some after.
@@ -697,7 +926,7 @@ func _play_game(row: Dictionary) -> void:
 	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
 		return
 	# The level-up and the status rows: ticked when the bot "did" them.
-	_tick_extras()
+	_tick_extras(odds)
 	_eat_if_hungry()
 	if beat:
 		if _rng.randf() < 0.5 and _ui.has_method("confirm_completed_game"):
@@ -768,56 +997,133 @@ func _kill(count: int, row: Dictionary) -> void:
 		row["kills"] = int(row["kills"]) + 1
 		await _settle(row)
 
-func _tick_extras() -> void:
+func _tick_extras(odds: Dictionary) -> void:
 	if _ui._levelup_check != null and is_instance_valid(_ui._levelup_check) \
-			and not _ui._levelup_check.disabled and _rng.randf() < 0.35:
+			and not _ui._levelup_check.disabled and _rng.randf() < float(odds["levelup"]):
 		report.act("tick the level-up")
 		_ui._levelup_check.button_pressed = true
 		_press_confirm()
 	for list in [_ui._status_goal_checks, _ui._bonus_checks, _ui._instead_checks]:
 		for entry in list:
 			var cb: CheckBox = entry.get("check")
-			if cb != null and is_instance_valid(cb) and not cb.disabled and _rng.randf() < 0.25:
+			if cb != null and is_instance_valid(cb) and not cb.disabled \
+					and _rng.randf() < float(odds["rows"]):
 				report.act("tick a status or bonus row")
 				cb.button_pressed = true
 				_press_confirm()
 
-# Spend things now and then: a bomb on a body, a push, a piece of loot, an item.
+# Spend things: bombs, pushes, loot and active items, by the run's style.
 func _use_things(row: Dictionary) -> void:
-	if GameState.bombs > 0 and not GameLoop2.stack.is_empty() and _rng.randf() < 0.25:
-		var e: Dictionary = GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
-		await _act("bomb %s" % _body_name(e))
-		_ui.bomb_follower(int(e.get("instance", 0)))
-		row["bombs_used"] = int(row["bombs_used"]) + 1
-		await _settle(row)
+	if _style == STYLE_EVERYTHING:
+		await _use_everything(row)
+	else:
+		await _use_sensibly(row)
+
+# EVERYTHING: every bomb and push on a body, every piece of loot used, every active
+# item fired, up to the caps.
+func _use_everything(row: Dictionary) -> void:
+	for _i in range(EVERYTHING_BOMBS):
+		if _left() or GameState.bombs <= 0 or GameLoop2.stack.is_empty():
+			break
+		await _bomb(_random_body(), row)
+	for _i in range(EVERYTHING_BOMBS):
+		if _left() or GameState.push <= 0 or GameLoop2.stack.is_empty():
+			break
+		await _push(_random_body(), row)
+	# Each piece once: the pack shifts as pieces are used, so each is found again.
+	var pieces: Array = GameState.loot_items.filter(func(p) -> bool: return _usable(p))
+	for p in pieces.slice(0, EVERYTHING_LOOT):
+		if _left():
+			return
+		var idx: int = GameState.loot_index_of(p)
+		if idx >= 0:
+			await _use_loot_at(idx, row)
+	var fired: int = 0
+	for item in GameState.inventory.duplicate():
+		if _left() or fired >= EVERYTHING_ITEMS:
+			return
+		if item is ItemData and GameState.can_fire_item(item):
+			fired += 1
+			await _fire(item, row)
+
+# SENSIBLE: heal when Health is low; a bomb only on a boss; a push, a piece of
+# loot or an active item now and then.
+func _use_sensibly(row: Dictionary) -> void:
+	if _health_low():
+		await _heal(row)
+	if _left():
+		return
+	var bosses: Array = GameLoop2.stack.filter(func(e) -> bool:
+		return e.get("enemy") != null and bool(e["enemy"].get("boss")))
+	if GameState.bombs > 0 and not bosses.is_empty():
+		await _bomb(bosses[_rng.randi_range(0, bosses.size() - 1)], row)
 	if _left():
 		return
 	if GameState.push > 0 and not GameLoop2.stack.is_empty() and _rng.randf() < 0.15:
-		var e2: Dictionary = GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
-		await _act("push %s" % _body_name(e2))
-		_ui.push_follower(int(e2.get("instance", 0)))
-		await _settle(row)
+		await _push(_random_body(), row)
 	if _left():
 		return
-	if not GameState.loot_items.is_empty() and _rng.randf() < 0.35:
-		var idx: int = _rng.randi_range(0, GameState.loot_items.size() - 1)
-		var entry = GameState.loot_items[idx]
-		await _act("use loot %s/%s" % [entry.get("type", "?"), entry.get("id", "?")])
-		var modal = _ui.use_loot(idx)
-		await _frames(1)
-		if modal != null and is_instance_valid(modal):
-			row["loot_used"] = int(row["loot_used"]) + 1
-			await _drive_generic(modal, 6)
-		await _settle(row)
+	var usable: Array = []
+	for i in range(GameState.loot_items.size()):
+		var p = GameState.loot_items[i]
+		if _usable(p) and not _heals(Achievements.loot_def(p)):
+			usable.append(i)
+	if not usable.is_empty() and _rng.randf() < 0.25:
+		await _use_loot_at(usable[_rng.randi_range(0, usable.size() - 1)], row)
 	if _left():
 		return
 	for item in GameState.inventory.duplicate():
-		if item is ItemData and GameState.can_fire_item(item) and _rng.randf() < 0.3:
-			await _act("use item %s" % item.id)
-			_ui.use_item(item)
-			row["items_used"] = int(row["items_used"]) + 1
-			await _settle(row)
+		if item is ItemData and GameState.can_fire_item(item) and not _heals(item) \
+				and _rng.randf() < 0.3:
+			await _fire(item, row)
 			break
+
+# The first thing that gives Health back: a piece of loot, else an active item.
+func _heal(row: Dictionary) -> void:
+	for i in range(GameState.loot_items.size()):
+		var p = GameState.loot_items[i]
+		if _usable(p) and _heals(Achievements.loot_def(p)):
+			await _use_loot_at(i, row)
+			return
+	for item in GameState.inventory.duplicate():
+		if item is ItemData and GameState.can_fire_item(item) and _heals(item):
+			await _fire(item, row)
+			return
+
+# A piece that is used rather than only carried: not a passive, a bag or a curse.
+static func _usable(entry) -> bool:
+	return entry is Dictionary and not LootPassives.is_passive(entry) \
+		and not GameState.is_bag_entry(entry) and not GameState.is_curse(entry)
+
+func _random_body() -> Dictionary:
+	return GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
+
+func _bomb(e: Dictionary, row: Dictionary) -> void:
+	await _act("bomb %s" % _body_name(e))
+	_ui.bomb_follower(int(e.get("instance", 0)))
+	row["bombs_used"] = int(row["bombs_used"]) + 1
+	await _settle(row)
+
+func _push(e: Dictionary, row: Dictionary) -> void:
+	await _act("push %s" % _body_name(e))
+	_ui.push_follower(int(e.get("instance", 0)))
+	await _settle(row)
+
+func _use_loot_at(idx: int, row: Dictionary) -> void:
+	var entry = GameState.loot_items[idx]
+	await _act("use loot %s/%s" % [entry.get("type", "?"), entry.get("id", "?")])
+	var modal = _ui.use_loot(idx)
+	await _frames(1)
+	if modal != null and is_instance_valid(modal):
+		row["loot_used"] = int(row["loot_used"]) + 1
+		await _drive_generic(modal, 6)
+	await _settle(row)
+
+func _fire(item: ItemData, row: Dictionary) -> void:
+	await _act("use item %s" % item.id)
+	_ui.use_item(item)
+	row["items_used"] = int(row["items_used"]) + 1
+	await _settle(row)
 
 # EAT WHEN HUNGRY, as a player would (Retro Bat's Hunger): loot food first, and a
 # food RELIC only once the stomach is empty, since eating one throws its effect
@@ -968,7 +1274,7 @@ func _answer_haul() -> void:
 		if chest.has_method("finish_opening"):
 			chest.finish_opening()
 		var offer: Array = chest.offer()
-		if not offer.is_empty() and _rng.randf() < 0.9:
+		if not offer.is_empty() and _takes(0.9):
 			await _act("take from a chest (%d offered)" % offer.size())
 			chest.select(offer[_rng.randi_range(0, offer.size() - 1)])
 			chest.take()
@@ -979,7 +1285,7 @@ func _answer_haul() -> void:
 		await _settle_inner()
 	var payout = screen.payout() if is_instance_valid(screen) else null
 	if payout != null and is_instance_valid(payout) and payout.remaining() > 0 \
-			and _rng.randf() < 0.85:
+			and _takes(0.85):
 		await _act("take the payout")
 		payout.take()
 		await _frames(1)
@@ -990,6 +1296,11 @@ func _answer_haul() -> void:
 		if is_instance_valid(screen) and not _left() and _ui._post_screen == screen:
 			screen.press_exit()
 	await _frames(1)
+
+# Whether to take what a chest, a payout or a drop holds: always, playing
+# EVERYTHING; otherwise most of the time.
+func _takes(p: float) -> bool:
+	return _style == STYLE_EVERYTHING or _rng.randf() < p
 
 # Answer the little things a haul can raise (a confirm, a pick) without recursing
 # into another haul.
@@ -1037,7 +1348,7 @@ func _answer_drop(drop) -> void:
 		return
 	if drop.has_method("offer") and drop.has_method("select"):
 		var offer: Array = drop.offer()
-		if not offer.is_empty() and _rng.randf() < 0.9:
+		if not offer.is_empty() and _takes(0.9):
 			await _act("take a drop (%d offered)" % offer.size())
 			drop.select(offer[_rng.randi_range(0, offer.size() - 1)])
 			drop.take()
@@ -1045,7 +1356,7 @@ func _answer_drop(drop) -> void:
 		await _act("leave a drop")
 		drop.leave()
 		return
-	if drop.has_method("take") and _rng.randf() < 0.85:
+	if drop.has_method("take") and _takes(0.85):
 		await _act("take a drop")
 		drop.take()
 	if is_instance_valid(drop) and drop.has_method("leave"):

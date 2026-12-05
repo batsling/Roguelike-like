@@ -36,6 +36,7 @@ func _ready() -> void:
 		_recover_bot.call_deferred()
 	# `godot --path . -- --bot runs=50 seed=1000 quit`: a session from the command
 	# line, started once the menu is up.
+	# Any of player=, character=, fracture=, style= pins that part (PlayBot.start).
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.has("--bot"):
 		_start_bot_from_args.call_deferred(args)
@@ -76,7 +77,8 @@ func bot_running() -> bool:
 func start_bot(opts: Dictionary) -> bool:
 	return bot().start(opts)
 
-# runs=N seed=S max_games=G watch quit
+# runs=N seed=S max_games=G watch quit, and the pins: player=<id>
+# character=<id> fracture=0-10 style=everything|sensible
 func _start_bot_from_args(args: PackedStringArray) -> void:
 	var opts: Dictionary = {"runs": 10, "quit": false}
 	for a in args:
@@ -86,6 +88,10 @@ func _start_bot_from_args(args: PackedStringArray) -> void:
 			opts["seed"] = int(a.get_slice("=", 1))
 		elif a.begins_with("max_games="):
 			opts["max_games"] = int(a.get_slice("=", 1))
+		elif a.begins_with("fracture="):
+			opts["fracture"] = int(a.get_slice("=", 1))
+		elif a.begins_with("player=") or a.begins_with("character=") or a.begins_with("style="):
+			opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
 		elif a == "watch":
 			opts["watch"] = true
 		elif a == "quit":

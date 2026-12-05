@@ -11,6 +11,49 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot plays the way the owner said it should (5 Dec 2026).** Asked how
+  it should play, the owner answered four questions, and each answer is now a rule
+  in `scripts/dev/PlayBot.gd`, written up at its top:
+  WHO PLAYS: every player × character pair in turn and every Fracture 0–10 in turn
+  (it was a random pair, and Fracture 0 three runs in four). The run's seed is its
+  place in both cycles, so a seed always plays the same setup and two sessions on
+  different seeds start in different places; the player changes every run and the
+  character every third (the first try had it the other way round, and its first
+  12-run session was 12 runs of Retro Bat); 36 pairs against 11 Fractures meet
+  every combination within 396 runs. The Bot tab has a drop-down for each, plus the
+  style, and the command line takes `player=`, `character=`, `fracture=`, `style=`.
+  WHERE: the card nearest the Amulet nine times in ten (was six).
+  EACH GAME: "traditional games should usually almost never win, but are usually
+  easier to do goals in" — a Traditional game is beaten 3% of the time (its escape
+  opens after one lost run, so the rest cost about one) and ticks its goals from
+  up to six coin flips at 85%, and its level-up and status rows more often; any
+  other game is still beaten 80% of the time.
+  USING THINGS: a style rolled per run. *Use everything* spends every verb on every
+  offering, every bomb and push on a body, every usable piece of loot and every
+  active item each game, buys whatever it can pay for (debt and Health prices
+  included) and rerolls for more, bombs half the shops it may and takes every
+  chest and drop — to reach rare interactions fast. *Sensible* heals when Health
+  is at or under 40% (a piece or an active item whose use gives Health back,
+  `_heals`), buys one item and one piece at most out of its own gold, healing
+  first when low, keeps its bombs for bosses and never bombs a shop, and reaches
+  for a scramble or a Dash only when no card gets it nearer the Amulet. The run
+  table in `report.md` gains a style column, and its header names any pin.
+  ITS FIRST SESSION FOUND A BUG (12 runs, 66 games, seed 7000). Playing *use
+  everything* at a rift game whose one neighbour was Hack, with a free Rift Key
+  card also on offer, it bashed Hack (allowed: the rift card is still a way on)
+  and then Dashed — and a Dash lists only connected games that are neither bashed
+  nor rifts, so it opened an EMPTY list with the rift card put away behind it until
+  Cancel. `Overworld2.dash` now refuses, and says so, when there is nothing left
+  for it to list (`dash_total`), keeping the charge; and the bot, should it ever
+  meet an empty Dash list again, files it and cancels the Dash, as a player would,
+  instead of standing on it until the run is called stuck. Its two slow frames were
+  the machine under load.
+  The owner also asked whether a game's difficulty can be looked up somewhere:
+  Steam publishes, per game, the share of players who earned each achievement, so
+  a game's "win a run" achievement gives the share of its players who ever won
+  (Balatro 71%, Hades 47%, Caves of Qud 2%). Not wired in yet: which achievement
+  means "won" has to be picked per game.
+
 - **A test bot in the game that plays runs by itself and writes down what broke (4 Dec 2026).**
   The owner asked for "a dev test mode version of the bot … that plays the game in
   order to find bugs, issues, or crashes", like the one Tyler Glaiel describes for

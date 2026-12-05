@@ -2141,6 +2141,15 @@ func dash() -> void:
 		return
 	if _phase != Phase.SELECT or GameState.dash_charges <= 0 or _dash_mode:
 		return
+	# NOTHING LEFT TO DASH TO: every connected game bashed, or only rifts (which a
+	# Dash never lists). Opened anyway it was an empty list with the offering's own
+	# cards — a Rift Key's included — put away behind it until Cancel: the test bot
+	# found it at a rift game whose one neighbour it had bashed (5 Dec 2026).
+	if dash_total() == 0:
+		var msg: String = "Nothing connected to here is left to Dash to."
+		GameLog.add(msg, UITheme.DANGER)
+		Notifications.notify(msg, UITheme.DANGER)
+		return
 	# A Dash and an armed verb are three answers to the same question, so opening
 	# one puts the others down.
 	_armed_verb = &""
@@ -6020,8 +6029,13 @@ func dash_visible_count() -> int:
 	return _choices.size() if _dash_mode else 0
 
 func dash_total_count() -> int:
+	return dash_total() if _dash_mode else 0
+
+# How many games a Dash could list from here, open or not: the connected games
+# not bashed and not rifts.
+func dash_total() -> int:
 	return _sorted_neighbors().filter(func(gid): return not RunGraph.is_rift_game(StringName(gid))
-		).size() if _dash_mode else 0
+		).size()
 
 func _sorted_neighbors() -> Array:
 	var nbrs: Array = []

@@ -326,6 +326,15 @@ func _markdown(list: Array, sum: Dictionary) -> String:
 		int(options.get("seed", 0)),
 		"watch" if bool(options.get("watch", false)) else "fast",
 		_duration(int(sum["seconds"])), int(sum["games"]), state])
+	var pins: PackedStringArray = []
+	for k in ["player", "character", "style"]:
+		if String(options.get(k, "")) != "":
+			pins.append("%s %s" % [k, options[k]])
+	if int(options.get("fracture", -1)) >= 0:
+		pins.append("Fracture %d" % int(options["fracture"]))
+	if not pins.is_empty():
+		md.append("")
+		md.append("Pinned: %s." % ", ".join(pins))
 	md.append("")
 	var bot_faults: int = int((sum["counts"] as Dictionary).get("bot", 0))
 	if int(sum["serious"]) == 0:
@@ -385,12 +394,13 @@ func _markdown(list: Array, sum: Dictionary) -> String:
 	if not runs.is_empty():
 		md.append("## Runs")
 		md.append("")
-		md.append("| run | seed | player | character | F | result | games | tier | kills | camps | nodes | MB | time |")
-		md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+		md.append("| run | seed | player | character | F | style | result | games | tier | kills | camps | nodes | MB | time |")
+		md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 		for r in runs:
-			md.append("| %d | %d | %s | %s | %d | %s | %d | %d | %d | %d | %d | %d | %s |" % [
+			md.append("| %d | %d | %s | %s | %d | %s | %s | %d | %d | %d | %d | %d | %d | %s |" % [
 				int(r.get("run", 0)), int(r.get("seed", 0)), r.get("player", ""),
-				r.get("character", ""), int(r.get("fracture", 0)), r.get("result", ""),
+				r.get("character", ""), int(r.get("fracture", 0)), r.get("style", ""),
+				r.get("result", ""),
 				int(r.get("games", 0)), int(r.get("max_tier", 0)), int(r.get("kills", 0)),
 				int(r.get("camps", 0)), int(r.get("nodes", 0)), int(r.get("mem_mb", 0)),
 				_duration(int(r.get("secs", 0)))])

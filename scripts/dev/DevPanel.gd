@@ -63,6 +63,11 @@ var _step: int = 1
 var _bot_runs: int = 10
 var _bot_seed: String = ""
 var _bot_watch: bool = false
+# Pins: "" / -1 lets the bot cycle (player, character, Fracture) or roll (style).
+var _bot_player: String = ""
+var _bot_character: String = ""
+var _bot_fracture: int = -1
+var _bot_style: String = ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -261,6 +266,26 @@ func _radio_row(title: String, options: Array, current: String, on_pick: Callabl
 		var v: String = String(opt["value"])
 		b.pressed.connect(func() -> void: on_pick.call(v))
 		row.add_child(b)
+	return row
+
+# A label and a drop-down of `options` ({label, value}), for a choice with too
+# many answers for a row of buttons.
+func _choice_row(title: String, options: Array, current: String, on_pick: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	var l := Label.new()
+	l.text = title
+	l.custom_minimum_size = Vector2(90, 0)
+	l.add_theme_color_override("font_color", Color(0.7, 0.7, 0.78))
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+	var pick := OptionButton.new()
+	for i in range(options.size()):
+		pick.add_item(String(options[i]["label"]), i)
+		if String(options[i]["value"]) == current:
+			pick.select(i)
+	pick.item_selected.connect(func(i: int) -> void: on_pick.call(String(options[i]["value"])))
+	row.add_child(pick)
 	return row
 
 # A labelled number with − / + buttons. `get_value` is read every repaint so the
@@ -1076,12 +1101,38 @@ func _build_bot_tab() -> void:
 	_body.add_child(_radio_row("Speed", [{"label": "Fast", "value": "fast"},
 		{"label": "Watch", "value": "watch"}], "watch" if _bot_watch else "fast",
 		func(v: String) -> void: _bot_watch = v == "watch"))
+	# WHO PLAYS: each run takes the next player × character and the next Fracture
+	# unless one is pinned here; the style is rolled per run unless pinned.
+	var players: Array = [{"label": "Each in turn", "value": ""}]
+	for p in Data.all_players():
+		players.append({"label": p.display_name, "value": String(p.id)})
+	_body.add_child(_choice_row("Player", players, _bot_player,
+		func(v: String) -> void: _bot_player = v))
+	var chars: Array = Data.all_characters2()
+	chars.sort_custom(func(a, b) -> bool: return String(a.id) < String(b.id))
+	var char_opts: Array = [{"label": "Each in turn", "value": ""}]
+	for c in chars:
+		char_opts.append({"label": c.display_name, "value": String(c.id)})
+	_body.add_child(_choice_row("Character", char_opts, _bot_character,
+		func(v: String) -> void: _bot_character = v))
+	var fractures: Array = [{"label": "Each in turn", "value": "-1"}]
+	for f in range(Fracture.MAX + 1):
+		fractures.append({"label": str(f), "value": str(f)})
+	_body.add_child(_choice_row("Fracture", fractures, str(_bot_fracture),
+		func(v: String) -> void: _bot_fracture = int(v)))
+	_body.add_child(_choice_row("Style", [{"label": "Half and half", "value": ""},
+		{"label": "Use everything", "value": "everything"},
+		{"label": "Sensible", "value": "sensible"}], _bot_style,
+		func(v: String) -> void: _bot_style = v))
+	_body.add_child(_note("Use everything: every verb, bomb, piece of loot, item and " +
+		"buy it may. Sensible: heals when low, buys with its own gold, bombs bosses only."))
 	var start := Button.new()
 	start.text = "Start the bot"
 	start.pressed.connect(func() -> void:
 		_close()
 		DevTools.start_bot({"runs": _bot_runs, "seed": int(_bot_seed) if _bot_seed.is_valid_int() else 0,
-			"watch": _bot_watch}))
+			"watch": _bot_watch, "player": _bot_player, "character": _bot_character,
+			"fracture": _bot_fracture, "style": _bot_style}))
 	_body.add_child(start)
 
 	var report_script = load(DevTools.BOT_REPORT_SCRIPT)

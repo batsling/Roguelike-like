@@ -1282,6 +1282,20 @@ func test_cancel_dash_restores_the_limited_offering() -> void:
 	assert_eq(GameState.dash_charges, 1, "cancel didn't spend a charge")
 	assert_eq(_ui._choices.size(), capped, "offering back to the capped set")
 
+# The test bot's find (5 Dec 2026): at a rift game whose one neighbour it had
+# bashed, a Dash opened an empty list and put the Rift Key card away behind it.
+# With nothing left to list, a Dash does not open.
+func test_a_dash_with_nothing_left_to_list_does_not_open() -> void:
+	GameState.dash_charges = 1
+	for gid in RunGraph.neighbors(GameState.current_game_id):
+		if not GameLoop2.is_bashed(gid):
+			GameLoop2.bashed.append(gid)
+	assert_eq(_ui.dash_total(), 0, "every connected game is bashed")
+	_ui.dash()
+	assert_false(_ui._dash_mode, "so the Dash does not open")
+	assert_eq(GameState.dash_charges, 1, "and keeps its charge")
+	GameLoop2.bashed.clear()
+
 # --- Bash and Transmute, armed and aimed (§4) ------------------------------
 #
 # Both verbs need a target, and for a long time that was the reason they had no
