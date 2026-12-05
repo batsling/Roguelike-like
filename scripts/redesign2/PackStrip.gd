@@ -53,26 +53,72 @@ func rebuild(reporting: bool) -> void:
 		# the loot bar right under it says what it is.
 		_box.add_child(_empty_note("no relics yet"))
 		return
-	for item in GameState.inventory:
-		if not (item is ItemData):
+	# IDENTICAL RELICS SHARE A TILE (see `stacks`). While a pick is asking for
+	# relics, a stack holding one it can take is drawn a tile per copy again: the
+	# pick chooses PIECES, and a stack would leave only its first one clickable.
+	var pick = _page.owned_pick() if _page.has_method("owned_pick") else null
+	for group in stacks(GameState.inventory):
+		if group.size() > 1 and pick != null \
+				and group.any(func(it): return pick.candidate_for(it) != null):
+			for item in group:
+				_box.add_child(_item_token(item, reporting))
 			continue
-		_box.add_child(_item_token(item, reporting))
+		_box.add_child(_item_token(group[0], reporting, group.size()))
 	# …and the pieces a Smelter took out of the pack, which work like relics now
 	# (docs/loot-passives.md §16). Shown here because this is where relics are;
 	# they have nothing to press, so they are art and a hover.
 	for entry in GameState.smelted_loot:
 		_box.add_child(_smelted_token(entry))
 
+# IDENTICAL RELICS SHARE ONE TILE, with a ×N on it (the owner, 5 Dec 2026: "stack
+# identical ones with a ×N count"). Every copy is still its own item in the pack —
+# each pays, counts and is destroyed on its own — so this is how the strip DRAWS
+# them, and nothing else. It is what made a long Duplicator run readable, and
+# cheap: 3,226 items were 3,226 tiles, half a second to build on every repaint.
+#
+# Only copies with nothing of their own to show are identical. An item stays its
+# own tile when it has:
+#   * a Use button or a charge bar (USABLE, CHARGED) — each copy is fired and
+#     charged on its own, and a stack would hide all but one button;
+#   * a counter (incremental) — each copy counts on its own (ItemData.counter_value);
+#   * an upgrade or a downgrade (upgrade_level) — it is a different item now.
+# A Padding's "+3" worth is the same on every copy, so a stack of them wears one.
+static func stack_key(item: ItemData) -> String:
+	if item.kind == ItemData.ItemKind.USABLE or item.is_charged():
+		return ""
+	if item.upgrade_level != 0 or item.is_incremental():
+		return ""
+	return String(item.id)
+
+# `items` as [[item, …], …]: each identical set together, in the order its first
+# copy was taken; everything with an empty `stack_key` alone.
+static func stacks(items: Array) -> Array:
+	var out: Array = []
+	var at: Dictionary = {}
+	for it in items:
+		if not (it is ItemData):
+			continue
+		var key: String = stack_key(it)
+		if key == "":
+			out.append([it])
+		elif at.has(key):
+			(out[at[key]] as Array).append(it)
+		else:
+			at[key] = out.size()
+			out.append([it])
+	return out
+
 # One item in the pack: the art tile, with its FIRING control above it when the
 # item has one. Reading and spending are deliberately separate gestures — clicking
 # the tile opens the item's card (§ItemInfoCard), and only the control above it
-# ever spends a charge, so inspecting an item can't cost you one.
+# ever spends a charge, so inspecting an item can't cost you one. `held` is how
+# many identical copies the tile stands for (`stacks`).
 #
 # A USABLE item gets a plain Use button. A CHARGED item gets a battery: one
 # rectangle per charge, filling as it recharges, and at full it becomes the same
 # Use button — so the bar answers "how long until I can" and "can I now" in the
 # same strip of pixels.
-func _item_token(item: ItemData, reporting: bool) -> Control:
+func _item_token(item: ItemData, reporting: bool, held: int = 1) -> Control:
 	var tint: Color = UITheme.item_color(item)
 	var active: bool = item.kind == ItemData.ItemKind.USABLE or item.is_charged()
 	var ready: bool = active and GameState.can_fire_item(item) and fires_while_reporting(item, reporting)
@@ -86,6 +132,8 @@ func _item_token(item: ItemData, reporting: bool) -> Control:
 	# and the battery override it with their own, so every pixel of an item says
 	# something rather than the gap above the tile saying nothing.
 	var card: Dictionary = item_hover(item, active, ready, reporting)
+	if held > 1:
+		card["subtitle"] = "%s  ·  ×%d held" % [card.get("subtitle", ""), held]
 	HoverCard.attach(col, card)
 	# A PICK UNDER WAY (OwnedPick.gd) makes the strip part of the answer: a relic it
 	# can take is ringed in its colour and chosen by a click, the rest dim, and
@@ -126,6 +174,8 @@ func _item_token(item: ItemData, reporting: bool) -> Control:
 		badge = scaling_badge(item)
 	if badge != null:
 		stack.add_child(badge)
+	if held > 1:
+		stack.add_child(count_badge(held))
 
 	var target_item: ItemData = item
 	tile.gui_input.connect(func(ev: InputEvent):
@@ -253,6 +303,37 @@ static func scaling_badge(item: ItemData) -> Control:
 	label.text = "%+d" % amount
 	label.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
 	label.add_theme_color_override("font_color", accent)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(label)
+	return wrap
+
+# HOW MANY COPIES a stacked tile stands for (`stacks`): "×3" in the same round pip
+# as a counter, but in the TOP-right corner and in plain text colour. The bottom-
+# right belongs to the item's own number (a counter, a scaling worth), which a
+# stack of Paddings still wears; the top-right is free on a stacked tile, since
+# nothing with a Use button or a charge bar ever stacks.
+static func count_badge(held: int) -> Control:
+	var wrap := PanelContainer.new()
+	wrap.name = "CountBadge"
+	wrap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	wrap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	wrap.offset_right = COUNTER_HANG
+	wrap.offset_top = -COUNTER_HANG
+	wrap.custom_minimum_size = Vector2(COUNTER_PIP, COUNTER_PIP)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Room at the sides, unlike the counter's: "×3" is two glyphs, and with none the
+	# × ran into the rim of the round end.
+	var plate: StyleBoxFlat = UITheme.flat(Color(UITheme.WELL, 0.92), COUNTER_PIP / 2, 0, 1,
+		UITheme.TEXT_DIM)
+	plate.content_margin_left = UITheme.GAP_TIGHT
+	plate.content_margin_right = UITheme.GAP_TIGHT
+	wrap.add_theme_stylebox_override("panel", plate)
+	var label := Label.new()
+	label.text = "×%d" % held
+	label.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
+	label.add_theme_color_override("font_color", UITheme.TEXT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

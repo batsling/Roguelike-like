@@ -1515,6 +1515,51 @@ func _entry_of(instance: int) -> Dictionary:
 			return e
 	return {}
 
+# --- identical relics share a tile (PackStrip.stacks) ------------------------
+#
+# The owner, 5 Dec 2026: "stack identical ones with a ×N count". Every copy is
+# still its own item; only the strip draws them as one. A copy with something of
+# its own to show — a Use button, a charge bar, a counter, an upgrade — stays alone.
+
+func _ids(groups: Array) -> Array:
+	return groups.map(func(g): return [String(g[0].id), g.size()])
+
+func test_identical_relics_are_one_stack_in_the_order_first_taken() -> void:
+	var heart_a: ItemData = Fixtures.give(self, &"hollow_heart")
+	Fixtures.give(self, &"anchor")
+	Fixtures.give(self, &"hollow_heart")
+	Fixtures.give(self, &"hollow_heart")
+	var groups: Array = PackStrip.stacks(GameState.inventory)
+	assert_eq(_ids(groups), [["hollow_heart", 3], ["anchor", 1]])
+	assert_true(is_same(groups[0][0], heart_a), "the stack is drawn as its first copy")
+	var held: int = 0
+	for g in groups:
+		held += (g as Array).size()
+	assert_eq(held, GameState.inventory.size(), "every copy is in exactly one stack")
+
+func test_copies_with_something_of_their_own_never_stack() -> void:
+	Fixtures.give(self, &"d6")                      # a charge bar each
+	Fixtures.give(self, &"d6")
+	Fixtures.give(self, &"iv_bag")                  # a Use button each
+	Fixtures.give(self, &"iv_bag")
+	Fixtures.give(self, &"charm_of_the_vampire")    # a counter each
+	Fixtures.give(self, &"charm_of_the_vampire")
+	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size(),
+		"six copies, six tiles")
+	var plain: ItemData = Fixtures.give(self, &"hollow_heart")
+	var better: ItemData = Fixtures.give(self, &"hollow_heart")
+	better.upgrade_level = 1
+	assert_eq(PackStrip.stack_key(better), "", "an upgraded copy is a different item now")
+	assert_ne(PackStrip.stack_key(plain), "")
+	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size())
+
+func test_a_stacked_tile_says_how_many_it_stands_for() -> void:
+	var pip: Control = PackStrip.count_badge(12)
+	var label: Label = pip.find_children("*", "Label", true, false)[0]
+	assert_eq(label.text, "×12")
+	assert_eq(pip.anchor_top, 0.0, "the TOP-right corner — the bottom-right is the item's own number")
+	assert_eq(pip.anchor_right, 1.0)
+
 # --- the counter on the tile ------------------------------------------------
 #
 # An incremental relic's count is drawn on its own art in the pack (PackStrip,

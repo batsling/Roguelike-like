@@ -906,6 +906,14 @@ piece has nowhere to go, which is what makes the drop modal's "leave it" a real
 answer. Scrolls live here too — one window for loot means one place to look, and
 the pack strip goes back to being the relics.
 
+**Identical relics share one tile in the strip, with a ×N on it** (the owner, 5
+Dec 2026). Every copy is still its own item — each pays, counts and can be
+destroyed on its own — so this is only how the strip draws them
+(`PackStrip.stacks`). A copy with something of its own to show stays its own tile:
+a Use button or a charge bar, a counter, an upgrade or a downgrade. While a pick is
+choosing among relics, a stack holding one it can take is drawn a tile per copy
+again, since the pick chooses pieces.
+
 **The grid is the thing you handle, not just the thing you read.** A piece can be
 **dragged from one slot to another**, and the piece a game pays out is **dragged
 into the slot you want it in** — see the drop modal below. So: **hover reads, drag

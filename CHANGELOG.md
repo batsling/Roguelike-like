@@ -11,6 +11,23 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Identical relics stack in the strip with a ×N count (5 Dec 2026).** The owner
+  asked whether several of the same item show as new ones; they showed as one tile
+  each, so a run with five Lunches had five identical Lunch tiles, and the bot's
+  Duplicator run had 3,226 — half a second to rebuild on every repaint, a quarter
+  more to lay out. Now identical copies share one tile, with "×5" in a pip in its
+  top-right corner and "×5 held" in its hover (`PackStrip.stacks`,
+  `PackStrip.count_badge`). Every copy is still its own item; this is only how
+  the strip draws them. A copy with something of its own to show stays alone: a
+  Use button or a charge bar (each is fired and charged on its own), a counter
+  (each counts on its own), an upgrade or a downgrade. A stack of Paddings wears
+  its "+4" worth in the bottom-right as before. While a pick is choosing relics, a
+  stack holding one it can take spreads back out to a tile per copy. On the
+  3,226-item save: 116 tiles, built in 51 ms (from 484) and laid out in 21 ms
+  (from 248). Tests in `test_items2.gd` (what stacks, in what order, and what
+  never does) and `test_overworld2.gd` (one token with ×3 and its hover; a pick
+  spreads its stack out).
+
 - **Two freezes from the old-rates bot runs: 255 Ultra Duplicators, and a 48 Hour
   Energy on a 92-body board (5 Dec 2026).** Both were long runs that grew past what
   the code assumed, and both are fixed without changing what anything does.

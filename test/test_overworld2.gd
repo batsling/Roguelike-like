@@ -441,7 +441,9 @@ func test_defeat_drop_is_asked_about_on_the_screen_the_game_ends_on() -> void:
 		"the chest was answered")
 	assert_ne(screen.chest(), chest, "and it is not the one still asking")
 	assert_eq(GameState.inventory.size(), inv_before + 1, "taking it adds the item")
-	assert_eq(_ui._items_box.get_child_count(), GameState.inventory.size(),
+	# A token per STACK: a chest can repeat a relic already carried, and identical
+	# copies share a tile (PackStrip.stacks).
+	assert_eq(_ui._items_box.get_child_count(), PackStrip.stacks(GameState.inventory).size(),
 		"and the pack strip above the board holds a token for it")
 	Page.leave_post_game(_ui)
 
@@ -4950,8 +4952,8 @@ func test_the_pack_is_one_small_token_per_item() -> void:
 	assert_not_null(heart)
 	GameState.add_item(heart)
 	_ui._refresh_items()
-	assert_eq(_ui._items_box.get_child_count(), GameState.inventory.size(),
-		"one token per carried item")
+	assert_eq(_ui._items_box.get_child_count(), PackStrip.stacks(GameState.inventory).size(),
+		"one token per carried item (identical copies share one)")
 	var token: Control = _ui._items_box.get_child(_ui._items_box.get_child_count() - 1)
 	assert_lte(token.get_combined_minimum_size().x, 60.0,
 		"and a token is small enough that a packful fits above the board")
@@ -4960,6 +4962,46 @@ func test_the_pack_is_one_small_token_per_item() -> void:
 	for other in _ui._items_box.get_children():
 		assert_lte((other as Control).get_combined_minimum_size().x, 60.0,
 			"every token is a token, not a row")
+
+# IDENTICAL RELICS SHARE A TOKEN with a ×N on it (the owner, 5 Dec 2026), and a
+# pick that wants one of them draws that stack a token per copy again.
+func _tokens_titled(title: String) -> Array:
+	var out: Array = []
+	for token in _ui._items_box.get_children():
+		if token.has_meta(HoverCard.META) \
+				and String(token.get_meta(HoverCard.META).get("title", "")) == title:
+			out.append(token)
+	return out
+
+func test_identical_relics_stack_into_one_token_with_a_count() -> void:
+	var heart: ItemData = Data.get_item2(&"hollow_heart")
+	for _i in range(3):
+		GameState.add_item(heart)
+	_ui._refresh_items()
+	var tokens: Array = _tokens_titled(heart.display_name)
+	assert_eq(tokens.size(), 1, "three Hollow Hearts, one token")
+	var pip: Control = (tokens[0] as Control).find_child("CountBadge", true, false)
+	assert_not_null(pip, "wearing a count")
+	if pip == null:
+		return
+	assert_eq((pip.find_children("*", "Label", true, false)[0] as Label).text, "×3")
+	assert_string_contains(String(tokens[0].get_meta(HoverCard.META).get("subtitle", "")),
+		"×3 held", "and the hover says it too")
+
+func test_a_pick_that_wants_one_copy_spreads_its_stack_out() -> void:
+	var heart: ItemData = Data.get_item2(&"hollow_heart")
+	var copies: Array = []
+	for _i in range(3):
+		copies.append(GameState.add_item(heart))
+	var started: bool = _ui.begin_owned_pick({"candidates": [copies[1]], "count": 1,
+		"on_cancel": func(): pass}, func(_chosen: Array): pass)
+	assert_true(started, "the pick is asked in the strip")
+	if not started:
+		return
+	assert_eq(_tokens_titled(heart.display_name).size(), 3,
+		"a token per copy while the pick is choosing among them")
+	_ui.owned_pick().cancel()
+	assert_eq(_tokens_titled(heart.display_name).size(), 1, "and one again after")
 
 func test_the_pack_stays_in_the_right_column_in_both_phases() -> void:
 	assert_true(_ui._right_col.is_ancestor_of(_ui._inv_wrap), "choosing: the pack is on the right")
