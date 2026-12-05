@@ -327,6 +327,10 @@ static func load_drawn_map() -> MapLayout:
 # numbers stay pinned where they are everywhere else, and the chart keeps its way
 # out. Outside a run the strip is 0 and this is the full screen, as before.
 func _fit_to_viewport() -> void:
+	# A map that has been taken off the page (closed, not yet freed) is still on the
+	# window's size_changed, and has no viewport to fit to.
+	if not is_inside_tree():
+		return
 	var rect: Rect2 = get_viewport().get_visible_rect()
 	var top: float = clampf(ModalScaffold.reserved_top, 0.0, maxf(0.0, rect.size.y - 200.0))
 	set_deferred("size", Vector2(rect.size.x, rect.size.y - top))
