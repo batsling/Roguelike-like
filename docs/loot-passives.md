@@ -1043,7 +1043,13 @@ to them stacking indefinitely."* Slay the Spire's Upgrade, translated.
   description. An upgraded piece whose roll is still HIDDEN reads **"Cleave +1?"**
   (the owner, 17 Nov 2026; `WeaponSystem.hidden_plus`): the upgrade is known, the
   question mark is the roll on top. A this-game upgrade is in the same +X, and the
-  chip's tooltip says how much of it goes when the game ends.
+  chip's tooltip says how much of it goes when the game ends. **The chip is green
+  for a plus and red for a minus** (the owner, 5 Dec 2026; `LootGrid.plus_chip`),
+  cursed or with the curse lifted — the tooltip says which. A hidden roll's "+?"
+  stays light blue (`LootGrid.HIDDEN_PLUS_COLOR`), since it could be either. A
+  relic with an `upgrade_level` wears the same green or red number in a pip on
+  its strip tile's top-left corner (`PackStrip.upgrade_badge`), though no rule
+  sets a relic's level today; only old saves carry one.
 - **The numbers in its text are live** (the owner, 20 Nov 2026;
   `scripts/runtime/LiveNumbers.gd`): "Apply Stun 1" on a +1 Cleave reads "Apply
   Stun 2", in **green** above the sheet's number and **red** below it (a known

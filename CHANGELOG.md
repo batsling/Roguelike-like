@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **An upgrade shows as a green plus, a downgrade as a red minus (5 Dec 2026).**
+  The owner asked for upgraded and downgraded items to wear a green "+N" or a red
+  "-N" on their top-left. Loot already carried a chip there (`LootGrid._add_plus`),
+  but it was light blue for every plus and turned grey once a curse was lifted.
+  Now `LootGrid.plus_chip` draws a plus in green and a minus in red, whether the
+  piece is still cursed or not, and the tooltip says which. An unidentified roll's
+  "+?" stays light blue (`HIDDEN_PLUS_COLOR`) because it could go either way. Relics
+  in the strip get the same green or red pip on their top-left
+  (`PackStrip.upgrade_badge`, plus "Upgraded +N" / "Downgraded -N" in the hover)
+  for any relic with an `upgrade_level`. No rule sets a relic's level today, so
+  only a save that carries one shows it. Tests in `test_weapons.gd` (each colour
+  of the chip) and `test_items2.gd` (the relic pip, its corner, its colour and
+  its hover).
+
 - **Identical relics stack in the strip with a ×N count (5 Dec 2026).** The owner
   asked whether several of the same item show as new ones; they showed as one tile
   each, so a run with five Lunches had five identical Lunch tiles, and the bot's

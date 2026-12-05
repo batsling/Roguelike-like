@@ -1699,15 +1699,30 @@ static func _passive_plate(text: String, tip: String) -> Control:
 # line and "Lightning Ri…" loses exactly the two characters that matter. Top-left
 # because top-right is the food's progress and the bottom two are the charge's
 # and the Preference's.
-const PLUS_COLOR := Color(0.62, 0.86, 1.0)
+#
+# GREEN FOR UP, RED FOR DOWN (the owner, 5 Dec 2026: "a green plus then the number
+# or a red minus then the number on the top left"). A minus used to be red only
+# while cursed and grey once the curse was lifted; it is red either way now, and
+# the hover still says which. A roll not learned yet keeps this light blue "+?",
+# because it could turn out to be either.
+const HIDDEN_PLUS_COLOR := Color(0.62, 0.86, 1.0)
+
+# "+2" in green or "-1" in red; null for 0. The relic strip draws a relic's
+# upgrade in the same two colours (PackStrip.upgrade_badge).
+static func plus_chip(n: int) -> Control:
+	if n == 0:
+		return null
+	return UITheme.chip("%+d" % n, UITheme.SUCCESS if n > 0 else UITheme.DANGER,
+		UITheme.FONT_SMALL)
 
 static func _add_plus(on: Control, entry: Dictionary) -> void:
 	# AN UNIDENTIFIED WEAPON (docs/players-design.md §5) wears "+?" until its first
-	# swing, and a downgraded one its minus — red while it is cursed.
+	# swing; then an upgraded one its plus in green, a downgraded one its minus in
+	# red, cursed or not (the hover says which).
 	var chip: Control = null
 	if not WeaponSystem.roll_known(entry):
 		# " +1?" once it has been upgraded on top of the hidden roll.
-		chip = UITheme.chip(WeaponSystem.hidden_plus(entry).strip_edges(), PLUS_COLOR,
+		chip = UITheme.chip(WeaponSystem.hidden_plus(entry).strip_edges(), HIDDEN_PLUS_COLOR,
 			UITheme.FONT_SMALL)
 		var up: int = LootUpgrade.bonus_of(entry)
 		chip.tooltip_text = "%sUnidentified: anywhere from -2 to +2 more. %s it to find out." % [
@@ -1716,16 +1731,14 @@ static func _add_plus(on: Control, entry: Dictionary) -> void:
 				"Trigger" if LootPassives.is_passive(entry) else "Play")]
 	else:
 		var n: int = WeaponSystem.plus_of(entry)
+		chip = plus_chip(n)
 		if n > 0:
-			chip = UITheme.chip("+%d" % n, PLUS_COLOR, UITheme.FONT_SMALL)
 			var this_game: int = LootUpgrade.game_bonus(entry)
 			chip.tooltip_text = "Upgraded: +%d for the rest of the run." % (n - this_game) \
 				if this_game <= 0 else ("Upgraded: +%d, %d of it for this game only."
 					% [n, this_game])
 		elif n < 0:
 			var cursed: bool = WeaponSystem.is_cursed(entry)
-			chip = UITheme.chip("-%d" % absi(n), UITheme.DANGER if cursed else UITheme.TEXT_DIM,
-				UITheme.FONT_SMALL)
 			chip.tooltip_text = ("Cursed: %d, and stuck where it sits until the curse "
 				+ "is lifted.") % n if cursed else ("Downgraded: %d. The curse is "
 				+ "lifted; it gives at least 1.") % n

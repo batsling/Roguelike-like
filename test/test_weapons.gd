@@ -578,6 +578,38 @@ func test_an_upgraded_weapon_wears_its_plus() -> void:
 	assert_not_null(chip, "and the tile wears a chip")
 	assert_eq((chip as Label).text if chip is Label else str((chip as Node).find_children("*", "Label", true, false)[0].text), "+2")
 
+# GREEN UP, RED DOWN (the owner, 5 Dec 2026): the corner chip's colour says which
+# way the piece moved; a roll not yet learned stays the light blue "+?".
+func _plus_chip_of(entry: Dictionary) -> Dictionary:
+	var cell: Control = LootGrid.preview_cell(entry)
+	add_child_autofree(cell)
+	var chip: Node = cell.find_child("Plus", true, false)
+	if chip == null:
+		return {}
+	var label: Label = chip.find_children("*", "Label", true, false)[0]
+	return {"text": label.text, "color": label.get_theme_color("font_color")}
+
+func test_the_plus_is_green_the_minus_red_and_an_unknown_roll_blue() -> void:
+	var sword: Dictionary = _weapon(&"wooden_sword", 4)
+	sword["stun_bonus"] = 2
+	var up: Dictionary = _plus_chip_of(sword)
+	assert_eq(up.get("text"), "+2")
+	assert_eq(up.get("color"), UITheme.SUCCESS.lerp(Color.WHITE, 0.35), "green for up")
+	sword.erase("stun_bonus")
+	sword["roll"] = -1
+	sword["roll_known"] = true
+	var cursed: Dictionary = _plus_chip_of(sword)
+	assert_eq(cursed.get("text"), "-1")
+	assert_eq(cursed.get("color"), UITheme.DANGER.lerp(Color.WHITE, 0.35), "red for down")
+	sword["uncursed"] = true
+	assert_eq(_plus_chip_of(sword).get("color"), UITheme.DANGER.lerp(Color.WHITE, 0.35),
+		"still red with the curse lifted — the hover says that part")
+	sword["roll_known"] = false
+	var hidden: Dictionary = _plus_chip_of(sword)
+	assert_eq(hidden.get("text"), "+?")
+	assert_eq(hidden.get("color"), LootGrid.HIDDEN_PLUS_COLOR.lerp(Color.WHITE, 0.35),
+		"not green: it could be either")
+
 func test_enchant_weapon_with_no_weapon_does_nothing_and_stays_unread() -> void:
 	var scroll: ScrollData = Data.get_scroll(&"scroll_of_enchant_weapon")
 	ScrollSystem.unidentify(scroll.id)
