@@ -11,6 +11,39 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Three things the session's review found to tighten (5 Dec 2026).** The owner
+  asked for all of them:
+  - *An error raised outside any test fails the run.* GUT fails a test for an
+    error raised while it runs, and only then. A teardown, a deferred call landing
+    between tests, or a freed screen still on a signal is filed under no test, and
+    the totals stay green. That is how the closed map's `get_viewport()` on null
+    reached the branch beside 4,005 passing tests. `test/post_run_hook.gd` (GUT's
+    post-run hook, wired in `.gutconfig.json` and in `tools/gut.sh`'s one-file
+    runs) prints each with the script line that raised it, and the owner chose to
+    fail the run on any. The full suite has none today. A known, harmless one goes
+    in the hook's `IGNORED` list with its reason.
+  - *The two memos added for the 92-body freezes check themselves in debug
+    builds.* Each trusts that nothing it remembers changes while it is held:
+    `GameState._pack_memo` for one batch of pickups, `GameLoop2.hold_auras` for
+    one repaint. A change that broke that would show as a wrong number, not an
+    error. Now, when the batch or the hold ends, a debug build works the answers
+    out again, once, and `push_error`s any that differ. That is free, since it
+    happens once per hold, and it is also a test failure. Tests in
+    `test_mask_and_duplicator.gd` and `test_enemy_abilities.gd` (a swap mid-batch
+    and an aura granted mid-hold are reported; an untouched batch or hold is
+    quiet).
+  - *The report checklist builds ~10% faster on a crowded board* (92 bodies:
+    342 → 305 ms median). The tick box and the finish flag were drawn into a new
+    Image on every row. They are now one texture per look (`UITheme.check_icon`,
+    `finish_flag`). A status's hover card is composed once per build, not once per
+    body that has it (`ReportChecklist._status_card`). The rest is node count:
+    ~2,900 nodes for 301 rows. 196 of those rows are clause rows, mostly one
+    clause repeated under every body. `docs/performance-backlog.md` has the
+    numbers and the two ways on from here.
+  - The `verify` skill gained a recipe for the loot window and a drop offer, and
+    one for timing a screen on a bot's saved run, with the three things that
+    spoiled a measurement this session.
+
 - **An upgrade's +X is coloured in the piece's name: green up, red down (5 Dec
   2026).** The owner asked for upgraded and downgraded items to show a green plus
   or a red minus. Weapons and attacks already wore their +X twice: in the name

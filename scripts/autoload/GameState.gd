@@ -3827,6 +3827,7 @@ func _add_copies(template: ItemData, copies: int) -> void:
 	_pack_memo_size = inventory.size()
 	for c in made:
 		_fire_item_acquired(c)
+	_check_pack_memo()
 	_pack_memo_size = -1
 	_pack_memo.clear()
 	var shown: String = template.display_name
@@ -3868,6 +3869,38 @@ func _pack_memo_has(key: String) -> bool:
 func _pack_memo_keep(key: String, value: Variant) -> void:
 	if _pack_memo_size >= 0:
 		_pack_memo[key] = value
+
+# THE MEMO IS CHECKED AS ITS BATCH ENDS, in a debug build: every answer it kept is
+# worked out again from the pack as it is now, and one that differs is reported.
+# The size test above catches an item added or taken; this catches the change it
+# cannot see — an item SWAPPED for another inside the batch (a pickup effect that
+# transforms a relic, say), which leaves the size alone and every kept answer
+# stale. Once per batch, not once per read, so the memo keeps its speed.
+func _check_pack_memo() -> void:
+	if not OS.is_debug_build() or _pack_memo_size < 0 or _pack_memo.is_empty():
+		return
+	var kept: Dictionary = _pack_memo.duplicate()
+	var was: int = _pack_memo_size
+	_pack_memo_size = -1       # off, so each answer below is worked out fresh
+	for key in kept.keys():
+		var fresh: Variant = _pack_memo_fresh(String(key))
+		if fresh != kept[key]:
+			push_error(("[GameState] the pack memo kept '%s' as %s, but the pack now says %s: "
+				+ "something changed WHICH items are held without changing how many, inside "
+				+ "a batch that assumes only a pickup or a loss can (_add_copies).") % [
+				key, kept[key], fresh])
+	_pack_memo_size = was
+
+# One kept answer, asked again. Each key is the question its reader asked.
+func _pack_memo_fresh(key: String) -> Variant:
+	if key.begins_with("scales:"):
+		return scales_with(key.trim_prefix("scales:"))
+	if key.begins_with("gain:"):
+		return stat_gain_bonus_for(key.trim_prefix("gain:"))
+	if key == "conditional":
+		return _conditional_status_items()
+	push_error("[GameState] the pack memo has a key '%s' that _pack_memo_fresh cannot ask again." % key)
+	return null
 
 # How many extra copies of `obtained` the held Ultra Duplicators owe: one per
 # Duplicator in the pack, not counting `obtained` itself.

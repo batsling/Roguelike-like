@@ -1098,8 +1098,23 @@ const CHECK_BORDER := 3              # border thickness
 # the distinction being drawn. The COLOURS stay identical across both shapes, so
 # ticked still reads as ticked at a glance and only the silhouette says which
 # kind of row it is.
+#
+# DRAWN ONCE PER LOOK AND SHARED (5 Dec 2026). It is painted pixel by pixel in
+# GDScript, 0.05-0.2 ms a call, and the report checklist asked for four of them
+# for every round box it built — a rebuild of a 92-body board drew the same eight
+# pictures over a hundred times. There are only eight looks (ticked, dim, armed),
+# nothing changes a texture once made, so each is drawn the first time it is
+# asked for and handed out after that.
+static var _check_icons: Dictionary = {}
+
 static func check_icon(ticked: bool, dim: bool = false,
 		armed: bool = false) -> ImageTexture:
+	var key: int = int(ticked) | int(dim) << 1 | int(armed) << 2
+	if not _check_icons.has(key):
+		_check_icons[key] = _draw_check_icon(ticked, dim, armed)
+	return _check_icons[key]
+
+static func _draw_check_icon(ticked: bool, dim: bool, armed: bool) -> ImageTexture:
 	var n := CHECK_ICON
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var border: Color = SUCCESS if ticked else GOLD.lerp(TEXT_DIM, 0.30)
@@ -1159,7 +1174,18 @@ static func check_icon(ticked: bool, dim: bool = false,
 #
 # Drawn, not a glyph, so it needs no `tools/build_glyph_font.py` rebuild and
 # cannot fall through to a host font search (CLAUDE.md).
+#
+# Shared per (size, tint), for check_icon's reason: one is drawn for every body row
+# the win settles, and it is the same picture every time.
+static var _finish_flags: Dictionary = {}
+
 static func finish_flag(size: int, tint: Color = GOLD) -> ImageTexture:
+	var key: String = "%d|%s" % [size, tint.to_html()]
+	if not _finish_flags.has(key):
+		_finish_flags[key] = _draw_finish_flag(size, tint)
+	return _finish_flags[key]
+
+static func _draw_finish_flag(size: int, tint: Color) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var s: float = size / 22.0        # the shape is authored at 22px

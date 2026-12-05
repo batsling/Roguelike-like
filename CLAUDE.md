@@ -192,6 +192,14 @@ python3 tools/outline.py scripts/redesign2/Overworld2.gd --grep stun   # a file'
 - **A test file that fails to PARSE fails the run.** GUT itself skips such a file
   and exits 0 with green totals, so `tools/gut.sh` fails any run whose log has a
   `Parse Error` or no `Totals` block (`broken`). Read the totals, not GUT's word.
+- **So does an error raised OUTSIDE any test** (the owner, 5 Dec 2026). GUT
+  fails a test for an error raised while it runs, but a teardown, a deferred
+  call landing between two tests, or a signal a freed screen still answers is
+  filed under no test and the totals stay green (one shipped that way: a closed
+  map's `size_changed` calling `get_viewport()` on null). `test/post_run_hook.gd`
+  prints each as `ERROR OUTSIDE A TEST: <message> (<file:line>)` and fails the
+  run. One that is known and harmless goes in its `IGNORED` list with the reason,
+  rather than the check being turned off.
 - **Run one file, not the suite, while working.** `-gtest=` on its own does NOT
   narrow a run here: `.gutconfig.json` names `res://test/` and GUT adds the file on
   top of it, so `godot ... -gtest=res://test/test_x.gd` quietly runs all ~3,100

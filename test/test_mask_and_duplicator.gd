@@ -153,6 +153,29 @@ func test_a_pack_that_changes_mid_batch_is_looked_at_again() -> void:
 	GameState._pack_memo_size = -1
 	GameState._pack_memo.clear()
 
+# A piece SWAPPED for another mid-batch leaves the pack the same size, so the memo
+# would keep its old answer: the batch's end works every answer out again and says
+# so (a debug build, which the suite is).
+func test_a_piece_swapped_mid_batch_is_reported_when_the_batch_ends() -> void:
+	Fixtures.give(self, &"anchor")
+	GameState._pack_memo_size = GameState.inventory.size()
+	var gain: int = GameState.stat_gain_bonus_for("max_hp")
+	var at: int = GameState.inventory.size() - 1
+	GameState.inventory[at] = Data.get_item2(&"salt_shaker").duplicate(true)
+	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain,
+		"same size: the memo still answers from before the swap")
+	GameState._check_pack_memo()
+	assert_push_error("the pack memo kept 'gain:max_hp'", "and the batch's end says so")
+	GameState._pack_memo_size = -1
+	GameState._pack_memo.clear()
+	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain + 1, "out of the batch, it is seen")
+
+func test_a_batch_with_nothing_swapped_is_quiet() -> void:
+	Fixtures.give(self, &"salt_shaker")
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"lunch")
+	assert_push_error_count(0, "the copies' batch checked its memo and found it true")
+
 func test_without_the_duplicator_one_is_one() -> void:
 	Fixtures.give(self, &"anchor")
 	assert_eq(GameState._count_items(&"anchor"), 1)

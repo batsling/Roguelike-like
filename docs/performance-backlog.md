@@ -697,10 +697,33 @@ whatever moved it, with the reason in the message.
     fresh. A repaint at 92 bodies 269 ms → 129 ms; the 48 Hour Energy as a whole
     18 s → ~0.65 s.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
-  rebuild is ~310 ms and the layout it leaves for the next frame ~400 ms — 300
-  rows built again whenever the play panel's signature moves (a weapon charged
-  is enough). Incremental rows would fix it; it is a UI change, not a loop. The
-  board's paint is ~86 ms. Both are well under the bot's 2 s mark.
+  rebuild — 301 rows built again whenever the play panel's signature moves (a
+  weapon charged is enough). The board's paint is ~86 ms. Both are well under
+  the bot's 2 s mark.
+  - *Re-measured 5 Dec 2026*, the median of ten after two warm-ups, before and
+    after alternately (single runs ranged 280–430 ms, so one of each says
+    nothing): the build ~340 ms, the layout the next frame ~120–160 ms (not 400;
+    that was one bad sample).
+  - *Quick wins taken, 5 Dec 2026, ~10% off the build* (342 → 305 ms median,
+    299 → 264 ms best): the tick box and the finish flag were drawn into a fresh
+    Image for every row (`_round_box`, 0.58 ms a row); `UITheme.check_icon` and
+    `finish_flag` keep one texture per look now. And ~460 status hover cards
+    were composed per build, most of them the same Burn or Poison on body after
+    body; `ReportChecklist._status_card` keeps them for one build. Less than the
+    15–25% hoped for, because neither was where most of the time goes.
+  - *Where the rest goes:* **nodes**. 301 rows are ~2,900 nodes, and about half
+    the build is each node entering the tree, which taking the list out of the
+    tree while it builds does not save (putting it back costs the same).
+    Per row: `goal_text_for` 0.11 ms, `_buff_strip` 0.22, `verify_row` 0.44,
+    `_add_row` ~0.26. So the lever is FEWER ROWS, and there is an obvious one:
+    **196 of the 301 rows are clause rows, and most are the same clause under
+    every body** — "you must be playing on a harder difficulty than normal" ×92,
+    "in a run where you beat a boss without getting hit" ×73, "you must beat a
+    boss without getting hit" ×19, "you must do it within an hour of starting the
+    game" ×12 (`_add_clause_rows`, 123 ms of the build). Saying a clause every
+    body shares once would take ~190 rows off. That changes what the list SHOWS,
+    so it waits for the owner. Incremental rows (keep the rows whose body did
+    not change) is the other fix, and the larger one.
 
 ---
 

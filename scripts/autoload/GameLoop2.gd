@@ -8453,8 +8453,24 @@ func hold_auras() -> void:
 func release_auras() -> void:
 	_aura_holds = maxi(0, _aura_holds - 1)
 	if _aura_holds == 0:
+		_check_aura_hold()
 		_aura_givers = []
 		_aura_givers_size = -1
+
+# THE HOLD IS CHECKED AS IT ENDS, in a debug build: the givers it kept are found
+# again and compared. A hold is for READS, and the size test catches a body added
+# or taken; this catches what it cannot — a body that gained or lost its aura, or
+# whose stacks changed, inside the hold with the board the same size. Once per
+# hold, so the hold keeps its speed. (A board that changed size since the givers
+# were taken is not checked: the next read would have found them again anyway.)
+func _check_aura_hold() -> void:
+	if not OS.is_debug_build() or _aura_givers_size < 0 or _aura_givers_size != stack.size():
+		return
+	var now: Array = _aura_givers_now()
+	if now != _aura_givers:
+		push_error(("[GameLoop2] an aura hold kept the givers %s, but the board now has %s: "
+			+ "something changed a body's aura inside a hold, which is meant for reads "
+			+ "only (hold_auras).") % [_aura_givers, now])
 
 func _bolster_auras(exclude: int) -> Dictionary:
 	var givers: Array
