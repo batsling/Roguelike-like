@@ -11,6 +11,36 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A checklist that cannot settle no longer crashes the game (5 Dec 2026).** The
+  test bot, playing 40 runs on the new win rates, crashed the game on run 9 just
+  after escaping a game it had been teleported off: "Message queue out of
+  memory", then a segfault inside `ChecklistFlow._layout`. The checklist's height
+  follows its width (a wrapped goal), and its width is decided from its height by
+  what is around it — the page's fit, the scroll it sits in, the scrollbars those
+  raise. Each of them answers the others through a deferred call, and Godot runs
+  every deferred call queued during a flush in that same flush, so a set of
+  answers that never agrees is a frame that never ends; the queue grows until
+  Godot runs out of room for it. `ChecklistFlow` now lays itself out at most
+  `LAYOUTS_PER_FRAME` (48) times a frame — an ordinary frame takes under ten —
+  and leaves the rest for the next one, so a loop that crashed the game costs a
+  frame's work instead, and the first time it happens it pushes an error naming
+  its last few layouts (width, columns, height). Which arrangement of the page
+  started the loop is NOT known yet: the bot's runs are not exact replays of a
+  seed, four more sessions (about 150 runs) did not meet it again, and a sweep of
+  board sizes, windows, teleports and escapes did not either. The error is how it
+  will be found: the bot files it as a serious finding and keeps the run's save
+  beside it. `test_checklist_flow.gd` builds a list that cannot settle (rows
+  shorter when narrower, a parent that narrows a list too tall for it) and
+  without the cap reproduces the crash exactly.
+  Two smaller things from the same sessions. **The bot presses only what a
+  modal leaves clickable** (`PlayBot._clickable_root`): it pressed the game
+  card's ★ Rate through the rating modal's dim, stacked a second modal on the
+  first and filed "a screen would not close" against a state no player can
+  reach. And **`test_loot_upgrade.gd`'s downgraded Shrug it Off** failed in one
+  shard of a full run: the random card it deals can be After Image, which pays a
+  Shield on the same play — the third test that pair has caught
+  (`docs/test-flakes.md`).
+
 - **The real win for games whose achievements never say "beat the game", the
   easiest one where there is none, and a `Win Note` column (5 Dec 2026).** The
   owner: "For the ones that don't explicitly say beat a game generally and are

@@ -1494,9 +1494,30 @@ func _scripts_in(node: Node, out: Array) -> void:
 	for c in node.get_children():
 		_scripts_in(c, out)
 
+# The part of `node` a person could click: the topmost visible `top_level` Control
+# that swallows clicks and holds a button — a modal opened OVER a screen on the
+# same layer, as the ★ Rate modal opens over the game card — or `node` itself
+# when nothing covers it. Without it the bot pressed buttons under the modal's
+# backdrop: it pressed ★ Rate twice through the first rating modal (5 Dec 2026),
+# stacked a second one on it, and filed "a screen would not close" against a game
+# that cannot get into that state, since nobody can click through the dim.
+func _clickable_root(node: Node) -> Node:
+	var found: Array = [node]
+	_covers(node, found)
+	return found[found.size() - 1]
+
+# Depth first, in tree order, which is draw order within one layer: the last
+# cover found is the one on top.
+func _covers(node: Node, found: Array) -> void:
+	for c in node.get_children():
+		if c is Control and (c as Control).top_level and (c as Control).is_visible_in_tree() \
+				and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP and _has_button(c):
+			found.append(c)
+		_covers(c, found)
+
 func _press_random_button(node: Node, prefer_forward: bool) -> void:
 	var all: Array = []
-	_buttons(node, all)
+	_buttons(_clickable_root(node), all)
 	all = all.filter(func(b):
 		var t: String = (b.text if "text" in b else "").to_lower()
 		for w in NEVER_WORDS:

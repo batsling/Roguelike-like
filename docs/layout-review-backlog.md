@@ -388,6 +388,14 @@ always-fitting ("raise it so it stays readable and scrolls on very crowded
 boards"); half size was a 6px smear. The scale
 only shrinks while the same rows are up, with two guarded steps back, because
 the height it fits depends on the width it sets.
+**5 Dec 2026: and when it still chases its own tail, the frame ends anyway.** The
+test bot met a page whose fit, scroll and rows never agreed: every answer is a
+deferred call, Godot runs deferred calls queued during a flush in that flush, and
+the frame never ended until the queue ran out of room and the game crashed.
+`ChecklistFlow` lays itself out at most `LAYOUTS_PER_FRAME` times a frame (an
+ordinary frame is under ten) and pushes an error with its last few layouts the
+first time it has to stop. What started that loop is still open; the next one is
+filed by the bot with its save.
 
 ## Where the fixed items are written up
 

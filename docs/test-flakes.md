@@ -42,6 +42,12 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     you use a Card, +1 Temporary Shield"), it pays a shield on the same play.
     Putting an After Image in the pack first reproduces the 3 every time. The
     test now counts the After Images the play dealt out of the total.
+    **Its neighbour `test_a_downgraded_shield_card_takes_shield_away`** (5 Dec
+    2026), written later for Retro Bat's rolls, had the same hole the other way
+    round — 3 Shields less 1 is 2, plus an After Image's is 3 — and failed in one
+    shard of a full run; it counts them out the same way now. That is the third
+    test this one card pair has bitten: **any test that plays Shrug it Off and
+    counts Shields has to count the After Images it dealt.**
   - `test_overworld2.gd::test_dash_offers_every_connected_game_and_spends_a_charge`
     (PR #375, 26 Nov 2026) got 3 Dash targets where it counted 4, on a branch
     that never touched the offering. The Dash list leaves RIFT games out

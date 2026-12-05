@@ -255,6 +255,38 @@ func test_an_error_is_filed_with_the_seed_and_the_steps_before_it() -> void:
 	assert_string_contains(md, "seed **1003**", "the report names the seed to replay")
 	assert_string_contains(md, "boom on instance 12")
 
+# A modal opened over a screen on the same layer (the ★ Rate modal over the game
+# card) swallows every click behind it, so the bot presses only what is on the
+# modal. It used to press the card's ★ Rate through the dim, stack a second modal,
+# and file "a screen would not close" (5 Dec 2026).
+func test_the_bot_presses_only_what_a_modal_leaves_clickable() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var under := Button.new()
+	under.text = "Under"
+	layer.add_child(under)
+	var modal := Control.new()
+	layer.add_child(modal)
+	modal.top_level = true
+	modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	var over := Button.new()
+	over.text = "Over"
+	modal.add_child(over)
+	var pressed: Array = []
+	under.pressed.connect(func(): pressed.append("under"))
+	over.pressed.connect(func(): pressed.append("over"))
+	for _i in range(12):
+		await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 12, "a button was pressed each time")
+	assert_false(pressed.has("under"), "and never the one under the modal")
+	modal.hide()
+	await bot._press_random_button(layer, true)
+	assert_eq(pressed.back(), "under", "with the modal gone, the screen is clickable again")
+
 func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
 	var r = _report()
 	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])

@@ -239,7 +239,13 @@ func test_a_downgraded_shield_card_takes_shield_away() -> void:
 	var shrug: Dictionary = _rolled(Fixtures.card(self, &"shrug_it_off", 0), -2)
 	GameState.shields = 3
 	_play(shrug)
-	assert_eq(GameState.shields, 2, "1 - 2 = -1 Shield")
+	# The random card Shrug it Off deals can be After Image, which pays a shield on
+	# this same play (see the upgraded test above). It left 3 in one shard of a full
+	# run (5 Dec 2026) and 3 every time with an After Image put in the pack first,
+	# so the After Images the play dealt are counted out here too.
+	var echoes: int = GameState.loot_items.filter(
+		func(e): return String((e as Dictionary).get("id", "")) == "after_image").size()
+	assert_eq(GameState.shields - echoes, 2, "1 - 2 = -1 Shield")
 
 func test_a_shield_loss_stops_at_none() -> void:
 	var shrug: Dictionary = _rolled(Fixtures.card(self, &"shrug_it_off", 0), -2)
