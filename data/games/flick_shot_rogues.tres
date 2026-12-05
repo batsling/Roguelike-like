@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/flick-shot-rogues.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Flick Shot Rogues.url"
 steam_page = "https://store.steampowered.com/app/2427450/Flick_Shot_Rogues/"
+win_rate = 55.5
+win_proof = "https://steamcommunity.com/stats/2427450/achievements/"

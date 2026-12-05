@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/tombstar.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\TombStar.url"
 steam_page = "https://store.steampowered.com/app/1165470/TombStar/"
+win_rate = 4.7
+win_proof = "https://steamcommunity.com/stats/1165470/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/scopa-sweep.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Scopa Sweep.url"
 steam_page = "https://store.steampowered.com/app/5048870/Scopa_Sweep/"
+win_rate = 63.9
+win_proof = "https://steamcommunity.com/stats/5048870/achievements/"

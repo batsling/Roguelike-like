@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/for-the-warp.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\For The Warp.url"
 steam_page = "https://store.steampowered.com/app/1201830/For_The_Warp/"
+win_rate = 25.7
+win_proof = "https://steamcommunity.com/stats/1201830/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/insider-trading.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3166810/Insider_Trading/"
+win_rate = 20.5
+win_proof = "https://steamcommunity.com/stats/3166810/achievements/"

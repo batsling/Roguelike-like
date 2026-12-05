@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/captain-forever-remix.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Captain Forever Remix.url"
 steam_page = "https://store.steampowered.com/app/298560/Captain_Forever_Remix/"
+win_rate = 7.2
+win_proof = "https://steamcommunity.com/stats/298560/achievements/"

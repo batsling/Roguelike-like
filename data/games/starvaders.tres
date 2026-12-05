@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/starvaders.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\StarVaders.url"
 steam_page = "https://store.steampowered.com/app/2097570/StarVaders/"
+win_rate = 71.2
+win_proof = "https://steamcommunity.com/stats/2097570/achievements/"

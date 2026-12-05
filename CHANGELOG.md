@@ -11,6 +11,40 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Every Steam game's win rate, with its proof, on the games sheet (5 Dec 2026).**
+  The owner asked whether a game's difficulty could be looked up somewhere, then:
+  "Do this research pass and then give each game on the excel sheet two new
+  columns for the win percentage and then the proof link". Steam's public
+  achievement pages give every achievement's share of the game's owners, and an
+  achievement that means winning the whole game is a lower bound on "has ever
+  won" — so `tools/win_rate_research.py` (the tenth research kind,
+  `docs/research.md` §6.9) read all 731 Steam games' pages, judged each
+  achievement and wrote the highest win into `games` K **`Win %`** and L **`Win
+  Proof`** (a link to the page). 286 games have a figure: Balatro 71.4, Slay the
+  Spire 56.0, Risk of Rain 2 52.1, Into the Breach 49.1, Hades 46.6, Noita 10.1,
+  Caves of Qud 2.0. 143 more are `to check`, which reach the sheet only with the
+  owner's `yes` in `Research.xlsx`'s new `win rates` sheet: 127 whose best win is
+  under a strict condition (Haque's "with every class", 0.8%), 11 guessed from the
+  last of a numbered series of acts (Returnal's "Finish Act 3"), and 5 whose name
+  says Victory over a description of one fight. 260 have achievements but none
+  that says winning (often a boss's name: Dead Cells, Cult of the Lamb), 42 have
+  none, and the 290 games with no Steam page (most Traditional games) have none.
+  Reading through the picks found false wins the first rules took, and each is
+  now a rule: a minigame (Cult of the Lamb's "Win a game of Knucklebones"), a
+  sports match ("Win an elite game with the mercy rule"), a part ("Clear the Upper
+  Story"), something else that earns it too ("Play three runs or beat the game"),
+  and "game" inside a bigger noun ("a Steamy Games poster collection"). The owner
+  corrects a row by overwriting its figure in that sheet; the next run keeps it.
+  The writing is `_xlsx_surgery` (cells, then the table, filter and sort range
+  widened to L, the dimension, spans and 286 hyperlinks by hand): only the games
+  sheet, its links and its table change, and all nine charts stay. It reaches the
+  game as `GameData.win_rate` / `win_proof` (`import-games-godot.py` reads K and
+  L), and **the test bot reads it**: a non-Traditional game with a figure is
+  beaten 50% of the time at the chart's lowest and 95% at its highest, by RANK,
+  not by the figure itself (which counts every owner, including those who played
+  ten minutes); one with none plays like the middle. Traditional games stay at
+  3%. `research.py new` runs it over newly added games.
+
 - **The test bot plays the way the owner said it should (5 Dec 2026).** Asked how
   it should play, the owner answered four questions, and each answer is now a rule
   in `scripts/dev/PlayBot.gd`, written up at its top:

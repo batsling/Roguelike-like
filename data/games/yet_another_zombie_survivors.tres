@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/yet-another-zombie-survivors.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Yet Another Zombie Survivors.url"
 steam_page = "https://store.steampowered.com/app/2163330/Yet_Another_Zombie_Survivors/"
+win_rate = 69.9
+win_proof = "https://steamcommunity.com/stats/2163330/achievements/"

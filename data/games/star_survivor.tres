@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/star-survivor.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Star Survivor.url"
 steam_page = "https://store.steampowered.com/app/2060750/Star_Survivor/"
+win_rate = 34
+win_proof = "https://steamcommunity.com/stats/2060750/achievements/"

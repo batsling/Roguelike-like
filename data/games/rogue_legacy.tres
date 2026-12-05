@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rogue-legacy.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Legacy.url"
 steam_page = "https://store.steampowered.com/app/241600/Rogue_Legacy/"
+win_rate = 22.6
+win_proof = "https://steamcommunity.com/stats/241600/achievements/"

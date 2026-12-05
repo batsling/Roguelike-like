@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/paranautical-activity.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/250580/Paranautical_Activity_Deluxe_Atonement_Edition/"
+win_rate = 4.3
+win_proof = "https://steamcommunity.com/stats/250580/achievements/"

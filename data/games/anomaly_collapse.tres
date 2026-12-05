@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/anomaly-collapse.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2082410/Anomaly_Collapse/"
+win_rate = 28.2
+win_proof = "https://steamcommunity.com/stats/2082410/achievements/"

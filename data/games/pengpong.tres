@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pengpong.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2766910/PengPong/"
+win_rate = 95.1
+win_proof = "https://steamcommunity.com/stats/2766910/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/roulette-hero.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3371510/Roulette_Hero/"
+win_rate = 81.6
+win_proof = "https://steamcommunity.com/stats/3371510/achievements/"

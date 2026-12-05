@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/everything-is-crab.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Everything is Crab.url"
 steam_page = "https://store.steampowered.com/app/3526710/Everything_is_Crab_The_Animal_Evolution_Roguelite/"
+win_rate = 88.5
+win_proof = "https://steamcommunity.com/stats/3526710/achievements/"

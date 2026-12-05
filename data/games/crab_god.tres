@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/crab-god.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crab God.url"
 steam_page = "https://store.steampowered.com/app/2289390/Crab_God/"
+win_rate = 35.7
+win_proof = "https://steamcommunity.com/stats/2289390/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/undermine.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\UnderMine.url"
 steam_page = "https://store.steampowered.com/app/656350/UnderMine/"
+win_rate = 7.5
+win_proof = "https://steamcommunity.com/stats/656350/achievements/"

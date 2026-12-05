@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/replicat.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3509430/Replicat/?curator_clanid=45876201"
+win_rate = 2.5
+win_proof = "https://steamcommunity.com/stats/3509430/achievements/"

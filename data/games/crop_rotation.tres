@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/crop-rotation.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Crop Rotation.url"
 steam_page = "https://store.steampowered.com/app/2348090/Crop_Rotation/"
+win_rate = 72.3
+win_proof = "https://steamcommunity.com/stats/2348090/achievements/"

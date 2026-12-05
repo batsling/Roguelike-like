@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/knightica.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Knightica.url"
 steam_page = "https://store.steampowered.com/app/3093400/Knightica/"
+win_rate = 84.3
+win_proof = "https://steamcommunity.com/stats/3093400/achievements/"

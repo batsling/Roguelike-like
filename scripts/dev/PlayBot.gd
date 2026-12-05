@@ -28,8 +28,9 @@ extends Node
 #              line pins any of the three
 #   where      the card nearest the Amulet nine times in ten, any card the tenth
 #   each game  a Traditional game is almost never beaten but ticks more of its
-#              goals; any other is beaten four times in five (_game_odds). It logs
-#              0-4 lost runs, ticks K goals, sometimes the level-up and status rows
+#              goals; any other is beaten 50-95% of the time by where its Win %
+#              (the games sheet) ranks (_game_odds). It logs 0-4 lost runs, ticks
+#              K goals, sometimes the level-up and status rows
 #   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
 #              push, piece of loot, active item and shop buy whenever it may, to
 #              hit rare interactions fast; SENSIBLE heals when low, buys only what
@@ -88,8 +89,9 @@ const STYLE_SENSIBLE := "sensible"
 const STYLES := [STYLE_EVERYTHING, STYLE_SENSIBLE]
 # Where it goes: the card nearest the Amulet, but for one time in ten.
 const AMULET_FIRST := 0.9
-# A game's odds by its kind (_game_odds).
-const BEAT_CHANCE := 0.8
+# A game's odds by its kind and its Win % (_game_odds, _beat_chance).
+const EASIEST_BEAT := 0.95
+const HARDEST_BEAT := 0.5
 const TRADITIONAL_BEAT_CHANCE := 0.03
 # SENSIBLE reaches for healing at or under this share of Max Health.
 const LOW_HEALTH := 0.4
@@ -115,6 +117,7 @@ var pin_style: String = ""
 
 var _stop: bool = false
 var _style: String = STYLE_SENSIBLE
+var _win_ranks: Dictionary = {}      # game id -> where its Win % ranks (rank_win_rates)
 var _host: Node = null               # a test mounts the page here instead of as the scene
 var _isolate: bool = true
 var _quit: bool = false
@@ -863,15 +866,49 @@ static func _has_heal(effects) -> bool:
 # usually almost never win, but are usually easier to do goals in"). A Traditional
 # game is beaten 3% of the time, its goals are ticked from up to six coin flips
 # at 85%, and the level-up and status rows are ticked more often; any other game is
-# beaten 80% of the time, with up to four flips at n / (n + 2) for n bodies on the
-# board. A Traditional game's escape opens after one lost run
-# (GameLoop2.escape_after_lost_runs), so one it does not beat costs it about one.
+# beaten as often as its difficulty says (_beat_chance), with up to four flips at
+# n / (n + 2) for n bodies on the board. A Traditional game's escape opens after
+# one lost run (GameLoop2.escape_after_lost_runs), so one it does not beat costs it
+# about one.
 func _game_odds(game: GameData, n: int) -> Dictionary:
 	if game != null and game.type == GameData.GameType.TRADITIONAL:
 		return {"beat": TRADITIONAL_BEAT_CHANCE, "flips": mini(6, n), "p": 0.85,
 			"levelup": 0.6, "rows": 0.45}
-	return {"beat": BEAT_CHANCE, "flips": mini(4, n), "p": float(n) / float(n + 2),
+	return {"beat": _beat_chance(game), "flips": mini(4, n), "p": float(n) / float(n + 2),
 		"levelup": 0.35, "rows": 0.25}
+
+# BY HOW HARD THE GAME IS (the owner, 5 Dec 2026: the research behind the games
+# sheet's `Win %`, tools/win_rate_research.py). A game's Win % is the share of its
+# Steam owners who have EVER won it, which counts people who barely played, so it
+# is read as a RANK, not a chance: of the non-Traditional games with a figure, the
+# easiest is beaten 95% of the time, the hardest 50%, and each other by where its
+# figure falls between them. A game with no figure plays like the middle one.
+func _beat_chance(game: GameData) -> float:
+	if _win_ranks.is_empty():
+		_win_ranks = rank_win_rates(Data.all_games())
+	var r: float = float(_win_ranks.get(game.id, 0.5)) if game != null else 0.5
+	return lerpf(HARDEST_BEAT, EASIEST_BEAT, r)
+
+# {game id: 0 (the lowest Win %) .. 1 (the highest)} over the non-Traditional
+# games with a figure; tied figures share the middle of their places.
+static func rank_win_rates(games: Array) -> Dictionary:
+	var rated: Array = games.filter(func(g) -> bool:
+		return g != null and g.has_win_rate() and g.type != GameData.GameType.TRADITIONAL)
+	var out: Dictionary = {&"": 0.5}    # never empty, so it is built once a session
+	var n: int = rated.size()
+	if n == 0:
+		return out
+	rated.sort_custom(func(a, b) -> bool: return a.win_rate < b.win_rate)
+	var i: int = 0
+	while i < n:
+		var j: int = i
+		while j + 1 < n and is_equal_approx(rated[j + 1].win_rate, rated[i].win_rate):
+			j += 1
+		var place: float = (float(i + j) / 2.0) / float(n - 1) if n > 1 else 0.5
+		for k in range(i, j + 1):
+			out[rated[k].id] = place
+		i = j + 1
+	return out
 
 func _kill_count(odds: Dictionary) -> int:
 	var k: int = 0

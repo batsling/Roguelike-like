@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/blood-vial.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3648730/Blood_Vial/"
+win_rate = 48.2
+win_proof = "https://steamcommunity.com/stats/3648730/achievements/"

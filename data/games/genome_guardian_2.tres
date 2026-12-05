@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/genome-guardian-2.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Genome Guardian 2.url"
 steam_page = "https://store.steampowered.com/app/4130120/Genome_Guardian_2/"
+win_rate = 73.2
+win_proof = "https://steamcommunity.com/stats/4130120/achievements/"

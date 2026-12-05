@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/bounty-of-one.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Bounty of One.url"
 steam_page = "https://store.steampowered.com/app/1968730/Bounty_of_One/"
+win_rate = 87.3
+win_proof = "https://steamcommunity.com/stats/1968730/achievements/"

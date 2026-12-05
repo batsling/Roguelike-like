@@ -128,8 +128,47 @@ func test_a_traditional_game_is_rarely_beaten_but_ticks_more_goals() -> void:
 	var a: Dictionary = bot._game_odds(action, 5)
 	assert_lt(float(t["beat"]), 0.1, "a Traditional game is almost never beaten")
 	assert_gt(float(a["beat"]), 0.5, "any other usually is")
+	trad.win_rate = 90.0
+	assert_lt(float(bot._game_odds(trad, 5)["beat"]), 0.1,
+		"and a Traditional game stays almost never beaten whatever its Win %")
 	assert_gt(float(t["flips"]) * float(t["p"]), float(a["flips"]) * float(a["p"]),
 		"and a Traditional game ticks more of its goals")
+
+# The games sheet's Win % (tools/win_rate_research.py) read as a rank: the game
+# more of its players have won is beaten more often, from 50% to 95%.
+func test_a_game_more_players_have_won_is_beaten_more_often() -> void:
+	var games: Array = []
+	for rate in [2.0, 20.0, 20.0, 45.0, 71.4]:
+		var g := GameData.new()
+		g.id = StringName("g%d" % games.size())
+		g.type = GameData.GameType.ACTION
+		g.win_rate = rate
+		games.append(g)
+	var unknown := GameData.new()
+	unknown.id = &"unknown"
+	unknown.type = GameData.GameType.ACTION
+	var trad := GameData.new()
+	trad.id = &"trad"
+	trad.type = GameData.GameType.TRADITIONAL
+	trad.win_rate = 99.0
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot._win_ranks = bot.rank_win_rates(games + [unknown, trad])
+	assert_almost_eq(bot._beat_chance(games[0]), bot.HARDEST_BEAT, 0.001, "the hardest is beaten least")
+	assert_almost_eq(bot._beat_chance(games[4]), bot.EASIEST_BEAT, 0.001, "the easiest most")
+	assert_eq(bot._beat_chance(games[1]), bot._beat_chance(games[2]), "a tie is a tie")
+	assert_lt(bot._beat_chance(games[2]), bot._beat_chance(games[3]), "and the order is kept")
+	assert_almost_eq(bot._beat_chance(unknown), lerpf(bot.HARDEST_BEAT, bot.EASIEST_BEAT, 0.5), 0.001,
+		"a game with no figure plays like the middle one")
+	assert_false(bot._win_ranks.has(&"trad"), "a Traditional game is not ranked: it has its own rule")
+
+func test_the_sheet_carries_win_rates_into_the_games() -> void:
+	var rated: Array = Data.all_games().filter(func(g) -> bool: return g.has_win_rate())
+	assert_gt(rated.size(), 100, "the games sheet's Win % reached the games")
+	for g in rated:
+		assert_between(g.win_rate, 0.0, 100.0, "%s's Win %% is a percentage" % g.id)
+		assert_string_starts_with(g.win_proof, "https://steamcommunity.com/stats/",
+			"%s's proof is its achievements page" % g.id)
 
 func test_healing_is_told_apart() -> void:
 	var potion := PotionData.new()

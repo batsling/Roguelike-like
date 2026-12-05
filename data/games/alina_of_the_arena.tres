@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/alina-of-the-arena.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Alina of the Arena.url"
 steam_page = "https://store.steampowered.com/app/1668690/Alina_of_the_Arena/"
+win_rate = 25.4
+win_proof = "https://steamcommunity.com/stats/1668690/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/going-under.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Going Under.url"
 steam_page = "https://store.steampowered.com/app/1154810/Going_Under/"
+win_rate = 3.3
+win_proof = "https://steamcommunity.com/stats/1154810/achievements/"

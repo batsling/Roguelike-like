@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/ogre-chambers-2222.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3375890/Ogre_Chambers_2222/"
+win_rate = 3.4
+win_proof = "https://steamcommunity.com/stats/3375890/achievements/"

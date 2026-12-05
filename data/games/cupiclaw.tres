@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/cupiclaw.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2967670/Cupiclaw/"
+win_rate = 53.1
+win_proof = "https://steamcommunity.com/stats/2967670/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/caves-of-qud.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Caves of Qud.url"
 steam_page = "https://store.steampowered.com/app/333640/Caves_of_Qud/"
+win_rate = 2
+win_proof = "https://steamcommunity.com/stats/333640/achievements/"

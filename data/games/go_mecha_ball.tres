@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/go-mecha-ball.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Go Mecha Ball.url"
 steam_page = "https://store.steampowered.com/app/2008510/Go_Mecha_Ball/"
+win_rate = 9.3
+win_proof = "https://steamcommunity.com/stats/2008510/achievements/"

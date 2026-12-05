@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/backpack-hero.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Backpack Hero.url"
 steam_page = "https://store.steampowered.com/app/1970580/Backpack_Hero/"
+win_rate = 14.2
+win_proof = "https://steamcommunity.com/stats/1970580/achievements/"

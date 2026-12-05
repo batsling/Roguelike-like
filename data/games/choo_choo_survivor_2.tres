@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/choo-choo-survivor-2.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Choo Choo Survivor 2.url"
 steam_page = "https://store.steampowered.com/app/3494210/Choo_Choo_Survivor_2/"
+win_rate = 84.8
+win_proof = "https://steamcommunity.com/stats/3494210/achievements/"

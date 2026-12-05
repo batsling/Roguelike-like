@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/driving-rogue.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3088700/Driving_Rogue/"
+win_rate = 62.7
+win_proof = "https://steamcommunity.com/stats/3088700/achievements/"

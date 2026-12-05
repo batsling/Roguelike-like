@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/godbreakers.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\GODBREAKERS.url"
 steam_page = "https://store.steampowered.com/app/2687400/GODBREAKERS/"
+win_rate = 14.4
+win_proof = "https://steamcommunity.com/stats/2687400/achievements/"

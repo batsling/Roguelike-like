@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/spirits-abyss.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Spirits Abyss.url"
 steam_page = "https://store.steampowered.com/app/1078200/Spirits_Abyss/"
+win_rate = 10.4
+win_proof = "https://steamcommunity.com/stats/1078200/achievements/"

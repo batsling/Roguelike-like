@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/atomic-owl.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2228490/Atomic_Owl/"
+win_rate = 1.8
+win_proof = "https://steamcommunity.com/stats/2228490/achievements/"

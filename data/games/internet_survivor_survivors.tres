@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/internet-survivor-survivors.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4625810/Internet_Survivor_Survivors/"
+win_rate = 97.1
+win_proof = "https://steamcommunity.com/stats/4625810/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/sword-of-the-stars-the-pit.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/233700/Sword_of_the_Stars_The_Pit/"
+win_rate = 0.5
+win_proof = "https://steamcommunity.com/stats/233700/achievements/"

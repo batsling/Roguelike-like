@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/force-reboot.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1766010/Force_Reboot/"
+win_rate = 4.4
+win_proof = "https://steamcommunity.com/stats/1766010/achievements/"

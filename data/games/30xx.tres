@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/30xx.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\30XX.url"
 steam_page = "https://store.steampowered.com/app/1029210/30XX/"
+win_rate = 19.1
+win_proof = "https://steamcommunity.com/stats/1029210/achievements/"

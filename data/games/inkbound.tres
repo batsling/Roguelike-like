@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/inkbound.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Inkbound.url"
 steam_page = "https://store.steampowered.com/app/1062810/Inkbound/"
+win_rate = 45.6
+win_proof = "https://steamcommunity.com/stats/1062810/achievements/"

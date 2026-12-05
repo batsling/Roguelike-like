@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/noita.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Noita.url"
 steam_page = "https://store.steampowered.com/app/881100/Noita/"
+win_rate = 10.1
+win_proof = "https://steamcommunity.com/stats/881100/achievements/"

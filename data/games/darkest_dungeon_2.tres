@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/darkest-dungeon-2.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Darkest Dungeon® II.url"
 steam_page = "https://store.steampowered.com/app/1940340/Darkest_Dungeon_II/"
+win_rate = 55.1
+win_proof = "https://steamcommunity.com/stats/1940340/achievements/"

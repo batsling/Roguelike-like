@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/deadly-days-roadtrip.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3026450/Deadly_Days_Roadtrip/"
+win_rate = 76.1
+win_proof = "https://steamcommunity.com/stats/3026450/achievements/"

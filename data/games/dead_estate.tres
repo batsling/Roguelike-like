@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/dead-estate.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dead Estate.url"
 steam_page = "https://store.steampowered.com/app/1484720/Dead_Estate/"
+win_rate = 33.9
+win_proof = "https://steamcommunity.com/stats/1484720/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/hand-of-fate-hordes.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3075410/Hand_of_Fate_Hordes/"
+win_rate = 50
+win_proof = "https://steamcommunity.com/stats/3075410/achievements/"

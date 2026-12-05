@@ -157,6 +157,19 @@ func _touch_cover() -> void:
 # when there's no usable local file.
 @export var steam_page: String = ""
 
+# --- How often it is won (tools/win_rate_research.py, docs/research.md §6.9) ---
+# The share of the game's Steam owners who have EVER won it, in percent, read off
+# its achievements (Balatro's "Win a Run": 71.4) — the games sheet's `Win %`. -1
+# when there is none: no Steam page, or no achievement that says winning. It
+# counts owners who barely played, so it runs low; it tells hard games from easy
+# ones. `win_proof` is the achievements page it came from (`Win Proof`). The test
+# bot reads it as how often it beats the game (PlayBot._game_odds).
+@export var win_rate: float = -1.0
+@export var win_proof: String = ""
+
+func has_win_rate() -> bool:
+	return win_rate >= 0.0
+
 # What backs the connection between this game and `other`, as
 # {"source": String, "relation": String}. Empty strings mean the sheet had
 # nothing for that column. Returns {} when the two aren't connected THIS way

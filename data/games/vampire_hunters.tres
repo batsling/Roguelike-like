@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/vampire-hunters.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Vampire Hunters.url"
 steam_page = "https://store.steampowered.com/app/2206270/Vampire_Hunters/"
+win_rate = 1.7
+win_proof = "https://steamcommunity.com/stats/2206270/achievements/"

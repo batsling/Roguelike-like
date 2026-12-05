@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/balatro.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Balatro.url"
 steam_page = "https://store.steampowered.com/app/2379780/Balatro/"
+win_rate = 71.4
+win_proof = "https://steamcommunity.com/stats/2379780/achievements/"

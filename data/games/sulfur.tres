@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/sulfur.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\SULFUR.url"
 steam_page = "https://store.steampowered.com/app/2124120/SULFUR/"
+win_rate = 9.2
+win_proof = "https://steamcommunity.com/stats/2124120/achievements/"

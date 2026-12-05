@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/facehand.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Facehand.url"
 steam_page = "https://store.steampowered.com/app/2605600/Facehand/"
+win_rate = 87.8
+win_proof = "https://steamcommunity.com/stats/2605600/achievements/"

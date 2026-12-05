@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/hell-wait.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Hell Wait.url"
 steam_page = "https://store.steampowered.com/app/3936340/Hell_Wait/"
+win_rate = 63.2
+win_proof = "https://steamcommunity.com/stats/3936340/achievements/"

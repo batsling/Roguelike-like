@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/archon-soul.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/4252700/Archon_Soul/"
+win_rate = 33.9
+win_proof = "https://steamcommunity.com/stats/4252700/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/pesticide-not-required.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Pesticide Not Required.url"
 steam_page = "https://store.steampowered.com/app/2479320/Pesticide_Not_Required/"
+win_rate = 80.7
+win_proof = "https://steamcommunity.com/stats/2479320/achievements/"

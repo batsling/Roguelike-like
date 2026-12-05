@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/berserk-mode.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Berserk Mode.url"
 steam_page = "https://store.steampowered.com/app/1649630/Berserk_Mode/"
+win_rate = 23.8
+win_proof = "https://steamcommunity.com/stats/1649630/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/ringer.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Ringer.url"
 steam_page = "https://store.steampowered.com/app/3308190/Ringer/"
+win_rate = 29.2
+win_proof = "https://steamcommunity.com/stats/3308190/achievements/"

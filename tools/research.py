@@ -1768,6 +1768,11 @@ def cmd_new(args):
     if not args.skip_tags:
         print("\n== tags: tools/tag_research.py", flush=True)
         subprocess.call([sys.executable, os.path.join(TOOLS, "tag_research.py")])
+    if not args.skip_wins:
+        # Straight onto the games sheet (docs/research.md §6.9): the owner asked
+        # for the figures there. It fetches only pages it has not cached.
+        print("\n== win rates: tools/win_rate_research.py --apply", flush=True)
+        subprocess.call([sys.executable, os.path.join(TOOLS, "win_rate_research.py"), "--apply"])
     print("\n== wikis", flush=True)
     cmd_wikis(argparse.Namespace(games=new, refresh=False, threads=4, blurbs=False))
     for g in new:
@@ -1777,6 +1782,8 @@ def cmd_new(args):
     print("               ...and its 'developer's other games': a chart game by the same developer is a")
     print("               `to review` Dev/Series row, an off-chart roguelike a `lead` (by hand off Steam)")
     print("  tags         nothing: the suggestions are in Research.xlsx for the owner")
+    print("  win rates    nothing: on the games sheet already (Win %, Win Proof); a game the rule")
+    print("               missed says `no win achievement` in Research.xlsx's `win rates`")
     print("  goals, loot, events, characters, statuses, locations")
     print("               read .research_work/briefs/<game>.md and the wiki pages it lists; rows go in research/<kind>.csv")
     print("  then:        python3 tools/research.py mark <kind> <games...> --note \"...\"  (once per kind)")
@@ -1841,6 +1848,7 @@ def main():
     p.add_argument("games", nargs="*", help="these games instead of the ones with no ledger entry")
     p.add_argument("--skip-influence", action="store_true")
     p.add_argument("--skip-tags", action="store_true")
+    p.add_argument("--skip-wins", action="store_true")
     p.set_defaults(fn=cmd_new)
 
     args = ap.parse_args()

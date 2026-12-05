@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/tinyfolks.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Tinyfolks.url"
 steam_page = "https://store.steampowered.com/app/1909420/Tinyfolks/"
+win_rate = 37.1
+win_proof = "https://steamcommunity.com/stats/1909420/achievements/"

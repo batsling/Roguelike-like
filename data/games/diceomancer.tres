@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/diceomancer.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\DICEOMANCER.url"
 steam_page = "https://store.steampowered.com/app/2501600/DICEOMANCER/"
+win_rate = 50.2
+win_proof = "https://steamcommunity.com/stats/2501600/achievements/"

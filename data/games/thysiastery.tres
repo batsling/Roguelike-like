@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/thysiastery.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3140180/THYSIASTERY/"
+win_rate = 9.5
+win_proof = "https://steamcommunity.com/stats/3140180/achievements/"

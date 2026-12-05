@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/dungeon-rushers.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Dungeon Rushers.url"
 steam_page = "https://store.steampowered.com/app/429620/Dungeon_Rushers/"
+win_rate = 4
+win_proof = "https://steamcommunity.com/stats/429620/achievements/"

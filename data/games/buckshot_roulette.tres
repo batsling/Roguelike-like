@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/buckshot-roulette.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Buckshot Roulette.url"
 steam_page = "https://store.steampowered.com/app/2835570/Buckshot_Roulette/"
+win_rate = 62.4
+win_proof = "https://steamcommunity.com/stats/2835570/achievements/"

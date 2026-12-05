@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/asgards-fall-viking-survivors.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Asgard's Fall — Viking Survivors.url"
 steam_page = "https://store.steampowered.com/app/2780710/Asgards_Fall__Viking_Survivors/"
+win_rate = 75
+win_proof = "https://steamcommunity.com/stats/2780710/achievements/"

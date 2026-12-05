@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rogue-voltage.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1494560/Rogue_Voltage/"
+win_rate = 45.8
+win_proof = "https://steamcommunity.com/stats/1494560/achievements/"

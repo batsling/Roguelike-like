@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/inventorix.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Inventorix.url"
 steam_page = "https://store.steampowered.com/app/2500460/Inventorix/"
+win_rate = 87.7
+win_proof = "https://steamcommunity.com/stats/2500460/achievements/"

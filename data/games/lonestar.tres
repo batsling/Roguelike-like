@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/lonestar.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\LONESTAR.url"
 steam_page = "https://store.steampowered.com/app/2056210/LONESTAR/"
+win_rate = 69.6
+win_proof = "https://steamcommunity.com/stats/2056210/achievements/"

@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/rogue-genesia.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Rogue Genesia.url"
 steam_page = "https://store.steampowered.com/app/2067920/Rogue_Genesia/"
+win_rate = 16.8
+win_proof = "https://steamcommunity.com/stats/2067920/achievements/"

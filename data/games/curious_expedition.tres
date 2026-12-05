@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/curious-expedition.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Curious Expedition.url"
 steam_page = "https://store.steampowered.com/app/358130/Curious_Expedition/"
+win_rate = 28.9
+win_proof = "https://steamcommunity.com/stats/358130/achievements/"

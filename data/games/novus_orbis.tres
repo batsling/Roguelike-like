@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/novus-orbis.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2437330/Novus_Orbis/"
+win_rate = 18.2
+win_proof = "https://steamcommunity.com/stats/2437330/achievements/"

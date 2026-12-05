@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/leap-of-fate.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Leap of Fate.url"
 steam_page = "https://store.steampowered.com/app/363420/Leap_of_Fate/"
+win_rate = 10.7
+win_proof = "https://steamcommunity.com/stats/363420/achievements/"

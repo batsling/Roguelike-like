@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/mainframe-defenders.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Mainframe Defenders.url"
 steam_page = "https://store.steampowered.com/app/1184810/Mainframe_Defenders/"
+win_rate = 2.7
+win_proof = "https://steamcommunity.com/stats/1184810/achievements/"

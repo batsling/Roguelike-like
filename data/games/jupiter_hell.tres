@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/jupiter-hell.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Jupiter Hell.url"
 steam_page = "https://store.steampowered.com/app/811320/Jupiter_Hell/"
+win_rate = 7.9
+win_proof = "https://steamcommunity.com/stats/811320/achievements/"

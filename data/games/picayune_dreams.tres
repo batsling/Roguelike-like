@@ -19,3 +19,5 @@ cover_path = "res://images2.0/games/picayune-dreams.jpg"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Picayune Dreams.url"
 steam_page = "https://store.steampowered.com/app/2088840/Picayune_Dreams/"
+win_rate = 45.1
+win_proof = "https://steamcommunity.com/stats/2088840/achievements/"
