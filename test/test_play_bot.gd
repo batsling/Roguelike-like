@@ -55,6 +55,11 @@ func test_a_short_session_plays_its_runs_and_writes_them_up() -> void:
 	if data is Dictionary:
 		for r in data["runs"]:
 			assert_true(bot.STYLES.has(String(r.get("style", ""))), "each run says how it played")
+			assert_eq((r.get("played", []) as Array).size(), int(r.get("games", -1)),
+				"and every game it played, with how it ended")
+			assert_lte(int(r.get("beaten", 0)), int(r.get("games", 0)))
+		assert_string_contains(FileAccess.get_file_as_string(dir + "report.md"), "## Games by Win %",
+			"the report has the table of games by Win %")
 
 # The other style, pinned, so a session of each is played whatever the seed rolls.
 func test_a_session_that_uses_everything_plays_through() -> void:
@@ -184,6 +189,33 @@ func test_the_sheet_carries_win_rates_into_the_games() -> void:
 	for g in Data.all_games():
 		if not g.has_win_rate():
 			assert_eq(g.win_note, "", "%s has a note but no figure" % g.id)
+
+# The report's table of games by Win %: each game the bot played lands in its band,
+# with how it ended and the chance it was given; a band nobody played is left out.
+func test_the_report_counts_games_beaten_by_win_rate() -> void:
+	var runs: Array = [
+		{"played": [
+			{"id": "a", "win_rate": 70.0, "traditional": false, "chance": 0.9, "end": "beaten"},
+			{"id": "b", "win_rate": 71.0, "traditional": false, "chance": 0.9, "end": "escaped"},
+			{"id": "c", "win_rate": 2.0, "traditional": false, "chance": 0.5, "end": "run over"}]},
+		{"played": [
+			{"id": "d", "win_rate": -1.0, "traditional": true, "chance": 0.03, "end": "escaped"},
+			{"id": "e", "win_rate": -1.0, "traditional": false, "chance": 0.7, "end": "beaten"}]},
+		{}]
+	var bands: Array = load(REPORT_SCRIPT).games_by_win_rate(runs)
+	var by: Dictionary = {}
+	for b in bands:
+		by[b["band"]] = b
+	assert_eq(by.keys(), ["Traditional", "no figure", "under 5", "50 and up", "all"],
+		"the bands in order, the empty ones left out, the total last")
+	assert_eq(int(by["50 and up"]["played"]), 2)
+	assert_eq(int(by["50 and up"]["beaten"]), 1)
+	assert_eq(int(by["50 and up"]["escaped"]), 1)
+	assert_almost_eq(float(by["50 and up"]["chance"]), 0.9, 0.001, "the chance is the band's mean")
+	assert_eq(int(by["under 5"]["run over"]), 1, "a game the run ended inside is counted apart")
+	assert_eq(int(by["Traditional"]["escaped"]), 1, "a Traditional game is its own band, whatever its figure")
+	assert_eq(int(by["all"]["played"]), 5)
+	assert_eq(int(by["all"]["beaten"]), 2)
 
 func test_healing_is_told_apart() -> void:
 	var potion := PotionData.new()

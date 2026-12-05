@@ -401,7 +401,8 @@ func _play_run(run_seed: int) -> Dictionary:
 		"player": String(player.id), "fracture": fracture, "style": _style, "amulet": "",
 		"result": "cap", "games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false,
 		"kills": 0, "lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
-		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0}
+		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0, "beaten": 0,
+		"played": []}
 	await _act("new run, seed %d: %s as %s, Fracture %d, %s" % [run_seed, player.id, ch.id,
 		fracture, _style])
 	GameStats.set_player_fracture_pick(player.id, fracture)
@@ -943,6 +944,13 @@ func _play_game(row: Dictionary) -> void:
 	var k: int = _kill_count(odds)
 	var lost: int = _lost_runs()
 	var beat: bool = _rng.randf() < float(odds["beat"])
+	# For the report's table of games by Win % (BotReport.games_by_win_rate): the
+	# chance this game was given and how it ended. "run over" until it is beaten or
+	# escaped, since a run can end inside a game.
+	var note: Dictionary = {"id": gid, "win_rate": game.win_rate if game != null else -1.0,
+		"traditional": game != null and game.type == GameData.GameType.TRADITIONAL,
+		"chance": float(odds["beat"]), "end": "run over"}
+	(row["played"] as Array).append(note)
 	await _act("play %s: %d on the board, %d to kill, %d lost runs, %s" % [gid, n, k, lost,
 		"beat it" if beat else "escape"])
 	# Kills spread through the evening: some before the lost runs, some after.
@@ -974,6 +982,8 @@ func _play_game(row: Dictionary) -> void:
 		else:
 			await _act("report %s beaten" % gid)
 			_ui.report(true)
+		note["end"] = "beaten"
+		row["beaten"] = int(row["beaten"]) + 1
 	else:
 		var guard: int = 0
 		while not _left() and not _ui.can_escape() and not GameLoop2.run_over and guard < 8:
@@ -987,6 +997,7 @@ func _play_game(row: Dictionary) -> void:
 		if _ui.can_escape():
 			await _act("escape %s" % gid)
 			_ui.escape_game()
+			note["end"] = "escaped"
 			row["escapes"] = int(row["escapes"]) + 1
 		else:
 			report.record("stuck", "the escape never opened", "", "",

@@ -394,18 +394,68 @@ func _markdown(list: Array, sum: Dictionary) -> String:
 	if not runs.is_empty():
 		md.append("## Runs")
 		md.append("")
-		md.append("| run | seed | player | character | F | style | result | games | tier | kills | camps | nodes | MB | time |")
-		md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+		md.append("| run | seed | player | character | F | style | result | games | beaten | tier | kills | camps | nodes | MB | time |")
+		md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 		for r in runs:
-			md.append("| %d | %d | %s | %s | %d | %s | %s | %d | %d | %d | %d | %d | %d | %s |" % [
+			md.append("| %d | %d | %s | %s | %d | %s | %s | %d | %d | %d | %d | %d | %d | %d | %s |" % [
 				int(r.get("run", 0)), int(r.get("seed", 0)), r.get("player", ""),
 				r.get("character", ""), int(r.get("fracture", 0)), r.get("style", ""),
 				r.get("result", ""),
-				int(r.get("games", 0)), int(r.get("max_tier", 0)), int(r.get("kills", 0)),
+				int(r.get("games", 0)), int(r.get("beaten", 0)), int(r.get("max_tier", 0)), int(r.get("kills", 0)),
 				int(r.get("camps", 0)), int(r.get("nodes", 0)), int(r.get("mem_mb", 0)),
 				_duration(int(r.get("secs", 0)))])
 		md.append("")
+	var bands: Array = games_by_win_rate(runs)
+	if not bands.is_empty():
+		md.append("## Games by Win %")
+		md.append("")
+		md.append("How often the bot beat a game, by the games sheet's `Win %` (PlayBot._beat_chance " +
+			"turns it into a chance by rank). *Chance* is what it meant to do, *beaten* what " +
+			"happened, out of the games that ended in a beat or an escape rather than the run ending.")
+		md.append("")
+		md.append("| Win % | played | beaten | escaped | run ended | beaten of finished | chance |")
+		md.append("|---|---|---|---|---|---|---|")
+		for b in bands:
+			var done: int = int(b["beaten"]) + int(b["escaped"])
+			md.append("| %s | %d | %d | %d | %d | %s | %d%% |" % [b["band"], int(b["played"]),
+				int(b["beaten"]), int(b["escaped"]), int(b["run over"]),
+				("%d%%" % roundi(100.0 * int(b["beaten"]) / done)) if done > 0 else "—",
+				roundi(100.0 * float(b["chance"]))])
+		md.append("")
 	return "\n".join(md)
+
+# THE GAMES THE BOT PLAYED, by Win % band: [{band, played, beaten, escaped,
+# "run over", chance (the mean the bot was given)}], the bands in order, a band
+# nobody played left out, the total last. From each run's `played` (PlayBot._play_game).
+const WIN_BANDS := [["Traditional", -2.0, -1.0], ["no figure", -1.0, 0.0], ["under 5", 0.0, 5.0],
+	["5–15", 5.0, 15.0], ["15–30", 15.0, 30.0], ["30–50", 30.0, 50.0], ["50 and up", 50.0, 101.0]]
+
+static func games_by_win_rate(run_rows: Array) -> Array:
+	var rows: Array = []
+	for b in WIN_BANDS:
+		rows.append({"band": b[0], "played": 0, "beaten": 0, "escaped": 0, "run over": 0, "chance": 0.0})
+	var total: Dictionary = {"band": "all", "played": 0, "beaten": 0, "escaped": 0, "run over": 0,
+		"chance": 0.0}
+	for r in run_rows:
+		for g in r.get("played", []):
+			var rate: float = float(g.get("win_rate", -1.0))
+			var i: int = 0 if bool(g.get("traditional", false)) else 1 if rate < 0.0 else -1
+			if i < 0:
+				for j in range(2, WIN_BANDS.size()):
+					if rate >= WIN_BANDS[j][1] and rate < WIN_BANDS[j][2]:
+						i = j
+						break
+			for row in [rows[maxi(i, 0)], total]:
+				row["played"] += 1
+				row["chance"] += float(g.get("chance", 0.0))
+				var end: String = String(g.get("end", "run over"))
+				row[end if end in ["beaten", "escaped"] else "run over"] += 1
+	var out: Array = []
+	for row in rows + [total]:
+		if int(row["played"]) > 0:
+			row["chance"] = float(row["chance"]) / int(row["played"])
+			out.append(row)
+	return out
 
 static func _duration(s: int) -> String:
 	if s < 60:
