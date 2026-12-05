@@ -4963,8 +4963,9 @@ func test_the_pack_is_one_small_token_per_item() -> void:
 		assert_lte((other as Control).get_combined_minimum_size().x, 60.0,
 			"every token is a token, not a row")
 
-# IDENTICAL RELICS SHARE A TOKEN with a ×N on it (the owner, 5 Dec 2026), and a
-# pick that wants one of them draws that stack a token per copy again.
+# IDENTICAL RELICS SHARE A TOKEN with a ×N on it (the owner, 5 Dec 2026) — during
+# a pick too: a click on the token takes a copy the pick wants, and a pick for
+# several counts them on it (test_count_picks.gd).
 func _tokens_titled(title: String) -> Array:
 	var out: Array = []
 	for token in _ui._items_box.get_children():
@@ -4988,20 +4989,33 @@ func test_identical_relics_stack_into_one_token_with_a_count() -> void:
 	assert_string_contains(String(tokens[0].get_meta(HoverCard.META).get("subtitle", "")),
 		"×3 held", "and the hover says it too")
 
-func test_a_pick_that_wants_one_copy_spreads_its_stack_out() -> void:
+func test_a_pick_that_wants_one_copy_takes_it_from_the_one_token() -> void:
 	var heart: ItemData = Data.get_item2(&"hollow_heart")
 	var copies: Array = []
 	for _i in range(3):
 		copies.append(GameState.add_item(heart))
-	var started: bool = _ui.begin_owned_pick({"candidates": [copies[1]], "count": 1,
-		"on_cancel": func(): pass}, func(_chosen: Array): pass)
+	var answer: Array = []
+	var started: bool = _ui.begin_owned_pick({"candidates": [copies[1]], "count": 1},
+		func(chosen: Array): answer.append_array(chosen))
 	assert_true(started, "the pick is asked in the strip")
 	if not started:
 		return
-	assert_eq(_tokens_titled(heart.display_name).size(), 3,
-		"a token per copy while the pick is choosing among them")
-	_ui.owned_pick().cancel()
-	assert_eq(_tokens_titled(heart.display_name).size(), 1, "and one again after")
+	var tokens: Array = _tokens_titled(heart.display_name)
+	assert_eq(tokens.size(), 1, "the stack stays one token while the pick chooses from it")
+	if tokens.is_empty():
+		return
+	assert_null((tokens[0] as Node).find_child("PickCount", true, false),
+		"and wears no count: one is wanted")
+	var tile: Control = (tokens[0] as Node).get_child((tokens[0] as Node).get_child_count() - 1)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	tile.gui_input.emit(ev)
+	await wait_frames(2)
+	assert_null(_ui.owned_pick(), "one click answered it")
+	assert_eq(answer.size(), 1)
+	assert_true(answer.size() == 1 and is_same(answer[0], copies[1]),
+		"the copy the pick wanted, though the token is drawn as the first")
 
 func test_the_pack_stays_in_the_right_column_in_both_phases() -> void:
 	assert_true(_ui._right_col.is_ancestor_of(_ui._inv_wrap), "choosing: the pack is on the right")

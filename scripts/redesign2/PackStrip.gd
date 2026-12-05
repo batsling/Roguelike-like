@@ -53,17 +53,12 @@ func rebuild(reporting: bool) -> void:
 		# the loot bar right under it says what it is.
 		_box.add_child(_empty_note("no relics yet"))
 		return
-	# IDENTICAL RELICS SHARE A TILE (see `stacks`). While a pick is asking for
-	# relics, a stack holding one it can take is drawn a tile per copy again: the
-	# pick chooses PIECES, and a stack would leave only its first one clickable.
-	var pick = _page.owned_pick() if _page.has_method("owned_pick") else null
+	# IDENTICAL RELICS SHARE A TILE (see `stacks`) — during a pick too. A pick for
+	# one takes any copy with a click; a pick for several counts them on the tile
+	# with a CountStepper (`_item_token`, OwnedPick.set_count). It used to split the
+	# stack back into a tile per copy, which at 40 copies was 40 tiles to click.
 	for group in stacks(GameState.inventory):
-		if group.size() > 1 and pick != null \
-				and group.any(func(it): return pick.candidate_for(it) != null):
-			for item in group:
-				_box.add_child(_item_token(item, reporting))
-			continue
-		_box.add_child(_item_token(group[0], reporting, group.size()))
+		_box.add_child(_item_token(group[0], reporting, group.size(), group))
 	# …and the pieces a Smelter took out of the pack, which work like relics now
 	# (docs/loot-passives.md §16). Shown here because this is where relics are;
 	# they have nothing to press, so they are art and a hover.
@@ -108,17 +103,71 @@ static func stacks(items: Array) -> Array:
 			out.append([it])
 	return out
 
+# WHICH THINGS A PICKER MAY COUNT AS ONE (CountStepper; the owner, 5 Dec 2026): a
+# key two things share only when nothing tells them apart, so taking either is
+# the same answer. "" for a thing that is never grouped. Here beside `stack_key`
+# because it is the same idea widened, and so "identical" means one thing on the
+# strip and in LootUseModal's lists:
+#   * a relic: `stack_key` — no Use button, charge bar, counter or upgrade, since
+#     each of those is a copy's own;
+#   * a piece of pack loot: every field but WHERE it sits, and never a weapon (each
+#     carries its own uid, charges and roll). Two Injury cards share a key; a
+#     Cleave and a Cleave +1 do not;
+#   * an evolution's candidate ({kind, item} or {kind, entry}): what it wraps.
+# Anything else (an enemy on the board) is its own row.
+const PLACE_KEYS := ["pack_slot", "rot", "pack_cells"]
+
+static func identical_key(thing) -> String:
+	if thing is ItemData:
+		var key: String = stack_key(thing)
+		return "" if key == "" else "item:" + key
+	if not (thing is Dictionary):
+		return ""
+	var d: Dictionary = thing
+	if d.has("kind") and (d.has("item") or d.has("entry")):
+		return identical_key(d.get("item") if d.has("item") else d.get("entry"))
+	if d.is_empty() or d.has("uid") or LootSystem.is_weapon(d):
+		return ""
+	var keys: Array = d.keys().filter(func(k): return not PLACE_KEYS.has(String(k)))
+	keys.sort_custom(func(a, b): return String(a) < String(b))
+	var parts := PackedStringArray()
+	for k in keys:
+		parts.append("%s=%s" % [k, d[k]])
+	return "loot:" + ";".join(parts)
+
+# `things` as [[thing, …], …] by `identical_key`, each set in the order its first
+# one came; a thing with no key alone. `stacks`, for anything a picker lists.
+static func group_identical(things: Array) -> Array:
+	var out: Array = []
+	var at: Dictionary = {}
+	for t in things:
+		var key: String = identical_key(t)
+		if key == "":
+			out.append([t])
+		elif at.has(key):
+			(out[at[key]] as Array).append(t)
+		else:
+			at[key] = out.size()
+			out.append([t])
+	return out
+
 # One item in the pack: the art tile, with its FIRING control above it when the
 # item has one. Reading and spending are deliberately separate gestures — clicking
 # the tile opens the item's card (§ItemInfoCard), and only the control above it
 # ever spends a charge, so inspecting an item can't cost you one. `held` is how
-# many identical copies the tile stands for (`stacks`).
+# many identical copies the tile stands for, and `group` those copies (`stacks`).
 #
 # A USABLE item gets a plain Use button. A CHARGED item gets a battery: one
 # rectangle per charge, filling as it recharges, and at full it becomes the same
 # Use button — so the bar answers "how long until I can" and "can I now" in the
 # same strip of pixels.
-func _item_token(item: ItemData, reporting: bool, held: int = 1) -> Control:
+#
+# DURING A PICK FOR SEVERAL, a stack the pick can take wears a CountStepper where
+# a Use button would sit ("-  2  +"), and its tile is chosen when any of it is.
+# A click on the tile adds one copy, or puts them all back once no more fit
+# (OwnedPick.click_group) — a single relic's toggle, for a stack.
+func _item_token(item: ItemData, reporting: bool, held: int = 1, group: Array = []) -> Control:
+	var copies: Array = group if not group.is_empty() else [item]
 	var tint: Color = UITheme.item_color(item)
 	var active: bool = item.kind == ItemData.ItemKind.USABLE or item.is_charged()
 	var ready: bool = active and GameState.can_fire_item(item) and fires_while_reporting(item, reporting)
@@ -146,9 +195,18 @@ func _item_token(item: ItemData, reporting: bool, held: int = 1) -> Control:
 	var border: Color = UITheme.GOLD if ready else tint.lerp(UITheme.BG, 0.45)
 	var fill: Color = tint.lerp(UITheme.BG, 0.86)
 	var border_w: int = 2 if ready else 1
-	var pickable: bool = pick != null and pick.candidate_for(item) != null
+	var pickable: bool = pick != null and copies.any(func(it): return pick.candidate_for(it) != null)
+	if pickable and pick.need > 1 and pick.group_candidates(copies).size() > 1:
+		var stepper := CountStepper.make(pick.count_in(copies), pick.room_in(copies),
+			pick.accent, ITEM_USE_H)
+		stepper.name = "PickCount"
+		stepper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var chosen_copies: Array = copies
+		# Deferred: the answer redraws the strip this stepper is part of.
+		stepper.changed.connect(func(n: int): pick.set_count.call_deferred(chosen_copies, n))
+		col.add_child(stepper)
 	if pickable:
-		var chosen: bool = pick.is_selected(item)
+		var chosen: bool = pick.count_in(copies) > 0
 		border = pick.accent
 		border_w = 3 if chosen else 2
 		if chosen:
@@ -178,11 +236,12 @@ func _item_token(item: ItemData, reporting: bool, held: int = 1) -> Control:
 		stack.add_child(count_badge(held))
 
 	var target_item: ItemData = item
+	var target_copies: Array = copies
 	tile.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			if pickable:
 				# Deferred: the choice redraws the strip this tile is part of.
-				pick.choose.call_deferred(target_item)
+				pick.click_group.call_deferred(target_copies)
 			elif pick == null:
 				_page.open_item_card(target_item))
 	return col

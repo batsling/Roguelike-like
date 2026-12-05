@@ -11,6 +11,30 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A pick for several asks HOW MANY of an identical thing (5 Dec 2026).** The
+  owner asked for a number selector for the case where the player is asked to
+  pick several items and holds more than one of the same item, whether or not
+  that case comes up yet. It came up in three places, and a fourth was waiting:
+  - *Relics in the strip.* Identical relics already shared one ×N tile, but a pick
+    split the stack back into a tile per copy: 40 Lunches, 40 tiles. Now the stack
+    stays one tile. A pick for one takes any copy with a click. A pick for several
+    puts a "-  2  +" above the stack where a Use button would sit (`CountStepper`,
+    `OwnedPick.set_count`), and a click on the tile adds one, or puts them all
+    back once no more fit. No card asks for several relics today, so this is the
+    case that was waiting.
+  - *The list pickers.* Remove Curse listed three Injuries as three rows, an
+    evolution's "Choose 2 to use" listed every Duplicator, and the destroy grid
+    shown on the reward screen listed every copy. Each draws identical things as
+    one row now, "Injury ×3", with how many beside it (`LootUseModal._tally`).
+    The count on every row stops where the total would.
+  - *What counts as identical* is `PackStrip.identical_key`. For relics it is the
+    strip's stacking rule. For pack pieces it is every field except where the
+    piece sits, and never a weapon, since each carries its own uid and roll.
+  - The pack keeps one click per piece. Two copies there differ by where they sit,
+    because of the neighbour rules, so which one you click is part of the answer.
+  - The answer is unchanged: the copies themselves, the first `n` of each set, so
+    nothing that opens a pick had to change. Tests in `test_count_picks.gd`.
+
 - **Three things the session's review found to tighten (5 Dec 2026).** The owner
   asked for all of them:
   - *An error raised outside any test fails the run.* GUT fails a test for an

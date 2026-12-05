@@ -614,6 +614,7 @@ it says the rest.
 | `ui/EnemyNoteModal.gd` | The write-up for a (game, enemy) or (game, character) pair, also asked for on a goal's confirm (§2.1) |
 | `ui/GoalsBeatenView.gd` | The goals beaten at a game, on the Collection's game page |
 | `ui/ConfirmPanel.gd` | The shared "did you really?" confirm the checklist's ticks raise |
+| `ui/CountStepper.gd` | The "-  2  +" that says how many of a set of identical things a pick takes: on a stack of relics in the strip, and on a row of `LootUseModal`'s lists. Which things count as identical is `PackStrip.identical_key` |
 | `redesign2/CompletedGoalsPanel.gd` | The run's ✓ *N* done record, grouped by game (§2.1) |
 | `redesign2/GraveyardPanel.gd` | Every body the run has put down; its list is the Fallen tab of `RunLogScreen` |
 | `redesign2/RunLogScreen.gd` | The header's 🕮 History: `GameLog` grouped into the run's stops, and a ☠ Fallen tab |
@@ -625,7 +626,7 @@ it says the rest.
 | `redesign2/LocationChip.gd` | The location on the board strip, beside the difficulty: its hover card and its click |
 | `redesign2/CollapseScreen.gd` | Fracture 10's turnaround once the Amulet is beaten (`docs/fracture-design.md` §7) |
 | `redesign2/LootWindow.gd`, `LootGrid.gd`, `LootSlot.gd`, `LootTrash.gd`, `LootDiscoveries.gd`, `LootUseModal.gd` | The pack: the loot grid, its slots and bin, "Known this run", and using a piece (`docs/loot-passives.md`) |
-| `redesign2/OwnedPick.gd` | Pick one of the bodies on the board, for an effect that asks "which" |
+| `redesign2/OwnedPick.gd` | A pick answered by clicking where the things are: pieces in the pack, relics in the strip (a stack counted with a `CountStepper`), or bodies on the board, for an effect that asks "which" |
 
 ### `scripts/runtime/` — the rules that are not screens
 

@@ -615,7 +615,6 @@ func _pick_in_pack(cfg: Dictionary, on_done: Callable) -> bool:
 # Each curse is listed by its name and what it does in the pack.
 func _pick_remove_curse(req: Dictionary) -> void:
 	var max_pick: int = int(req.get("count", 1))
-	var selected: Dictionary = {}   # key -> true
 	_rebuild_panel()
 	_body.add_child(_heading("Remove a Curse", ACCENT, 20))
 	var curses: Array = ScrollSystem.removable_curses()
@@ -626,40 +625,33 @@ func _pick_remove_curse(req: Dictionary) -> void:
 		_body.add_child(_continue_button())
 		return
 	_body.add_child(_muted("Choose up to %d to lift." % max_pick))
-	# Keyed by position in this list rather than by the entry: two Injury cards are
-	# equal Dictionaries, and the player is choosing one of them.
-	var by_key: Dictionary = {}
-	for n in range(curses.size()):
-		var e: Dictionary = curses[n]
-		var key: String = "curse:%d" % n
-		by_key[key] = e
+	# IDENTICAL CURSES ARE ONE ROW, with how many to lift beside it (`_tally`): two
+	# Injury cards are equal Dictionaries, and the question is how many of them. A
+	# CURSED WEAPON is always a row of its own (docs/players-design.md §5): each
+	# carries its own uid and roll, so no two are the same.
+	var t: Dictionary = _tally(curses + weapons, max_pick)
+	for gi in range((t["groups"] as Array).size()):
+		var group: Array = t["groups"][gi]
+		var e: Dictionary = group[0]
 		var btn := Button.new()
 		btn.toggle_mode = true
-		btn.text = "%s — %s" % [LootSystem.display_name(e), LootSystem.description(e)]
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.toggled.connect(func(on): _toggle_select(selected, key, on, max_pick, btn))
-		_body.add_child(btn)
-	# A CURSED WEAPON is a row too (docs/players-design.md §5), keyed by its uid.
-	for e in weapons:
-		var key: String = "weapon:%d" % WeaponSystem.uid_of(e)
-		by_key[key] = e
-		var wbtn := Button.new()
-		wbtn.toggle_mode = true
-		wbtn.text = "%s — cursed weapon, stuck in your pack" % LootSystem.display_name(e)
-		wbtn.toggled.connect(func(on): _toggle_select(selected, key, on, max_pick, wbtn))
-		_body.add_child(wbtn)
+		if weapons.any(func(w): return is_same(w, e)):
+			btn.text = "%s — cursed weapon, stuck in your pack" % LootSystem.display_name(e)
+		else:
+			btn.text = "%s%s — %s" % [LootSystem.display_name(e), _times(group.size()),
+				LootSystem.description(e)]
+		_body.add_child(_tally_row(t, gi, btn))
 	var confirm := UITheme.confirm_button("Lift Selected", Vector2(180, 34))
 	confirm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	confirm.pressed.connect(func():
 		var cards: Array = []
 		var picked: Array = []
-		for k in selected.keys():
-			if not by_key.has(k):
-				continue
-			if String(k).begins_with("curse:"):
-				cards.append(by_key[k])
+		for e in _tally_chosen(t):
+			if weapons.any(func(w): return is_same(w, e)):
+				picked.append(e)
 			else:
-				picked.append(by_key[k])
+				cards.append(e)
 		_report(ScrollSystem.remove_curse_chosen(cards, picked))
 		_process_next_request())
 	_body.add_child(confirm)
@@ -720,6 +712,104 @@ func _toggle_select(selected: Dictionary, key, on: bool, max_pick: int, btn: But
 	else:
 		selected.erase(key)
 
+# --- HOW MANY OF EACH: rows of identical things with a count (CountStepper) --
+#
+# A list that asks for several (lift up to N curses, use N things to evolve,
+# destroy N) draws IDENTICAL things as one row and asks how many of it (the owner,
+# 5 Dec 2026: "a number selector of how many of a certain item they can select").
+# Identical is PackStrip.identical_key: the strip's rule, widened to pack pieces.
+#
+# A TALLY is the state, a Dictionary the rows' callbacks share:
+#   groups   [[thing, …], …]  — PackStrip.group_identical
+#   counts   [int, …]         — how many of each group are chosen
+#   max      int              — the most across every group
+#   buttons / steppers        — group index -> control, kept in step by `_tally_sync`
+#   on_change Callable        — the caller's, after every change (its confirm)
+# The answer is the first `count` of each group, the things themselves, so every
+# caller hands on what it always handed on.
+func _tally(things: Array, max_pick: int) -> Dictionary:
+	var groups: Array = PackStrip.group_identical(things)
+	var counts: Array = []
+	counts.resize(groups.size())
+	counts.fill(0)
+	return {"groups": groups, "counts": counts, "max": max_pick, "buttons": {},
+		"steppers": {}, "on_change": Callable()}
+
+func _tally_total(t: Dictionary) -> int:
+	var n: int = 0
+	for c in t["counts"]:
+		n += int(c)
+	return n
+
+# The most group `gi` could hold, given what the other groups have taken.
+func _tally_room(t: Dictionary, gi: int) -> int:
+	var mine: int = int(t["counts"][gi])
+	return mini((t["groups"][gi] as Array).size(), int(t["max"]) - (_tally_total(t) - mine))
+
+func _tally_set(t: Dictionary, gi: int, n: int) -> void:
+	t["counts"][gi] = clampi(n, 0, _tally_room(t, gi))
+	_tally_sync(t)
+	var cb: Callable = t["on_change"]
+	if cb.is_valid():
+		cb.call()
+
+# A press on a row's own button: one more while there is room, none once there is
+# not — a plain toggle for a row of one, and the strip's tile click for a stack.
+func _tally_bump(t: Dictionary, gi: int) -> void:
+	var now: int = int(t["counts"][gi])
+	_tally_set(t, gi, now + 1 if now < _tally_room(t, gi) else 0)
+
+# Every row's button shows chosen when any of it is, and every stepper's + stops
+# where the total would: a count taken on one row is room lost on the others.
+func _tally_sync(t: Dictionary) -> void:
+	for gi in (t["buttons"] as Dictionary).keys():
+		var b: Button = t["buttons"][gi]
+		if is_instance_valid(b):
+			b.set_pressed_no_signal(int(t["counts"][gi]) > 0)
+	for gi in (t["steppers"] as Dictionary).keys():
+		var s: CountStepper = t["steppers"][gi]
+		if is_instance_valid(s):
+			s.set_limit(_tally_room(t, gi))
+			s.set_value(int(t["counts"][gi]))
+
+func _tally_chosen(t: Dictionary) -> Array:
+	var out: Array = []
+	for gi in range((t["groups"] as Array).size()):
+		out.append_array((t["groups"][gi] as Array).slice(0, int(t["counts"][gi])))
+	return out
+
+# One group's control: `face` (a toggle Button the caller dressed) and, when the
+# group is several and several may be chosen, a CountStepper beside it — or under
+# it (`vertical`), for a cell in a grid.
+func _tally_row(t: Dictionary, gi: int, face: Button, vertical: bool = false) -> Control:
+	face.toggle_mode = true
+	face.toggled.connect(func(_on): _tally_bump(t, gi))
+	t["buttons"][gi] = face
+	# In a grid, a cell keeps its own height: a row where one cell has a stepper
+	# under it would otherwise stretch its neighbours to match.
+	if vertical:
+		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if (t["groups"][gi] as Array).size() < 2 or int(t["max"]) < 2:
+		return face
+	var box: BoxContainer = VBoxContainer.new() if vertical else HBoxContainer.new()
+	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if vertical else Control.SIZE_FILL
+	box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	box.add_child(face)
+	if not vertical:
+		face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var stepper := CountStepper.make(0, _tally_room(t, gi), ACCENT)
+	stepper.name = "Count"
+	stepper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stepper.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stepper.changed.connect(func(n: int): _tally_set(t, gi, n))
+	t["steppers"][gi] = stepper
+	box.add_child(stepper)
+	return box
+
+# " ×3" after a name that stands for three; nothing for one.
+static func _times(n: int) -> String:
+	return "  ×%d" % n if n > 1 else ""
+
 # --- Evolve a weapon (docs/loot-passives.md §13) ----------------------------
 #
 # One section per evolution the weapon can take now: what it becomes, what it
@@ -748,28 +838,35 @@ func show_evolve() -> void:
 		box.add_child(_muted(WeaponSystem.result_description(evo)))
 		box.add_child(_muted("Needs %s — %s." % [WeaponSystem.need_words(evo),
 			"used up" if evo.consumes else "kept"]))
-		var selected: Dictionary = {}
 		var go := UITheme.confirm_button("Evolve into %s" % into_name, Vector2(0, 34))
+		var answer: Callable
 		if cands.size() > evo.need_count:
 			box.add_child(_muted("Choose %d to use:" % evo.need_count))
 			var pick := HFlowContainer.new()
 			pick.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
-			for i in range(cands.size()):
-				var c: Dictionary = cands[i]
+			pick.add_theme_constant_override("v_separation", UITheme.GAP_SNUG)
+			# Identical candidates are one button with how many to use beside it
+			# (`_tally`): Thunder Loop wants Duplicators, and a Duplicator run holds
+			# dozens of the same one.
+			var t: Dictionary = _tally(cands, evo.need_count)
+			t["on_change"] = func(): go.disabled = _tally_total(t) != evo.need_count
+			for gi in range((t["groups"] as Array).size()):
+				var group: Array = t["groups"][gi]
+				var c: Dictionary = group[0]
 				var b := Button.new()
 				b.toggle_mode = true
-				b.text = WeaponSystem.candidate_name(c) + ("  (relic)" if String(c["kind"]) == "item" else "")
-				b.toggled.connect(func(on): _toggle_select(selected, i, on, evo.need_count, b, c))
-				b.toggled.connect(func(_on): go.disabled = selected.size() != evo.need_count)
-				pick.add_child(b)
+				b.text = WeaponSystem.candidate_name(c) + _times(group.size()) \
+					+ ("  (relic)" if String(c["kind"]) == "item" else "")
+				pick.add_child(_tally_row(t, gi, b))
 			box.add_child(pick)
 			go.disabled = true
+			answer = func(): return _tally_chosen(t)
 		else:
-			for i in range(evo.need_count):
-				selected[i] = cands[i]
+			var all_of_them: Array = cands.slice(0, evo.need_count)
 			box.add_child(_muted("Uses: %s." % ", ".join(PackedStringArray(
-				cands.slice(0, evo.need_count).map(WeaponSystem.candidate_name)))))
-		go.pressed.connect(func(): _do_evolve(evo, selected.values()))
+				all_of_them.map(WeaponSystem.candidate_name)))))
+			answer = func(): return all_of_them
+		go.pressed.connect(func(): _do_evolve(evo, answer.call()))
 		box.add_child(go)
 		_body.add_child(box)
 	# A passive piece has no intro to go back to: its screen was this one.
@@ -896,7 +993,6 @@ func _pick_destroy(req: Dictionary) -> void:
 		return
 	_body.add_child(_muted("Choose %d to destroy." % need if copies <= 0 else
 		"Choose 1 to destroy. %d copies of it arrive at the start of your next game." % copies))
-	var selected: Dictionary = {}   # index in candidates -> entry
 	var confirm := UITheme.confirm_button("Destroy Selected", Vector2(180, 34))
 	confirm.disabled = true
 	var grid := GridContainer.new()
@@ -904,17 +1000,22 @@ func _pick_destroy(req: Dictionary) -> void:
 	grid.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
 	grid.add_theme_constant_override("v_separation", UITheme.GAP_SNUG)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for i in range(candidates.size()):
-		var entry: Dictionary = candidates[i]
-		var btn := _pick_cell(entry)
-		btn.toggled.connect(func(on):
-			_toggle_select(selected, i, on, need, btn, entry)
-			confirm.disabled = selected.size() != need)
-		grid.add_child(btn)
+	# Identical pieces are one cell, with ×N on it and how many to destroy under it
+	# (`_tally`). This grid shows no pack positions, so two identical cells were
+	# already the same choice; the pack itself (`_pick_in_pack`) still has each
+	# piece clicked where it sits, since there a copy's neighbours tell it apart.
+	var t: Dictionary = _tally(candidates, need)
+	t["on_change"] = func(): confirm.disabled = _tally_total(t) != need
+	for gi in range((t["groups"] as Array).size()):
+		var group: Array = t["groups"][gi]
+		var btn := _pick_cell(group[0])
+		if group.size() > 1:
+			btn.add_child(PackStrip.count_badge(group.size()))
+		grid.add_child(_tally_row(t, gi, btn, true))
 	_body.add_child(grid)
 	confirm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	confirm.pressed.connect(func():
-		_report(CardSystem.destroy_chosen(selected.values(), copies))
+		_report(CardSystem.destroy_chosen(_tally_chosen(t), copies))
 		_process_next_request())
 	_body.add_child(confirm)
 

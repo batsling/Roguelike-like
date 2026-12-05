@@ -910,9 +910,14 @@ the pack strip goes back to being the relics.
 Dec 2026). Every copy is still its own item — each pays, counts and can be
 destroyed on its own — so this is only how the strip draws them
 (`PackStrip.stacks`). A copy with something of its own to show stays its own tile:
-a Use button or a charge bar, a counter, an upgrade or a downgrade. While a pick is
-choosing among relics, a stack holding one it can take is drawn a tile per copy
-again, since the pick chooses pieces.
+a Use button or a charge bar, a counter, an upgrade or a downgrade. A pick keeps
+the stack as one tile too. A pick for one takes any copy with a click. A pick for
+several puts a number selector above the stack ("-  2  +", `CountStepper`), so
+choosing 3 of 40 Lunches is three presses on one tile, not three tiles found
+among forty (`OwnedPick.set_count`). The list pickers do the same for identical
+rows: Remove Curse, an evolution's "Choose 2 to use", and the destroy grid shown
+when the pack cannot host the pick (`LootUseModal._tally`). The pack itself keeps
+one click per piece, since two copies there differ by where they sit.
 
 **The grid is the thing you handle, not just the thing you read.** A piece can be
 **dragged from one slot to another**, and the piece a game pays out is **dragged
