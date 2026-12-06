@@ -2060,6 +2060,13 @@ func _rebuild_ground() -> void:
 			_ground_layer.add_child(_floor_tile(tile, cell))
 		else:
 			_tile_layer.add_child(_tile_strip(cell, tile))
+	# THE TILE ON TOP (Glass over fire or ice, GameLoop2.tiles_top): after the
+	# ground's strips, so it is drawn over them as it lies over them.
+	for cell in GameLoop2.tiles_top.keys():
+		furnished[cell] = true
+		var top: TileEffectData = GameLoop2.top_tile_at(cell)
+		if top != null:
+			_tile_layer.add_child(_tile_strip(cell, top))
 	var frozen_drawn: Dictionary = {}
 	for cell in GameLoop2.units.keys():
 		var unit: UnitData = GameLoop2.unit_at(cell)
@@ -2587,20 +2594,32 @@ func toggle_frozen_target(group: int) -> void:
 # to it. The UNIT heads the card — it is the thing standing there, and the thing
 # whose Health is about to matter — and the tile joins it as a pip and a line, the
 # same way a status rides an enemy's card rather than opening one of its own.
+#
+# A TILE ON TOP (Glass over fire) joins the same way: the ground's card, or the
+# unit's, then a line naming it and its own lines.
 func ground_hover(cell: Vector2i) -> Dictionary:
-	var tile: TileEffectData = GameLoop2.tile_at(cell)
 	var unit: UnitData = GameLoop2.unit_at(cell)
-	if unit == null:
-		return tile.hover_card(GameLoop2.tile_games_left(cell)) if tile != null else {}
-	var held = GameLoop2.units.get(cell, {})
-	var card: Dictionary = unit.hover_card(int(held.get("health", unit.health)))
-	if GameLoop2.is_frozen_at(cell):
-		card = frozen_hover(cell, card)
-	if tile != null:
-		var ground: Dictionary = tile.hover_card(GameLoop2.tile_games_left(cell))
-		card["pips"] = (card.get("pips", []) as Array) + (ground.get("pips", []) as Array)
-		card["lines"] = (card.get("lines", []) as Array) + [
-			"Standing on %s." % tile.display_name] + (ground.get("lines", []) as Array)
+	var card: Dictionary = {}
+	if unit != null:
+		var held = GameLoop2.units.get(cell, {})
+		card = unit.hover_card(int(held.get("health", unit.health)))
+		if GameLoop2.is_frozen_at(cell):
+			card = frozen_hover(cell, card)
+	for tile in GameLoop2.tiles_on(cell):
+		var t: TileEffectData = tile
+		var part: Dictionary = t.hover_card(GameLoop2.tile_games_left(cell, t.is_top()))
+		if card.is_empty():
+			card = part
+			continue
+		var says: String = ("Standing on %s." if unit != null else "%s on top.") % t.display_name
+		# Its clock says whose it is: two bare "⏱ N games" on one card would not.
+		var pips: Array = []
+		for pip in part.get("pips", []):
+			var named: Dictionary = (pip as Dictionary).duplicate()
+			named["text"] = "%s %s" % [t.display_name, String(named.get("text", ""))]
+			pips.append(named)
+		card["pips"] = (card.get("pips", []) as Array) + pips
+		card["lines"] = (card.get("lines", []) as Array) + [says] + (part.get("lines", []) as Array)
 	return card
 
 # A frozen body's card: the enemy it was, in ice, and what can still be done with

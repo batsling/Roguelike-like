@@ -448,6 +448,16 @@ var pending_revivals: Array = []
 # walks in next.
 var tiles: Dictionary = {}
 
+# THE TILE ON TOP (Glass, the owner, 6 Dec 2026: "it should work on top of both
+# ice and fire"), the same shape as `tiles`. A tile whose sheet `Layer` is `Top`
+# (TileEffectData.is_top) lies OVER the ground rather than replacing it: shards
+# on a burning or frozen square, both of them biting. So a cell holds at most one
+# ground tile (`tiles`, where Fire, Web and Ice replace or cancel each other as
+# they always did) and one top tile (here), and every trigger fires the ground's
+# list first and then the top's (`_fire_cell_triggers`). `tile_at` is still the
+# GROUND's: a caller asking "is this square on fire" means the ground.
+var tiles_top: Dictionary = {}
+
 # UNITS on the board (§17), as Vector2i(col, row) -> {"id": StringName,
 # "health": int}. A unit is a body of the PLAYER's — the Landmine is the whole
 # roster today — and it layers ON TOP of a tile effect rather than competing with
@@ -945,6 +955,7 @@ func reset() -> void:
 	completed_goals.clear()
 	pending_revivals.clear()
 	tiles.clear()
+	tiles_top.clear()
 	units.clear()
 	drops.clear()
 	location_id = &""
@@ -1090,6 +1101,8 @@ func serialize() -> Dictionary:
 		# which restores as a board with nothing on the ground — correct, since
 		# there was nothing to put there.
 		"tiles": _serialize_cells(tiles, "games"),
+		# The tile on top (Glass). Absent from an older save: nothing was on top.
+		"tiles_top": _serialize_cells(tiles_top, "games"),
 		# THE LOCATION (docs/locations-design.md): which, for what tier, and how much
 		# of its actions is spent. Absent from an older save, which comes back with
 		# no location and adopts the run's tier (location_tier -2, see restore).
@@ -1276,6 +1289,7 @@ func restore(data: Dictionary) -> void:
 	# enemy id drops a whole entry: a cell carrying something undescribable would
 	# draw as a blank badge and trigger nothing.
 	tiles = _deserialize_cells(data.get("tiles", []), "games", func(id): return Data.get_tile(id) != null)
+	tiles_top = _deserialize_cells(data.get("tiles_top", []), "games", func(id): return Data.get_tile(id) != null)
 	units = _deserialize_cells(data.get("units", []), "health", func(id): return Data.get_unit(id) != null)
 	location_id = StringName(String(data.get("location_id", "")))
 	if location_id != &"" and Data.get_location(location_id) == null:
@@ -2533,6 +2547,7 @@ func _loop_snapshot() -> Dictionary:
 		# nothing has to remember which half of it a turn is allowed to touch.
 		"game_in_play": game_in_play,
 		"tiles": tiles.duplicate(true),
+		"tiles_top": tiles_top.duplicate(true),
 		"units": units.duplicate(true),
 		"drops": drops.duplicate(true),
 		# Undoing a turn that killed something has to un-bank what it earned, or the
@@ -2590,6 +2605,7 @@ func _restore_loop_snapshot(snap: Dictionary) -> void:
 	arrivals = (snap.get("arrivals", []) as Array).duplicate()
 	game_in_play = bool(snap.get("game_in_play", game_in_play))
 	tiles = (snap.get("tiles", {}) as Dictionary).duplicate(true)
+	tiles_top = (snap.get("tiles_top", {}) as Dictionary).duplicate(true)
 	units = (snap.get("units", {}) as Dictionary).duplicate(true)
 	drops = (snap.get("drops", {}) as Dictionary).duplicate(true)
 	chest_points = int(snap.get("chest_points", 0))
@@ -3658,9 +3674,10 @@ const ON_TURN_START := &"enemy_turn_start"
 # WHAT happens; the Health column says HOW MUCH IT TAKES.
 const ON_DAMAGED := &"damaged"
 # The fourth (Glass, the owner, 6 Dec 2026: "enemies that walk through or attack
-# on it should get 1 bleed"): a body standing on the cell SWUNG — at you, or at a
-# poop in its way. The two places `attack` statuses wear are the two that fire it
-# (`_fire_attack_cells`). A tile that bit only on entry would be free to fight
+# on it should get 1 bleed"): a body standing on the cell SWUNG — at you, at a
+# poop in its way, or shoved into you by a full board (`_crash_into_player`; the
+# owner: "pushes should also count as attacks"). The three places `attack`
+# statuses wear are the three that fire it (`_fire_attack_cells`). A tile that bit only on entry would be free to fight
 # from, and turn start (Fire's answer) would bite a body that is not fighting.
 const ON_ATTACK := &"enemy_attacks"
 
@@ -3956,10 +3973,28 @@ func unit_at(cell: Vector2i) -> UnitData:
 	var held = units.get(cell)
 	return Data.get_unit(StringName(held["id"])) if held != null else null
 
+# The tile lying ON TOP of `cell`'s ground (Glass), or null. See `tiles_top`.
+func top_tile_at(cell: Vector2i) -> TileEffectData:
+	var held = tiles_top.get(cell)
+	return Data.get_tile(StringName(held["id"])) if held != null else null
+
+# Every tile on `cell`, the ground's first and then the one on top: the order the
+# board fires them in and the card lists them in.
+func tiles_on(cell: Vector2i) -> Array:
+	var out: Array = []
+	for t in [tile_at(cell), top_tile_at(cell)]:
+		if t != null:
+			out.append(t)
+	return out
+
+# The layer a tile of that kind is kept in.
+func _tile_layer(top: bool) -> Dictionary:
+	return tiles_top if top else tiles
+
 # How many more GAMES the tile effect on `cell` survives (0 for a bare cell, or
-# for one carrying a tile that never decays).
-func tile_games_left(cell: Vector2i) -> int:
-	var held = tiles.get(cell)
+# for one carrying a tile that never decays). `top` asks about the tile on top.
+func tile_games_left(cell: Vector2i, top: bool = false) -> int:
+	var held = _tile_layer(top).get(cell)
 	return int(held.get("games", 0)) if held != null else 0
 
 # Lay a tile effect on `cell`. Refuses ground that is off the board and a tile the
@@ -3971,6 +4006,14 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 	var tile: TileEffectData = Data.get_tile(tile_id)
 	if tile == null or not _on_board(cell.x, cell.y):
 		return false
+	# A TILE ON TOP (Glass) lies over whatever the ground is and leaves it be: it
+	# replaces only the tile on top before it. Nothing on the ground cancels it, and
+	# it settles nothing with a unit (no top tile names one).
+	if tile.is_top():
+		tiles_top[cell] = {"id": tile_id, "games": tile.starting_life()}
+		_fire_tile_on_standing(cell, true)
+		loop_changed.emit()
+		return tiles_top.has(cell)
 	# TWO TILES THAT CANCEL (the sheet's tile-to-tile `Interactions`: Fire and Ice,
 	# the owner, 30 Nov 2026 — "putting a fire tile on top of an ice tile will melt
 	# the ice and leave nothing there"): either naming the other with `remove_tile`
@@ -4002,13 +4045,16 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 # standing on has no more reason to go off now than it had a moment ago.
 #
 # A body pays once per cell of its footprint, exactly as walking in does — a 2x2
-# lit up across two of its squares takes two stacks.
-func _fire_tile_on_standing(cell: Vector2i) -> void:
-	var tile: TileEffectData = tile_at(cell)
+# lit up across two of its squares takes two stacks. `top`: the tile just laid is
+# the one on top (Glass), and only it bites — the ground under it was already
+# there.
+func _fire_tile_on_standing(cell: Vector2i, top: bool = false) -> void:
+	var layer: Dictionary = _tile_layer(top)
+	var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
 	if tile == null or not tile.has_trigger(ON_ENTER):
 		return
 	for entry in stack.duplicate():
-		if run_over or not tiles.has(cell):
+		if run_over or not layer.has(cell):
 			return
 		var instance: int = int(entry.get("instance", 0))
 		if _index_of(instance) < 0 or not entry_cells(entry).has(cell):
@@ -4016,7 +4062,7 @@ func _fire_tile_on_standing(cell: Vector2i) -> void:
 		for effect in tile.effects_for(ON_ENTER):
 			if _index_of(instance) < 0:
 				break
-			_run_cell_effect(effect, cell, instance)
+			_run_cell_effect(effect, cell, instance, top)
 
 # Stand a unit on `cell`. Same rules as apply_tile, and the same return: false
 # when what was already there consumed it on arrival.
@@ -4029,10 +4075,12 @@ func apply_unit(cell: Vector2i, unit_id: StringName) -> bool:
 	loop_changed.emit()
 	return units.has(cell)
 
-func remove_tile(cell: Vector2i) -> bool:
-	if not tiles.has(cell):
+# `top`: take off the tile on top (Glass) rather than the ground.
+func remove_tile(cell: Vector2i, top: bool = false) -> bool:
+	var layer: Dictionary = _tile_layer(top)
+	if not layer.has(cell):
 		return false
-	tiles.erase(cell)
+	layer.erase(cell)
 	loop_changed.emit()
 	return true
 
@@ -4211,7 +4259,8 @@ func empty_cells() -> Array:
 	for col in range(1, grid_cols() + 1):
 		for row in range(grid_rows()):
 			var cell := Vector2i(col, row)
-			if taken.has(cell) or units.has(cell) or tiles.has(cell):
+			if taken.has(cell) or units.has(cell) or tiles.has(cell) \
+					or tiles_top.has(cell):
 				continue
 			out.append(cell)
 	return out
@@ -4428,28 +4477,40 @@ func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -
 				_run_cell_effect(effect, cell, instance)
 		if _index_of(instance) < 0:
 			return false
-		var tile: TileEffectData = tile_at(cell)
-		if tile != null:
+		# The ground, then the tile on top of it (Glass over fire or ice): both
+		# bite, in that order — so a body that slid onto glass-covered ice has its
+		# Freeze before its Bleed, and a burning body melts the ice under the glass
+		# and is still cut by it.
+		for top in [false, true]:
+			if _index_of(instance) < 0:
+				return false
+			var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
+			if tile == null:
+				continue
 			for effect in tile.effects_for(trigger):
-				_run_cell_effect(effect, cell, instance)
+				_run_cell_effect(effect, cell, instance, top)
 			# A ONE-SHOT TILE GOES OUT THE MOMENT IT CATCHES SOMETHING (§17). Web is
 			# the roster's first: you walk into it once. It is taken off HERE rather
 			# than in `_decay_tiles`, because its clock is measured in bites and not
 			# in games — a web nobody steps in is still there three games later,
 			# where a fire nobody steps in is not.
 			#
-			# The check is `tiles.has(cell)` rather than the tile it fired: an
-			# interaction may already have cleared the square (fire onto a mine), and
-			# clearing an empty cell twice is one wasted signal rather than a bug.
-			if tile.decay_on_trigger and tiles.has(cell):
-				remove_tile(cell)
+			# The check is whether the LAYER still has the cell rather than the tile
+			# it fired: an interaction may already have cleared the square (fire onto
+			# a mine), and clearing an empty cell twice is one wasted signal rather
+			# than a bug.
+			if tile.decay_on_trigger and _tile_layer(top).has(cell):
+				remove_tile(cell, top)
 	return _index_of(instance) >= 0
 
 # One effect out of a tile's or a unit's authored list. Deliberately a short
 # vocabulary: `apply_status` puts something on the body that triggered it, and
 # `detonate` sets the cell's unit off. Anything else is content the code hasn't
 # grown yet, and says so rather than failing silently.
-func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int) -> void:
+# `top`: the effect is the tile on top's (Glass), so a status it cancels spends
+# that tile rather than the ground under it.
+func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int,
+		top: bool = false) -> void:
 	match String(effect.get("op", "")):
 		"apply_status":
 			# THE GROUND MEETING THE STATUS IT CANCELS (the owner, 30 Nov 2026: "an
@@ -4461,7 +4522,7 @@ func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int) -> void
 			# goes out under a frozen one. Stack for stack here, where a status given
 			# any other way clears the whole of the other (_add_status_to).
 			var sid := StringName(effect.get("status", ""))
-			if _ground_cancels(sid, cell, instance):
+			if _ground_cancels(sid, cell, instance, top):
 				return
 			apply_status_to(instance, sid, maxi(1, int(effect.get("value", 1))))
 		"detonate":
@@ -4558,8 +4619,10 @@ func _enemy_hit_you(instance: int, hit: Dictionary) -> void:
 		"damage": int(hit.get("damage", 0)), "blocked": int(hit.get("blocked", 0))})
 
 # A tile's `status_id` meeting, on body `instance`, a status it cancels: one stack
-# of that comes off, and the tile on `cell` is spent. Whether that happened.
-func _ground_cancels(status_id: StringName, cell: Vector2i, instance: int) -> bool:
+# of that comes off, and the tile on `cell` is spent — the ground's, or the one on
+# top's when `top`. Whether that happened.
+func _ground_cancels(status_id: StringName, cell: Vector2i, instance: int,
+		top: bool = false) -> bool:
 	var incoming: StatusData = Data.get_status(status_id)
 	var entry: Dictionary = entry_for(instance)
 	if incoming == null or entry.is_empty():
@@ -4569,10 +4632,9 @@ func _ground_cancels(status_id: StringName, cell: Vector2i, instance: int) -> bo
 		if entry_status_stacks(entry, oid) <= 0:
 			continue
 		_spend_one_stack(entry, oid)
-		var tile: TileEffectData = tile_at(cell)
+		var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
 		var gone: StatusData = Data.get_status(oid)
-		if tiles.has(cell):
-			tiles.erase(cell)
+		_tile_layer(top).erase(cell)
 		GameLog.add("%s on %s: -1 %s, and the %s is gone." % [
 			incoming.display_name, _entry_name(entry),
 			gone.display_name if gone != null else String(oid),
@@ -4675,20 +4737,26 @@ func _tick_entry_timed(entry: Dictionary) -> Array:
 			entry["shield"] = maxi(0, int(entry.get("shield", 0)) - owed)
 	return expired
 
+# Both layers, each tile on its own clock: glass over a fire outlasts the fire
+# when it was laid later, and the reverse.
 func _decay_tiles() -> Array:
 	var out: Array = []
-	for cell in tiles.keys():
-		var held: Dictionary = tiles[cell]
-		var left: int = int(held.get("games", 0))
-		if left <= 0:
-			continue          # authored with no decay: it stays until something clears it
-		left -= 1
-		if left <= 0:
-			out.append(cell)
-		else:
-			held["games"] = left
-	for cell in out:
-		tiles.erase(cell)
+	for layer in [tiles, tiles_top]:
+		var gone: Array = []
+		for cell in layer.keys():
+			var held: Dictionary = layer[cell]
+			var left: int = int(held.get("games", 0))
+			if left <= 0:
+				continue          # authored with no decay: it stays until something clears it
+			left -= 1
+			if left <= 0:
+				gone.append(cell)
+			else:
+				held["games"] = left
+		for cell in gone:
+			layer.erase(cell)
+			if not out.has(cell):
+				out.append(cell)
 	return out
 
 # Take the ground off any cell the board no longer has. Runs with the stack's own
@@ -4697,9 +4765,10 @@ func _decay_tiles() -> Array:
 # a tile at column 6 of a 5-wide board is one nothing can ever walk into and
 # nothing can ever draw.
 func _prune_offboard_cells() -> void:
-	for cell in tiles.keys():
-		if not _on_board(cell.x, cell.y):
-			tiles.erase(cell)
+	for layer in [tiles, tiles_top]:
+		for cell in layer.keys():
+			if not _on_board(cell.x, cell.y):
+				layer.erase(cell)
 	for cell in units.keys():
 		if not _on_board(cell.x, cell.y):
 			units.erase(cell)
@@ -8033,10 +8102,14 @@ func _crash_into_player(entry: Dictionary, col: int) -> int:
 	var hits: Array = []
 	var scratch: Dictionary = {}
 	var total: int = 0
+	# Named before anyone swings: a front body can bleed out on its own swing below.
+	var names: Dictionary = {}
 	for body in pick["front"]:
 		var e: Dictionary = entry_for(int(body))
 		if e.is_empty():
 			continue
+		var fg: GoalEnemyData = e.get("enemy")
+		names[int(body)] = fg.display_name if fg != null else "a body"
 		var row_hit := {"instance": int(body), "damage": 0, "blocked": 0}
 		if not is_stunned(e) and not _sat_out_stunned.has(int(body)) and not run_over:
 			_reveal(e)
@@ -8048,6 +8121,15 @@ func _crash_into_player(entry: Dictionary, col: int) -> int:
 			if int(hit["damage"]) > 0:
 				player_hit.emit(int(hit["damage"]), int(hit["blocked"]))
 				_enemy_hit_you(int(body), hit)
+			# A SHOVE INTO YOU IS AN ATTACK (the owner, 6 Dec 2026: "pushes should
+			# also count as attacks"). What swinging costs a body on its own turn it
+			# costs here, in the same order (§7 steps 6 and 6′): Bleed's roll, the
+			# stacks swinging wears, then the ground it swung from — Glass cuts a
+			# body shoved into you off it. Not the riders, which a crash never had.
+			if not run_over:
+				_pay_recoil(e, scratch)
+				_wear_statuses(e, &"attack")
+				_fire_attack_cells(e)
 		else:
 			row_hit["stunned"] = true
 		hits.append(row_hit)
@@ -8057,9 +8139,7 @@ func _crash_into_player(entry: Dictionary, col: int) -> int:
 	var front_names: Array = []
 	var stunned_names: Array = []
 	for h in hits:
-		var fe: Dictionary = entry_for(int(h["instance"]))
-		var fg: GoalEnemyData = fe.get("enemy") if not fe.is_empty() else null
-		var fname: String = fg.display_name if fg != null else "a body"
+		var fname: String = String(names.get(int(h["instance"]), "a body"))
 		if bool(h.get("stunned", false)):
 			stunned_names.append(fname)
 		else:

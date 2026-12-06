@@ -9,7 +9,7 @@ a body and travels with it, a tile effect stays where it was put — and it is n
 unit either, though the two share this file's DSL: a unit is a body standing on a
 cell, a tile effect is something done to the ground under it, and they layer.
 
-  tiles2.0: Name | Description | Effect | Interactions | Decay | Img
+  tiles2.0: Name | Description | Effect | Interactions | Decay | Img | Draw | Layer
 
 EFFECT DSL — semicolon-separated clauses, each either a TRIGGER header or one
 effect belonging to the trigger before it, exactly like the item sheet's:
@@ -254,6 +254,12 @@ def tile_tres(row: dict):
     draw = (_clean(row.get("Draw")) or "strip").lower()
     if draw not in ("strip", "floor"):
         raise ValueError("%s: Draw is %r — blank, Strip or Floor" % (what, draw))
+    # Which layer it lies in: the GROUND (blank — Fire, Web and Ice replace or
+    # cancel each other there), or ON TOP of it (Glass: "it should work on top of
+    # both ice and fire"), where it leaves the ground be and both bite.
+    layer = (_clean(row.get("Layer")) or "ground").lower()
+    if layer not in ("ground", "top"):
+        raise ValueError("%s: Layer is %r — blank, Ground or Top" % (what, layer))
     img = image_path(file, IMG_DIR, IMG_RES_PREFIX)
 
     steps = 3 if img else 2
@@ -278,6 +284,8 @@ def tile_tres(row: dict):
     lines.append("interactions = %s" % gd_value(interactions))
     if draw != "strip":
         lines.append('draw = "%s"' % draw)
+    if layer != "ground":
+        lines.append('layer = "%s"' % layer)
     lines.append('file = "%s"' % gd_str(file))
     if img:
         lines.append('image = ExtResource("2_img")')

@@ -11,6 +11,28 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Glass on top, and shoves count as attacks (6 Dec 2026).** Two follow-ups the
+  owner asked for.
+  - *Glass lies on top of Ice and Fire* ("it should work on top of both ice and
+    fire"). The `tiles` sheet has a new `Layer` column. Blank is the ground (Fire,
+    Web and Ice, which replace or cancel each other as before). `Top` lies over
+    the ground and leaves it there, and both work (`GameLoop2.tiles_top`,
+    `top_tile_at`, `tiles_on`). An enemy walking into glass on fire takes a Burn
+    and a Bleed. One sliding over glass-covered ice takes a Freeze and a Bleed
+    for every square. A burning enemy melts the ice under the glass and is still
+    cut, and fire laid on that ice cancels it but leaves the glass. Each tile
+    keeps its own clock. The top layer is saved, restored by Undo and cleared by
+    a reset. It is drawn over the ground's strip, and the square's card adds
+    "Glass on top." with Glass's own lines and clock.
+  - *A shove into you is an attack* ("pushes should also count as attacks, so
+    when it's clogged and the enemy pushes the other to attack those should make
+    bleed"). When a full board shoves a lane into you (§7.3a), the front enemy's
+    swing now costs it what any swing does. Its Bleed is rolled, a stack wears
+    off, and the glass it swung from cuts it. Riders still don't ride a crash.
+    `docs/turn-order.md` §7 step 8, which CI now checks.
+  Spec §7.3a and §17, `tools/oneshots/_glass_on_top.py`, tests in
+  `test_glass_tile.gd`.
+
 - **The Glass tile (6 Dec 2026).** Mewgenics' Glass Tile. The owner picked it
   after a comparison of glass tiles from other games: Noita, Enter the Gungeon,
   Fear & Hunger and Mewgenics' own Floating Glass, all drawn on the real board.

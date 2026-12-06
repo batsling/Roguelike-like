@@ -549,7 +549,8 @@ enemy_defeated.emit(enemy, fell)
    statuses wear off (§3, step a).
 6′. **The ground it swung from** charges for the swing (a tile's `enemy_attacks`:
    Glass adds a Bleed). After the wear, so that stack is the NEXT swing's — a body
-   fighting from glass carries one into every swing and never rolls two.
+   fighting from glass carries one into every swing and never rolls two. The
+   ground's tile first, then the one on top of it.
 7. **Riders**, only if the hit got past every shield, in the order written:
    Devour, a status, a curse, destroyed loot, a drained stat, a theft.
 
@@ -572,4 +573,18 @@ _destroy_fragile_items()
 scripts/autoload/GameLoop2.gd :: _attack_riders
 int(hit.get("blocked", 0)) > 0
 entry_ops_at(entry, &"hit")
+```
+
+8. **A body shoved into you by a full board** (§7.3a, `_crash_into_player`)
+   swings the same way, and its swing is an attack (the owner, 6 Dec 2026:
+   "pushes should also count as attacks"): steps 1–5′, then 6 and 6′, for each
+   front body that swings. No riders (step 7) — a crash never had them.
+
+```order
+scripts/autoload/GameLoop2.gd :: _crash_into_player
+_take_hit(enemy_damage(e), scratch)
+_enemy_hit_you(int(body), hit)
+_pay_recoil(e, scratch)
+_wear_statuses(e, &"attack")
+_fire_attack_cells(e)
 ```

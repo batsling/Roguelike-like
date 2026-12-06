@@ -53,7 +53,8 @@ extends ContentData
 #   enemy_turn_start  a body was ALREADY standing here when an enemy turn began.
 #                     The pair is what stops parking on a fire tile being free:
 #                     walking in costs a stack, and so does staying.
-#   enemy_attacks     a body standing here SWUNG (Glass: walking in cuts you, and
+#   enemy_attacks     a body standing here SWUNG — at you, at a poop, or shoved
+#                     into you by a full board (Glass: walking in cuts you, and
 #                     so does fighting from it — but not merely standing there,
 #                     which Bleed would not care about).
 #
@@ -86,8 +87,17 @@ extends ContentData
 # the owner, 30 Nov 2026). A floor tile is pixel art drawn at a whole multiple.
 @export var draw: String = "strip"
 
+# WHICH LAYER it lies in (the sheet's `Layer` column): "ground" (blank — Fire,
+# Web, Ice, which replace or cancel each other) or "top" (Glass, the owner, 6 Dec
+# 2026: "it should work on top of both ice and fire"), which lies OVER whatever
+# the ground is and leaves it there, both biting. GameLoop2.tiles_top.
+@export var layer: String = "ground"
+
 func is_floor() -> bool:
 	return draw == "floor"
+
+func is_top() -> bool:
+	return layer == "top"
 
 # Does a body that enters this tile SLIDE on the way it came (Ice's `slide`)?
 func slides() -> bool:

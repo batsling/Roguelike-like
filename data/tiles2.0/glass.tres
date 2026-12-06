@@ -7,11 +7,12 @@
 script = ExtResource("1_tile")
 id = &"glass"
 display_name = "Glass"
-description = "Apply +1 Bleed to enemies who enter this tile or attack while standing on it"
+description = "Apply +1 Bleed to enemies who enter this tile or attack while standing on it. Lies on top of Fire, Ice and Web, and both work"
 decay_games = 3
 decay_on_trigger = false
 decay_text = "3 Games"
 triggers = {"enemy_enters": [{"op": "apply_status", "status": "bleed", "value": 1}], "enemy_attacks": [{"op": "apply_status", "status": "bleed", "value": 1}]}
 interactions = {}
+layer = "top"
 file = "Glass"
 image = ExtResource("2_img")
