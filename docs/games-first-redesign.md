@@ -4621,7 +4621,8 @@ Drawn as Fire is, a strip OVER the body; the strip stands its art on the square'
 bottom edge (`BattlefieldView.strip_art_rect`, the owner: "not centred in the
 middle of the square, it should be touching the bottom"). Art: the wiki's
 original SVG, drawn by headless Chromium (`tools/oneshots/_glass_tile_setup.py`).
-Nothing lays it yet. Tests `test_glass_tile.gd`.
+**Bag o' Glass** lays it (a Mewgenics weapon, `stun 1, tile glass` on a square of
+the front column, `docs/loot-passives.md` §12). Tests `test_glass_tile.gd`.
 
 **GLASS LIES ON TOP** (the owner, 6 Dec 2026: "it should work on top of both ice
 and fire"). The sheet's `Layer` column: blank is the GROUND (Fire, Web, Ice — one

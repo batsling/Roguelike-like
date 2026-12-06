@@ -51,6 +51,11 @@ extends LootData
 # Stun and before any push, as the player's (GameLoop2.player_stun: Empty Syringe
 # adds to each). Not grown by an upgrade or a roll, which move the Stun only.
 @export var statuses: Dictionary = {}
+# A TILE the swing lays on every square it covers, an enemy there or not (`tile
+# <id>` in the Effect; &"" for none) — Bag o' Glass's `tile glass` (Mewgenics; the
+# owner, 6 Dec 2026). After the Stun and the statuses and before any push, so
+# glass laid under a body cuts it on the spot (GameLoop2.apply_tile).
+@export var tile: StringName = &""
 # After the Stun, every enemy covered is shoved `push` squares toward `push_dir`
 # ("right" away from you, "left" toward you, "up", "down") — Hero Longsword's
 # `push right 1`. Free, and as far as it fits (GameLoop2.shove). 0 for no push.

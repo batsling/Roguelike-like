@@ -513,7 +513,7 @@ N draws over the debuffs you carry, each taking one stack off.
 
 A **weapon** sits in the pack like a trinket (it has a footprint and neighbours),
 is **aimed at the board like a thrown potion**, and **charges off its own goal**.
-Thirteen, all from the `weapons` sheet (`tools/generate_weapon_tres.py` →
+All from the `weapons` sheet (`tools/generate_weapon_tres.py` →
 `data/weapons2.0/`, `WeaponData`; runtime in `scripts/runtime/WeaponSystem.gd`).
 
 **Charging.** A weapon is found **empty**. Its goal (the sheet's `Goal` column,
@@ -555,9 +555,10 @@ are covered. The swing spends every charge and the weapon stays in its slot.
 Shapes are clipped, never wrapped (`GameLoop2.area_cells`, so potions can use the
 new words too). The generator refuses an Area or Aim it cannot read.
 
-**The Effect cell** is `stun N`, optionally followed by `push <dir> N`
-(`right` is away from you, `left` toward you, `up`, `down`) and, on a `ray`,
-`bounce N` (which may equally be written in Aim: `ray, bounce 1`). **Hero Longsword** is
+**The Effect cell** is `stun N`, optionally followed by statuses, a `tile <id>`
+(below), `push <dir> N` (`right` is away from you, `left` toward you, `up`,
+`down`) and, on a `ray`, `bounce N` (which may equally be written in Aim:
+`ray, bounce 1`). **Hero Longsword** is
 `stun 2, push right 1`: after the Stun lands, every body it covered is shoved one
 square back — free (`GameLoop2.shove`, not the Push verb), farthest-first so a line
 moves together, as far as each fits. The **Type** column is `Melee` or `Ranged`.
@@ -579,6 +580,19 @@ bleed 1`. It lands on every enemy covered, once each, after the Stun and its hoo
 the sheet's order). An upgrade or a roll moves the Stun only. The swing's line says
 them beside the Stun ("1 Stun, 1 Poison and 1 Bleed to every enemy in a single
 square"), live like the Stun.
+
+**A tile in the Effect cell** (6 Dec 2026, Mewgenics' **Bag o' Glass**) is
+`tile <id>` with any id from `data/tiles2.0/` (`WeaponData.tile`). The swing lays
+it on every square it covered, an enemy standing there or not, after the Stun and
+the statuses and before any push — so glass laid under a body cuts it on the spot
+(+1 Bleed, `GameLoop2.apply_tile` firing the tile's `enemy_enters`), and glass laid
+on an empty square waits for whoever walks in. A top tile (Glass) lies over the
+ground and leaves it there; a ground tile replaces or cancels the ground as any
+other way of laying it does. Bag o' Glass is `front`, `1x1`, `stun 1, tile glass`,
+goal "Collect 10 shards": Mewgenics' "spawn Glass on an adjacent tile", and the
+squares next to you are the front column. The swing's line says it ("Then lays
+Glass on that square."), and the log says "Bag o' Glass lays Glass." Its 5% chance
+to break on use in Mewgenics is not carried over; no weapon breaks.
 
 **Empty Syringe** (a relic, `status_amplify: +1 bleed, +1 poison`) adds 1 to every
 Bleed or Poison the PLAYER lays on a body. It is read in the funnel Strength already

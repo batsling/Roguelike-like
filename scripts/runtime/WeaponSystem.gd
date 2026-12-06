@@ -621,7 +621,8 @@ static func ray_hit_cells(w: WeaponData, path: Dictionary) -> Array:
 #
 # Every body a strike covers fires `weapon_hit` (Bloody Tear's heal), stunned or
 # not; every one it stuns fires `weapon_stunned` (King Bomber's gold), then takes
-# the weapon's own `statuses` (Rusty Razor's Poison and Bleed). A `push`
+# the weapon's own `statuses` (Rusty Razor's Poison and Bleed). A `tile` is laid
+# on every square the strike covered (Bag o' Glass's glass). A `push`
 # shoves the covered bodies after the Stun lands, farthest-first so the front of a
 # line does not block the back of it. And the board is told what was hit
 # (GameLoop2.last_strike), so it can show the player where a swing they did not
@@ -637,6 +638,7 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 	var firings: int = 1 + maxi(0, int(ctx.get("weapon_triggers", 0)))
 	var strikes: Array = []
 	var bodies: Dictionary = {}
+	var tiles_laid: int = 0
 	for _f in range(firings):
 		for _s in range(strikes_of(entry)):
 			var cell: Vector2i
@@ -674,6 +676,13 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 						break
 					GameLoop2.apply_status_to(int(inst), StringName(sid),
 						GameLoop2.player_stun(StringName(sid), int(w.statuses[sid])))
+			# THE SWING'S TILE (Bag o' Glass), on every square it covered, a body
+			# there or not — after the Stun and the statuses, before the push, so
+			# glass laid under a body cuts it where it stands.
+			if w.tile != &"":
+				for c in cells:
+					if GameLoop2.apply_tile(c, w.tile):
+						tiles_laid += 1
 			if w.push > 0:
 				_push_all(hit, push_vector(w), w.push)
 			var strike := {"cells": cells, "instances": hit.duplicate()}
@@ -695,6 +704,10 @@ static func swing(entry: Dictionary, ctx: Dictionary) -> Dictionary:
 		(out["logs"] as Array).append("%s stuns %d %s (+%d Stun%s)." % [w.display_name,
 			bodies.size(), "enemy" if bodies.size() == 1 else "enemies", stun,
 			"" if strikes.size() == 1 else ", %d strikes" % strikes.size()])
+	if tiles_laid > 0:
+		var laid: TileEffectData = Data.get_tile(w.tile)
+		(out["logs"] as Array).append("%s lays %s." % [w.display_name,
+			laid.display_name if laid != null else String(w.tile).capitalize()])
 	GameLoop2.loop_changed.emit()
 	return out
 

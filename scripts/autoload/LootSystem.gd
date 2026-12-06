@@ -886,6 +886,13 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 		swing = "Swing, aimed %s: %s Stun to the enemy there, and %s to every " \
 			% [WeaponSystem.aim_words(w), stun, _and_list(parts.slice(1))] \
 			+ "enemy in a %s." % WeaponSystem.area_words(WeaponSystem.area_of(entry))
+	# THE TILE IT LAYS (Bag o' Glass), on the squares it covered, before any push.
+	if w.tile != &"":
+		var tile: TileEffectData = Data.get_tile(w.tile)
+		var tname: String = tile.display_name if tile != null else String(w.tile).capitalize()
+		var one: bool = w.aim != "ray" and WeaponSystem.area_of(entry).to_lower() in ["cell", "1x1"]
+		swing += " Then lays %s on %s." % [tname,
+			"that square" if one else "every square it covers"]
 	if w.push > 0:
 		swing += " Then pushes them %s %s." % [Plural.count(w.push, "square"),
 			{"right": "back", "left": "forward", "up": "up", "down": "down"}.get(w.push_dir, "back")]

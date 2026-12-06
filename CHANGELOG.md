@@ -11,6 +11,24 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bag o' Glass, a weapon that lays Glass (6 Dec 2026).** Mewgenics' Bag o'
+  Glass, the owner's request: "a weapon with the goal 'collect 10 shards'. It
+  inflicts 1 stun and puts a glass tile to an adjacent square." In Mewgenics it
+  is aimed at a tile next to the user, hits there, and spawns Glass on it. Here
+  the squares next to you are the front column. So the weapon aims at one square
+  of the front column, gives the enemy there 1 Stun, and lays the Glass tile on
+  that square. Glass laid under an enemy cuts it on the spot (+1 Bleed). Glass
+  laid on an empty square waits for whoever walks in. It lies on top of Fire,
+  Ice or Web. Uncommon (the wiki's rarity), 1x1, 3 charges, tagged `glass`, with
+  the wiki's own picture rendered at 800 px. Its 5% chance to break on use in
+  Mewgenics is not carried over.
+  - *Weapons can lay tiles now.* The weapons sheet's Effect cell learned
+    `tile <id>` (`WeaponData.tile`), any tile in `data/tiles2.0/`. It is laid on
+    every square the swing covers, after the Stun and the statuses and before any
+    push. The weapon's card and the log both say so.
+  `docs/loot-passives.md` §12, spec §17, `tools/oneshots/_bag_o_glass_setup.py`,
+  tests in `test_glass_tile.gd`.
+
 - **Bleed stuns instead of killing (6 Dec 2026).** The owner: "let's have it not
   kill, but stun 1". Bleed on an enemy still rolls a 50% coin flip per stack each
   time the enemy attacks. A flip that lands used to deal it 1 damage, and since

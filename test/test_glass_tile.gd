@@ -356,3 +356,82 @@ func test_a_square_with_glass_on_fire_is_one_card_naming_both() -> void:
 	assert_string_contains(pips, "Glass ⏱", "with its own clock, said whose")
 	assert_eq(board._tile_layer.get_child_count(), 2, "both drawn")
 	assert_false(GameLoop2.empty_cells().has(cell), "and the square is not empty")
+
+# --- Bag o' Glass (Mewgenics; the owner, 6 Dec 2026) -------------------------------
+#
+# "Add the bag o glass from mewgenics as a weapon with the goal 'collect 10 shards'.
+# It inflicts 1 stun and puts a glass tile to an adjacent square." Mewgenics' own
+# spawns Glass on a tile next to the user, and the squares next to you are the
+# front column: Stun 1 on the square aimed at, and Glass laid on it (`tile glass`).
+
+func _bag(slot: int = 0) -> int:
+	var w: WeaponData = Data.get_weapon(&"bag_o_glass")
+	assert_not_null(w, "Bag o' Glass is in the catalog")
+	var entry: Dictionary = WeaponSystem.new_entry(w)
+	entry["charges"] = w.max_charges
+	assert_true(GameState.take_loot_entry_at(entry, slot), "it fits")
+	return GameState.loot_index_at_slot(slot)
+
+func _stun_on(inst: int) -> int:
+	return GameLoop2.stun_stacks(GameLoop2.entry_for(inst))
+
+func test_bag_o_glass_reads_as_authored() -> void:
+	var w: WeaponData = Data.get_weapon(&"bag_o_glass")
+	assert_not_null(w)
+	assert_eq(w.display_name, "Bag o' Glass")
+	assert_eq(w.goal, "Collect 10 shards")
+	assert_eq(w.rarity, "Uncommon", "the wiki's rarity")
+	assert_eq(w.size, Vector2i.ONE, "1x1")
+	assert_eq(w.aim, "front", "a square next to you")
+	assert_eq(w.area, "1x1", "one square of it")
+	assert_eq(w.stun, 1)
+	assert_eq(w.tile, GLASS, "and it lays Glass")
+	assert_true(w.statuses.is_empty(), "no status of its own: the glass brings the Bleed")
+	assert_true(w.tags.has("glass"))
+	assert_eq(w.source_game, "Mewgenics")
+	assert_not_null(LootPassives.load_weapon_art(w), "with the wiki's bag")
+
+func test_bag_o_glass_aims_only_at_the_squares_next_to_you() -> void:
+	var cells: Array = WeaponSystem.cells_for_aim(Data.get_weapon(&"bag_o_glass").aim)
+	assert_eq(cells.size(), GameLoop2.grid_rows(), "the whole front column")
+	for c in cells:
+		assert_eq((c as Vector2i).x, 1, "and nothing further away (%s)" % c)
+
+func test_bag_o_glass_stuns_and_lays_glass_under_the_body() -> void:
+	var bag: int = _bag()
+	var inst: int = _sturdy(Vector2i(1, 0))
+	LootSystem.use_loot(bag, {"target": Vector2i(1, 0)})
+	assert_eq(_stun_on(inst), 1, "1 Stun")
+	assert_eq(GameLoop2.top_tile_at(Vector2i(1, 0)).id, GLASS, "Glass on its square")
+	assert_eq(_bleed_of(inst), 1, "which cuts it where it stands")
+	assert_null(GameLoop2.top_tile_at(Vector2i(1, 1)), "on that square only")
+
+func test_bag_o_glass_on_an_empty_square_still_lays_glass_to_walk_into() -> void:
+	var bag: int = _bag()
+	LootSystem.use_loot(bag, {"target": Vector2i(1, 2)})
+	assert_eq(GameLoop2.top_tile_at(Vector2i(1, 2)).id, GLASS,
+		"nobody there to stun, and the glass is laid all the same")
+	var inst: int = _sturdy(Vector2i(2, 2))
+	GameLoop2._advance_stack()
+	assert_eq(Fixtures.col_of(inst), 1, "onto the glass")
+	assert_eq(_bleed_of(inst), 1, "+1 Bleed for walking into it")
+
+func test_bag_o_glass_lies_on_top_of_fire() -> void:
+	var bag: int = _bag()
+	assert_true(GameLoop2.apply_tile(Vector2i(1, 1), &"fire"))
+	LootSystem.use_loot(bag, {"target": Vector2i(1, 1)})
+	assert_eq(GameLoop2.tile_at(Vector2i(1, 1)).id, &"fire", "the fire stays")
+	assert_eq(GameLoop2.top_tile_at(Vector2i(1, 1)).id, GLASS, "with glass on it")
+
+func test_bag_o_glass_spends_its_charges_and_keeps_its_slot() -> void:
+	var bag: int = _bag()
+	LootSystem.use_loot(bag, {"target": Vector2i(1, 0)})
+	var entry: Dictionary = Fixtures.at(0)
+	assert_eq(String(entry.get("id", "")), "bag_o_glass", "still in the pack")
+	assert_eq(WeaponSystem.charges_of(entry), 0, "a swing spends every charge")
+
+func test_the_swing_says_it_lays_glass() -> void:
+	_bag()
+	assert_string_contains(LootSystem.description(Fixtures.at(0)),
+		"Swing: 1 Stun to every enemy in a single square, aimed at the front column. "
+		+ "Then lays Glass on that square.")
