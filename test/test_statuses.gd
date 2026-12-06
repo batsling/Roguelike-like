@@ -1965,7 +1965,9 @@ func test_neither_new_status_sheds_by_completing_a_side() -> void:
 
 func test_bleed_is_rolled_once_per_stack_rather_than_once_for_x() -> void:
 	var bleed: StatusData = Data.get_status(&"bleed")
-	assert_eq(bleed.recoil_damage(), 1, "one damage per roll, flat")
+	# The owner, 6 Dec 2026: "let's have it not kill, but stun 1".
+	assert_eq(bleed.recoil_stun(), 1, "one Stun per roll, flat")
+	assert_eq(bleed.recoil_damage(), 0, "and no damage: Bleed does not kill")
 	assert_eq(bleed.recoil_chance(), 50)
 	assert_eq(bleed.recoil_rolls(3), 3,
 		"three stacks is three coin flips for 1, not one flip for 3")
@@ -1976,20 +1978,52 @@ func test_a_status_with_no_recoil_rolls_nothing() -> void:
 	assert_eq(burn.recoil_damage(), 0)
 	assert_eq(burn.recoil_rolls(5), 0, "no rolls at any stack count")
 
-func test_a_bleeding_body_hurts_itself_when_it_swings() -> void:
-	# Pinned so the 50% is a certainty rather than a coin. `after_each` unpins it.
-	seed(1)
+func test_a_bleeding_body_stuns_itself_when_it_swings_and_never_dies_of_it() -> void:
+	# Thirty rolls at even odds: the chance none bites is 2^-30.
 	var enemy: GoalEnemyData = _enemy()
-	enemy.health = 20
+	enemy.health = 1
 	var inst: int = Fixtures.choose_solo(enemy)
-	GameLoop2.apply_status_to(inst, &"bleed", 8)
-	var before: int = int(GameLoop2.entry_for(inst).get("health", 0))
+	GameLoop2.apply_status_to(inst, &"bleed", 30)
 	# Walk it to the front line so the turn below is a swing rather than a step.
 	var entry: Dictionary = GameLoop2.entry_for(inst)
 	entry["col"] = 1
+	var hp: int = GameState.hp
 	GameLoop2.attempt_turn()
-	assert_lt(int(GameLoop2.entry_for(inst).get("health", 0)), before,
-		"eight rolls at even odds took something off it")
+	assert_lt(GameState.hp, hp, "it swung first")
+	assert_false(GameLoop2.entry_for(inst).is_empty(), "a 1-Health body is still standing")
+	assert_eq(int(entry.get("health", 0)), 1, "untouched: Bleed does no damage")
+	var stun: int = GameLoop2.entry_status_stacks(entry, &"stun")
+	assert_gt(stun, 0, "it stunned itself")
+	assert_lte(stun, 30, "a Stun per roll that bit, no more")
+	hp = GameState.hp
+	GameLoop2.attempt_turn()
+	assert_eq(GameState.hp, hp, "and lost its next turn to it")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"stun"), stun - 1,
+		"the turn it lost wore one stack off")
+
+func test_a_stun_laid_after_a_body_acted_costs_its_next_turn() -> void:
+	# A web walked into on the body's own turn: the stun used to be worn off by
+	# that same turn, which the body had already taken, and cost it nothing.
+	GameLoop2.apply_tile(Vector2i(2, 0), &"web")
+	var inst: int = Fixtures.body(Vector2i(3, 0))
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	GameLoop2.attempt_turn()
+	assert_eq(Fixtures.col_of(inst), 2, "it stepped into the web")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"stun"), 1, "and kept the Stun")
+	GameLoop2.attempt_turn()
+	assert_eq(Fixtures.col_of(inst), 2, "which cost it this turn")
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"stun"), 0, "and was worn by it")
+	GameLoop2.attempt_turn()
+	assert_eq(Fixtures.col_of(inst), 1, "then it walks on")
+
+func test_a_turn_measured_status_that_does_not_stun_still_wears_every_turn() -> void:
+	# Poison wears per turn as well; only a STUN waits for the turn it costs.
+	var inst: int = Fixtures.body(Vector2i(3, 1))
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	GameLoop2.apply_status_to(inst, &"poison", 3)
+	var before: int = GameLoop2.entry_status_stacks(entry, &"poison")
+	GameLoop2.attempt_turn()
+	assert_eq(GameLoop2.entry_status_stacks(entry, &"poison"), before - 1)
 
 func test_swinging_wears_a_bleed_stack_whether_or_not_the_roll_bit() -> void:
 	var enemy: GoalEnemyData = _enemy()
@@ -2052,7 +2086,8 @@ func test_the_combat_line_says_the_rolls_rather_than_an_average() -> void:
 	var line: String = Data.get_status(&"bleed").combat_line(3)
 	assert_string_contains(line, "3 chances")
 	assert_string_contains(line, "50%")
-	assert_string_contains(line, "1 damage")
+	assert_string_contains(line, "1 Stun")
+	assert_false(line.contains("damage"), "Bleed no longer deals any")
 
 func test_stuns_combat_line_says_it_loses_its_turn() -> void:
 	assert_string_contains(Data.get_status(&"stun").combat_line(1), "loses its turn")

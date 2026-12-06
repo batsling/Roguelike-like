@@ -157,7 +157,10 @@ func cancels_status(other: StringName) -> bool:
 #   pierce_shields      bool                 damage at this thing ignores shields
 #   recoil              String expr over X   damage this thing does to ITSELF when
 #                                            it attacks, PER ROLL — see recoil_rolls
+#   recoil_stun         String expr over X   …or Stun it lays on itself, the same
+#                                            rolls (Bleed, since 6 Dec 2026)
 #   recoil_chance       int (percent)        the odds one roll of it bites
+#   recoil_stun_chance  int (percent)        the same, written beside recoil_stun
 #   skip_turn           bool                 this thing does not act on its turn
 #
 # The additive fields scale with the stack count; the MULTIPLIERS deliberately do
@@ -669,18 +672,27 @@ func skips_turn() -> bool:
 # plan around, and a debuff the player is supposed to want to shed should bite
 # little and often rather than rarely and enormously.
 
-# Damage one roll deals. 0 when this status has no recoil at all.
+# Damage one roll deals. 0 when this status has no recoil damage.
 func recoil_damage() -> int:
 	return combat_bonus(&"recoil", 1)
 
+# STUN one roll lays on the holder itself — Bleed since the owner, 6 Dec 2026:
+# "let's have it not kill, but stun 1". Nearly every enemy has 1 Health, so a
+# roll for 1 damage was a coin flip to die on its next attack; a roll for 1 Stun
+# is a coin flip to lose its next turn. 0 when this status lays none.
+func recoil_stun() -> int:
+	return combat_bonus(&"recoil_stun", 1)
+
 # How many rolls a holder at `stacks` makes — one each, which is the rule above.
 func recoil_rolls(stacks: int) -> int:
-	return maxi(0, stacks) if recoil_damage() > 0 else 0
+	return maxi(0, stacks) if recoil_damage() > 0 or recoil_stun() > 0 else 0
 
 # The percentage odds one roll bites. 100 when unauthored, which is what every
-# other combat number already means: a clause with no `chance=` is certain.
+# other combat number already means: a clause with no `chance=` is certain. The
+# sheet writes it beside whichever recoil the status has (`chance=` on the clause).
 func recoil_chance() -> int:
-	return clampi(int(combat.get("recoil_chance", 100)), 0, 100)
+	return clampi(int(combat.get("recoil_chance",
+		combat.get("recoil_stun_chance", 100))), 0, 100)
 
 # --- how a stack is worn away ---------------------------------------------
 
@@ -784,6 +796,11 @@ func combat_line(stacks: int, which: StringName = ENEMY) -> String:
 		var rolls: int = recoil_rolls(stacks)
 		parts.append("%d %s of %d damage when it attacks (%d%% each)" % [
 			rolls, "chance" if rolls == 1 else "chances", hit, recoil_chance()])
+	var dazed: int = recoil_stun()
+	if dazed > 0:
+		var rolls: int = recoil_rolls(stacks)
+		parts.append("%d %s of %d Stun when it attacks (%d%% each)" % [
+			rolls, "chance" if rolls == 1 else "chances", dazed, recoil_chance()])
 	return ", ".join(parts)
 
 # --- the {expr} mini-language --------------------------------------------

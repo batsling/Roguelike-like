@@ -11,6 +11,25 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bleed stuns instead of killing (6 Dec 2026).** The owner: "let's have it not
+  kill, but stun 1". Bleed on an enemy still rolls a 50% coin flip per stack each
+  time the enemy attacks. A flip that lands used to deal it 1 damage, and since
+  nearly every enemy has 1 Health, that killed it. Now each flip that lands gives
+  it 1 Stun and deals no damage, so it loses its next turn and stays on the board.
+  The sheet's Combat text reads "50% chance to be Stunned 1 when attacking". The
+  generator learned `recoil_stun` (`StatusData.recoil_stun`). Clearing Bleed off
+  an enemy still pays its chest reward, as before.
+  - *The Stun clock fix that came with it.* Turn-measured statuses wear at the end
+    of the enemy turn. A Stun laid on an enemy after it had already acted that
+    turn wore off that same evening, before it had cost anything. That covers a
+    Stun from Bleed on its swing, or from a Web it stepped into. A Stun now wears
+    only on an enemy that sat the turn out (`_wear_statuses`'s `sat_out`), so it
+    always costs the next turn. This also fixes Webs stepped into during the
+    enemy turn, which had been doing nothing.
+  Spec §13.2 and §17, `docs/turn-order.md` §3 step c and §7 step 6,
+  `tools/oneshots/_bleed_stuns.py`, tests in `test_statuses.gd` and
+  `test_glass_tile.gd`.
+
 - **Glass on top, and shoves count as attacks (6 Dec 2026).** Two follow-ups the
   owner asked for.
   - *Glass lies on top of Ice and Fire* ("it should work on top of both ice and

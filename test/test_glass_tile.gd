@@ -10,7 +10,8 @@ const Fixtures := preload("res://test/helpers/fixtures.gd")
 #
 # The attack's stack lands AFTER the swing has rolled and worn its own Bleed, so a
 # body fighting from glass carries exactly one stack into each swing: one coin
-# flip per swing, never two.
+# flip per swing, never two. A flip that lands is 1 Stun, never damage (the owner,
+# 6 Dec 2026: "let's have it not kill, but stun 1").
 
 const GLASS := &"glass"
 
@@ -43,6 +44,9 @@ func _sturdy(cell: Vector2i) -> int:
 
 func _health_of(inst: int) -> int:
 	return int(GameLoop2.entry_for(inst).get("health", 0))
+
+func _stun_of(inst: int) -> int:
+	return GameLoop2.entry_status_stacks(GameLoop2.entry_for(inst), &"stun")
 
 # --- the content -----------------------------------------------------------------
 
@@ -97,13 +101,22 @@ func test_a_body_fighting_from_glass_holds_one_stack_and_rolls_once_a_swing() ->
 	_glass([Vector2i(1, 2)])
 	var inst: int = _sturdy(Vector2i(1, 2))
 	GameLoop2.apply_status_to(inst, &"bleed", 1)
+	var swung: int = 0
 	for i in range(12):
-		var before: int = _health_of(inst)
+		var stunned: bool = _stun_of(inst) > 0
+		var hp: int = GameState.hp
 		GameLoop2.attempt_turn()
-		assert_lte(before - _health_of(inst), 1,
-			"one stack carried into the swing is one roll for 1 (turn %d)" % i)
+		assert_eq(_health_of(inst), 99, "Bleed never hurts it (turn %d)" % i)
 		assert_eq(_bleed_of(inst), 1,
-			"the swing wore one and the glass gave one back (turn %d)" % i)
+			"the swing wore one and the glass gave one back, or it never swung (turn %d)" % i)
+		if stunned:
+			assert_eq(GameState.hp, hp, "a body its Bleed stunned sits a turn out (turn %d)" % i)
+			assert_eq(_stun_of(inst), 0, "and the Stun is spent on it (turn %d)" % i)
+		else:
+			swung += 1
+			assert_lte(_stun_of(inst), 1,
+				"one stack carried into the swing is one roll for 1 Stun (turn %d)" % i)
+	assert_gt(swung, 0, "it fought from the glass")
 
 func test_a_body_standing_on_glass_without_swinging_is_not_cut() -> void:
 	_glass([Vector2i(2, 3)])
@@ -113,14 +126,16 @@ func test_a_body_standing_on_glass_without_swinging_is_not_cut() -> void:
 	assert_eq(Fixtures.col_of(inst), 2, "it could not step")
 	assert_eq(_bleed_of(inst), 0, "standing on glass costs nothing; swinging does")
 
-func test_a_body_its_own_bleed_kills_is_not_cut_afterwards() -> void:
+func test_a_body_its_own_bleed_stuns_is_still_cut_for_the_swing() -> void:
 	_glass([Vector2i(1, 1)])
 	var inst: int = Fixtures.body(Vector2i(1, 1))
 	GameLoop2.entry_for(inst)["health"] = 1
 	# Thirty coin flips: the chance none of them bites is 2^-30.
 	GameLoop2.apply_status_to(inst, &"bleed", 30)
 	GameLoop2.attempt_turn()
-	assert_eq(GameLoop2.entry_for(inst), {}, "it bled out on its own swing")
+	assert_eq(_health_of(inst), 1, "Bleed stuns and never kills (the owner, 6 Dec 2026)")
+	assert_gt(_stun_of(inst), 0, "its own swing stunned it")
+	assert_eq(_bleed_of(inst), 30, "the swing wore one, and the glass it swung from cut it")
 
 # --- the board ---------------------------------------------------------------------
 
@@ -217,8 +232,10 @@ func test_a_body_shoved_into_you_rolls_and_wears_its_bleed() -> void:
 			GameLoop2.apply_status_to(int(entry["instance"]), &"bleed", 30)
 	GameLoop2.spawn_to_stack(_newcomer())
 	var hitter: int = int(GameLoop2.take_crashes()[0]["hits"][0]["instance"])
-	assert_eq(GameLoop2.entry_for(hitter), {},
-		"thirty coin flips on its swing: it bled out, as on its own turn")
+	assert_eq(_health_of(hitter), 1, "Bleed never kills")
+	assert_gt(_stun_of(hitter), 0,
+		"thirty coin flips on its swing: it stunned itself, as on its own turn")
+	assert_eq(_bleed_of(hitter), 29, "and the swing wore one")
 
 func test_a_stunned_body_shoved_into_you_is_not_cut() -> void:
 	_pack_to_the_front()

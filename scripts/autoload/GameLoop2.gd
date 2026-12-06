@@ -3154,6 +3154,11 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 	# back used to swing AND close, which is two actions and a board that arrives
 	# twice as fast as the ladder says it does.
 	var spent: Dictionary = {}
+	# Who sat THIS turn out stunned — the only bodies whose Stun the turn wears
+	# (step c). A body stunned after it acted (Bleed's roll on its own swing, a web
+	# it stepped into at b) has lost nothing yet, and keeps the stack for the turn
+	# it costs.
+	var sat_out: Dictionary = {}
 	# a. INTENTS AND STRIKES. An enemy attacks once its leading edge is within its
 	#    reach of the front column — which is column 1 for almost everything, and
 	#    further out for anything Ranged (§7.6). Iterate a copy so a lethal hit
@@ -3174,6 +3179,7 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 			res["attacks"].append({"instance": inst, "turn": turn,
 				"stunned": true})
 			spent[inst] = true
+			sat_out[inst] = true
 			_sat_out_stunned[inst] = true
 			continue
 		# THE CENSER (§8.2). Read off the body's own column rather than off a set
@@ -3267,7 +3273,11 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 			# its next turn" are one sentence read from the sheet and from the board,
 			# so a Stun stack is worn off by the turn that elapsed — and this is the
 			# only place a stun ticks down, where it used to be two.
-			_wear_statuses(entry, &"turn")
+			#
+			# …BY A TURN IT LOST. A stun laid after the body acted (Bleed, 6 Dec
+			# 2026; a web it walked into) used to be worn off by the very turn it
+			# arrived in, which it had already taken, so it cost nothing at all.
+			_wear_statuses(entry, &"turn", sat_out.has(int(entry.get("instance", 0))))
 
 	# d. RITUALS COMPLETE (§7.6). A body whose Transformation Ritual has counted
 	#    its turns becomes its next phase where it stands — at the END of the turn,
@@ -6691,13 +6701,19 @@ func is_stunned(entry: Dictionary) -> bool:
 # expiring timed stack takes, so a status that is half owned and half borrowed
 # wears the owned half and leaves the loan alone — a borrowed stack belongs to
 # whatever lent it and is not this body's to spend.
-func _wear_statuses(entry: Dictionary, when: StringName) -> void:
+#
+# `sat_out` (a turn's wear only): did this body lose the turn to a stun? A stun
+# (`skips_turn`) is worn only by a turn it cost; the other turn-measured statuses
+# (Poison) wear either way.
+func _wear_statuses(entry: Dictionary, when: StringName, sat_out: bool = true) -> void:
 	var held: Dictionary = entry.get("statuses", {})
 	if held.is_empty():
 		return
 	for id in held.keys():
 		var status: StatusData = Data.get_status(StringName(id))
 		if status == null or int(held[id]) <= 0:
+			continue
+		if when == &"turn" and not sat_out and status.skips_turn():
 			continue
 		var due: bool = status.wears_on_attack() if when == &"attack" \
 			else status.wears_per_turn()
@@ -6710,10 +6726,15 @@ func _wear_statuses(entry: Dictionary, when: StringName) -> void:
 # damage at the authored odds — three Bleed is three coin flips for 1 rather than
 # one flip for 3, which is the curve the status wants (see StatusData.recoil_rolls).
 #
-# It goes through `_damage_enemy` rather than subtracting Health, so a body that
-# bleeds out pays out, drops its loot and fires its death abilities exactly as one
-# killed by a bomb does — a second way to die would be a second set of rules about
-# what dying means.
+# A `recoil` (damage) goes through `_damage_enemy` rather than subtracting Health,
+# so a body killed by it pays out, drops its loot and fires its death abilities
+# exactly as one killed by a bomb does — a second way to die would be a second set
+# of rules about what dying means.
+#
+# BLEED STUNS (the owner, 6 Dec 2026: "let's have it not kill, but stun 1"): its
+# rolls are `recoil_stun`, and each that bites lays 1 Stun on the body. It is laid
+# after the body has acted, so it costs the body its NEXT turn — step c of the
+# turn wears only the stun of a body that sat the turn out (`_resolve_enemy_turn`).
 func _pay_recoil(entry: Dictionary, res: Dictionary) -> void:
 	var held: Dictionary = entry_statuses_effective(entry)
 	if held.is_empty():
@@ -6721,15 +6742,27 @@ func _pay_recoil(entry: Dictionary, res: Dictionary) -> void:
 	var inst: int = int(entry.get("instance", 0))
 	for id in held.keys():
 		var status: StatusData = Data.get_status(StringName(id))
-		if status == null or status.recoil_damage() <= 0:
+		if status == null or status.recoil_rolls(int(held[id])) <= 0:
 			continue
 		if not status.combat_applies(StatusData.ENEMY):
 			continue
-		var hit: int = status.recoil_damage()
-		var bled: int = 0
+		var bit: int = 0
 		for _roll in range(status.recoil_rolls(int(held[id]))):
 			if randi() % 100 < status.recoil_chance():
-				bled += hit
+				bit += 1
+		if bit <= 0:
+			continue
+		if _index_of(inst) < 0:
+			return
+		var dazed: int = bit * status.recoil_stun()
+		if dazed > 0:
+			apply_status_to(inst, &"stun", dazed)
+			_note(res, "recoil", {"instance": inst, "status": status.id,
+				"stun": dazed, "damage": 0, "killed": false})
+			GameLog.add("%s is stunned by its %s: it loses its next turn%s." % [
+				_entry_name(entry), status.display_name,
+				"" if dazed == 1 else " and %d more" % (dazed - 1)], UITheme.CURSE)
+		var bled: int = bit * status.recoil_damage()
 		if bled <= 0:
 			continue
 		var idx: int = _index_of(inst)

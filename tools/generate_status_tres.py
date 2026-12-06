@@ -514,6 +514,11 @@ COMBAT_ADD_FIELDS = {
     # is the curve — a single roll for X damage is a status that does nothing four
     # times and then takes your run, where three rolls for 1 is a steady tax.
     "recoil",
+    # …or STUN it lays on itself, the same rolls (Bleed since 6 Dec 2026, the
+    # owner: "let's have it not kill, but stun 1"). Nearly every enemy has 1
+    # Health, so a roll for 1 damage was a coin flip to die; a roll for 1 Stun is
+    # a coin flip to lose its next turn.
+    "recoil_stun",
 }
 COMBAT_MULT_FIELDS = {"damage_taken", "damage_dealt"}
 
@@ -539,8 +544,9 @@ PLAYER_MULT_FIELDS = {"damage_taken"}
 PLAYER_FLAGS = {"pierce_shields"}
 # `key=value` options a clause may carry after its amount. One today.
 COMBAT_OPTIONS = {
-    # The percentage chance ONE roll of `recoil` actually bites. Absent means
-    # certain, which is what every other combat number already means.
+    # The percentage chance ONE roll of `recoil` (or `recoil_stun`) actually
+    # bites. Absent means certain, which is what every other combat number
+    # already means.
     "chance",
 }
 # Bare flags: a rule, not a number.

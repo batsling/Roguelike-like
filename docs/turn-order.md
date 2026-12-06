@@ -224,7 +224,10 @@ everything in it is put back by Undo.
      whose way is blocked tries Trample, then Agile's diagonal, and only then, if
      a **blocking unit** (a poop) is in the way, strikes it for its own damage instead of
      stepping. A unit that breaks pays its On Destruction there and then.
-   - **c. Turn-measured statuses wear off** — the one place a Stun stack ticks down.
+   - **c. Turn-measured statuses wear off** — the one place a Stun stack ticks down,
+     and only on a body that sat THIS turn out. A Stun laid on a body after it
+     acted (Bleed's coin flip on its swing, a Web it stepped into) costs its NEXT
+     turn, rather than wearing off before it ever cost one.
    - **d. Rituals complete.** A body whose Transformation Ritual has counted its
      turns (the turns it *took*, so a stunned one is not one) becomes its next
      phase where it stands: the Coven becomes the Tormentor, with the phase's
@@ -282,7 +285,7 @@ _wear_statuses(entry, &"attack")
 _fire_attack_cells(entry)
 _attack_riders(entry, hit, res)
 _advance_stack(
-_wear_statuses(entry, &"turn")
+_wear_statuses(entry, &"turn",
 _finish_rituals(res)
 ```
 
@@ -488,7 +491,7 @@ _open_pending_shop()
 
 ## 6. The kill chain
 
-Any hit on a body — a goal, the weapon, a bomb, a tile, Bleed:
+Any hit on a body — a goal, the weapon, a bomb, a tile:
 
 1. The damage is adjusted by the **body's statuses** (Marked doubles it).
 2. Its own **Shield** eats the hit, if it has one. Stop.
@@ -545,7 +548,8 @@ enemy_defeated.emit(enemy, fell)
 5. **Health 0** → the run is over. ☠
 5′. Signal `enemy_hit_you` → items, with the body that swung as the target
    (Ring of Frost's chance to Freeze it), whether shields took the hit or not.
-6. Back on the body: **Bleed's recoil** is rolled, then its attack-measured
+6. Back on the body: **Bleed's coin flips** are rolled (each one that lands is
+   1 Stun on it, never damage — the owner, 6 Dec 2026), then its attack-measured
    statuses wear off (§3, step a).
 6′. **The ground it swung from** charges for the swing (a tile's `enemy_attacks`:
    Glass adds a Bleed). After the wear, so that stack is the NEXT swing's — a body

@@ -1715,7 +1715,7 @@ would strand off the edge is put back in the queue rather than left hanging.
   owner, 6 Dec 2026: "pushes should also count as attacks, so when it's clogged
   and the enemy pushes the other to attack those should make bleed"): what a
   swing costs the body on its own turn it costs here, in the same order —
-  Bleed's recoil, the stacks swinging wears, then the ground it swung from
+  Bleed's coin flips for Stun, the stacks swinging wears, then the ground it swung from
   (Glass cuts it, §17). Riders still don't ride a crash. `docs/turn-order.md`
   §7 step 8.
 - **The queue waits lane by lane** (the owner, October 2026). A body that cannot
@@ -3642,7 +3642,7 @@ would only make it a worse item.
 | **Marked** | Debuff | Mewgenics | you get 2 achievements in one run; lasts X games | [chest reward X] on an enemy; on the player, missing it gives a random enemy 3 Strength | takes double damage, ignoring Shields |
 | **Burn** | Debuff | Brutal Orchestra | beat the run while skipping or trashing 3 items/upgrades; lasts X games | *nothing* — it charges 3 Damage for being missed | deals half damage |
 | **Poison** | Debuff | — | defeat an enemy using a status effect; lasts X games | *nothing* on you — it charges X Damage for being missed; on an enemy a tick-any-time row | once ticked, deals X less damage (to 0) |
-| **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls of 1 damage **to itself** when it attacks |
+| **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls, each 1 **Stun** on itself, when it attacks — never damage |
 | **Stun** | Debuff | Slay the Spire | *none — no goal side on either end* | *none* | loses its turn |
 | **Freeze** | Debuff | — | don't freeze or lock anything; lasts X games | *nothing* on you — it charges 3 Damage for being missed; on an enemy an every-game row: 1 Stun, and beaten while ticked it freezes (a 1-Health block only enemies can break, pushable once) | — |
 
@@ -3660,12 +3660,24 @@ board. It is shed by *elapsing*, so a game you lost still spends a stack, where 
 `clause` is shed only by being satisfied.
 
 **Bleed rolls once per stack, not once for X.** Three Bleed is three coin flips for
-1 damage each rather than one flip for 3, which is `StatusData.recoil_rolls` and
-the reason `recoil` is the one additive combat field whose stack count is not in
+1 Stun each rather than one flip for 3, which is `StatusData.recoil_rolls` and
+the reason `recoil_stun` is an additive combat field whose stack count is not in
 its expression. A debuff the player is supposed to want to shed should bite little
 and often; a single roll for X does nothing four games running and then takes a run.
-The damage goes through `_damage_enemy`, so a body that bleeds out pays out and
-fires its death abilities exactly as one killed by a bomb does.
+
+**Bleed STUNS; it never kills** (the owner, 6 Dec 2026: "let's have it not kill,
+but stun 1"). It used to be 1 damage a flip, through `_damage_enemy` — and since
+nearly every enemy has 1 Health, every flip that landed was a kill, so a body
+fighting from Glass was a coin flip from dying of its own swing each turn. Now a
+flip that lands lays 1 Stun (`recoil_stun`, `GameLoop2._pay_recoil`), so the body
+loses its next turn and is still there. The swing it rolled on still happened:
+the Stun costs the NEXT turn. That needed the board's Stun clock fixed with it —
+turn-measured statuses wear at the end of the enemy turn (`docs/turn-order.md` §3
+step c), and a Stun laid mid-turn used to be worn that same evening, before it
+had cost anything. A `skip_turn` status now wears only on a body that SAT the turn
+out (`_wear_statuses`'s `sat_out`), which also made a Web stepped into during an
+enemy turn bite, where it had quietly done nothing. `recoil` (damage) stays in the
+DSL for a status that wants it; nothing authors it now.
 
 **EVERYTHING THAT STUNS ANYTHING IS THIS STATUS.** The board used to keep a bare
 `entry["stun"]` counter of its own — Stun the mechanic predated Stun the status by a
@@ -4602,10 +4614,9 @@ Bleed only bites a body that swings, so a stack handed to a body standing still
 behind the front would only pile up for later. **The stack for swinging lands
 after the swing's own Bleed has been rolled and worn**, so it is the next swing's:
 a body fighting from glass carries one stack into every swing — one coin flip for
-1 a swing (nearly every enemy has 1 Health, so that is a coin flip to bleed out,
-and a body that bleeds out still pays out, §13.2) — where landing it first would
-roll two. Walking in still piles up: two squares of glass crossed is two stacks
-waiting for the first swing. Per cell of the footprint, as everywhere (below).
+1 Stun a swing (a coin flip, each turn it fights, to lose the next one; Bleed
+never kills, §13.2) — where landing it first would roll two. Walking in still
+piles up: two squares of glass crossed is two stacks waiting for the first swing. Per cell of the footprint, as everywhere (below).
 Drawn as Fire is, a strip OVER the body; the strip stands its art on the square's
 bottom edge (`BattlefieldView.strip_art_rect`, the owner: "not centred in the
 middle of the square, it should be touching the bottom"). Art: the wiki's
