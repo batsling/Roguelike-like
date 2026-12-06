@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="GoalEnemyData" load_steps=2 format=3 uid="uid://goalenemy_coven"]
+
+[ext_resource type="Script" path="res://scripts/resources/GoalEnemyData.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"coven"
+display_name = "Coven"
+game_type = &"strategy"
+difficulty = 2
+source_game = "Mewgenics"
+health = 1
+damage = 3
+goal_type = &"feat"
+goal = "Summon a demon"
+abilities = [{"id": &"transformation_ritual", "amount": 3, "arg": &"", "text": ""}]
+ability_text = "Transformation Ritual (3)"
+size = "3x3"
+shape_rows = 3
+shape_cols = 3
+shape_mask = PackedInt32Array(7, 7, 7)
+file = "TheCoven"
+image_path = "res://images2.0/enemies/TheCoven.png"
+phases = 2
+phase_goal_types = PackedStringArray("feat", "feat")
+phase_goals = PackedStringArray("Summon a demon", "Ally yourself with a devil")
+phase_files = PackedStringArray("TheCoven", "Tormentor")
+phase_image_paths = PackedStringArray("res://images2.0/enemies/TheCoven.png", "res://images2.0/enemies/Tormentor.png")
+phase_names = PackedStringArray("Coven", "Tormentor")
+phase_abilities = [[{"id": &"transformation_ritual", "amount": 3, "arg": &"", "text": ""}], [{"id": &"devour_whole", "amount": 0, "arg": &"", "text": ""}]]
+phase_ability_texts = PackedStringArray("Transformation Ritual (3)", "Devour Whole")

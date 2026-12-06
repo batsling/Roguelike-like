@@ -450,7 +450,11 @@ static func fires_while_reporting(item: ItemData, reporting: bool) -> bool:
 func _item_fire_control(item: ItemData, ready: bool, reporting: bool) -> Control:
 	if ready:
 		var btn := Button.new()
-		btn.text = "Use"
+		# OVERCHARGED (the Battery, docs/loot-passives.md §23): a bar holding two
+		# uses' worth says so on the button, since the meter only ever shows below
+		# full and this is the one place a held second use could be seen.
+		var held: int = item.current_charge / item.max_charge() if item.is_charged() else 1
+		btn.text = "Use ×%d" % held if held > 1 else "Use"
 		btn.custom_minimum_size = Vector2(ITEM_TOKEN + 6, ITEM_USE_H)
 		btn.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
 		btn.add_theme_font_override("font", UITheme.tight_font())
@@ -463,7 +467,8 @@ func _item_fire_control(item: ItemData, ready: bool, reporting: bool) -> Control
 				UITheme.flat(UITheme.GO_FILL_HI, 4, 0, 1, UITheme.GO_RIM_HI))
 		btn.add_theme_color_override("font_color", Color(0.6, 1.0, 0.8))
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		btn.tooltip_text = "Use %s" % item.display_name
+		btn.tooltip_text = "Use %s" % item.display_name + (
+			" — overcharged, %d uses held" % held if held > 1 else "")
 		var target_item: ItemData = item
 		btn.pressed.connect(func(): _page.use_item(target_item))
 		# Hovered, it lights what it would act on in the pack, or wears a red ✕

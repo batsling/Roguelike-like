@@ -90,7 +90,7 @@ OPS = (
     # passives — rules the resolver asks about rather than events it runs
     "reach", "strike_through", "no_move", "push_through", "move_diagonal",
     "immune", "aura_status", "flee_when_carrying",
-    "extra_turn_on_unmet_status_goal",
+    "extra_turn_on_unmet_status_goal", "transform_after",
 )
 
 

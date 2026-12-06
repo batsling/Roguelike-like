@@ -176,12 +176,15 @@ func refill() -> void:
 	for row in rows:
 		var e: GoalEnemyData = row.get("enemy")
 		if e != null:
-			_list.add_child(_row(e, StringName(row.get("game", &""))))
+			_list.add_child(_row(e, StringName(row.get("game", &"")),
+				int(row.get("phase", 0))))
 	if _empty != null:
 		_empty.visible = rows.is_empty()
 
 # One fallen body: its portrait, its name, the game it fell at, and the note.
-func _row(enemy: GoalEnemyData, game_id: StringName) -> Control:
+# `phase` is the body of itself it died as (§7.6): a Tormentor is listed as the
+# Tormentor, with the Tormentor's picture and card, though it was dealt as a Coven.
+func _row(enemy: GoalEnemyData, game_id: StringName, phase: int = 0) -> Control:
 	var wrap := PanelContainer.new()
 	wrap.add_theme_stylebox_override("panel",
 		UITheme.flat(UITheme.BG, 8, 8, 1, BONE.lerp(UITheme.BG, 0.6)))
@@ -199,13 +202,14 @@ func _row(enemy: GoalEnemyData, game_id: StringName) -> Control:
 	var open := Button.new()
 	open.flat = true
 	open.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
-	open.text = ("☠  " if enemy.is_boss() else "") + enemy.display_name
+	open.text = ("☠  " if enemy.is_boss() else "") + enemy.name_at(phase)
 	open.tooltip_text = "Open its card — goal, stats and abilities."
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	open.pressed.connect(func(): inspect(enemy))
-	if enemy.image != null:
-		var art := UITheme.crisp_tex(enemy.image, ROW_ART)
+	open.pressed.connect(func(): inspect(enemy, phase))
+	var portrait: Texture2D = enemy.image_at(phase)
+	if portrait != null:
+		var art := UITheme.crisp_tex(portrait, ROW_ART)
 		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(art)
 	top.add_child(open)
@@ -213,12 +217,12 @@ func _row(enemy: GoalEnemyData, game_id: StringName) -> Control:
 	# THE ⚠ RIDES ALONG. A body with an ability is one the player wants to
 	# recognise on sight, and a Necromancer's list is exactly where recognising it
 	# early matters: this is a forecast of what is walking back on.
-	if not enemy.abilities.is_empty():
+	if not enemy.abilities_at(phase).is_empty():
 		var mark := Label.new()
 		mark.text = "⚠"
 		mark.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 		mark.add_theme_color_override("font_color", BattlefieldView.ABILITY_MARK)
-		mark.tooltip_text = enemy.ability_text
+		mark.tooltip_text = enemy.ability_text_at(phase)
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(mark)
 
@@ -256,7 +260,7 @@ func _row(enemy: GoalEnemyData, game_id: StringName) -> Control:
 # at an instance and the card offers neither without one.
 #
 # Public so a headless test can open it without a click.
-func inspect(enemy: GoalEnemyData) -> EnemyInfoCard:
+func inspect(enemy: GoalEnemyData, phase: int = 0) -> EnemyInfoCard:
 	if enemy == null:
 		return null
 	var card := EnemyInfoCard.new()
@@ -265,7 +269,8 @@ func inspect(enemy: GoalEnemyData) -> EnemyInfoCard:
 		"instance": 0, "enemy": enemy,
 		"health": GameLoop2.effective_health(enemy),
 		"col": GameLoop2.offgrid_col(), "row": 0, "statuses": {},
-		"abilities": enemy.abilities.duplicate(true),
+		"phase": phase,
+		"abilities": enemy.abilities_at(phase).duplicate(true),
 	}, GameLoop2.offgrid_col(), "defeated — this one is already off the board")
 	return card
 

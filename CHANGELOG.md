@@ -11,6 +11,41 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Golden pills, the Coven and the Battery (6 Dec 2026).** Three things the
+  owner asked for in one message, each with its questions answered first.
+  - *Golden pills* (The Binding of Isaac). Each time you take one it does a random
+    pill's effect, rolled from all ten (Isaac draws from the pills outside the
+    run's pool, and here every run deals all ten a colour, so that pool would be
+    empty). A golden horse pill does the horse dose. It stays in your pack, with a
+    1-in-10 chance to be used up each time, and it teaches no colour. Isaac's odds:
+    0.7% of pill drops are golden and 0.06% golden horse (`PillSystem.GOLDEN_*`).
+    Lucky Foot still turns a bad roll good. A loose golden pill used straight from
+    the reward table is spent, the way a loose wand is. The manual has a Pills
+    section now. Tests in `test_pill_system.gd`.
+  - *The Coven* (Mewgenics). A High-tier 3x3 Strategy enemy, two bodies deep.
+    Phase 1 is the Coven ("Summon a demon"). Its new ability, **Transformation
+    Ritual (3)**, makes it the Tormentor at the end of its third turn, on the same
+    squares at whole Health. The Tormentor's goal is "Ally yourself with a devil"
+    and it carries **Devour Whole** (the owner: "Give it devour then"). The ritual
+    counts the turns the body took, so a stunned turn doesn't count. A Coven
+    killed first is simply dead and no Tormentor comes. The `enemies` sheet gained
+    `Phases` and `Phase Names`, and its `Ability` cell can be split by phase
+    (`Transformation Ritual (3)/Devour Whole`, `GoalEnemyData.phase_abilities`).
+    Every screen that names a body asks `GameLoop2.entry_name`: the hover, the
+    card, the report, the graveyard (which now remembers the phase a body died
+    as) and the OBS overlay. The hover counts the ritual down in words. Its `Tag`
+    is left blank for the owner: the wiki types it Humanoid and Tumor, and the
+    sheet has no tag for either. `docs/turn-order.md` §3 step d, spec §7.6, tests
+    in `test_enemy_abilities.gd`.
+  - *The Battery* (The Binding of Isaac: Rebirth). An Uncommon relic tagged
+    `battery`. Anything that runs on Charge can be charged past full by one more
+    use's worth, and two Batteries hold two more: a relic's whole bar, a wand's
+    one charge, a weapon's whole swing. A use takes one use's worth off, not
+    everything, so an overcharged relic is still ready after firing. The pack's
+    button says `Use ×2` / `Swing ×2`. A Battery that leaves takes back what it
+    was holding (`GameState._trim_overcharge`). `docs/loot-passives.md` §23,
+    tests in `test_battery.gd`.
+
 - **Two things CI caught before the pull request (5 Dec 2026).**
   - *An event's fit ran on a closed event.* The check added this morning, which
     fails a run on any error outside a test, went red in CI on both pushes since:

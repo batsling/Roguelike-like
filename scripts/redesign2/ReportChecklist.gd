@@ -530,8 +530,9 @@ func _add_group_row(group: Array) -> void:
 		var cb := CheckBox.new()
 		cb.name = "Body%d" % inst
 		cb.set_meta(&"instance", inst)
+		var who: String = GameLoop2.entry_name(entry)
 		cb.tooltip_text = "%s #%d — hover to see which one on the board." % [
-			e.display_name if e != null else "Enemy", i + 1]
+			who if who != "" else "Enemy", i + 1]
 		boxes.add_child(cb)
 		fulfil_checks.append({"check": cb, "instance": inst})
 		per_box.append([cb, inst])
@@ -620,9 +621,8 @@ func _finish_mark() -> Control:
 	return rect
 
 func _goal_row_text(entry: Dictionary) -> String:
-	var e: GoalEnemyData = entry.get("enemy")
-	return "%s — %s" % [GameLoop2.entry_goal(entry),
-		e.display_name if e != null else "it"]
+	var who: String = GameLoop2.entry_name(entry)
+	return "%s — %s" % [GameLoop2.entry_goal(entry), who if who != "" else "it"]
 
 # The rows a body defeated MID-GAME leaves behind: its own, ticked and locked, and
 # whatever bonus objectives it was carrying, still open.
@@ -661,7 +661,7 @@ func _arm_goal_row(cb: CheckBox, instance: int, enemy: GoalEnemyData,
 	if cb != null and body_done(instance):
 		_lock_row(cb)
 		return
-	var name_of: String = enemy.display_name if enemy != null else "it"
+	var name_of: String = enemy_name_of(instance)
 	# Named rather than inline: GDScript cannot parse an argument after a
 	# multi-line lambda (see `_arm_row`).
 	var on_yes := func() -> void:
@@ -679,7 +679,7 @@ func _arm_goal_row(cb: CheckBox, instance: int, enemy: GoalEnemyData,
 # a second copy of this would be a second place for the bonus cash, the defeat
 # bank or the rebuild to be forgotten.
 func _resolve_goal_now(instance: int, enemy: GoalEnemyData) -> void:
-	var name_of: String = enemy.display_name if enemy != null else "it"
+	var name_of: String = enemy_name_of(instance)
 	var standing: int = GameLoop2.stack.size()
 	var at_game: GameData = _page._chosen.get("game")
 	# Recorded from the entry as it stands, BEFORE the hit: `fulfill` can
@@ -730,7 +730,7 @@ func _arm_goal_at_the_end(cb: CheckBox, instance: int, enemy: GoalEnemyData) -> 
 	if cb != null and is_instance_valid(cb) and not cb.disabled:
 		cb.tooltip_text = ("This one is settled by finishing the game — tick it "
 			+ "when you do, or confirm it on the Completed Game screen.")
-	var name_of: String = enemy.display_name if enemy != null else "it"
+	var name_of: String = enemy_name_of(instance)
 	# INTO THE REVIEW with the status goals and the level-up: same list, same
 	# mirror, same notes field. The label leads with the enemy's NAME because the
 	# review is read away from the board, and the goal alone names nothing.
@@ -784,7 +784,7 @@ func _count_up(instance: int, enemy: GoalEnemyData) -> void:
 		GameLoop2.advance_goal(instance)
 		_rebuild_soon()
 		return
-	var name_of: String = enemy.display_name if enemy != null else "it"
+	var name_of: String = enemy_name_of(instance)
 	var at_the_end: bool = enemy != null and enemy.settled_by_beating()
 	var editor: TextEdit = null
 	var note: Dictionary = _enemy_note_hooks(enemy)
@@ -1728,8 +1728,9 @@ func enemy_name_of(instance: int) -> String:
 	var entry: Dictionary = GameLoop2.entry_for(instance)
 	if entry.is_empty():
 		entry = GameLoop2.ghost_for(instance)
-	var e: GoalEnemyData = entry.get("enemy")
-	return e.display_name if e != null else "it"
+	# The BODY's name: a phase can be somebody else (§7.6).
+	var who: String = GameLoop2.entry_name(entry)
+	return who if who != "" else "it"
 
 # Rebuild the list once the frame that changed it is over. THROUGH THE PAGE, not
 # through this object: a deferred call carries only an object id, Godot drops one

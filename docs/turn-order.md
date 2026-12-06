@@ -223,6 +223,11 @@ everything in it is put back by Undo.
      a **blocking unit** (a poop) is in the way, strikes it for its own damage instead of
      stepping. A unit that breaks pays its On Destruction there and then.
    - **c. Turn-measured statuses wear off** — the one place a Stun stack ticks down.
+   - **d. Rituals complete.** A body whose Transformation Ritual has counted its
+     turns (the turns it *took*, so a stunned one is not one) becomes its next
+     phase where it stands: the Coven becomes the Tormentor, with the phase's
+     name, goal, picture and abilities, at whole Health. At the END of the turn,
+     so its last turn as itself was a whole one; on an extra turn too.
 4. The **lost-run spawn roll**, Luck included: a hit walks a body of this game's
    type on at the back column and resets the ladder; a miss climbs a rung. A hit
    is a spawn event, so the board can grow and a capstone boss can arrive →
@@ -275,6 +280,7 @@ _wear_statuses(entry, &"attack")
 _attack_riders(entry, hit, res)
 _advance_stack(
 _wear_statuses(entry, &"turn")
+_finish_rituals(res)
 ```
 
 ```order

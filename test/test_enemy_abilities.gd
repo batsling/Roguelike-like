@@ -1088,3 +1088,147 @@ func test_a_body_that_never_reached_the_board_leaves_nothing() -> void:
 	entry["col"] = GameLoop2.offgrid_col()
 	GameLoop2.fulfill(inst)
 	assert_eq(GameLoop2.stack_size(), 0, "no square, no corpse")
+
+# --- TRANSFORMATION RITUAL (the Coven, Mewgenics; the owner, 6 Dec 2026) -----
+#
+# "At the end of its Xth turn, it transforms into its next phase where it stands."
+# Counted in turns the BODY took (a stunned one is not one), finished at the END
+# of the turn, and stopped for good by putting the body down first.
+
+# A synthetic two-phase body: a Caster whose ritual makes it a Devil, each with
+# its own goal, its own name and its own abilities — the Coven's shape, off the
+# sheet so the sheet can move.
+func _ritualist(after: int = 3) -> GoalEnemyData:
+	var e := _enemy([_ability(&"transformation_ritual", after)])
+	e.phases = 2
+	e.phase_goals = PackedStringArray(["Summon it", "Ally with it"])
+	e.phase_goal_types = PackedStringArray(["feat", "feat"])
+	e.phase_names = PackedStringArray(["Caster", "Devil"])
+	e.phase_abilities = [[_ability(&"transformation_ritual", after)],
+		[_ability(&"ranged", 0)]]
+	return e
+
+func test_a_ritual_completes_at_the_end_of_its_third_turn() -> void:
+	var entry: Dictionary = _put(_ritualist(3), Vector2i(4, 1))
+	var inst: int = int(entry["instance"])
+	assert_eq(GameLoop2.entry_name(entry), "Caster", "it walks on as itself")
+	assert_eq(GameLoop2.ritual_turns_left(entry), 3, "three of its turns to go")
+	_turn()
+	_turn()
+	assert_eq(GameLoop2.entry_phase(entry), 0, "two turns in, still itself")
+	assert_eq(GameLoop2.ritual_turns_left(entry), 1, "one to go")
+	var res: Dictionary = _turn()
+	var after: Dictionary = GameLoop2.entry_for(inst)
+	assert_false(after.is_empty(), "the SAME body — no new instance")
+	assert_eq(GameLoop2.entry_phase(after), 1, "the third turn ended it")
+	assert_eq(GameLoop2.entry_name(after), "Devil", "it is called its phase's name")
+	assert_eq(GameLoop2.entry_goal(after), "Ally with it", "and asks for its phase's goal")
+	assert_true(GameLoop2.entry_has_ability(after, &"ranged"), "with its phase's abilities")
+	assert_false(GameLoop2.entry_has_ability(after, &"transformation_ritual"),
+		"and not the ritual it has finished")
+	assert_eq(GameLoop2.ritual_turns_left(after), -1, "no ritual under way any more")
+	assert_eq(int(after.get("turns", -1)), 0, "a new body's turns count from zero")
+	assert_eq((res.get("transformed", []) as Array).size(), 1,
+		"the resolve says it happened rather than leaving it to be noticed")
+
+func test_the_transformed_body_stands_where_the_ritual_did() -> void:
+	var entry: Dictionary = _put(_ritualist(1), Vector2i(1, 1))
+	var inst: int = int(entry["instance"])
+	entry["health"] = 1
+	entry["progress"] = 1
+	var where := Vector2i(int(entry["col"]), int(entry["row"]))
+	_turn()
+	var after: Dictionary = GameLoop2.entry_for(inst)
+	assert_eq(Vector2i(int(after["col"]), int(after["row"])), where,
+		"it is on the squares it finished the ritual on")
+	assert_eq(int(after["health"]), GameLoop2.effective_health(after["enemy"]),
+		"at whole Health")
+	assert_eq(int(after.get("progress", 0)), 0, "with a goal nobody has started")
+
+func test_a_stunned_turn_does_not_count_toward_a_ritual() -> void:
+	var entry: Dictionary = _put(_ritualist(2), Vector2i(4, 1))
+	var inst: int = int(entry["instance"])
+	GameLoop2.stun(inst, 1, false)
+	_turn()
+	assert_eq(GameLoop2.ritual_turns_left(GameLoop2.entry_for(inst)), 2,
+		"a turn sat out stunned is not one of its turns")
+	_turn()
+	assert_eq(GameLoop2.entry_phase(GameLoop2.entry_for(inst)), 0, "one turn taken")
+	_turn()
+	assert_eq(GameLoop2.entry_phase(GameLoop2.entry_for(inst)), 1, "and the second ends it")
+
+func test_a_ritualist_killed_first_never_becomes_its_next_phase() -> void:
+	var entry: Dictionary = _put(_ritualist(3), Vector2i(4, 1))
+	_turn()
+	_turn()
+	GameLoop2.fulfill(int(entry["instance"]))
+	assert_eq(GameLoop2.stack_size(), 0, "it is dead")
+	assert_eq(GameLoop2.pending_revivals.size(), 0, "and nothing is owed back")
+	GameLoop2.beat_game()
+	assert_eq(GameLoop2.stack_size(), 0, "no Devil walks on at the end of the game either")
+	assert_eq(int((GameLoop2.graveyard.back() as Dictionary).get("phase", -1)), 0,
+		"it is buried as what it died as")
+
+func test_a_transformed_body_is_buried_as_its_phase() -> void:
+	var entry: Dictionary = _put(_ritualist(1), Vector2i(4, 1))
+	var inst: int = int(entry["instance"])
+	_turn()
+	GameLoop2.fulfill(inst)
+	assert_eq(int((GameLoop2.graveyard.back() as Dictionary).get("phase", -1)), 1,
+		"the graveyard remembers the Devil, not the Caster")
+
+func test_the_ritual_counts_down_in_words_on_the_hover() -> void:
+	var entry: Dictionary = _put(_ritualist(3), Vector2i(4, 1))
+	assert_string_contains(BattlefieldView.ritual_text(entry), "Devil")
+	assert_string_contains(BattlefieldView.ritual_text(entry), "3 more of its turns")
+	_turn()
+	_turn()
+	assert_string_contains(BattlefieldView.ritual_text(entry), "its next turn")
+	_turn()
+	assert_eq(BattlefieldView.ritual_text(GameLoop2.stack[0]), "",
+		"a finished ritual says nothing")
+
+func test_the_coven_is_a_high_tier_three_by_three_with_the_tormentor_behind_it() -> void:
+	var coven: GoalEnemyData = Data.get_goal_enemy(&"coven")
+	assert_not_null(coven, "the Coven is in the roster")
+	if coven == null:
+		return
+	assert_eq(coven.source_game, "Mewgenics", "from Mewgenics")
+	assert_eq(int(coven.difficulty), GoalEnemyData.Difficulty.HIGH, "a High-tier body")
+	assert_false(coven.is_boss(), "an ordinary enemy, not a boss")
+	assert_eq([coven.footprint_rows(), coven.footprint_cols()], [3, 3], "three by three")
+	assert_eq(coven.phase_count(), 2, "two bodies deep")
+	assert_eq([coven.name_at(0), coven.name_at(1)], ["Coven", "Tormentor"])
+	assert_eq(coven.goal_at(0), "Summon a demon")
+	assert_eq(coven.goal_at(1), "Ally yourself with a devil")
+	var first: Array = coven.abilities_at(0).map(func(a): return [a["id"], int(a.get("amount", 0))])
+	assert_eq(first, [[&"transformation_ritual", 3]], "phase 1 runs a three-turn ritual")
+	var second: Array = coven.abilities_at(1).map(func(a): return a["id"])
+	assert_eq(second, [&"devour_whole"], "and phase 2 devours")
+	assert_not_null(coven.image_at(1), "the Tormentor has its own picture")
+	assert_ne(coven.image_at(0), coven.image_at(1), "a different one")
+
+func test_a_ritual_under_way_survives_a_save() -> void:
+	var coven: GoalEnemyData = Data.get_goal_enemy(&"coven")
+	if coven == null:
+		pending("the roster has no Coven")
+		return
+	_put(coven, Vector2i(4, 0))
+	_turn()
+	var saved: Dictionary = GameLoop2.serialize()
+	GameLoop2.reset()
+	GameLoop2.restore(saved)
+	assert_eq(GameLoop2.stack_size(), 1)
+	assert_eq(GameLoop2.ritual_turns_left(GameLoop2.stack[0]), 2,
+		"the turns it has already taken came back with it")
+	_turn()
+	_turn()
+	var tormentor: Dictionary = GameLoop2.stack[0]
+	assert_eq(GameLoop2.entry_name(tormentor), "Tormentor")
+	assert_true(GameLoop2.entry_has_ability(tormentor, &"devour_whole"))
+	saved = GameLoop2.serialize()
+	GameLoop2.reset()
+	GameLoop2.restore(saved)
+	assert_eq(GameLoop2.entry_name(GameLoop2.stack[0]), "Tormentor",
+		"and a Tormentor reloads as the Tormentor, devouring")
+	assert_true(GameLoop2.entry_has_ability(GameLoop2.stack[0], &"devour_whole"))

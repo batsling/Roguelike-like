@@ -3129,15 +3129,16 @@ func _refresh_push_arrows() -> void:
 	var span: Vector2 = _span_size(e.footprint_rows(), e.footprint_cols())
 	var centre: Vector2 = _cell_pos(row, col) + span * 0.5
 	var dirs: Array = GameLoop2.push_directions(push_target)
+	var who: String = GameLoop2.entry_name(entry)
 	if dirs.is_empty():
-		_arrow_layer.add_child(_no_room_note(centre, e))
+		_arrow_layer.add_child(_no_room_note(centre, e, who))
 		return
 	for dir: Vector2i in dirs:
 		# Never both axes at once, so each side of the box is offset on its own.
 		var at := Vector2(
 			centre.x + float(dir.x) * (span.x * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP),
 			centre.y + float(dir.y) * (span.y * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP))
-		_arrow_layer.add_child(_push_arrow(dir, at, e))
+		_arrow_layer.add_child(_push_arrow(dir, at, e, who))
 
 # Column 1 is the lane nearest the hero and the hero is drawn to the LEFT of the
 # board, so a push BACK (col + 1) travels right across the screen. These glyphs
@@ -3153,8 +3154,10 @@ func push_arrow_glyph(dir: Vector2i) -> String:
 
 # What spending the charge this way actually buys, per direction — the arrows are
 # the only place the four are told apart, so each one says what it is for.
-func push_arrow_tip(dir: Vector2i, e: GoalEnemyData) -> String:
-	var who: String = e.display_name if e != null else "it"
+# `name` is the BODY's name where the caller has one (a phase can be somebody
+# else, §7.6); a frozen unit has only its enemy, and names that.
+func push_arrow_tip(dir: Vector2i, e: GoalEnemyData, name: String = "") -> String:
+	var who: String = name if name != "" else (e.display_name if e != null else "it")
 	if dir == GameLoop2.PUSH_FORWARD:
 		return "Shove %s one column CLOSER. It gets a free step toward you — but it clears the space behind it." % who
 	if dir == GameLoop2.PUSH_UP or dir == GameLoop2.PUSH_DOWN:
@@ -3162,10 +3165,10 @@ func push_arrow_tip(dir: Vector2i, e: GoalEnemyData) -> String:
 			who, "up" if dir == GameLoop2.PUSH_UP else "down"]
 	return "Shove %s one column BACK, buying the games it takes to close in again." % who
 
-func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData) -> Button:
+func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData, name: String = "") -> Button:
 	var b := HoverButton.new()
 	b.text = push_arrow_glyph(dir)
-	b.tooltip_text = push_arrow_tip(dir, e)
+	b.tooltip_text = push_arrow_tip(dir, e, name)
 	b.size = Vector2(ARROW_SIZE, ARROW_SIZE)
 	b.position = at - Vector2(ARROW_SIZE, ARROW_SIZE) * 0.5
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -3226,10 +3229,11 @@ func _refresh_frozen_arrows() -> void:
 			frozen_push_requested.emit(anchor, dir))
 		_arrow_layer.add_child(b)
 
-func _no_room_note(centre: Vector2, e: GoalEnemyData) -> Control:
+func _no_room_note(centre: Vector2, e: GoalEnemyData, name: String = "") -> Control:
 	var l := Label.new()
 	l.text = "boxed in"
-	l.tooltip_text = "%s has no free cell on any side — nowhere to shove it." % e.display_name
+	l.tooltip_text = "%s has no free cell on any side — nowhere to shove it." % (
+		name if name != "" else e.display_name)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = Vector2(90, 16)
 	l.position = centre - Vector2(45, 8)
@@ -3520,7 +3524,7 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 # board was in for every artless body before it existed.
 func _initial_glyph(entry: Dictionary, accent: Color) -> Control:
 	var enemy: GoalEnemyData = entry.get("enemy")
-	var name := String(enemy.display_name) if enemy != null else ""
+	var name: String = GameLoop2.entry_name(entry)
 	var label := Label.new()
 	label.text = name.substr(0, 1).to_upper() if name != "" else "?"
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3835,8 +3839,13 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 	# stack of sentences and the ⚠ was the only thing separating them. A body with
 	# no abilities gets no Abilities header — an empty section is worse than none.
 	var countdown: String = GameLoop2.strike_countdown_text(entry)
-	var lines: Array = ["⏱  " + countdown.left(1).to_upper() + countdown.substr(1),
-		{"header": "Goals"}, GameLoop2.entry_goal(entry)]
+	var lines: Array = ["⏱  " + countdown.left(1).to_upper() + countdown.substr(1)]
+	# A RITUAL UNDER WAY (§7.6) is a second clock, and the one that changes what
+	# the goal below asks for — so it is said under the first, in turns.
+	var ritual: String = ritual_text(entry)
+	if ritual != "":
+		lines.append("↻  " + ritual)
+	lines.append_array([{"header": "Goals"}, GameLoop2.entry_goal(entry)])
 	var ability_rows: Array = GameLoop2.ability_lines(entry)
 	if not ability_rows.is_empty():
 		lines.append({"header": "Abilities"})
@@ -3844,7 +3853,7 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 			lines.append("⚠  %s — %s" % [row["name"], row["text"]])
 
 	return {
-		"title": e.display_name,
+		"title": GameLoop2.entry_name(entry),
 		"subtitle": sub,
 		"accent": threat_color(int(entry.get("col", GameLoop2.spawn_col())), e.is_boss()),
 		"art": GameLoop2.entry_image(entry),
@@ -3854,6 +3863,20 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 		"pips": pips,
 		"lines": lines,
 	}
+
+# "Becomes the Tormentor after 2 more of its turns" — a Transformation Ritual
+# under way, counted in the BODY's own turns (a stunned one is not one), or ""
+# for a body with none. The hover and the enemy card both say it this way.
+static func ritual_text(entry: Dictionary) -> String:
+	var left: int = GameLoop2.ritual_turns_left(entry)
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if left < 0 or enemy == null:
+		return ""
+	var next: String = enemy.name_at(GameLoop2.entry_phase(entry) + 1)
+	if left == 0:
+		return "Becomes the %s at the end of this turn" % next
+	return "Becomes the %s after %s — kill it first and it never does" % [
+		next, "its next turn" if left == 1 else "%d more of its turns" % left]
 
 # THE SAME CARD FOR A BODY THAT IS NOT ON THE BOARD YET — the enemy waiting on a
 # start card, which has no column (and so no countdown) but is otherwise the same
@@ -4252,8 +4275,8 @@ func _offgrid_more(rest: Array) -> Control:
 		UITheme.flat(UITheme.PANEL.lerp(UITheme.BG, 0.3), 5, 2, 1, UITheme.BORDER))
 	var names: PackedStringArray = []
 	for entry in rest:
-		var e: GoalEnemyData = entry.get("enemy")
-		names.append(e.display_name if e != null else "?")
+		var who: String = GameLoop2.entry_name(entry)
+		names.append(who if who != "" else "?")
 	chip.tooltip_text = "Also waiting for this lane:\n" + "\n".join(names)
 	var l := Label.new()
 	l.text = "+%d" % rest.size()

@@ -193,8 +193,14 @@ static func max_charges(entry) -> int:
 	var w: WeaponData = def(entry)
 	return w.max_charges if w != null else 0
 
+# How much it can hold: full, plus a whole swing's worth per Battery held
+# (GameState.overcharge_uses) — so a 2-charge weapon holds 4 with one, and is still
+# ready after it swings.
+static func charge_cap(entry) -> int:
+	return max_charges(entry) * (1 + GameState.overcharge_uses())
+
 static func charges_of(entry) -> int:
-	return clampi(int(entry.get("charges", 0)), 0, max_charges(entry)) if is_weapon(entry) else 0
+	return clampi(int(entry.get("charges", 0)), 0, charge_cap(entry)) if is_weapon(entry) else 0
 
 static func is_ready(entry) -> bool:
 	return is_weapon(entry) and max_charges(entry) > 0 \
@@ -202,7 +208,12 @@ static func is_ready(entry) -> bool:
 
 # Room left in it.
 static func room(entry) -> int:
-	return maxi(0, max_charges(entry) - charges_of(entry))
+	return maxi(0, charge_cap(entry) - charges_of(entry))
+
+# What a swing leaves in it: one swing's worth off, so an overcharged weapon is
+# still ready.
+static func spend_swing(entry: Dictionary) -> void:
+	entry["charges"] = maxi(0, charges_of(entry) - max_charges(entry))
 
 # Add up to `amount` charges; returns how many landed. Full is full — a charge with
 # nowhere to go is not banked.
@@ -907,7 +918,10 @@ static func evolve(index: int, evo: EvolutionData, chosen: Array) -> Dictionary:
 	grown["goal_game"] = int(old.get("goal_game", -1))
 	# A piece that was not a weapon (a Garlic trinket) has no charge to carry: the
 	# weapon it becomes starts empty, as every weapon found does.
-	grown["charges"] = mini(charges_of(old), result.max_charges) if is_weapon(old) else 0
+	# …to the new weapon's CEILING, Batteries included, so an overcharged weapon
+	# does not lose its banked swing by growing.
+	grown["charges"] = mini(charges_of(old),
+		result.max_charges * (1 + GameState.overcharge_uses())) if is_weapon(old) else 0
 	grown["pack_slot"] = int(old.get("pack_slot", -1))
 	grown["rot"] = int(old.get("rot", 0))
 	# A weapon across two bags keeps that seat when the new one is the same shape

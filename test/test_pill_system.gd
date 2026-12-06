@@ -759,3 +759,133 @@ func test_the_alphabet_and_what_is_known_survive_a_save() -> void:
 	assert_eq(GameState.pill_color_map, alphabet, "the same capsules mean the same pills")
 	assert_true(PillSystem.is_identified(&"luck_up"))
 	assert_eq(GameState.bonus_shields, 3)
+
+# --- Golden pills (The Binding of Isaac: Repentance) ----------------------
+#
+# Not one of the ten: every time it is taken it does a RANDOM pill's dose, it stays
+# in the pack unless a 10% roll uses it up, and it teaches no colour. Isaac's own
+# rule (only effects outside the run's pill pool) would leave nothing to roll here,
+# since every run deals all ten pills a colour — so it rolls from all ten.
+
+# Take golden pills on seed after seed until one acts as `want`, returning that
+# use's result (or {} if none did). Each try starts from a fresh run, so whatever
+# the dose did is the only thing that moved.
+func _golden_until(want: StringName, horse: bool = false, tries: int = 300) -> Dictionary:
+	for s in range(tries):
+		GameState.reset_run()
+		GameState.max_hp = 10
+		GameState.hp = 10
+		GameState.luck = 0
+		var out: Dictionary = PillSystem.take_pill(PillSystem.golden_entry(horse),
+			{"rng": Fixtures.rng(s + 1)})
+		if StringName(out.get("golden_as", &"")) == want:
+			return out
+	return {}
+
+func test_the_golden_capsules_ship_and_the_deal_never_hands_one_out() -> void:
+	assert_true(ResourceLoader.exists("res://images2.0/pills/Gold.png"), "Gold.png ships")
+	assert_true(ResourceLoader.exists("res://images2.0/pills/GoldHorse.png"),
+		"and its horse twin beside it")
+	assert_false(PillSystem.COLORS.has(PillSystem.GOLDEN_ART),
+		"the gold is not a colour a pill can be dealt")
+	var gold: Dictionary = PillSystem.golden_entry()
+	assert_not_null(PillSystem.art_texture(gold), "a golden pill wears the gold")
+	assert_gt(PillSystem.art_scale(PillSystem.golden_entry(true)), 1.0,
+		"and a golden horse pill draws bigger, as every horse pill does")
+
+func test_a_golden_pill_says_what_it_is_and_hides_nothing() -> void:
+	var gold: Dictionary = PillSystem.golden_entry()
+	assert_eq(LootSystem.display_name(gold), "Golden Pill")
+	assert_eq(LootSystem.display_name(PillSystem.golden_entry(true)), "Golden Horse Pill")
+	assert_eq(LootSystem.kind_name(gold), "Golden Pill")
+	assert_true(LootSystem.is_identified(gold),
+		"there is nothing to identify: it is a random pill every time")
+	assert_true(LootSystem.description(gold).contains("random pill"),
+		"its card says so: %s" % LootSystem.description(gold))
+
+func test_a_golden_pill_does_a_random_pills_dose_and_says_which() -> void:
+	var seen: Dictionary = {}
+	for s in range(60):
+		var out: Dictionary = PillSystem.take_pill(PillSystem.golden_entry(),
+			{"rng": Fixtures.rng(s + 1)})
+		var as_id: StringName = StringName(out.get("golden_as", &""))
+		assert_not_null(Data.get_pill(as_id), "it acted as a real pill (%s)" % as_id)
+		assert_true(String(out["logs"][0]).begins_with("The golden pill acts as"),
+			"and the first line says which: %s" % str(out["logs"]))
+		seen[as_id] = true
+	assert_gt(seen.size(), 4, "over 60 uses it is not the same pill every time")
+
+func test_a_golden_pill_teaches_no_colour() -> void:
+	for s in range(40):
+		PillSystem.take_pill(PillSystem.golden_entry(), {"rng": Fixtures.rng(s + 1)})
+	# Amnesia rolled in there forgets nothing that was never learned, and nothing
+	# else is learned at all.
+	assert_eq(GameState.identified_pill_types.size(), 0,
+		"no colour was identified by the gold: %s" % str(GameState.identified_pill_types))
+
+func test_a_golden_pill_does_the_normal_dose_and_a_golden_horse_the_horse_one() -> void:
+	var normal: Dictionary = _golden_until(&"health_up")
+	assert_false(normal.is_empty(), "some seed rolls Health Up")
+	assert_eq(GameState.max_hp, 12, "the normal dose: +2 Max Health")
+	var horse: Dictionary = _golden_until(&"health_up", true)
+	assert_false(horse.is_empty(), "some seed rolls Health Up for the horse gold")
+	assert_eq(GameState.max_hp, 14, "a golden horse pill does the horse dose: +4")
+
+func test_lucky_foot_works_on_a_golden_pills_roll() -> void:
+	# Isaac: "Items such as PHD or Lucky Foot which alter pill effects also work on
+	# the effects of this pill."
+	var found: bool = false
+	for s in range(300):
+		GameState.reset_run()
+		GameState.add_item(Data.get_item2(&"lucky_foot"))
+		GameState.max_hp = 10
+		GameState.hp = 10
+		var out: Dictionary = PillSystem.take_pill(PillSystem.golden_entry(),
+			{"rng": Fixtures.rng(s + 1)})
+		var rolled: PillData = Data.get_pill(StringName(out.get("golden_as", &"")))
+		if rolled == null or not rolled.is_negative():
+			continue
+		found = true
+		assert_true(str(out["logs"]).contains("Lucky Foot"),
+			"a negative roll is turned by the Foot: %s" % str(out["logs"]))
+		assert_true(String(out["logs"][0]).contains(rolled.display_name),
+			"and the gold still says what it rolled first: %s" % str(out["logs"]))
+		break
+	assert_true(found, "some seed rolls a negative pill")
+
+func test_a_golden_pill_stays_in_the_pack_unless_its_tenth_comes_up() -> void:
+	var rng := Fixtures.rng(11)
+	var stayed: int = 0
+	var gone: int = 0
+	for _i in range(300):
+		# A fresh run each time: a rolled Amnesia lays a curse card in the pack, and a
+		# rolled Normality would cap the uses this loop can make.
+		GameState.reset_run()
+		GameState.luck = 0
+		GameState.loot_items.append(PillSystem.golden_entry())
+		var out: Dictionary = LootSystem.use_loot(0, {"rng": rng})
+		if GameState.loot_items.any(func(e): return e is Dictionary and PillSystem.is_golden(e)):
+			stayed += 1
+			assert_true(str(out["logs"]).contains("still in your pack"), str(out["logs"]))
+		else:
+			gone += 1
+			assert_true(str(out["logs"]).contains("crumbles away"), str(out["logs"]))
+	assert_gt(gone, 0, "the 10% comes up sometimes")
+	assert_gt(stayed, 240, "and it is a tenth, not a coin (%d of 300 stayed)" % stayed)
+
+func test_golden_pills_drop_at_isaacs_odds() -> void:
+	GameState.luck = 0
+	var rng := Fixtures.rng(5)
+	var golden: int = 0
+	var golden_horse: int = 0
+	var n: int = 40000
+	for _i in range(n):
+		var e: Dictionary = PillSystem.roll_pill_loot(rng)
+		if PillSystem.is_golden(e):
+			golden += 1
+			if bool(e.get("horse", false)):
+				golden_horse += 1
+	# 0.76% of 40,000 is 304: a wide band either side, so the test pins "rare, not
+	# never and not common" rather than a seed.
+	assert_between(golden, 180, 450, "about 0.76%% of pill drops are golden (%d)" % golden)
+	assert_lt(golden_horse, golden / 3, "and the horse gold is the rarer of the two")

@@ -1244,3 +1244,41 @@ PICK-ONE mode (`LootDropModal`'s `pick_one`, `DropQueue.offer_choice`): the firs
 piece taken or used answers it, and the rest are left behind.
 
 Tests: `test/test_forge.gd`.
+
+## 23. The Battery — charge past full
+
+**The Battery** (The Binding of Isaac: Rebirth; the owner, 6 Dec 2026) is an
+Uncommon relic tagged `battery` with one word in its Effect: `overcharge 1`
+(`ItemData.overcharge`). Everything that runs on **Charge** can be charged past
+full, holding **one extra use's worth**, and **each Battery adds one more** — two
+Batteries hold two extra uses (`GameState.overcharge_uses()` sums them).
+
+"One use" is what one use of THAT thing costs, so each kind turns the count into
+its own ceiling:
+
+| Kind | One use | Ceiling | Where |
+|---|---|---|---|
+| a charged relic (D6, Wooden Nickel) | its whole bar, `max_charge()` | `max_charge() × (1 + uses)` | `GameState.relic_charge_cap` |
+| a wand | one charge a zap | `max_charges + uses` | `WandSystem.charge_cap` |
+| a weapon (§12) | its whole `max_charges` a swing | `max_charges × (1 + uses)` | `WeaponSystem.charge_cap` |
+
+**A use takes one use's worth off, not everything.** A relic fired loses
+`max_charge()` (`GameState.use_item`), a weapon swung loses `max_charges`
+(`WeaponSystem.spend_swing`), so an overcharged one is **still ready** straight
+after; without a Battery both empty exactly as they always did. The pack says how
+many are held on the button itself — `Use ×2`, `Swing ×2` — because the charge
+meter only ever shows below full.
+
+**What is not in it.** Food (§11) is "charged" to its number and pays and starts
+again, so it has no full to go past; the verbs' counters (Dash, Reroll) are stats,
+not charge. A wand is never *dealt* above its own count; only charging takes it
+past.
+
+**A Battery that leaves takes what it was holding.** Sold, stolen, eaten or
+binned, it goes through `GameState.remove_item_at`, which calls
+`_trim_overcharge`: every relic bar, wand and weapon above its new ceiling comes
+down to it there and then, so no reader ever meets charge past full without a
+Battery to hold it in. An evolving weapon carries its charge across to the new
+weapon's ceiling, Batteries included.
+
+Tests: `test/test_battery.gd`.

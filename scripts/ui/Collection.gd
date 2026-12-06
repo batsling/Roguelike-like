@@ -2915,9 +2915,17 @@ func _show_enemy_detail(e: GoalEnemyData) -> void:
 	if e.phase_count() > 1:
 		_detail_box.add_child(_detail_section("↻ Phases (%d)" % e.phase_count()))
 		for i in range(e.phase_count()):
-			_detail_box.add_child(_label("%d. %s  (%s)" % [
-				i + 1, e.goal_at(i), String(e.goal_type_at(i)).capitalize()],
+			# A phase that is somebody else (the Coven's second body is the
+			# Tormentor) is named, and one with abilities of its own lists them —
+			# the Abilities section above is only the FIRST body's then.
+			var who: String = e.name_at(i)
+			_detail_box.add_child(_label("%d. %s%s  (%s)" % [
+				i + 1, "" if who == e.display_name else who + " — ", e.goal_at(i),
+				String(e.goal_type_at(i)).capitalize()],
 				Color(0.86, 0.66, 1.0), 11, false, true))
+			if e.has_phase_abilities() and e.ability_text_at(i) != "":
+				_detail_box.add_child(_label("    ⚠ " + e.ability_text_at(i),
+					Color(0.72, 0.74, 0.8), 11, false, true))
 
 # ------------------------------------------------------------------
 # Scrolls tab (2.0 catalog — revealed reference)

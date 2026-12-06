@@ -37,7 +37,7 @@ Effect DSL (one item = `clause; clause; ...`, paren/bracket aware):
                   spawn_status <status> N, loot_multiplier: N, heal_multiplier: N,
                   gold_per_enemy: N, shop_discount: N, boss_chest_bonus: N,
                   base_chest_bonus: N, link_loot, duplicate_items,
-                  pills_positive, echo_loot N,
+                  pills_positive, echo_loot N, overcharge N,
                   reroll_enemies, destroy_on_damage.
 
 Columns consumed beyond the DSL: `tags` (what the item is about) and `pools`
@@ -1093,6 +1093,13 @@ def parse_item(row):
             # still identifies as what it actually is (§4.3).
             fields["pills_positive"] = True
             last_trigger = None
+        elif kl0 == "overcharge":
+            # The Battery: everything that runs on Charge holds N extra uses' worth
+            # past full. A count, summed over every relic carrying it, so a second
+            # Battery is a second extra use (the owner, 6 Dec 2026).
+            m_n = re.search(r"\d+", clause)
+            fields["overcharge"] = _int(m_n.group(0), 1) if m_n else 1
+            last_trigger = None
         elif kl0 == "echo_loot":
             # Echo Chamber: using loot also uses a copy of the last N used since
             # this was picked up. A count, not a bool — the memory's depth is the
@@ -1622,6 +1629,7 @@ def item_tres(row):
         ("bonus_level_up_chance", lambda v: str(v)),
         ("pills_positive", lambda v: "true"),
         ("echo_loot", lambda v: str(v)),
+        ("overcharge", lambda v: str(v)),
         ("bomb_stun", lambda v: "true"),
         ("bomb_cardinal", lambda v: "true"),
         ("bomb_tile", lambda v: '&"%s"' % gd_str(v)),

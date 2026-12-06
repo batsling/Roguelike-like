@@ -988,7 +988,8 @@ func see_loot(entry) -> void:
 	var id: StringName = StringName(String(entry.get("id", "")))
 	match t:
 		"pill":
-			if not PillSystem.is_identified(id):
+			# A golden pill is not one of the ten the Collection counts.
+			if PillSystem.is_golden(entry) or not PillSystem.is_identified(id):
 				return
 		"scroll":
 			if not ScrollSystem.is_identified(id):

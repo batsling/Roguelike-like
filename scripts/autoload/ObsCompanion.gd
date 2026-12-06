@@ -609,7 +609,7 @@ func _goals(threat: Dictionary) -> Array:
 		out.append({
 			"kind": "goal",
 			"text": GameLoop2.goal_text_for(entry),
-			"who": enemy.display_name,
+			"who": GameLoop2.entry_name(entry),
 			"icon": _texture_url(enemy.image_at(int(entry.get("phase", 0)))),
 			"boss": enemy.boss,
 			"front": GameLoop2.in_front(entry),
@@ -640,7 +640,7 @@ func _goals(threat: Dictionary) -> Array:
 			out.append({
 				"kind": kind,
 				"text": String(addon.get("text", "")),
-				"who": enemy.display_name,
+				"who": GameLoop2.entry_name(entry),
 				# NO ART, AND `addon` INSTEAD. These hang off the body whose row is
 				# directly above, so repeating its face here would draw the same
 				# enemy two and three times running and read as two and three
@@ -726,7 +726,7 @@ func _group_goal(group: Array, swing_of: Dictionary) -> Dictionary:
 	return {
 		"kind": "goal",
 		"text": GameLoop2.goal_text_for(first),
-		"who": enemy.display_name,
+		"who": GameLoop2.entry_name(first),
 		"icon": _texture_url(enemy.image_at(int(first.get("phase", 0)))),
 		"boss": false,
 		"front": front,
@@ -815,7 +815,7 @@ func _threat() -> Dictionary:
 		else:
 			through += landed
 		swings.append({
-			"damage": landed, "who": enemy.display_name, "blocked": blocked,
+			"damage": landed, "who": GameLoop2.entry_name(entry), "blocked": blocked,
 			# WHICH BODY, as a key rather than a name: the goals card draws each
 			# body's own row and hangs its swing on it, and two copies of the same
 			# enemy share a display name but never an instance.

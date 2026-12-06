@@ -750,6 +750,29 @@ in both directions, and an identified colour's card shows what each dose does.
 Because the art is visibly oversized, the player always knows a horse pill is a
 horse pill — what they may not know is what colour means.
 
+**Golden pills** (The Binding of Isaac: Repentance; the owner, 6 Dec 2026). A
+pill drop rolls Isaac's odds after the two rolls above: **0.7% golden, 0.06%
+golden horse** (Luck is for it). A golden pill is not one of the ten and wears no
+colour (`images2.0/pills/Gold.png` / `GoldHorse.png`, kept OUT of
+`PillSystem.COLORS` so the deal can never hand it out). Every time it is taken it
+does a **random pill's dose** — any of the ten, good or bad; the horse dose for a
+golden horse pill — with Lucky Foot, Sacred Bark and Bad Trip's lethal swap applied
+exactly as they are to a coloured pill, and the log says which pill it acted as.
+Two departures from Isaac, both forced or chosen:
+
+- **It rolls from all ten.** Isaac's gold pill rolls only effects *outside* the
+  run's pill pool, and here every run deals all ten a colour, so that pool is
+  empty. The owner chose "any of the ten".
+- **It teaches no colour.** The capsule swallowed was gold, so the rolled pill's
+  colour is exactly as unknown afterwards as it was (the owner's call). A golden
+  pill is "identified" from the start — there is nothing hidden in it — and is not
+  counted among the Collection's ten.
+
+It **stays in the pack**: `LootSystem.use_loot` settles the slot before the dose
+resolves, as it does a wand's, and a **10%** roll (`GOLDEN_VANISH_CHANCE`, Luck
+against it) is the only thing that takes it out. One taken straight off the
+reward screen leaves the table either way, as a loose wand does.
+
 **And the UI has to actually draw it that way.** For a long time it did not: every
 surface fitted loot art into a *fixed* box (`UITheme.crisp_tex`), which renders a
 19px capsule and a 25px one at identical size, so the one tell the design promises
@@ -1983,6 +2006,7 @@ as one column per turn says anything can.
 | **Ritual** | Only the **first** turn is spent. Every turn after, the +1 Strength rides a turn the body also walks or swings on — a Ritual that spent every turn stacking would never attack, and the Strength it piled up would never be spent on anything. |
 | **Fireproof** | Refused inside `_add_status_to`, so every route a Burn can arrive by is covered at once — a fire tile, a Scroll of Fire, another enemy's Infliction, a Bolster aura lending it. |
 | **Fading (X)** | A combat is a **game**, so it ticks with the tiles and the borrowed statuses at the end of a report. Running out is a **death**: its own Aftermath fires and its face joins the graveyard. It pays nothing, because nobody did its goal. |
+| **Transformation Ritual (X)** | At the **end** of its Xth turn the body becomes its **next phase where it stands** (`_finish_rituals`, the last step of `_resolve_enemy_turn`). The turns are the ones it **took** — `turns`, which a stunned turn does not add to — so it outpaces nothing but lost runs and extra turns, and finishing games is how a ritual is outrun. The new body is new in every way the player meets: the phase's name, goal, picture and abilities, whole Health, a counted goal back to 0, turns from 0; its statuses and its squares stay. **Killed first, it is simply dead** — no Tormentor follows a Coven put down on turn two (Mewgenics' rule, and the owner's). The hover and the card count it down in words ("Becomes the Tormentor after 2 more of its turns"). |
 
 **A SUMMONED BODY IS AN ORDINARY BODY.** Illusionist, Necromancy, Nested Spawner,
 Entry Summon and Split all put real enemies on the board: they carry goals, and clearing one
@@ -2000,20 +2024,33 @@ owes the board its next phase and a bombed Spike Slime still splits. Aftermath,
 Split, Undying, the Illusion cascade and the graveyard row all fire for every
 death however it happened.
 
-#### Phases (`bosses` only)
+#### Phases
 
-A boss can be **several bodies deep**. The `Phases` column says how many;
-`Goal Type` and `Goal` are then read as `/`-separated lists and `File` as a
-comma-separated one, so one sheet row carries three goals and three pictures.
-**Undying is what steps between them**: each revive brings the boss back at the
-rightmost column at the start of the *next* game, one phase on, with its own goal
-and its own portrait. A whole game of respite is the only thing separating a
-three-phase boss from a body with three times the Health.
+A boss — and, since Mewgenics' Coven (6 Dec 2026), an ordinary enemy — can be
+**several bodies deep**. The `Phases` column (on `bosses` and `enemies` both) says
+how many; `Goal Type` and `Goal` are then read as `/`-separated lists and `File`
+as a comma-separated one, so one sheet row carries three goals and three pictures.
+Two things step a body from one phase to the next:
 
-`goal_type` / `goal` / `image` hold **phase 1**, so everything written before
-phases still reads correctly; `GameLoop2.entry_goal` / `entry_goal_type` /
-`entry_image` are what the screens ask, and they answer for the body actually
-standing there.
+- **Undying**: each revive brings the boss back at the rightmost column at the
+  start of the *next* game, one phase on, with its own goal and its own portrait.
+  A whole game of respite is the only thing separating a three-phase boss from a
+  body with three times the Health.
+- **Transformation Ritual**: the body becomes its next phase where it stands, at
+  the end of its Xth turn (the table above).
+
+`enemies` also has **`Phase Names`** (`Coven/Tormentor`) for a phase that is
+somebody else, and its `Ability` cell may be split by phase the same way
+(`Transformation Ritual (3)/Devour Whole`) — then each phase carries **its own**
+abilities (`GoalEnemyData.phase_abilities`) and stepping a phase swaps them in
+(`_take_phase_abilities`). An Ability cell with no top-level `/` is shared by
+every phase, which is Guillatina's Trample and Undying.
+
+`goal_type` / `goal` / `image` / `abilities` hold **phase 1**, so everything
+written before phases still reads correctly; `GameLoop2.entry_goal` /
+`entry_goal_type` / `entry_image` / `entry_name` are what the screens ask, and
+they answer for the body actually standing there. The graveyard remembers the
+phase a body died as.
 
 #### Where the player sees all of it
 

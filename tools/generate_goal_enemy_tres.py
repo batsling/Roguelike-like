@@ -8,8 +8,8 @@ distinct resource from the combat EnemyData — one enemy per game, carrying a
 single GOAL (not a stat block). This generator is a pure sheet -> .tres pass.
 
   enemies: Name | Type | Difficulty | Size | Game | Health | Damage |
-           Goal Type | Goal | Ability | File | Tag
-  bosses:  …the same, plus Phases
+           Goal Type | Goal | Ability | File | Tag | … | Phases | Phase Names
+  bosses:  …the same, with Phases (and no Phase Names yet)
 
 Art resolves from File -> res://images2.0/enemies/<File>.png (§10.1); a missing
 PNG just leaves the image unset (a placeholder is used at runtime).
@@ -23,12 +23,15 @@ carrying arguments in brackets — "Ranged (2), Fireproof, Infliction (1, Burn)"
 The grammar and the catalogue it is checked against live in
 generate_ability_tres.py (§7.6).
 
-Phases (bosses only) is how many bodies deep a boss is: Guillatina's 3 means it
+Phases is how many bodies deep a boss or an enemy is: Guillatina's 3 means it
 carries three goals and three pictures, stepping to the next each time Undying
-brings it back. Goal Type / Goal / File are then read as PHASE LISTS — "/" for
-the two goal columns, "," for the art — and phase 1 is what the plain
-`goal_type` / `goal` / `file` fields hold, so nothing that doesn't know about
-phases has to change.
+brings it back; the Coven's 2 steps when its Transformation Ritual completes.
+Goal Type / Goal / File are then read as PHASE LISTS — "/" for the two goal
+columns, "," for the art — and phase 1 is what the plain `goal_type` / `goal` /
+`file` fields hold, so nothing that doesn't know about phases has to change.
+Two more can be phase lists, both optional: `Phase Names` ("Coven/Tormentor",
+blank = every phase is the row's Name) and the Ability cell ("Transformation
+Ritual (3)/Devour Whole", no "/" = every phase shares the one list).
 
   python3 tools/generate_goal_enemy_tres.py            # regenerate every enemy
   python3 tools/generate_goal_enemy_tres.py --list      # print, write nothing
@@ -237,19 +240,63 @@ def _phase_list(raw, sep: str, phases: int, name: str, what: str) -> list:
     return parts
 
 
+def split_phase_abilities(raw) -> list:
+    """An `Ability` cell split into its PHASES on `/`, or [] when it has none.
+
+    Only a `/` at the top level that is not part of `N/A` separates phases:
+    `Ranged (N/A)` and a bare `N/A` carry slashes of their own, and a phase split
+    there would turn one ability into two unreadable halves. A cell with no
+    separating slash is one list that every phase shares — which is how every
+    boss authored before per-phase abilities reads (Guillatina's Trample, Undying
+    (2) is true of all three of its bodies).
+    """
+    text = str(_clean(raw))
+    parts, depth, current = [], 0, ""
+    for i, ch in enumerate(text):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch == "/" and depth == 0:
+            before, after = text[i - 1:i].upper(), text[i + 1:i + 2].upper()
+            if not (before == "N" and after == "A"):
+                parts.append(current)
+                current = ""
+                continue
+        current += ch
+    parts.append(current)
+    return [p.strip() for p in parts] if len(parts) > 1 else []
+
+
 def enemy_tres(row) -> tuple:
     name = str(row["Name"]).strip()
     eid = slugify(name)
 
-    # PHASES (§7.6). One for everything but a multi-phase boss, and everything
+    # PHASES (§7.6). One for everything but a multi-phase body, and everything
     # below then reads the same whether or not the sheet said so — phase 1 is the
-    # enemy's plain goal / art, and the extra phases hang off it.
+    # enemy's plain goal / art, and the extra phases hang off it. Bosses and, since
+    # the Coven (6 Dec 2026), enemies both have the column.
     phases = max(1, _int(row.get("Phases"), 1))
     fallback_file = name.replace(" ", "").replace("'", "")
     files = _phase_list(row.get("File") or fallback_file, ",", phases, name, "art files")
     goal_types = _phase_list(row.get("Goal Type"), "/", phases, name, "goal types")
     goals = _phase_list(row.get("Goal"), "/", phases, name, "goals")
     file = files[0] or fallback_file
+    # A PHASE CAN BE SOMEBODY ELSE (`Phase Names`): the Coven's second body is the
+    # Tormentor, and every surface that names the body asks `name_at` for the
+    # phase it is in. Blank means every phase answers to the row's own Name.
+    names = (_phase_list(row.get("Phase Names"), "/", phases, name, "phase names")
+             if phases > 1 and _clean(row.get("Phase Names")) else [])
+    # …AND CAN CARRY ITS OWN ABILITIES. `/` splits the Ability cell by phase the way
+    # it splits the goals; one list with no `/` is every phase's.
+    ability_phases = split_phase_abilities(row.get("Ability")) if phases > 1 else []
+    if ability_phases:
+        while len(ability_phases) < phases:
+            ability_phases.append(ability_phases[-1])
+        if len(ability_phases) > phases:
+            print("  ! %s: %d ability lists for %d phase(s), ignoring the extras"
+                  % (name, len(ability_phases), phases))
+            ability_phases = ability_phases[:phases]
 
     arts = [_art_for(f) for f in files]
 
@@ -298,10 +345,13 @@ def enemy_tres(row) -> tuple:
     # ABILITIES (§7.6) — the whole cell, parsed against the abilities sheet. The
     # raw text rides along as `ability_text` so the collection screen can show what
     # was authored without re-assembling it out of the parse.
-    abilities = abil.parse_column(row.get("Ability"), _abilities(), name)
+    # Phase 1's when the cell is split by phase, so everything that reads the plain
+    # field (the roster, the spawn) sees the body that walks on first.
+    ability_cell = ability_phases[0] if ability_phases else row.get("Ability")
+    abilities = abil.parse_column(ability_cell, _abilities(), name)
     if abilities:
         lines.append("abilities = %s" % abil.gd_array(abilities))
-        lines.append('ability_text = "%s"' % gd_str(_clean(row.get("Ability"))))
+        lines.append('ability_text = "%s"' % gd_str(_clean(ability_cell)))
     tag = _clean(row.get("Tag"))
     if tag:
         lines.append('tag = &"%s"' % tag.lower())
@@ -323,6 +373,15 @@ def enemy_tres(row) -> tuple:
                      % ", ".join('"%s"' % gd_str(f) for f in files))
         lines.append("phase_image_paths = PackedStringArray(%s)" % ", ".join(
             '"%s"' % ("" if a is None else gd_str(a)) for a in arts))
+        if names:
+            lines.append("phase_names = PackedStringArray(%s)"
+                         % ", ".join('"%s"' % gd_str(n) for n in names))
+        if ability_phases:
+            lines.append("phase_abilities = [%s]" % ", ".join(
+                abil.gd_array(abil.parse_column(p, _abilities(), name))
+                for p in ability_phases))
+            lines.append("phase_ability_texts = PackedStringArray(%s)" % ", ".join(
+                '"%s"' % gd_str(_clean(p)) for p in ability_phases))
     return eid, "\n".join(lines) + "\n"
 
 

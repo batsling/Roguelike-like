@@ -1176,7 +1176,8 @@ func _serialize_graveyard() -> Array:
 	for row in graveyard:
 		var e: GoalEnemyData = row.get("enemy")
 		if e != null:
-			out.append({"enemy": String(e.id), "game": String(row.get("game", &""))})
+			out.append({"enemy": String(e.id), "game": String(row.get("game", &"")),
+				"phase": int(row.get("phase", 0))})
 	return out
 
 func _restore_graveyard(raw) -> void:
@@ -1188,7 +1189,8 @@ func _restore_graveyard(raw) -> void:
 			continue
 		var e: GoalEnemyData = Data.get_goal_enemy_any(StringName(row.get("enemy", "")))
 		if e != null:
-			graveyard.append({"enemy": e, "game": StringName(row.get("game", &""))})
+			graveyard.append({"enemy": e, "game": StringName(row.get("game", &"")),
+				"phase": int(row.get("phase", 0))})
 
 func _serialize_revivals() -> Array:
 	var out: Array = []
@@ -3245,6 +3247,12 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 			# so a Stun stack is worn off by the turn that elapsed — and this is the
 			# only place a stun ticks down, where it used to be two.
 			_wear_statuses(entry, &"turn")
+
+	# d. RITUALS COMPLETE (§7.6). A body whose Transformation Ritual has counted
+	#    its turns becomes its next phase where it stands — at the END of the turn,
+	#    so its last turn as itself was a whole one. On a narrowed turn too: the
+	#    count is of turns the BODY took, and an extra turn it was handed is one.
+	_finish_rituals(res)
 
 # Every body on the board EXCEPT `only`, as the spent-set `_advance_stack` reads.
 # A narrowed turn moves the bodies it named and nobody else.
@@ -6651,8 +6659,8 @@ func _pay_recoil(entry: Dictionary, res: Dictionary) -> void:
 # The words a body answers to in a log line, falling back to the bare kind when a
 # hand-built entry has no enemy on it.
 func _entry_name(entry: Dictionary) -> String:
-	var enemy: GoalEnemyData = entry.get("enemy")
-	return enemy.display_name if enemy != null else "The enemy"
+	var name: String = BodyFacts.entry_name(entry)
+	return name if name != "" else "The enemy"
 
 # What one body's hit lands for: its authored damage plus what its statuses say.
 # Ask for this rather than `entry["enemy"].damage` anywhere a hit is dealt or
@@ -8289,6 +8297,8 @@ const ABILITY_IDS := [
 	# death
 	&"aftermath", &"split", &"undying", &"fading", &"illusion",
 	&"restless_remains",
+	# transformation — the body becomes its next phase where it stands
+	&"transformation_ritual",
 ]
 
 # EVERY OP THE SHEET MAY AUTHOR, and this list is the contract between the two.
@@ -8320,7 +8330,7 @@ const ABILITY_OPS := [
 	# passives — rules this file QUERIES rather than events it runs
 	&"reach", &"strike_through", &"no_move", &"push_through", &"move_diagonal",
 	&"immune", &"aura_status", &"flee_when_carrying",
-	&"extra_turn_on_unmet_status_goal",
+	&"extra_turn_on_unmet_status_goal", &"transform_after",
 ]
 
 # --- reading a body's abilities -------------------------------------------
@@ -9353,7 +9363,9 @@ func _body_died(entry: Dictionary, fell: Vector2i) -> void:
 	# the board's own panel to list. Recorded first, so an Aftermath or a Split
 	# firing below cannot get in front of it.
 	if enemy != null:
-		graveyard.append({"enemy": enemy, "game": GameState.current_game_id})
+		# …with the PHASE it died as, so a Tormentor is remembered as the Tormentor.
+		graveyard.append({"enemy": enemy, "game": GameState.current_game_id,
+			"phase": BodyFacts.entry_phase(entry)})
 	# A THIEF DROPS ITS HAUL. Before anything else — a Split that puts a body on
 	# this square must not land on top of the loot the player just won back.
 	_drop_stolen(entry, fell)
@@ -9456,6 +9468,10 @@ func _pay_revivals() -> Array:
 		if entry.is_empty():
 			continue
 		entry["phase"] = mini(int(row.get("phase", 0)), enemy.phase_count() - 1)
+		# A phase with abilities of its own walks back on with THEM, not the
+		# first body's — `_add_to_grid` dealt it phase 1's.
+		if enemy.has_phase_abilities():
+			_take_phase_abilities(entry)
 		entry["revives"] = int(row.get("revives", 0))
 		back.append(inst)
 	if not back.is_empty():
@@ -9482,6 +9498,77 @@ func entry_image(entry: Dictionary) -> Texture2D:
 
 func phase_note(entry: Dictionary) -> String:
 	return BodyFacts.phase_note(entry)
+
+func entry_name(entry: Dictionary) -> String:
+	return BodyFacts.entry_name(entry)
+
+func ritual_turns_left(entry: Dictionary) -> int:
+	return BodyFacts.ritual_turns_left(entry)
+
+# --- TRANSFORMATION RITUAL ------------------------------------------------
+#
+# "At the end of its Xth turn, it transforms into its next phase where it stands."
+# The Coven's (Mewgenics; the owner, 6 Dec 2026): three turns in, it becomes the
+# Tormentor — its own name, goal, picture and abilities, on the same squares.
+#
+# A TURN IS ONE IT TOOK. `turns` counts the turns a body acted on (a stunned one
+# is not), and the board takes turns only when a run is lost (§7.4) or hands out
+# an extra one — so finishing games is how a ritual is outpaced, and putting the
+# body down first is how it is stopped: a Coven killed before its third turn ends
+# is gone, and the Tormentor never comes (Mewgenics' own rule, and the owner's).
+#
+# Runs at the end of `_resolve_enemy_turn`. Returns the bodies it changed.
+func _finish_rituals(res: Dictionary) -> Array:
+	var changed: Array = []
+	for entry in stack.duplicate():
+		if run_over:
+			break
+		var inst: int = int(entry.get("instance", 0))
+		if _index_of(inst) < 0 or BodyFacts.ritual_turns_left(entry) != 0:
+			continue
+		var was: String = _entry_name(entry)
+		_enter_phase(entry, BodyFacts.entry_phase(entry) + 1)
+		var now: String = _entry_name(entry)
+		changed.append(inst)
+		_note(res, "transformed", {"instance": inst, "from": was, "to": now})
+		var line: String = "%s completes its ritual and becomes %s!" % [was, now]
+		GameLog.add(line, UITheme.DANGER)
+		Notifications.notify(line, UITheme.DANGER)
+	if not changed.is_empty():
+		loop_changed.emit()
+	return changed
+
+# STEP ONE BODY TO PHASE `phase` WHERE IT STANDS: its goal, name and picture follow
+# the phase (they are read off it), and so do its abilities when the phase has its
+# own. It is a NEW BODY in every way that matters to the player — whole Health, a
+# goal nobody has started (a counted goal's progress back to 0), a turn count from
+# zero — but the statuses on it stay, as they ride an Undying body through its
+# death, and so does its place on the board.
+func _enter_phase(entry: Dictionary, phase: int) -> void:
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if enemy == null:
+		return
+	entry["phase"] = clampi(phase, 0, enemy.phase_count() - 1)
+	var health: int = effective_health(enemy)
+	entry["health"] = health
+	entry["max_health"] = maxi(1, health)
+	entry["progress"] = 0
+	entry["turns"] = 0
+	if enemy.has_phase_abilities():
+		_take_phase_abilities(entry)
+	_check_body(entry, "phase")
+
+# The body's runtime ability list becomes its phase's, and whatever is true of a
+# body from the moment it holds an ability (a spawn op: Haste's Speed, Undying's
+# count) takes hold as it would at a spawn.
+func _take_phase_abilities(entry: Dictionary) -> void:
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if enemy == null:
+		return
+	entry["abilities"] = enemy.abilities_at(BodyFacts.entry_phase(entry)).duplicate(true)
+	for row in entry_abilities(entry):
+		if row is Dictionary:
+			_ability_takes_hold(entry, StringName((row as Dictionary).get("id", &"")))
 
 # --- FADING ----------------------------------------------------------------
 #
