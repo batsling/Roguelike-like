@@ -3202,6 +3202,7 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 				damage_unit(cell, maxi(1, enemy_damage(entry)))
 			res["attacks"].append({"instance": inst, "turn": turn, "walled": true})
 			_wear_statuses(entry, &"attack")
+			_fire_attack_cells(entry)
 			continue
 		# It swung, so an invisible body has just given itself away (§7.6).
 		_reveal(entry)
@@ -3225,6 +3226,10 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 		# bit — swinging is the trigger, not the coin flip.
 		_pay_recoil(entry, res)
 		_wear_statuses(entry, &"attack")
+		# …then what the GROUND it swung from charges for swinging (§17: Glass adds
+		# a Bleed). After the wear, so it is the next swing's: a body fighting on
+		# glass carries one stack into every swing rather than rolling twice.
+		_fire_attack_cells(entry)
 		# …and everything that rides a hit that LANDED (§7.6): the curses, the
 		# statuses, the theft, and the one that ends the run. A swing a shield ate
 		# fires none of them, which is what makes cover an answer to a rider and
@@ -3652,6 +3657,12 @@ const ON_TURN_START := &"enemy_turn_start"
 # simply breaks, a totem that fires something off when shot. The trigger says
 # WHAT happens; the Health column says HOW MUCH IT TAKES.
 const ON_DAMAGED := &"damaged"
+# The fourth (Glass, the owner, 6 Dec 2026: "enemies that walk through or attack
+# on it should get 1 bleed"): a body standing on the cell SWUNG — at you, or at a
+# poop in its way. The two places `attack` statuses wear are the two that fire it
+# (`_fire_attack_cells`). A tile that bit only on entry would be free to fight
+# from, and turn start (Fire's answer) would bite a body that is not fighting.
+const ON_ATTACK := &"enemy_attacks"
 
 # How deep a chain of detonations may run before it is cut off. A chain is already
 # finite — every detonation spends the unit that caused it, and there are finitely
@@ -4398,7 +4409,7 @@ func damage_ground(cells: Array, amount: int = 1) -> int:
 	return spent
 
 # Fire whatever is on `cells` at the body `entry` — the one place a tile effect or
-# a unit acts on somebody. `trigger` is ON_ENTER or ON_TURN_START.
+# a unit acts on somebody. `trigger` is ON_ENTER, ON_TURN_START or ON_ATTACK.
 #
 # The body may not survive it (a mine goes off under a 1-Health follower), so this
 # returns whether it is STILL ON THE BOARD, and every caller that was going to
@@ -4478,6 +4489,14 @@ func _fire_turn_start_cells() -> void:
 		if _index_of(int(entry.get("instance", 0))) < 0:
 			continue
 		_fire_cell_triggers(entry, entry_cells(entry), ON_TURN_START)
+
+# A BODY THAT SWUNG, for the ground it swung from (ON_ATTACK). Per cell of its
+# footprint, the turn-start rule: a 2x2 fighting from two squares of glass takes
+# two stacks. Nothing for a body its own swing already killed (Bleed's recoil).
+func _fire_attack_cells(entry: Dictionary) -> void:
+	if run_over or _index_of(int(entry.get("instance", 0))) < 0:
+		return
+	_fire_cell_triggers(entry, entry_cells(entry), ON_ATTACK)
 
 # MOVE ONE BODY and pay whatever the ground it just covered charges. THE one place
 # an on-board entry changes cells — a step, a spawn, a push, a board that grew

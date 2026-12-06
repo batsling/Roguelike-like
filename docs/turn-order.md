@@ -214,7 +214,9 @@ everything in it is put back by Undo.
      front columns out); an **intent** (Ritual, Defensive Stance, a spawner, a
      thief's getaway) → does that instead; **can't reach** → Ruthless bodies hit
      whatever is in the way, the rest wait for the step; **in reach** → an
-     invisible body is revealed, then it swings → the hit chain (§7) ☠.
+     invisible body is revealed, then it swings → the hit chain (§7) ☠, and the
+     ground it swung from charges for swinging (glass adds Bleed, §7 step 6′) —
+     a shot that hits a poop in its way is a swing too.
    - **b. The step.** Every body that hasn't acted closes a column, into free rows
      only. Entering a tile fires its on-enter effect (a mine goes off; ice adds
      Freeze and then slides the body on the way it came, square by square, each
@@ -277,6 +279,7 @@ _take_hit(enemy_damage(entry), res)
 _enemy_hit_you(inst, hit)
 _pay_recoil(entry, res)
 _wear_statuses(entry, &"attack")
+_fire_attack_cells(entry)
 _attack_riders(entry, hit, res)
 _advance_stack(
 _wear_statuses(entry, &"turn")
@@ -544,6 +547,9 @@ enemy_defeated.emit(enemy, fell)
    (Ring of Frost's chance to Freeze it), whether shields took the hit or not.
 6. Back on the body: **Bleed's recoil** is rolled, then its attack-measured
    statuses wear off (§3, step a).
+6′. **The ground it swung from** charges for the swing (a tile's `enemy_attacks`:
+   Glass adds a Bleed). After the wear, so that stack is the NEXT swing's — a body
+   fighting from glass carries one into every swing and never rolls two.
 7. **Riders**, only if the hit got past every shield, in the order written:
    Devour, a status, a curse, destroyed loot, a drained stat, a theft.
 

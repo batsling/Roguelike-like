@@ -17,6 +17,7 @@ effect belonging to the trigger before it, exactly like the item sheet's:
   enemy_enters: <effect>[; <effect>]      a body's footprint newly covered the cell
   enemy_turn_start: <effect>[; …]         a body was already standing here when an
                                           enemy turn began
+  enemy_attacks: <effect>[; …]            a body standing here swung (Glass)
   damaged: <effect>[; …]                  the thing on the cell has taken enough
                                           damage to spend its Health
 
@@ -93,7 +94,7 @@ IMG_RES_PREFIX = "res://images2.0/tiles/"
 
 # The triggers a tile effect or a unit may hang an effect on. Shared with
 # generate_unit_tres.py, which imports this module rather than restating them.
-TRIGGERS = ("enemy_enters", "enemy_turn_start", "damaged")
+TRIGGERS = ("enemy_enters", "enemy_turn_start", "enemy_attacks", "damaged")
 
 # The outcome tokens an `Interactions` cell may name.
 INTERACTION_OUTCOMES = ("detonate_unit", "remove_tile", "remove_unit")
@@ -129,7 +130,8 @@ def parse_effect(cell, what: str) -> dict:
         if current is None:
             raise ValueError(
                 "%s: %r has no trigger — write `enemy_enters: …`, "
-                "`enemy_turn_start: …` or `damaged: …`" % (what, clause))
+                "`enemy_turn_start: …`, `enemy_attacks: …` or `damaged: …`"
+                % (what, clause))
         out[current].append(parse_one_effect(clause, what))
     for trigger, effects in out.items():
         if not effects:

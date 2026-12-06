@@ -1,8 +1,8 @@
 {
  "data/abilities2.0/": {
   "eager_art_kb": 0,
-  "files": 39,
-  "kb": 23
+  "files": 40,
+  "kb": 24
  },
  "data/achievements/": {
   "eager_art_kb": 0,
@@ -36,8 +36,8 @@
  },
  "data/enemies2.0/": {
   "eager_art_kb": 0,
-  "files": 89,
-  "kb": 57
+  "files": 90,
+  "kb": 58
  },
  "data/events2.0/": {
   "eager_art_kb": 0,
@@ -46,18 +46,18 @@
  },
  "data/evolutions2.0/": {
   "eager_art_kb": 0,
-  "files": 9,
-  "kb": 3
+  "files": 12,
+  "kb": 4
  },
  "data/games/": {
   "eager_art_kb": 0,
   "files": 1277,
-  "kb": 1142
+  "kb": 1240
  },
  "data/items2.0/": {
   "eager_art_kb": 0,
-  "files": 112,
-  "kb": 69
+  "files": 113,
+  "kb": 70
  },
  "data/locations/": {
   "eager_art_kb": 0,
@@ -86,8 +86,8 @@
  },
  "data/potions2.0/": {
   "eager_art_kb": 0,
-  "files": 19,
-  "kb": 12
+  "files": 20,
+  "kb": 13
  },
  "data/scrolls2.0/": {
   "eager_art_kb": 0,
@@ -110,17 +110,17 @@
   "kb": 12
  },
  "data/tiles2.0/": {
-  "eager_art_kb": 57,
-  "files": 3,
-  "kb": 2
+  "eager_art_kb": 73,
+  "files": 5,
+  "kb": 4
  },
  "data/trinkets2.0/": {
   "eager_art_kb": 0,
-  "files": 33,
-  "kb": 22
+  "files": 39,
+  "kb": 25
  },
  "data/units2.0/": {
-  "eager_art_kb": 24,
+  "eager_art_kb": 15,
   "files": 7,
   "kb": 4
  },
@@ -131,7 +131,7 @@
  },
  "data/weapons2.0/": {
   "eager_art_kb": 0,
-  "files": 20,
-  "kb": 15
+  "files": 24,
+  "kb": 18
  }
 }

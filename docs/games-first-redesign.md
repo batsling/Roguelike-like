@@ -4483,6 +4483,7 @@ data folder and every id stay "tile".)
 |---|---|
 | `enemy_enters` | a body's footprint newly covered the cell — it stepped in, spawned onto it, was pushed into it, or the board grew and reseated it there |
 | `enemy_turn_start` | a body was **already** standing here when an enemy turn began |
+| `enemy_attacks` | a body standing here **swung** — at you, or at a poop in its way (Glass) |
 | `damaged` | the thing standing on the cell has taken enough damage to spend its `Health` |
 
 The first two cover "walked into it" and "stayed in it", which is what a tile
@@ -4583,6 +4584,26 @@ Burn a square and melts each square it crosses (it still slides on), and a
 frozen body walking into fire spends 1 Freeze and puts it out. Stack for stack
 only here: a Burn or Freeze given any other way still clears the whole of the
 other (`_add_status_to`). Tests `test_ice_tile.gd`.
+
+**GLASS** (the owner, 6 Dec 2026; Mewgenics' Glass Tile): "enemies that walk
+through or attack on it should get 1 bleed" — `enemy_enters: apply_status bleed 1;
+enemy_attacks: apply_status bleed 1`, lasting 3 games as Fire does. It brought the
+fourth trigger word, `enemy_attacks` (`GameLoop2._fire_attack_cells`), fired at the
+two places a swing wears its `attack` statuses: a swing at you, and a shot that
+hits a poop in its way. Not `enemy_turn_start`, which is Fire's answer to parking:
+Bleed only bites a body that swings, so a stack handed to a body standing still
+behind the front would only pile up for later. **The stack for swinging lands
+after the swing's own Bleed has been rolled and worn**, so it is the next swing's:
+a body fighting from glass carries one stack into every swing — one coin flip for
+1 a swing (nearly every enemy has 1 Health, so that is a coin flip to bleed out,
+and a body that bleeds out still pays out, §13.2) — where landing it first would
+roll two. Walking in still piles up: two squares of glass crossed is two stacks
+waiting for the first swing. Per cell of the footprint, as everywhere (below).
+Drawn as Fire is, a strip OVER the body; the strip stands its art on the square's
+bottom edge (`BattlefieldView.strip_art_rect`, the owner: "not centred in the
+middle of the square, it should be touching the bottom"). Art: the wiki's
+original SVG, drawn by headless Chromium (`tools/oneshots/_glass_tile_setup.py`).
+Nothing lays it yet. Tests `test_glass_tile.gd`.
 
 **WEB IS THE FIRST TILE WHOSE CLOCK IS MEASURED IN BITES**, and that is why
 `decay_on_trigger` is a field rather than "1 Game" written differently. A web

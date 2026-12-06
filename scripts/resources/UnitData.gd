@@ -43,6 +43,7 @@ extends ContentData
 #
 #   enemy_enters      a body's footprint newly covered this cell.
 #   enemy_turn_start  a body was already standing here when a turn began.
+#   enemy_attacks     a body standing here swung.
 #
 #   {"op": "detonate"}                     go off where you stand, as a bomb
 #   {"op": "apply_status", "status": …, "value": …}

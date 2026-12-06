@@ -11,6 +11,21 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Glass tile (6 Dec 2026).** Mewgenics' Glass Tile. The owner picked it
+  after a comparison of glass tiles from other games: Noita, Enter the Gungeon,
+  Fear & Hunger and Mewgenics' own Floating Glass, all drawn on the real board.
+  An enemy that walks onto glass gains 1 Bleed, and so does one that attacks while
+  standing on it. It lasts 3 games, as Fire does. Attacking needed a new tile
+  trigger, `enemy_attacks` (`GameLoop2._fire_attack_cells`). Its stack lands after
+  the swing's own Bleed has been rolled and worn, so it counts for the next swing:
+  a body fighting from glass carries one Bleed into each swing and never rolls
+  twice. It is drawn as Fire is, over the enemy. The tile strip now stands every
+  picture on the square's bottom edge instead of centring it in the strip
+  (`BattlefieldView.strip_art_rect`). The owner asked that glass touch the bottom,
+  not sit in the middle. Nothing lays glass yet. Spec §17, `docs/turn-order.md` §3a
+  and §7 step 6′, `tools/oneshots/_glass_tile_setup.py`, tests
+  `test_glass_tile.gd`.
+
 - **Golden pills, the Coven and the Battery (6 Dec 2026).** Three things the
   owner asked for in one message, each with its questions answered first.
   - *Golden pills* (The Binding of Isaac). Each time you take one it does a random

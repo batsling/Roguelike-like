@@ -2149,8 +2149,14 @@ func _ice_patch(tex: Texture2D, cell: Vector2i, joined: Callable, origin: Vector
 #
 # `KEEP_ASPECT` rather than `KEEP_ASPECT_COVERED`, so the WHOLE image is shown —
 # covered fills the box by cropping whatever overflows, which quietly ate the top
-# and bottom of a square flame in a half-height box. Fitted and centred, the art
-# is as tall as the half-cell and the top of it lands on the cell's midline.
+# and bottom of a square flame in a half-height box.
+#
+# FITTED, CENTRED ACROSS AND STANDING ON THE FLOOR (Glass, the owner, 6 Dec 2026:
+# "not centred in the middle of the square, it should be touching the bottom").
+# The art's box is its own fitted size, put at the bottom of the strip, so art
+# wider than the strip — which fits by width and comes out shorter than it — sits
+# on the cell's bottom edge instead of floating in the middle of the strip. Art
+# that fits by height (Fire, Web, Glass) fills the strip either way.
 func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 	var height: int = maxi(10, int(round(_cell * TILE_STRIP_FRACTION)))
 	var holder := Control.new()
@@ -2158,13 +2164,24 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 	holder.position = _cell_pos(cell.y, cell.x) + Vector2(0, _cell - height)
 	holder.size = Vector2(_cell, height)
 	if tile.image != null:
+		var box: Rect2 = strip_art_rect(tile.image.get_size(), _cell, height)
 		var art := UITheme.crisp_tex(tile.image, height)
-		art.custom_minimum_size = Vector2(_cell, height)
-		art.size = Vector2(_cell, height)
+		art.custom_minimum_size = box.size
+		art.size = box.size
+		art.position = box.position
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(art)
 	return holder
+
+# Where a picture of `tex_size` is drawn in a strip `width` x `height`: as big as
+# fits without cropping, centred across, its bottom edge on the strip's.
+static func strip_art_rect(tex_size: Vector2, width: int, height: int) -> Rect2:
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return Rect2(0, 0, width, height)
+	var k: float = minf(float(width) / tex_size.x, float(height) / tex_size.y)
+	var fit := Vector2(round(tex_size.x * k), round(tex_size.y * k))
+	return Rect2(Vector2(round((width - fit.x) / 2.0), height - fit.y), fit)
 
 # THE ICE, drawn in the shape of the footprint (scripts/redesign2/FrozenIce.gd —
 # the stand-in look of FrozenBody.png, until the owner has the ice drawn): behind

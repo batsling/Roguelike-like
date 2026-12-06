@@ -53,6 +53,9 @@ extends ContentData
 #   enemy_turn_start  a body was ALREADY standing here when an enemy turn began.
 #                     The pair is what stops parking on a fire tile being free:
 #                     walking in costs a stack, and so does staying.
+#   enemy_attacks     a body standing here SWUNG (Glass: walking in cuts you, and
+#                     so does fighting from it — but not merely standing there,
+#                     which Bleed would not care about).
 #
 # Each effect is a Dictionary with an "op" plus op-specific keys:
 #   {"op": "apply_status", "status": "burn", "value": 1}
