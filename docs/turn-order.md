@@ -214,7 +214,9 @@ everything in it is put back by Undo.
      front columns out); an **intent** (Ritual, Defensive Stance, a spawner, a
      thief's getaway) → does that instead; **can't reach** → Ruthless bodies hit
      whatever is in the way, the rest wait for the step; **in reach** → an
-     invisible body is revealed, then it swings → the hit chain (§7) ☠.
+     invisible body is revealed, then it swings → the hit chain (§7) ☠, and the
+     ground it swung from charges for swinging (glass adds Bleed, §7 step 6′) —
+     a shot that hits a poop in its way is a swing too.
    - **b. The step.** Every body that hasn't acted closes a column, into free rows
      only. Entering a tile fires its on-enter effect (a mine goes off; ice adds
      Freeze and then slides the body on the way it came, square by square, each
@@ -222,7 +224,15 @@ everything in it is put back by Undo.
      whose way is blocked tries Trample, then Agile's diagonal, and only then, if
      a **blocking unit** (a poop) is in the way, strikes it for its own damage instead of
      stepping. A unit that breaks pays its On Destruction there and then.
-   - **c. Turn-measured statuses wear off** — the one place a Stun stack ticks down.
+   - **c. Turn-measured statuses wear off** — the one place a Stun stack ticks down,
+     and only on a body that sat THIS turn out. A Stun laid on a body after it
+     acted (Bleed's coin flip on its swing, a Web it stepped into) costs its NEXT
+     turn, rather than wearing off before it ever cost one.
+   - **d. Rituals complete.** A body whose Transformation Ritual has counted its
+     turns (the turns it *took*, so a stunned one is not one) becomes its next
+     phase where it stands: the Coven becomes the Tormentor, with the phase's
+     name, goal, picture and abilities, at whole Health. At the END of the turn,
+     so its last turn as itself was a whole one; on an extra turn too.
 4. The **lost-run spawn roll**, Luck included: a hit walks a body of this game's
    type on at the back column and resets the ladder; a miss climbs a rung. A hit
    is a spawn event, so the board can grow and a capstone boss can arrive →
@@ -272,9 +282,11 @@ _take_hit(enemy_damage(entry), res)
 _enemy_hit_you(inst, hit)
 _pay_recoil(entry, res)
 _wear_statuses(entry, &"attack")
+_fire_attack_cells(entry)
 _attack_riders(entry, hit, res)
 _advance_stack(
-_wear_statuses(entry, &"turn")
+_wear_statuses(entry, &"turn",
+_finish_rituals(res)
 ```
 
 ```order
@@ -479,7 +491,7 @@ _open_pending_shop()
 
 ## 6. The kill chain
 
-Any hit on a body — a goal, the weapon, a bomb, a tile, Bleed:
+Any hit on a body — a goal, the weapon, a bomb, a tile:
 
 1. The damage is adjusted by the **body's statuses** (Marked doubles it).
 2. Its own **Shield** eats the hit, if it has one. Stop.
@@ -536,8 +548,13 @@ enemy_defeated.emit(enemy, fell)
 5. **Health 0** → the run is over. ☠
 5′. Signal `enemy_hit_you` → items, with the body that swung as the target
    (Ring of Frost's chance to Freeze it), whether shields took the hit or not.
-6. Back on the body: **Bleed's recoil** is rolled, then its attack-measured
+6. Back on the body: **Bleed's coin flips** are rolled (each one that lands is
+   1 Stun on it, never damage — the owner, 6 Dec 2026), then its attack-measured
    statuses wear off (§3, step a).
+6′. **The ground it swung from** charges for the swing (a tile's `enemy_attacks`:
+   Glass adds a Bleed). After the wear, so that stack is the NEXT swing's — a body
+   fighting from glass carries one into every swing and never rolls two. The
+   ground's tile first, then the one on top of it.
 7. **Riders**, only if the hit got past every shield, in the order written:
    Devour, a status, a curse, destroyed loot, a drained stat, a theft.
 
@@ -560,4 +577,18 @@ _destroy_fragile_items()
 scripts/autoload/GameLoop2.gd :: _attack_riders
 int(hit.get("blocked", 0)) > 0
 entry_ops_at(entry, &"hit")
+```
+
+8. **A body shoved into you by a full board** (§7.3a, `_crash_into_player`)
+   swings the same way, and its swing is an attack (the owner, 6 Dec 2026:
+   "pushes should also count as attacks"): steps 1–5′, then 6 and 6′, for each
+   front body that swings. No riders (step 7) — a crash never had them.
+
+```order
+scripts/autoload/GameLoop2.gd :: _crash_into_player
+_take_hit(enemy_damage(e), scratch)
+_enemy_hit_you(int(body), hit)
+_pay_recoil(e, scratch)
+_wear_statuses(e, &"attack")
+_fire_attack_cells(e)
 ```

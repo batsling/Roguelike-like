@@ -11,6 +11,115 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bag o' Glass, a weapon that lays Glass (6 Dec 2026).** Mewgenics' Bag o'
+  Glass, the owner's request: "a weapon with the goal 'collect 10 shards'. It
+  inflicts 1 stun and puts a glass tile to an adjacent square." In Mewgenics it
+  is aimed at a tile next to the user, hits there, and spawns Glass on it. Here
+  the squares next to you are the front column. So the weapon aims at one square
+  of the front column, gives the enemy there 1 Stun, and lays the Glass tile on
+  that square. Glass laid under an enemy cuts it on the spot (+1 Bleed). Glass
+  laid on an empty square waits for whoever walks in. It lies on top of Fire,
+  Ice or Web. Uncommon (the wiki's rarity), 1x1, 3 charges, tagged `glass`, with
+  the wiki's own picture rendered at 800 px. Its 5% chance to break on use in
+  Mewgenics is not carried over.
+  - *Weapons can lay tiles now.* The weapons sheet's Effect cell learned
+    `tile <id>` (`WeaponData.tile`), any tile in `data/tiles2.0/`. It is laid on
+    every square the swing covers, after the Stun and the statuses and before any
+    push. The weapon's card and the log both say so.
+  `docs/loot-passives.md` §12, spec §17, `tools/oneshots/_bag_o_glass_setup.py`,
+  tests in `test_glass_tile.gd`.
+
+- **Bleed stuns instead of killing (6 Dec 2026).** The owner: "let's have it not
+  kill, but stun 1". Bleed on an enemy still rolls a 50% coin flip per stack each
+  time the enemy attacks. A flip that lands used to deal it 1 damage, and since
+  nearly every enemy has 1 Health, that killed it. Now each flip that lands gives
+  it 1 Stun and deals no damage, so it loses its next turn and stays on the board.
+  The sheet's Combat text reads "50% chance to be Stunned 1 when attacking". The
+  generator learned `recoil_stun` (`StatusData.recoil_stun`). Clearing Bleed off
+  an enemy still pays its chest reward, as before.
+  - *The Stun clock fix that came with it.* Turn-measured statuses wear at the end
+    of the enemy turn. A Stun laid on an enemy after it had already acted that
+    turn wore off that same evening, before it had cost anything. That covers a
+    Stun from Bleed on its swing, or from a Web it stepped into. A Stun now wears
+    only on an enemy that sat the turn out (`_wear_statuses`'s `sat_out`), so it
+    always costs the next turn. This also fixes Webs stepped into during the
+    enemy turn, which had been doing nothing.
+  Spec §13.2 and §17, `docs/turn-order.md` §3 step c and §7 step 6,
+  `tools/oneshots/_bleed_stuns.py`, tests in `test_statuses.gd` and
+  `test_glass_tile.gd`.
+
+- **Glass on top, and shoves count as attacks (6 Dec 2026).** Two follow-ups the
+  owner asked for.
+  - *Glass lies on top of Ice and Fire* ("it should work on top of both ice and
+    fire"). The `tiles` sheet has a new `Layer` column. Blank is the ground (Fire,
+    Web and Ice, which replace or cancel each other as before). `Top` lies over
+    the ground and leaves it there, and both work (`GameLoop2.tiles_top`,
+    `top_tile_at`, `tiles_on`). An enemy walking into glass on fire takes a Burn
+    and a Bleed. One sliding over glass-covered ice takes a Freeze and a Bleed
+    for every square. A burning enemy melts the ice under the glass and is still
+    cut, and fire laid on that ice cancels it but leaves the glass. Each tile
+    keeps its own clock. The top layer is saved, restored by Undo and cleared by
+    a reset. It is drawn over the ground's strip, and the square's card adds
+    "Glass on top." with Glass's own lines and clock.
+  - *A shove into you is an attack* ("pushes should also count as attacks, so
+    when it's clogged and the enemy pushes the other to attack those should make
+    bleed"). When a full board shoves a lane into you (§7.3a), the front enemy's
+    swing now costs it what any swing does. Its Bleed is rolled, a stack wears
+    off, and the glass it swung from cuts it. Riders still don't ride a crash.
+    `docs/turn-order.md` §7 step 8, which CI now checks.
+  Spec §7.3a and §17, `tools/oneshots/_glass_on_top.py`, tests in
+  `test_glass_tile.gd`.
+
+- **The Glass tile (6 Dec 2026).** Mewgenics' Glass Tile. The owner picked it
+  after a comparison of glass tiles from other games: Noita, Enter the Gungeon,
+  Fear & Hunger and Mewgenics' own Floating Glass, all drawn on the real board.
+  An enemy that walks onto glass gains 1 Bleed, and so does one that attacks while
+  standing on it. It lasts 3 games, as Fire does. Attacking needed a new tile
+  trigger, `enemy_attacks` (`GameLoop2._fire_attack_cells`). Its stack lands after
+  the swing's own Bleed has been rolled and worn, so it counts for the next swing:
+  a body fighting from glass carries one Bleed into each swing and never rolls
+  twice. It is drawn as Fire is, over the enemy. The tile strip now stands every
+  picture on the square's bottom edge instead of centring it in the strip
+  (`BattlefieldView.strip_art_rect`). The owner asked that glass touch the bottom,
+  not sit in the middle. Nothing lays glass yet. Spec §17, `docs/turn-order.md` §3a
+  and §7 step 6′, `tools/oneshots/_glass_tile_setup.py`, tests
+  `test_glass_tile.gd`.
+
+- **Golden pills, the Coven and the Battery (6 Dec 2026).** Three things the
+  owner asked for in one message, each with its questions answered first.
+  - *Golden pills* (The Binding of Isaac). Each time you take one it does a random
+    pill's effect, rolled from all ten (Isaac draws from the pills outside the
+    run's pool, and here every run deals all ten a colour, so that pool would be
+    empty). A golden horse pill does the horse dose. It stays in your pack, with a
+    1-in-10 chance to be used up each time, and it teaches no colour. Isaac's odds:
+    0.7% of pill drops are golden and 0.06% golden horse (`PillSystem.GOLDEN_*`).
+    Lucky Foot still turns a bad roll good. A loose golden pill used straight from
+    the reward table is spent, the way a loose wand is. The manual has a Pills
+    section now. Tests in `test_pill_system.gd`.
+  - *The Coven* (Mewgenics). A High-tier 3x3 Strategy enemy, two bodies deep.
+    Phase 1 is the Coven ("Summon a demon"). Its new ability, **Transformation
+    Ritual (3)**, makes it the Tormentor at the end of its third turn, on the same
+    squares at whole Health. The Tormentor's goal is "Ally yourself with a devil"
+    and it carries **Devour Whole** (the owner: "Give it devour then"). The ritual
+    counts the turns the body took, so a stunned turn doesn't count. A Coven
+    killed first is simply dead and no Tormentor comes. The `enemies` sheet gained
+    `Phases` and `Phase Names`, and its `Ability` cell can be split by phase
+    (`Transformation Ritual (3)/Devour Whole`, `GoalEnemyData.phase_abilities`).
+    Every screen that names a body asks `GameLoop2.entry_name`: the hover, the
+    card, the report, the graveyard (which now remembers the phase a body died
+    as) and the OBS overlay. The hover counts the ritual down in words. Its `Tag`
+    is left blank for the owner: the wiki types it Humanoid and Tumor, and the
+    sheet has no tag for either. `docs/turn-order.md` §3 step d, spec §7.6, tests
+    in `test_enemy_abilities.gd`.
+  - *The Battery* (The Binding of Isaac: Rebirth). An Uncommon relic tagged
+    `battery`. Anything that runs on Charge can be charged past full by one more
+    use's worth, and two Batteries hold two more: a relic's whole bar, a wand's
+    one charge, a weapon's whole swing. A use takes one use's worth off, not
+    everything, so an overcharged relic is still ready after firing. The pack's
+    button says `Use ×2` / `Swing ×2`. A Battery that leaves takes back what it
+    was holding (`GameState._trim_overcharge`). `docs/loot-passives.md` §23,
+    tests in `test_battery.gd`.
+
 - **Two things CI caught before the pull request (5 Dec 2026).**
   - *An event's fit ran on a closed event.* The check added this morning, which
     fails a run on any error outside a test, went red in CI on both pushes since:

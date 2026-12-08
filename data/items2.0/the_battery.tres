@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://item_the_battery"]
+
+[ext_resource type="Script" path="res://scripts/resources/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"the_battery"
+display_name = "The Battery"
+kind = 0
+rarity = 1
+description = "Items, wands and weapons that run on Charge can be charged past full, holding one extra use's worth. Each Battery adds one more"
+triggers = []
+stat_bonuses = {}
+overcharge = 1
+max_uses = -1
+source_game = "The Binding of Isaac: Rebirth"
+tags = PackedStringArray("battery")
+image_path = "res://images2.0/items/TheBattery.png"

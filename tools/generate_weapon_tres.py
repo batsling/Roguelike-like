@@ -49,6 +49,12 @@ off their own goal.
                     <status> N          N stacks of a status (any id in
                                         data/statuses2.0/: poison, bleed...) on
                                         every enemy covered, after the Stun
+                    tile <id>           then lay that tile (any id in
+                                        data/tiles2.0/: glass, fire...) on every
+                                        square the swing covers, an enemy on it
+                                        or not, before any push — Bag o' Glass's
+                                        `stun 1, tile glass` (the owner, 6 Dec
+                                        2026)
                   Anything else refuses.
   Type            Melee | Ranged — what kind of weapon it is (blank: Melee).
   Passive         the prose the player reads.
@@ -156,14 +162,25 @@ def status_ids():
     return {f[:-5] for f in os.listdir(STATUS_DIR) if f.endswith(".tres")}
 
 
+TILE_DIR = os.path.join(PROJECT_ROOT, "data", "tiles2.0")
+
+
+def tile_ids():
+    """Every tile effect id, from data/tiles2.0/ (generated before the weapons)."""
+    if not os.path.isdir(TILE_DIR):
+        return set()
+    return {f[:-5] for f in os.listdir(TILE_DIR) if f.endswith(".tres")}
+
+
 def parse_effect(raw, name):
-    """(stun, push_dir, push, bounce, statuses, stun_on_hit) from
-    `stun N [on hit][, <status> N...][, push <dir> N][, bounce N]`."""
+    """(stun, push_dir, push, bounce, statuses, stun_on_hit, tile) from
+    `stun N [on hit][, <status> N...][, tile <id>][, push <dir> N][, bounce N]`."""
     stun = None
     on_hit = False
     push_dir, push = "", 0
     bounce = None
     statuses = {}
+    tile = ""
     known = status_ids()
     for part in [p.strip() for p in (_clean(raw) or "").lower().split(",") if p.strip()]:
         m = re.fullmatch(r"stun\s+(\d+)(\s+on\s+hit)?", part)
@@ -179,20 +196,28 @@ def parse_effect(raw, name):
         if m and bounce is None:
             bounce = int(m.group(1))
             continue
+        m = re.fullmatch(r"tile\s+([a-z_]+)", part)
+        if m and not tile:
+            if m.group(1) not in tile_ids():
+                raise ValueError("weapon %r: Effect %r — %r is not a tile in "
+                                 "data/tiles2.0/" % (name, raw, m.group(1)))
+            tile = m.group(1)
+            continue
         m = re.fullmatch(r"([a-z_]+)\s+(\d+)", part)
         if m and m.group(1) in known and m.group(1) != "stun" \
                 and m.group(1) not in statuses and int(m.group(2)) > 0:
             statuses[m.group(1)] = int(m.group(2))
             continue
         raise ValueError("weapon %r: Effect %r — %r is not `stun N [on hit]`, `<status> N`, "
-                         "`push right|left|up|down N` or `bounce N`" % (name, raw, part))
+                         "`tile <id>`, `push right|left|up|down N` or `bounce N`"
+                         % (name, raw, part))
     if stun is None:
         raise ValueError("weapon %r: Effect %r has no `stun N`" % (name, raw))
     if on_hit and not statuses:
         raise ValueError("weapon %r: Effect %r — `stun N on hit` needs a status for "
                          "the rest of the Area, or it is just `stun N` on a smaller "
                          "Area" % (name, raw))
-    return stun, push_dir, push, bounce, statuses, on_hit
+    return stun, push_dir, push, bounce, statuses, on_hit, tile
 
 
 def parse_type(raw, name):
@@ -212,7 +237,8 @@ def weapon_tres(row) -> tuple:
     w, h = parse_size(row.get("Size"), name)
     aim, aim_col, aim_bounce = parse_aim(row.get("Aim"), name)
     area = check_area(row.get("Area"), name)
-    stun, push_dir, push, fx_bounce, statuses, stun_on_hit = parse_effect(row.get("Effect"), name)
+    stun, push_dir, push, fx_bounce, statuses, stun_on_hit, tile = parse_effect(
+        row.get("Effect"), name)
     if aim_bounce is not None and fx_bounce is not None and aim_bounce != fx_bounce:
         raise ValueError("weapon %r: bounce %d in Aim but bounce %d in Effect"
                          % (name, aim_bounce, fx_bounce))
@@ -262,7 +288,8 @@ def weapon_tres(row) -> tuple:
         'area = "%s"' % items.gd_str(area),
         "stun = %d" % stun,
     ] + (["stun_on_hit = true"] if stun_on_hit else []) \
-      + (["statuses = %s" % gd(statuses)] if statuses else []) + [
+      + (["statuses = %s" % gd(statuses)] if statuses else []) \
+      + (['tile = &"%s"' % tile] if tile else []) + [
         'push_dir = "%s"' % push_dir,
         "push = %d" % push,
         'weapon_type = "%s"' % wtype,

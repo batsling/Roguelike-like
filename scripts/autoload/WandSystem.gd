@@ -193,6 +193,12 @@ func spend_charge(entry: Dictionary) -> int:
 	entry["charges"] = left
 	return left
 
+# How many charges it can be charged UP to: what a fresh one ships with, plus one
+# zap's worth (one charge) per Battery held (GameState.overcharge_uses). A wand is
+# never DEALT above its `max_charges`; only charging takes it past.
+func charge_cap(entry: Dictionary) -> int:
+	return max_charges(entry) + GameState.overcharge_uses()
+
 # Top one up, clamped to its own ceiling. Returns whether the bar actually moved,
 # so a caller can tell "charged it" from "it was already full" and say the right
 # thing — GameState.charge_item's contract, deliberately, because 48 Hour Energy
@@ -201,7 +207,7 @@ func add_charges(entry: Dictionary, amount: int) -> bool:
 	if amount == 0:
 		return false
 	var before: int = charges_of(entry)
-	var after: int = clampi(before + amount, 0, max_charges(entry))
+	var after: int = clampi(before + amount, 0, charge_cap(entry))
 	entry["charges"] = after
 	return after != before
 

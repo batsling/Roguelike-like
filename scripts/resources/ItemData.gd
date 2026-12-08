@@ -471,6 +471,13 @@ func status_condition_met() -> bool:
 # the sheet's to set. Read by LootSystem via GameState.loot_echo_depth.
 @export var echo_loot: int = 0
 
+# The Battery (The Binding of Isaac: Rebirth): everything that runs on Charge — a
+# charged relic, a wand, a weapon — can be charged past full, holding this many
+# extra USES' worth (a D6's bar holds 2 + 2, a 3-charge wand 3 + 1). Summed over
+# every relic carrying it, so a second Battery is a second extra use (the owner,
+# 6 Dec 2026). Read through GameState.overcharge_uses.
+@export var overcharge: int = 0
+
 # Brimstone Bombs: a bomb blasts along the battlefield's four cardinal
 # directions instead of hitting a single body — every enemy sharing the target's
 # row or column is hit too. Read by GameLoop2.bomb via GameState.bombs_cardinal.

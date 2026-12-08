@@ -221,9 +221,29 @@ static func entry_image(entry: Dictionary) -> Texture2D:
 	var enemy: GoalEnemyData = entry.get("enemy")
 	return null if enemy == null else enemy.image_at(entry_phase(entry))
 
+# What the body standing there is CALLED: its phase's name, where a phase is
+# somebody else (the Coven's second body is the Tormentor), else the enemy's own.
+# Every surface that names a BODY asks this; one naming the catalogue entry (the
+# Collection's tile, a roll's log line) keeps `display_name`.
+static func entry_name(entry: Dictionary) -> String:
+	var enemy: GoalEnemyData = entry.get("enemy")
+	return "" if enemy == null else enemy.name_at(entry_phase(entry))
+
 # "Phase 2 of 3" for the card, or "" for a body that has only ever been itself.
 static func phase_note(entry: Dictionary) -> String:
 	var enemy: GoalEnemyData = entry.get("enemy")
 	if enemy == null or enemy.phase_count() <= 1:
 		return ""
 	return "phase %d of %d" % [entry_phase(entry) + 1, enemy.phase_count()]
+
+# The turns a Transformation Ritual has left before it completes, or -1 for a body
+# with no ritual under way (none carried, or no phase left to become). 0 means it
+# completes at the end of the turn being taken now.
+static func ritual_turns_left(entry: Dictionary) -> int:
+	var row: Dictionary = op_row(entry, &"transform_after")
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if row.is_empty() or enemy == null or entry_phase(entry) + 1 >= enemy.phase_count():
+		return -1
+	var args: Array = row.get("args", [])
+	var after: int = maxi(1, int(args[0]) if not args.is_empty() else 1)
+	return maxi(0, after - int(entry.get("turns", 0)))

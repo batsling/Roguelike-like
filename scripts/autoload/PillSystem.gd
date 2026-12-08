@@ -39,6 +39,44 @@ const COLORS := [
 # The chance a dropped pill arrives as the horse dose (§4.3).
 const HORSE_CHANCE := 0.05
 
+# GOLDEN PILLS (The Binding of Isaac: Repentance; the owner, 6 Dec 2026). A golden
+# capsule is not one of the ten: every time it is taken it does a RANDOM pill's
+# dose, good or bad, and it stays in the pack afterwards unless a 10% roll uses it
+# up. A golden horse pill does the horse dose every time.
+#
+# ISAAC'S POOL WOULD BE EMPTY HERE. There a gold pill rolls only effects that are
+# NOT in the run's pill pool; this game deals all ten pills a colour every run (the
+# three spare colours mean nothing), so "the pills the run left out" is no pills.
+# The owner's call: any of the ten.
+#
+# IT TEACHES NOTHING. The log says which pill it acted as this time, but no colour
+# is identified by it — the capsule the player swallowed was gold, not the colour
+# that pill wears this run.
+#
+# The odds are Isaac's own, per pill drop: 0.7% golden, 0.06% golden horse.
+const GOLDEN_ID := &"golden_pill"
+const GOLDEN_CHANCE := 0.007
+const GOLDEN_HORSE_CHANCE := 0.0006
+const GOLDEN_VANISH_CHANCE := 0.10
+# Its own capsule art, beside the colours in images2.0/pills/ (and its horse twin,
+# `GoldHorse.png`). Not in COLORS: the deal must never hand a pill the gold.
+const GOLDEN_ART := "Gold"
+
+# Is this pack entry a golden pill? The flag is what says so; the id is a
+# sentinel no PillData answers to, so anything that looks a golden entry up in
+# the catalog finds nothing rather than a pill it is not.
+func is_golden(entry: Dictionary) -> bool:
+	return bool(entry.get("golden", false))
+
+func golden_entry(horse: bool = false) -> Dictionary:
+	return {"type": "pill", "id": GOLDEN_ID, "horse": horse, "golden": true}
+
+# Does the golden pill just taken stay in the pack? 90%, Isaac's odds. Luck leans
+# AWAY from the 10% (Favour.LOW: success is the bad outcome).
+func golden_vanishes(rng: RandomNumberGenerator = null) -> bool:
+	return Stats.roll_chance(rng if rng != null else Stats.run_rng(),
+		GOLDEN_VANISH_CHANCE * 100.0, Stats.Favour.LOW)
+
 # ===========================================================================
 # The run's alphabet: which colour means which pill
 # ===========================================================================
@@ -84,7 +122,8 @@ func unused_colors() -> Array:
 # ===========================================================================
 
 func is_identified(id: StringName) -> bool:
-	return GameState.identified_pill_types.has(id)
+	# A golden pill is always known for what it is: a random pill every time.
+	return id == GOLDEN_ID or GameState.identified_pill_types.has(id)
 
 # Reveals a pill's colour for the rest of the run. Returns true if this call newly
 # identified it, so callers can show a one-time toast. Both doses are covered:
@@ -98,7 +137,8 @@ func is_identified(id: StringName) -> bool:
 # A use that turns out to have done nothing calls `unidentify` and no toast was
 # ever shown.
 func identify(id: StringName, announce: bool = true) -> bool:
-	if id == &"" or GameState.identified_pill_types.has(id):
+	# The golden pill's sentinel is not a type to learn (it hides nothing).
+	if id == &"" or id == GOLDEN_ID or GameState.identified_pill_types.has(id):
 		return false
 	GameState.identified_pill_types.append(id)
 	if announce:
@@ -132,6 +172,8 @@ func unidentify(id: StringName) -> void:
 # claim to be Full Health — and why this cannot be a stored name.
 func display_name(entry: Dictionary) -> String:
 	var horse: bool = bool(entry.get("horse", false))
+	if is_golden(entry):
+		return "Golden Horse Pill" if horse else "Golden Pill"
 	var pill: PillData = Data.get_pill(StringName(entry.get("id", "")))
 	if pill == null:
 		return "Horse Pill" if horse else "Pill"
@@ -149,6 +191,8 @@ func display_name(entry: Dictionary) -> String:
 # that says Full Health would be describing a different pill.
 func description(entry: Dictionary) -> String:
 	var horse: bool = bool(entry.get("horse", false))
+	if is_golden(entry):
+		return golden_text(horse)
 	var pill: PillData = Data.get_pill(StringName(entry.get("id", "")))
 	if pill == null:
 		return ""
@@ -161,6 +205,10 @@ func description(entry: Dictionary) -> String:
 # The Preference, or "" while the colour is unknown — the gamble is only a gamble
 # because this is hidden, exactly as it is for a scroll.
 func preference(entry: Dictionary) -> String:
+	# A golden pill is a gamble every time it is taken, and the gamble is the whole
+	# of what there is to know about it.
+	if is_golden(entry):
+		return "Neutral"
 	var pill: PillData = Data.get_pill(StringName(entry.get("id", "")))
 	if pill == null or not is_identified(pill.id):
 		return ""
@@ -190,7 +238,7 @@ func would_save_you(pill: PillData, horse: bool) -> bool:
 # art when a horse file is missing, and to null when the colour is unknown, which
 # only a pill that was never dealt one can be.
 func art_texture(entry: Dictionary) -> Texture2D:
-	var color: String = color_for(StringName(entry.get("id", "")))
+	var color: String = _art_base(entry)
 	if color == "":
 		return null
 	if bool(entry.get("horse", false)):
@@ -198,6 +246,21 @@ func art_texture(entry: Dictionary) -> Texture2D:
 		if horse_tex != null:
 			return horse_tex
 	return _load_color(color)
+
+# Which capsule a pack entry wears: the gold for a golden pill, else its pill's
+# colour this run.
+func _art_base(entry: Dictionary) -> String:
+	if is_golden(entry):
+		return GOLDEN_ART
+	return color_for(StringName(entry.get("id", "")))
+
+# What a golden pill's card says it does — the same words whether or not anything
+# about the run is known, since there is nothing hidden in it.
+func golden_text(horse: bool = false) -> String:
+	return ("Each time you take it, it does the %s of a random pill — any of the "
+		+ "ten, good or bad. It stays in your pack, with a %d%% chance to be used up "
+		+ "each time. Taking it teaches you no colour.") % [
+		"horse dose" if horse else "effect", int(round(GOLDEN_VANISH_CHANCE * 100.0))]
 
 func _load_color(base: String) -> Texture2D:
 	var path := "res://images2.0/pills/%s.png" % base
@@ -223,7 +286,7 @@ func _load_color(base: String) -> Texture2D:
 func art_scale(entry: Dictionary) -> float:
 	if not bool(entry.get("horse", false)):
 		return 1.0
-	var color: String = color_for(StringName(entry.get("id", "")))
+	var color: String = _art_base(entry)
 	if color == "":
 		return 1.0
 	var horse: Texture2D = _load_color("%sHorse" % color)
@@ -250,7 +313,15 @@ func roll_pill_loot(rng: RandomNumberGenerator = null) -> Dictionary:
 		r.randomize()
 	ensure_colors()
 	var pill: PillData = pills[r.randi_range(0, pills.size() - 1)]
-	return {"type": "pill", "id": pill.id, "horse": r.randf() < HORSE_CHANCE}
+	var horse: bool = r.randf() < HORSE_CHANCE
+	# THE GOLDEN ROLL comes AFTER the ordinary two, so a seeded draw still picks the
+	# pill and the dose it always did and only the rare gold replaces it. Luck is for
+	# it (Favour.HIGH): a capsule that keeps giving is the better drop. Which of the
+	# two golds it is splits Isaac's 0.7% : 0.06% with Luck out of it.
+	var golden_total: float = GOLDEN_CHANCE + GOLDEN_HORSE_CHANCE
+	if Stats.roll_chance(r, golden_total * 100.0, Stats.Favour.HIGH):
+		return golden_entry(r.randf() < GOLDEN_HORSE_CHANCE / golden_total)
+	return {"type": "pill", "id": pill.id, "horse": horse}
 
 # ===========================================================================
 # Taking one
@@ -262,14 +333,16 @@ func roll_pill_loot(rng: RandomNumberGenerator = null) -> Dictionary:
 #   ctx (optional): { "rng": RandomNumberGenerator }
 func take_pill(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	var out := {"logs": [], "requests": []}
-	var pill: PillData = Data.get_pill(StringName(entry.get("id", "")))
-	if pill == null:
-		return out
 	var horse: bool = bool(entry.get("horse", false))
 	var rng: RandomNumberGenerator = ctx.get("rng")
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
+	if is_golden(entry):
+		return _take_golden(horse, rng, out)
+	var pill: PillData = Data.get_pill(StringName(entry.get("id", "")))
+	if pill == null:
+		return out
 
 	# LEARN-BY-USE, AND LEARN THE TRUTH — but only when the dose DID something.
 	#
@@ -323,6 +396,43 @@ func take_pill(entry: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 		# its own name with it, and a toast for a name the run no longer holds would
 		# be the capsule lying about what it did.
 		announce_identified(pill.id)
+	return out
+
+# A GOLDEN PILL, TAKEN: one random pill's dose (its horse dose for a golden horse
+# pill), with everything a pill is subject to applied to it the same way — Lucky
+# Foot turns a negative roll positive, Sacred Bark doubles it, and a Bad Trip that
+# would kill you heals you to full. Whether the capsule stays in the pack is the
+# spend path's call (LootSystem.use_loot), made before this runs.
+#
+# Nothing is identified and nothing is spared: the gold is not any colour, so the
+# rolled pill's colour stays as unknown as it was (the owner's call), and a normal
+# Amnesia rolled here has no lesson of its own to keep.
+func _take_golden(horse: bool, rng: RandomNumberGenerator, out: Dictionary) -> Dictionary:
+	var pills: Array = Data.all_pills()
+	if pills.is_empty():
+		return out
+	var pill: PillData = pills[rng.randi_range(0, pills.size() - 1)]
+	var ops: Array = pill.ops(horse)
+	var acted_as: String = pill.display_name
+	if GameState.pills_reroll_positive() and pill.is_negative():
+		var lucky: PillData = _reroll_positive(pill, rng)
+		if lucky != null:
+			ops = lucky.ops(horse)
+			# Said AFTER the roll (the push_front below): it rolled the bad one, and
+			# the Foot is what changed it — the same two facts a coloured pill reports.
+			out["logs"].append("Lucky Foot turns it into %s%s." % [
+				"Horse " if horse else "", lucky.display_name])
+	elif would_save_you(pill, horse):
+		ops = [{"op": "heal_full"}]
+		var swap: PillData = Data.get_pill(&"full_health")
+		if swap != null:
+			acted_as = swap.display_name
+	out["logs"].push_front("The golden pill acts as %s%s." % [
+		"Horse " if horse else "", acted_as])
+	out["golden_as"] = pill.id
+	for op in ops:
+		if op is Dictionary:
+			_apply_one(op, out, rng)
 	return out
 
 # Lucky Foot's pool: every Positive pill, INCLUDING the ones whose colours are

@@ -478,6 +478,16 @@ var _grant_charged: bool = true
 func _list_pills() -> void:
 	var query: String = _query()
 	var rows: Array = []
+	# The golden pill heads the list: it is not one of the ten, and at 0.76% a drop
+	# it is not something to wait for while testing it. The Dose switch above picks
+	# the golden horse pill.
+	if query == "" or "golden".contains(query):
+		rows.append({"label": "Golden Pill", "detail": "random pill every use · 10% to vanish",
+			"press": func() -> void:
+				GameState.loot_items.append(PillSystem.golden_entry(_grant_horse))
+				GameState.emit_signal("inventory_changed")
+				_say("Added %s" % ("Golden Horse Pill" if _grant_horse else "Golden Pill"),
+					Color(0.95, 0.8, 0.3))})
 	for p in Data.all_pills():
 		if not (p is PillData):
 			continue

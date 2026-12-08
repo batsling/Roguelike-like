@@ -1818,12 +1818,16 @@ static func _weapon_button(entry: Dictionary, use_cb: Callable, locked_now: bool
 		cell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		charging.add_child(cell)
 		return charging
-	var use := UITheme.confirm_button("Evolve" if evolvable else "Swing",
+	# Swings held: more than one only past full, which only a Battery allows.
+	var swings: int = WeaponSystem.charges_of(entry) / maxi(1, WeaponSystem.max_charges(entry))
+	var use := UITheme.confirm_button("Evolve" if evolvable
+		else ("Swing ×%d" % swings if swings > 1 else "Swing"),
 		Vector2(0, LootSlot.USE_H), UITheme.FONT_MICRO)
 	use.name = "WeaponButton"
 	use.disabled = locked_now
 	use.tooltip_text = "It can evolve — open it to choose." if evolvable \
-		else "Aim it at the board — spends every charge."
+		else ("Aim it at the board — spends one swing's worth; %d held." % swings
+			if swings > 1 else "Aim it at the board — spends every charge.")
 	use.pressed.connect(use_cb)
 	return use
 

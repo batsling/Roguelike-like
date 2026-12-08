@@ -750,6 +750,29 @@ in both directions, and an identified colour's card shows what each dose does.
 Because the art is visibly oversized, the player always knows a horse pill is a
 horse pill — what they may not know is what colour means.
 
+**Golden pills** (The Binding of Isaac: Repentance; the owner, 6 Dec 2026). A
+pill drop rolls Isaac's odds after the two rolls above: **0.7% golden, 0.06%
+golden horse** (Luck is for it). A golden pill is not one of the ten and wears no
+colour (`images2.0/pills/Gold.png` / `GoldHorse.png`, kept OUT of
+`PillSystem.COLORS` so the deal can never hand it out). Every time it is taken it
+does a **random pill's dose** — any of the ten, good or bad; the horse dose for a
+golden horse pill — with Lucky Foot, Sacred Bark and Bad Trip's lethal swap applied
+exactly as they are to a coloured pill, and the log says which pill it acted as.
+Two departures from Isaac, both forced or chosen:
+
+- **It rolls from all ten.** Isaac's gold pill rolls only effects *outside* the
+  run's pill pool, and here every run deals all ten a colour, so that pool is
+  empty. The owner chose "any of the ten".
+- **It teaches no colour.** The capsule swallowed was gold, so the rolled pill's
+  colour is exactly as unknown afterwards as it was (the owner's call). A golden
+  pill is "identified" from the start — there is nothing hidden in it — and is not
+  counted among the Collection's ten.
+
+It **stays in the pack**: `LootSystem.use_loot` settles the slot before the dose
+resolves, as it does a wand's, and a **10%** roll (`GOLDEN_VANISH_CHANCE`, Luck
+against it) is the only thing that takes it out. One taken straight off the
+reward screen leaves the table either way, as a loose wand does.
+
 **And the UI has to actually draw it that way.** For a long time it did not: every
 surface fitted loot art into a *fixed* box (`UITheme.crisp_tex`), which renders a
 19px capsule and a 25px one at identical size, so the one tell the design promises
@@ -1688,7 +1711,13 @@ would strand off the edge is put back in the queue rather than left hanging.
   the push runs down the lane from the back, each body jolting toward the hero,
   then the front body's hit lands. Inside a resolve it plays after the
   arrivals; a crash from anywhere else (an arrival at a game, a brood) plays on
-  its own over the board as it stands.
+  its own over the board as it stands. **The crash swing is an ATTACK** (the
+  owner, 6 Dec 2026: "pushes should also count as attacks, so when it's clogged
+  and the enemy pushes the other to attack those should make bleed"): what a
+  swing costs the body on its own turn it costs here, in the same order —
+  Bleed's coin flips for Stun, the stacks swinging wears, then the ground it swung from
+  (Glass cuts it, §17). Riders still don't ride a crash. `docs/turn-order.md`
+  §7 step 8.
 - **The queue waits lane by lane** (the owner, October 2026). A body that cannot
   get on keeps the lane it will walk into in its `row` (meaningless off the
   board until then): the lane it crashed through, or the one it was already
@@ -1983,6 +2012,7 @@ as one column per turn says anything can.
 | **Ritual** | Only the **first** turn is spent. Every turn after, the +1 Strength rides a turn the body also walks or swings on — a Ritual that spent every turn stacking would never attack, and the Strength it piled up would never be spent on anything. |
 | **Fireproof** | Refused inside `_add_status_to`, so every route a Burn can arrive by is covered at once — a fire tile, a Scroll of Fire, another enemy's Infliction, a Bolster aura lending it. |
 | **Fading (X)** | A combat is a **game**, so it ticks with the tiles and the borrowed statuses at the end of a report. Running out is a **death**: its own Aftermath fires and its face joins the graveyard. It pays nothing, because nobody did its goal. |
+| **Transformation Ritual (X)** | At the **end** of its Xth turn the body becomes its **next phase where it stands** (`_finish_rituals`, the last step of `_resolve_enemy_turn`). The turns are the ones it **took** — `turns`, which a stunned turn does not add to — so it outpaces nothing but lost runs and extra turns, and finishing games is how a ritual is outrun. The new body is new in every way the player meets: the phase's name, goal, picture and abilities, whole Health, a counted goal back to 0, turns from 0; its statuses and its squares stay. **Killed first, it is simply dead** — no Tormentor follows a Coven put down on turn two (Mewgenics' rule, and the owner's). The hover and the card count it down in words ("Becomes the Tormentor after 2 more of its turns"). |
 
 **A SUMMONED BODY IS AN ORDINARY BODY.** Illusionist, Necromancy, Nested Spawner,
 Entry Summon and Split all put real enemies on the board: they carry goals, and clearing one
@@ -2000,20 +2030,33 @@ owes the board its next phase and a bombed Spike Slime still splits. Aftermath,
 Split, Undying, the Illusion cascade and the graveyard row all fire for every
 death however it happened.
 
-#### Phases (`bosses` only)
+#### Phases
 
-A boss can be **several bodies deep**. The `Phases` column says how many;
-`Goal Type` and `Goal` are then read as `/`-separated lists and `File` as a
-comma-separated one, so one sheet row carries three goals and three pictures.
-**Undying is what steps between them**: each revive brings the boss back at the
-rightmost column at the start of the *next* game, one phase on, with its own goal
-and its own portrait. A whole game of respite is the only thing separating a
-three-phase boss from a body with three times the Health.
+A boss — and, since Mewgenics' Coven (6 Dec 2026), an ordinary enemy — can be
+**several bodies deep**. The `Phases` column (on `bosses` and `enemies` both) says
+how many; `Goal Type` and `Goal` are then read as `/`-separated lists and `File`
+as a comma-separated one, so one sheet row carries three goals and three pictures.
+Two things step a body from one phase to the next:
 
-`goal_type` / `goal` / `image` hold **phase 1**, so everything written before
-phases still reads correctly; `GameLoop2.entry_goal` / `entry_goal_type` /
-`entry_image` are what the screens ask, and they answer for the body actually
-standing there.
+- **Undying**: each revive brings the boss back at the rightmost column at the
+  start of the *next* game, one phase on, with its own goal and its own portrait.
+  A whole game of respite is the only thing separating a three-phase boss from a
+  body with three times the Health.
+- **Transformation Ritual**: the body becomes its next phase where it stands, at
+  the end of its Xth turn (the table above).
+
+`enemies` also has **`Phase Names`** (`Coven/Tormentor`) for a phase that is
+somebody else, and its `Ability` cell may be split by phase the same way
+(`Transformation Ritual (3)/Devour Whole`) — then each phase carries **its own**
+abilities (`GoalEnemyData.phase_abilities`) and stepping a phase swaps them in
+(`_take_phase_abilities`). An Ability cell with no top-level `/` is shared by
+every phase, which is Guillatina's Trample and Undying.
+
+`goal_type` / `goal` / `image` / `abilities` hold **phase 1**, so everything
+written before phases still reads correctly; `GameLoop2.entry_goal` /
+`entry_goal_type` / `entry_image` / `entry_name` are what the screens ask, and
+they answer for the body actually standing there. The graveyard remembers the
+phase a body died as.
 
 #### Where the player sees all of it
 
@@ -3599,7 +3642,7 @@ would only make it a worse item.
 | **Marked** | Debuff | Mewgenics | you get 2 achievements in one run; lasts X games | [chest reward X] on an enemy; on the player, missing it gives a random enemy 3 Strength | takes double damage, ignoring Shields |
 | **Burn** | Debuff | Brutal Orchestra | beat the run while skipping or trashing 3 items/upgrades; lasts X games | *nothing* — it charges 3 Damage for being missed | deals half damage |
 | **Poison** | Debuff | — | defeat an enemy using a status effect; lasts X games | *nothing* on you — it charges X Damage for being missed; on an enemy a tick-any-time row | once ticked, deals X less damage (to 0) |
-| **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls of 1 damage **to itself** when it attacks |
+| **Bleed** | Debuff | Mewgenics | don't heal intentionally | *nothing* on the player — it charges 3 Damage for being missed; [chest reward X] on an enemy | X separate 50% rolls, each 1 **Stun** on itself, when it attacks — never damage |
 | **Stun** | Debuff | Slay the Spire | *none — no goal side on either end* | *none* | loses its turn |
 | **Freeze** | Debuff | — | don't freeze or lock anything; lasts X games | *nothing* on you — it charges 3 Damage for being missed; on an enemy an every-game row: 1 Stun, and beaten while ticked it freezes (a 1-Health block only enemies can break, pushable once) | — |
 
@@ -3617,12 +3660,24 @@ board. It is shed by *elapsing*, so a game you lost still spends a stack, where 
 `clause` is shed only by being satisfied.
 
 **Bleed rolls once per stack, not once for X.** Three Bleed is three coin flips for
-1 damage each rather than one flip for 3, which is `StatusData.recoil_rolls` and
-the reason `recoil` is the one additive combat field whose stack count is not in
+1 Stun each rather than one flip for 3, which is `StatusData.recoil_rolls` and
+the reason `recoil_stun` is an additive combat field whose stack count is not in
 its expression. A debuff the player is supposed to want to shed should bite little
 and often; a single roll for X does nothing four games running and then takes a run.
-The damage goes through `_damage_enemy`, so a body that bleeds out pays out and
-fires its death abilities exactly as one killed by a bomb does.
+
+**Bleed STUNS; it never kills** (the owner, 6 Dec 2026: "let's have it not kill,
+but stun 1"). It used to be 1 damage a flip, through `_damage_enemy` — and since
+nearly every enemy has 1 Health, every flip that landed was a kill, so a body
+fighting from Glass was a coin flip from dying of its own swing each turn. Now a
+flip that lands lays 1 Stun (`recoil_stun`, `GameLoop2._pay_recoil`), so the body
+loses its next turn and is still there. The swing it rolled on still happened:
+the Stun costs the NEXT turn. That needed the board's Stun clock fixed with it —
+turn-measured statuses wear at the end of the enemy turn (`docs/turn-order.md` §3
+step c), and a Stun laid mid-turn used to be worn that same evening, before it
+had cost anything. A `skip_turn` status now wears only on a body that SAT the turn
+out (`_wear_statuses`'s `sat_out`), which also made a Web stepped into during an
+enemy turn bite, where it had quietly done nothing. `recoil` (damage) stays in the
+DSL for a status that wants it; nothing authors it now.
 
 **EVERYTHING THAT STUNS ANYTHING IS THIS STATUS.** The board used to keep a bare
 `entry["stun"]` counter of its own — Stun the mechanic predated Stun the status by a
@@ -4426,7 +4481,7 @@ ground you cannot reach, rather than a body you have to aim at.
 
 ### 17.1 The two sheets
 
-    tiles2.0: Name | Description | Effect | Interactions | Decay | Img | Draw
+    tiles2.0: Name | Description | Effect | Interactions | Decay | Img | Draw | Layer
     units2.0: Name | Type | Description | Effect | Interactions | Health | Img
 
 Generated by `tools/generate_tile_tres.py` and `tools/generate_unit_tres.py` into
@@ -4446,6 +4501,7 @@ data folder and every id stay "tile".)
 |---|---|
 | `enemy_enters` | a body's footprint newly covered the cell — it stepped in, spawned onto it, was pushed into it, or the board grew and reseated it there |
 | `enemy_turn_start` | a body was **already** standing here when an enemy turn began |
+| `enemy_attacks` | a body standing here **swung** — at you, at a poop in its way, or shoved into you by a full board (§7.3a) (Glass) |
 | `damaged` | the thing standing on the cell has taken enough damage to spend its `Health` |
 
 The first two cover "walked into it" and "stayed in it", which is what a tile
@@ -4546,6 +4602,46 @@ Burn a square and melts each square it crosses (it still slides on), and a
 frozen body walking into fire spends 1 Freeze and puts it out. Stack for stack
 only here: a Burn or Freeze given any other way still clears the whole of the
 other (`_add_status_to`). Tests `test_ice_tile.gd`.
+
+**GLASS** (the owner, 6 Dec 2026; Mewgenics' Glass Tile): "enemies that walk
+through or attack on it should get 1 bleed" — `enemy_enters: apply_status bleed 1;
+enemy_attacks: apply_status bleed 1`, lasting 3 games as Fire does. It brought the
+fourth trigger word, `enemy_attacks` (`GameLoop2._fire_attack_cells`), fired at the
+three places a swing wears its `attack` statuses: a swing at you, a shot that
+hits a poop in its way, and a body a full board shoves into you (§7.3a — the
+owner: "pushes should also count as attacks"). Not `enemy_turn_start`, which is Fire's answer to parking:
+Bleed only bites a body that swings, so a stack handed to a body standing still
+behind the front would only pile up for later. **The stack for swinging lands
+after the swing's own Bleed has been rolled and worn**, so it is the next swing's:
+a body fighting from glass carries one stack into every swing — one coin flip for
+1 Stun a swing (a coin flip, each turn it fights, to lose the next one; Bleed
+never kills, §13.2) — where landing it first would roll two. Walking in still
+piles up: two squares of glass crossed is two stacks waiting for the first swing. Per cell of the footprint, as everywhere (below).
+Drawn as Fire is, a strip OVER the body; the strip stands its art on the square's
+bottom edge (`BattlefieldView.strip_art_rect`, the owner: "not centred in the
+middle of the square, it should be touching the bottom"). Art: the wiki's
+original SVG, drawn by headless Chromium (`tools/oneshots/_glass_tile_setup.py`).
+**Bag o' Glass** lays it (a Mewgenics weapon, `stun 1, tile glass` on a square of
+the front column, `docs/loot-passives.md` §12). Tests `test_glass_tile.gd`.
+
+**GLASS LIES ON TOP** (the owner, 6 Dec 2026: "it should work on top of both ice
+and fire"). The sheet's `Layer` column: blank is the GROUND (Fire, Web, Ice — one
+to a square, replacing or cancelling each other as above), `Top` a tile that lies
+over whatever the ground is and leaves it there (`TileEffectData.is_top`,
+`GameLoop2.tiles_top`). So a square holds one ground tile and one top tile, and
+every trigger fires the ground's list and then the top's
+(`_fire_cell_triggers`): a body walking into glass on fire takes a Burn and a
+Bleed; one sliding over glass-covered ice takes a Freeze and a Bleed a square;
+a burning body melts the ice under the glass and is still cut; fire laid on that
+ice cancels it and leaves the glass. Glass laid on a square replaces only glass;
+fire or ice laid under glass goes beneath it. Each keeps its own clock
+(`_decay_tiles` ticks both layers). `tile_at` is still the GROUND's — "is this
+square on fire" means the ground — and `top_tile_at` / `tiles_on` read the rest.
+The board draws the top strip after the ground's (`_rebuild_ground`), and the
+square's card is the ground's with "Glass on top." and Glass's own lines and
+named clock joined to it (`BattlefieldView.ground_hover`). It rides the save
+(`tiles_top`), Undo and a reset like the ground. Nothing on the ground cancels a
+top tile, and a top tile settles nothing with a unit: no row names one.
 
 **WEB IS THE FIRST TILE WHOSE CLOCK IS MEASURED IN BITES**, and that is why
 `decay_on_trigger` is a field rather than "1 Game" written differently. A web

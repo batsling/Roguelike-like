@@ -3272,6 +3272,36 @@ func censer_columns() -> int:
 func censes_extra_turns() -> bool:
 	return censer_columns() > 0
 
+# THE BATTERY (The Binding of Isaac: Rebirth; the owner, 6 Dec 2026): how many
+# EXTRA USES' worth of charge anything that runs on Charge can hold past full. Each
+# Battery held adds one (`overcharge 1` on the sheet), so two hold two.
+#
+# "One use" is whatever one use of THAT thing costs, which is why this is a count
+# of uses and not of charges: a relic's bar is `max_charge()` a use (a D6 holds 8
+# with one Battery, 12 with two), a wand spends one charge a zap (+1 each), a
+# weapon spends its whole `max_charges` a swing. Each kind turns the count into
+# its own ceiling — `relic_charge_cap`, `WandSystem.charge_cap`,
+# `WeaponSystem.charge_cap` — and a use takes ONE use's worth off, so an
+# overcharged thing is still ready straight after.
+#
+# Food is not in it: a food "charged" to its number pays and starts again, so it
+# has no full to go past. Nor are the verbs' counters (Dash, Reroll): those are
+# stats, not charge.
+#
+# A BATTERY THAT LEAVES TAKES WHAT IT WAS HOLDING (`_trim_overcharge`, from
+# `remove_item_at`): every bar comes down to its new ceiling then and there, so
+# charge past full is never something the pack holds without a Battery.
+func overcharge_uses() -> int:
+	var n: int = 0
+	for it in inventory:
+		if it is ItemData:
+			n += maxi(0, int(it.overcharge))
+	return n
+
+# How much charge one relic's bar can hold: full, plus a use's worth per Battery.
+func relic_charge_cap(it: ItemData) -> int:
+	return it.max_charge() * (1 + overcharge_uses())
+
 # Philosophers Stone / Runic Dome: how many extra COLUMNS the battlefield has,
 # on top of grid_growth's columns-and-rows (§7.3). Length without width: more
 # ground to cross, and no extra lane — so the front line still holds grid_rows()
@@ -3462,8 +3492,10 @@ func use_item(item: ItemData, target = null) -> bool:
 	Notifications.notify("Used %s" % item.display_name, Color(0.8, 0.95, 1.0))
 	TriggerBus.emit_signal("item_used", {"item": item})
 	if item.is_charged():
-		# Empty the bar; it refills via the charging hooks.
-		item.current_charge = 0
+		# One USE's worth comes off the bar; it refills via the charging hooks.
+		# Without a Battery that empties it, as it always did — with one, the
+		# overcharge is what is left, and an active held at two uses fires twice.
+		item.current_charge = maxi(0, item.current_charge - item.max_charge())
 	elif on_overworld:
 		# Deferred: an overworld active opens an async, cancellable picker; the
 		# Overworld spends the use (consume_item_use) only once the player commits,
@@ -3531,7 +3563,7 @@ func chargeable_wands() -> Array:
 	for entry in loot_items:
 		if not (entry is Dictionary) or String(entry.get("type", "")) != "wand":
 			continue
-		if WandSystem.charges_of(entry) < WandSystem.max_charges(entry):
+		if WandSystem.charges_of(entry) < WandSystem.charge_cap(entry):
 			out.append(entry)
 	return out
 
@@ -3676,9 +3708,9 @@ func charge_thing_name(thing) -> String:
 # to the top without knowing which kind it is holding.
 func charge_thing_room(thing) -> int:
 	if thing is ItemData:
-		return maxi(0, thing.max_charge() - thing.current_charge)
+		return maxi(0, relic_charge_cap(thing) - thing.current_charge)
 	if thing is Dictionary and String(thing.get("type", "")) == "wand":
-		return maxi(0, WandSystem.max_charges(thing) - WandSystem.charges_of(thing))
+		return maxi(0, WandSystem.charge_cap(thing) - WandSystem.charges_of(thing))
 	if WeaponSystem.is_weapon(thing):
 		return WeaponSystem.room(thing)
 	# A food's "room" is how far it is from paying — fully charging one pays it.
@@ -3703,10 +3735,11 @@ func charge_item(it: ItemData, amount: int) -> bool:
 		emit_signal("inventory_changed")
 	return moved
 
-# Clamps one item's bar; returns true if its fill actually moved.
+# Clamps one item's bar; returns true if its fill actually moved. The ceiling is
+# full PLUS a use's worth per Battery (`relic_charge_cap`).
 func _charge_item(it: ItemData, amount: int) -> bool:
 	var before: int = it.current_charge
-	it.current_charge = clampi(it.current_charge + amount, 0, it.max_charge())
+	it.current_charge = clampi(it.current_charge + amount, 0, relic_charge_cap(it))
 	return it.current_charge != before
 
 func _count_items(id: StringName) -> int:
@@ -3999,8 +4032,26 @@ func remove_item_at(index: int) -> void:
 	inventory.remove_at(index)
 	if gone != null:
 		_apply_status_bonuses(gone, -1)
+		if gone.overcharge > 0:
+			_trim_overcharge()
 	_recompute_item_bonuses()
 	emit_signal("inventory_changed")
+
+# A BATTERY LEFT (sold, stolen, eaten, binned): what it was holding goes with it.
+# Every bar above its new ceiling comes down to it — a relic's, a wand's, a
+# weapon's — so the pack never holds charge past full without a Battery to hold
+# it in, and no reader has to know a Battery was ever there.
+func _trim_overcharge() -> void:
+	for it in inventory:
+		if it is ItemData and it.is_charged():
+			it.current_charge = mini(it.current_charge, relic_charge_cap(it))
+	for entry in loot_items:
+		if not (entry is Dictionary):
+			continue
+		if WeaponSystem.is_weapon(entry):
+			entry["charges"] = mini(int(entry.get("charges", 0)), WeaponSystem.charge_cap(entry))
+		elif String(entry.get("type", "")) == "wand" and entry.has("charges"):
+			entry["charges"] = mini(WandSystem.charges_of(entry), WandSystem.charge_cap(entry))
 
 # Puts an item's `status_bonuses` up (direction 1) or takes them back down (-1).
 # apply_status prunes a stack count that reaches zero, so an item leaving cannot

@@ -2060,6 +2060,13 @@ func _rebuild_ground() -> void:
 			_ground_layer.add_child(_floor_tile(tile, cell))
 		else:
 			_tile_layer.add_child(_tile_strip(cell, tile))
+	# THE TILE ON TOP (Glass over fire or ice, GameLoop2.tiles_top): after the
+	# ground's strips, so it is drawn over them as it lies over them.
+	for cell in GameLoop2.tiles_top.keys():
+		furnished[cell] = true
+		var top: TileEffectData = GameLoop2.top_tile_at(cell)
+		if top != null:
+			_tile_layer.add_child(_tile_strip(cell, top))
 	var frozen_drawn: Dictionary = {}
 	for cell in GameLoop2.units.keys():
 		var unit: UnitData = GameLoop2.unit_at(cell)
@@ -2149,8 +2156,14 @@ func _ice_patch(tex: Texture2D, cell: Vector2i, joined: Callable, origin: Vector
 #
 # `KEEP_ASPECT` rather than `KEEP_ASPECT_COVERED`, so the WHOLE image is shown —
 # covered fills the box by cropping whatever overflows, which quietly ate the top
-# and bottom of a square flame in a half-height box. Fitted and centred, the art
-# is as tall as the half-cell and the top of it lands on the cell's midline.
+# and bottom of a square flame in a half-height box.
+#
+# FITTED, CENTRED ACROSS AND STANDING ON THE FLOOR (Glass, the owner, 6 Dec 2026:
+# "not centred in the middle of the square, it should be touching the bottom").
+# The art's box is its own fitted size, put at the bottom of the strip, so art
+# wider than the strip — which fits by width and comes out shorter than it — sits
+# on the cell's bottom edge instead of floating in the middle of the strip. Art
+# that fits by height (Fire, Web, Glass) fills the strip either way.
 func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 	var height: int = maxi(10, int(round(_cell * TILE_STRIP_FRACTION)))
 	var holder := Control.new()
@@ -2158,13 +2171,24 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 	holder.position = _cell_pos(cell.y, cell.x) + Vector2(0, _cell - height)
 	holder.size = Vector2(_cell, height)
 	if tile.image != null:
+		var box: Rect2 = strip_art_rect(tile.image.get_size(), _cell, height)
 		var art := UITheme.crisp_tex(tile.image, height)
-		art.custom_minimum_size = Vector2(_cell, height)
-		art.size = Vector2(_cell, height)
+		art.custom_minimum_size = box.size
+		art.size = box.size
+		art.position = box.position
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(art)
 	return holder
+
+# Where a picture of `tex_size` is drawn in a strip `width` x `height`: as big as
+# fits without cropping, centred across, its bottom edge on the strip's.
+static func strip_art_rect(tex_size: Vector2, width: int, height: int) -> Rect2:
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return Rect2(0, 0, width, height)
+	var k: float = minf(float(width) / tex_size.x, float(height) / tex_size.y)
+	var fit := Vector2(round(tex_size.x * k), round(tex_size.y * k))
+	return Rect2(Vector2(round((width - fit.x) / 2.0), height - fit.y), fit)
 
 # THE ICE, drawn in the shape of the footprint (scripts/redesign2/FrozenIce.gd —
 # the stand-in look of FrozenBody.png, until the owner has the ice drawn): behind
@@ -2570,20 +2594,32 @@ func toggle_frozen_target(group: int) -> void:
 # to it. The UNIT heads the card — it is the thing standing there, and the thing
 # whose Health is about to matter — and the tile joins it as a pip and a line, the
 # same way a status rides an enemy's card rather than opening one of its own.
+#
+# A TILE ON TOP (Glass over fire) joins the same way: the ground's card, or the
+# unit's, then a line naming it and its own lines.
 func ground_hover(cell: Vector2i) -> Dictionary:
-	var tile: TileEffectData = GameLoop2.tile_at(cell)
 	var unit: UnitData = GameLoop2.unit_at(cell)
-	if unit == null:
-		return tile.hover_card(GameLoop2.tile_games_left(cell)) if tile != null else {}
-	var held = GameLoop2.units.get(cell, {})
-	var card: Dictionary = unit.hover_card(int(held.get("health", unit.health)))
-	if GameLoop2.is_frozen_at(cell):
-		card = frozen_hover(cell, card)
-	if tile != null:
-		var ground: Dictionary = tile.hover_card(GameLoop2.tile_games_left(cell))
-		card["pips"] = (card.get("pips", []) as Array) + (ground.get("pips", []) as Array)
-		card["lines"] = (card.get("lines", []) as Array) + [
-			"Standing on %s." % tile.display_name] + (ground.get("lines", []) as Array)
+	var card: Dictionary = {}
+	if unit != null:
+		var held = GameLoop2.units.get(cell, {})
+		card = unit.hover_card(int(held.get("health", unit.health)))
+		if GameLoop2.is_frozen_at(cell):
+			card = frozen_hover(cell, card)
+	for tile in GameLoop2.tiles_on(cell):
+		var t: TileEffectData = tile
+		var part: Dictionary = t.hover_card(GameLoop2.tile_games_left(cell, t.is_top()))
+		if card.is_empty():
+			card = part
+			continue
+		var says: String = ("Standing on %s." if unit != null else "%s on top.") % t.display_name
+		# Its clock says whose it is: two bare "⏱ N games" on one card would not.
+		var pips: Array = []
+		for pip in part.get("pips", []):
+			var named: Dictionary = (pip as Dictionary).duplicate()
+			named["text"] = "%s %s" % [t.display_name, String(named.get("text", ""))]
+			pips.append(named)
+		card["pips"] = (card.get("pips", []) as Array) + pips
+		card["lines"] = (card.get("lines", []) as Array) + [says] + (part.get("lines", []) as Array)
 	return card
 
 # A frozen body's card: the enemy it was, in ice, and what can still be done with
@@ -3129,15 +3165,16 @@ func _refresh_push_arrows() -> void:
 	var span: Vector2 = _span_size(e.footprint_rows(), e.footprint_cols())
 	var centre: Vector2 = _cell_pos(row, col) + span * 0.5
 	var dirs: Array = GameLoop2.push_directions(push_target)
+	var who: String = GameLoop2.entry_name(entry)
 	if dirs.is_empty():
-		_arrow_layer.add_child(_no_room_note(centre, e))
+		_arrow_layer.add_child(_no_room_note(centre, e, who))
 		return
 	for dir: Vector2i in dirs:
 		# Never both axes at once, so each side of the box is offset on its own.
 		var at := Vector2(
 			centre.x + float(dir.x) * (span.x * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP),
 			centre.y + float(dir.y) * (span.y * 0.5 + ARROW_SIZE * 0.5 + ARROW_GAP))
-		_arrow_layer.add_child(_push_arrow(dir, at, e))
+		_arrow_layer.add_child(_push_arrow(dir, at, e, who))
 
 # Column 1 is the lane nearest the hero and the hero is drawn to the LEFT of the
 # board, so a push BACK (col + 1) travels right across the screen. These glyphs
@@ -3153,8 +3190,10 @@ func push_arrow_glyph(dir: Vector2i) -> String:
 
 # What spending the charge this way actually buys, per direction — the arrows are
 # the only place the four are told apart, so each one says what it is for.
-func push_arrow_tip(dir: Vector2i, e: GoalEnemyData) -> String:
-	var who: String = e.display_name if e != null else "it"
+# `name` is the BODY's name where the caller has one (a phase can be somebody
+# else, §7.6); a frozen unit has only its enemy, and names that.
+func push_arrow_tip(dir: Vector2i, e: GoalEnemyData, name: String = "") -> String:
+	var who: String = name if name != "" else (e.display_name if e != null else "it")
 	if dir == GameLoop2.PUSH_FORWARD:
 		return "Shove %s one column CLOSER. It gets a free step toward you — but it clears the space behind it." % who
 	if dir == GameLoop2.PUSH_UP or dir == GameLoop2.PUSH_DOWN:
@@ -3162,10 +3201,10 @@ func push_arrow_tip(dir: Vector2i, e: GoalEnemyData) -> String:
 			who, "up" if dir == GameLoop2.PUSH_UP else "down"]
 	return "Shove %s one column BACK, buying the games it takes to close in again." % who
 
-func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData) -> Button:
+func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData, name: String = "") -> Button:
 	var b := HoverButton.new()
 	b.text = push_arrow_glyph(dir)
-	b.tooltip_text = push_arrow_tip(dir, e)
+	b.tooltip_text = push_arrow_tip(dir, e, name)
 	b.size = Vector2(ARROW_SIZE, ARROW_SIZE)
 	b.position = at - Vector2(ARROW_SIZE, ARROW_SIZE) * 0.5
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -3226,10 +3265,11 @@ func _refresh_frozen_arrows() -> void:
 			frozen_push_requested.emit(anchor, dir))
 		_arrow_layer.add_child(b)
 
-func _no_room_note(centre: Vector2, e: GoalEnemyData) -> Control:
+func _no_room_note(centre: Vector2, e: GoalEnemyData, name: String = "") -> Control:
 	var l := Label.new()
 	l.text = "boxed in"
-	l.tooltip_text = "%s has no free cell on any side — nowhere to shove it." % e.display_name
+	l.tooltip_text = "%s has no free cell on any side — nowhere to shove it." % (
+		name if name != "" else e.display_name)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = Vector2(90, 16)
 	l.position = centre - Vector2(45, 8)
@@ -3520,7 +3560,7 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 # board was in for every artless body before it existed.
 func _initial_glyph(entry: Dictionary, accent: Color) -> Control:
 	var enemy: GoalEnemyData = entry.get("enemy")
-	var name := String(enemy.display_name) if enemy != null else ""
+	var name: String = GameLoop2.entry_name(entry)
 	var label := Label.new()
 	label.text = name.substr(0, 1).to_upper() if name != "" else "?"
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3835,8 +3875,13 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 	# stack of sentences and the ⚠ was the only thing separating them. A body with
 	# no abilities gets no Abilities header — an empty section is worse than none.
 	var countdown: String = GameLoop2.strike_countdown_text(entry)
-	var lines: Array = ["⏱  " + countdown.left(1).to_upper() + countdown.substr(1),
-		{"header": "Goals"}, GameLoop2.entry_goal(entry)]
+	var lines: Array = ["⏱  " + countdown.left(1).to_upper() + countdown.substr(1)]
+	# A RITUAL UNDER WAY (§7.6) is a second clock, and the one that changes what
+	# the goal below asks for — so it is said under the first, in turns.
+	var ritual: String = ritual_text(entry)
+	if ritual != "":
+		lines.append("↻  " + ritual)
+	lines.append_array([{"header": "Goals"}, GameLoop2.entry_goal(entry)])
 	var ability_rows: Array = GameLoop2.ability_lines(entry)
 	if not ability_rows.is_empty():
 		lines.append({"header": "Abilities"})
@@ -3844,7 +3889,7 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 			lines.append("⚠  %s — %s" % [row["name"], row["text"]])
 
 	return {
-		"title": e.display_name,
+		"title": GameLoop2.entry_name(entry),
 		"subtitle": sub,
 		"accent": threat_color(int(entry.get("col", GameLoop2.spawn_col())), e.is_boss()),
 		"art": GameLoop2.entry_image(entry),
@@ -3854,6 +3899,20 @@ func enemy_hover(entry: Dictionary, e: GoalEnemyData) -> Dictionary:
 		"pips": pips,
 		"lines": lines,
 	}
+
+# "Becomes the Tormentor after 2 more of its turns" — a Transformation Ritual
+# under way, counted in the BODY's own turns (a stunned one is not one), or ""
+# for a body with none. The hover and the enemy card both say it this way.
+static func ritual_text(entry: Dictionary) -> String:
+	var left: int = GameLoop2.ritual_turns_left(entry)
+	var enemy: GoalEnemyData = entry.get("enemy")
+	if left < 0 or enemy == null:
+		return ""
+	var next: String = enemy.name_at(GameLoop2.entry_phase(entry) + 1)
+	if left == 0:
+		return "Becomes the %s at the end of this turn" % next
+	return "Becomes the %s after %s — kill it first and it never does" % [
+		next, "its next turn" if left == 1 else "%d more of its turns" % left]
 
 # THE SAME CARD FOR A BODY THAT IS NOT ON THE BOARD YET — the enemy waiting on a
 # start card, which has no column (and so no countdown) but is otherwise the same
@@ -4252,8 +4311,8 @@ func _offgrid_more(rest: Array) -> Control:
 		UITheme.flat(UITheme.PANEL.lerp(UITheme.BG, 0.3), 5, 2, 1, UITheme.BORDER))
 	var names: PackedStringArray = []
 	for entry in rest:
-		var e: GoalEnemyData = entry.get("enemy")
-		names.append(e.display_name if e != null else "?")
+		var who: String = GameLoop2.entry_name(entry)
+		names.append(who if who != "" else "?")
 	chip.tooltip_text = "Also waiting for this lane:\n" + "\n".join(names)
 	var l := Label.new()
 	l.text = "+%d" % rest.size()

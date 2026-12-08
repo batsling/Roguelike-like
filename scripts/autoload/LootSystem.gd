@@ -126,7 +126,8 @@ func use_loot(index: int, ctx: Dictionary = {}) -> Dictionary:
 		# Duplicator: how many extra times the whole swing fires, read off the pack
 		# now for the same reason the Stun is.
 		wctx["weapon_triggers"] = WeaponSystem.retriggers_for(index)
-		(entry as Dictionary)["charges"] = 0
+		# One swing's worth off — all of it, without a Battery (§12).
+		WeaponSystem.spend_swing(entry)
 		GameState.emit_signal("inventory_changed")
 		# A swing is a usable action (Normality); it does not pass through _spend.
 		# It is a use of a piece of loot as well (Ancient Recall's count).
@@ -169,6 +170,18 @@ func use_loot(index: int, ctx: Dictionary = {}) -> Dictionary:
 		else:
 			GameState.remove_loot_at(index)
 		return _spend(entry, ctx)
+	# A GOLDEN PILL STAYS, unless its 10% comes up (PillSystem.GOLDEN_VANISH_CHANCE,
+	# Isaac's odds). Settled before the dose resolves for the wand's reason above,
+	# and said in the log after it, so the outcome reads "what it did, then whether
+	# it is still there".
+	if String(entry.get("type", "")) == "pill" and PillSystem.is_golden(entry):
+		var vanished: bool = PillSystem.golden_vanishes(ctx.get("rng"))
+		if vanished:
+			GameState.remove_loot_at(index)
+		var gout: Dictionary = _spend(entry, ctx)
+		(gout["logs"] as Array).append("The golden pill crumbles away." if vanished
+			else "The golden pill is still in your pack.")
+		return gout
 	# Consumed FIRST: an effect that grants loot (or one that ends the run) must not
 	# find the spent piece still sitting in the pack, and the nine-piece cap means a
 	# pill that pays out would otherwise be refused space it is about to free.
@@ -873,6 +886,13 @@ func weapon_description(entry: Dictionary, rich: bool = false) -> String:
 		swing = "Swing, aimed %s: %s Stun to the enemy there, and %s to every " \
 			% [WeaponSystem.aim_words(w), stun, _and_list(parts.slice(1))] \
 			+ "enemy in a %s." % WeaponSystem.area_words(WeaponSystem.area_of(entry))
+	# THE TILE IT LAYS (Bag o' Glass), on the squares it covered, before any push.
+	if w.tile != &"":
+		var tile: TileEffectData = Data.get_tile(w.tile)
+		var tname: String = tile.display_name if tile != null else String(w.tile).capitalize()
+		var one: bool = w.aim != "ray" and WeaponSystem.area_of(entry).to_lower() in ["cell", "1x1"]
+		swing += " Then lays %s on %s." % [tname,
+			"that square" if one else "every square it covers"]
 	if w.push > 0:
 		swing += " Then pushes them %s %s." % [Plural.count(w.push, "square"),
 			{"right": "back", "left": "forward", "up": "up", "down": "down"}.get(w.push_dir, "back")]
@@ -1026,6 +1046,8 @@ func use_verb(entry: Dictionary) -> String:
 # What KIND of thing this is, in the words the player sees: Scroll, Pill, or the
 # dose that announces itself.
 func kind_name(entry: Dictionary) -> String:
+	if String(entry.get("type", "")) == "pill" and PillSystem.is_golden(entry):
+		return "Golden Horse Pill" if bool(entry.get("horse", false)) else "Golden Pill"
 	if bool(entry.get("horse", false)):
 		return "Horse Pill"
 	match String(entry.get("type", "")):

@@ -923,6 +923,16 @@ static func _ch_pack() -> Dictionary:
 				+ "board a permanent +1 Strength. Scroll of Fire is the one that "
 				+ "cuts both ways: it sets the front column alight and you with "
 				+ "it."),
+			_h("Pills"),
+			_p("Pills are the same gamble learned by COLOUR: each run deals the "
+				+ "ten pills a capsule each, and taking one teaches you what that "
+				+ "colour means for the rest of the run. One in twenty arrives as "
+				+ "an oversized HORSE pill, which does a stronger version of the "
+				+ "same thing."),
+			_b("A GOLDEN pill is rarer still. Every time you take it, it does a "
+				+ "random pill's effect, good or bad — a golden horse pill does the "
+				+ "horse dose — and it stays in your pack, with a 1-in-10 chance "
+				+ "to be used up each time. It teaches you no colour."),
 			_h("Statuses"),
 			_p("A status is first of all a clause bolted onto a GOAL, which is the "
 				+ "only currency this game has. That is how an item or an event can "

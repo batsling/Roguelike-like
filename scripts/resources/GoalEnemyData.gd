@@ -165,16 +165,25 @@ func ability_ids() -> Array:
 		out.append(StringName(a.get("id", &"")))
 	return out
 
-# === Phases (§7.6, bosses only) ===========================================
+# === Phases (§7.6) ========================================================
 #
-# How many bodies deep this enemy is. One for everything but a multi-phase boss:
+# How many bodies deep this enemy is. One for everything but a multi-phase body:
 # Guillatina's 3 means three goals and three pictures, and each time Undying
-# brings it back it steps to the next of both. `goal_type` / `goal` / `image` hold
-# PHASE 1, so everything that predates phases still reads correctly.
+# brings it back it steps to the next of both; the Coven's 2 steps when its
+# Transformation Ritual completes. `goal_type` / `goal` / `image` / `abilities`
+# hold PHASE 1, so everything that predates phases still reads correctly.
 @export var phases: int = 1
 @export var phase_goal_types: PackedStringArray = PackedStringArray()
 @export var phase_goals: PackedStringArray = PackedStringArray()
 @export var phase_files: PackedStringArray = PackedStringArray()
+# What each phase is CALLED, when a phase is somebody else (the Coven's second body
+# is the Tormentor). Empty = every phase answers to `display_name`.
+@export var phase_names: PackedStringArray = PackedStringArray()
+# Each phase's own abilities, when the sheet split the Ability cell by phase — one
+# array per phase, in the shape `abilities` holds. Empty = every phase shares
+# `abilities` (Guillatina's Trample and Undying are true of all three bodies).
+@export var phase_abilities: Array = []
+@export var phase_ability_texts: PackedStringArray = PackedStringArray()
 # Each phase's picture by PATH, loaded on first read (`phase_images`) — see `image`.
 @export var phase_image_paths: PackedStringArray = PackedStringArray()
 # Read through ArtCache every time rather than kept on the resource (see `image`).
@@ -211,6 +220,26 @@ func image_at(n: int) -> Texture2D:
 	if n >= 0 and n < phase_images.size() and phase_images[n] != null:
 		return phase_images[n]
 	return image
+
+func name_at(n: int) -> String:
+	if n >= 0 and n < phase_names.size() and phase_names[n] != "":
+		return phase_names[n]
+	return display_name
+
+# Does each phase carry abilities of its own? Only then does stepping a phase
+# change what the body can do.
+func has_phase_abilities() -> bool:
+	return not phase_abilities.is_empty()
+
+func abilities_at(n: int) -> Array:
+	if n >= 0 and n < phase_abilities.size() and phase_abilities[n] is Array:
+		return phase_abilities[n]
+	return abilities
+
+func ability_text_at(n: int) -> String:
+	if n >= 0 and n < phase_ability_texts.size():
+		return phase_ability_texts[n]
+	return ability_text
 
 # Synergy tag linking the enemy to items/goals sharing it (e.g. `alien` ties the
 # Baby Alien enemy to the Alien Baby item and an "defeat an alien" bounty, §7).

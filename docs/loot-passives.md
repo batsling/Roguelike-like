@@ -513,7 +513,7 @@ N draws over the debuffs you carry, each taking one stack off.
 
 A **weapon** sits in the pack like a trinket (it has a footprint and neighbours),
 is **aimed at the board like a thrown potion**, and **charges off its own goal**.
-Thirteen, all from the `weapons` sheet (`tools/generate_weapon_tres.py` →
+All from the `weapons` sheet (`tools/generate_weapon_tres.py` →
 `data/weapons2.0/`, `WeaponData`; runtime in `scripts/runtime/WeaponSystem.gd`).
 
 **Charging.** A weapon is found **empty**. Its goal (the sheet's `Goal` column,
@@ -555,9 +555,10 @@ are covered. The swing spends every charge and the weapon stays in its slot.
 Shapes are clipped, never wrapped (`GameLoop2.area_cells`, so potions can use the
 new words too). The generator refuses an Area or Aim it cannot read.
 
-**The Effect cell** is `stun N`, optionally followed by `push <dir> N`
-(`right` is away from you, `left` toward you, `up`, `down`) and, on a `ray`,
-`bounce N` (which may equally be written in Aim: `ray, bounce 1`). **Hero Longsword** is
+**The Effect cell** is `stun N`, optionally followed by statuses, a `tile <id>`
+(below), `push <dir> N` (`right` is away from you, `left` toward you, `up`,
+`down`) and, on a `ray`, `bounce N` (which may equally be written in Aim:
+`ray, bounce 1`). **Hero Longsword** is
 `stun 2, push right 1`: after the Stun lands, every body it covered is shoved one
 square back — free (`GameLoop2.shove`, not the Push verb), farthest-first so a line
 moves together, as far as each fits. The **Type** column is `Melee` or `Ranged`.
@@ -579,6 +580,19 @@ bleed 1`. It lands on every enemy covered, once each, after the Stun and its hoo
 the sheet's order). An upgrade or a roll moves the Stun only. The swing's line says
 them beside the Stun ("1 Stun, 1 Poison and 1 Bleed to every enemy in a single
 square"), live like the Stun.
+
+**A tile in the Effect cell** (6 Dec 2026, Mewgenics' **Bag o' Glass**) is
+`tile <id>` with any id from `data/tiles2.0/` (`WeaponData.tile`). The swing lays
+it on every square it covered, an enemy standing there or not, after the Stun and
+the statuses and before any push — so glass laid under a body cuts it on the spot
+(+1 Bleed, `GameLoop2.apply_tile` firing the tile's `enemy_enters`), and glass laid
+on an empty square waits for whoever walks in. A top tile (Glass) lies over the
+ground and leaves it there; a ground tile replaces or cancels the ground as any
+other way of laying it does. Bag o' Glass is `front`, `1x1`, `stun 1, tile glass`,
+goal "Collect 10 shards": Mewgenics' "spawn Glass on an adjacent tile", and the
+squares next to you are the front column. The swing's line says it ("Then lays
+Glass on that square."), and the log says "Bag o' Glass lays Glass." Its 5% chance
+to break on use in Mewgenics is not carried over; no weapon breaks.
 
 **Empty Syringe** (a relic, `status_amplify: +1 bleed, +1 poison`) adds 1 to every
 Bleed or Poison the PLAYER lays on a body. It is read in the funnel Strength already
@@ -1244,3 +1258,41 @@ PICK-ONE mode (`LootDropModal`'s `pick_one`, `DropQueue.offer_choice`): the firs
 piece taken or used answers it, and the rest are left behind.
 
 Tests: `test/test_forge.gd`.
+
+## 23. The Battery — charge past full
+
+**The Battery** (The Binding of Isaac: Rebirth; the owner, 6 Dec 2026) is an
+Uncommon relic tagged `battery` with one word in its Effect: `overcharge 1`
+(`ItemData.overcharge`). Everything that runs on **Charge** can be charged past
+full, holding **one extra use's worth**, and **each Battery adds one more** — two
+Batteries hold two extra uses (`GameState.overcharge_uses()` sums them).
+
+"One use" is what one use of THAT thing costs, so each kind turns the count into
+its own ceiling:
+
+| Kind | One use | Ceiling | Where |
+|---|---|---|---|
+| a charged relic (D6, Wooden Nickel) | its whole bar, `max_charge()` | `max_charge() × (1 + uses)` | `GameState.relic_charge_cap` |
+| a wand | one charge a zap | `max_charges + uses` | `WandSystem.charge_cap` |
+| a weapon (§12) | its whole `max_charges` a swing | `max_charges × (1 + uses)` | `WeaponSystem.charge_cap` |
+
+**A use takes one use's worth off, not everything.** A relic fired loses
+`max_charge()` (`GameState.use_item`), a weapon swung loses `max_charges`
+(`WeaponSystem.spend_swing`), so an overcharged one is **still ready** straight
+after; without a Battery both empty exactly as they always did. The pack says how
+many are held on the button itself — `Use ×2`, `Swing ×2` — because the charge
+meter only ever shows below full.
+
+**What is not in it.** Food (§11) is "charged" to its number and pays and starts
+again, so it has no full to go past; the verbs' counters (Dash, Reroll) are stats,
+not charge. A wand is never *dealt* above its own count; only charging takes it
+past.
+
+**A Battery that leaves takes what it was holding.** Sold, stolen, eaten or
+binned, it goes through `GameState.remove_item_at`, which calls
+`_trim_overcharge`: every relic bar, wand and weapon above its new ceiling comes
+down to it there and then, so no reader ever meets charge past full without a
+Battery to hold it in. An evolving weapon carries its charge across to the new
+weapon's ceiling, Batteries included.
+
+Tests: `test/test_battery.gd`.

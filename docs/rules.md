@@ -485,6 +485,12 @@ Scrolls arrive UNIDENTIFIED. You do not know what one does until you read it or 
 - Reading one identifies that type forever. So does a Scroll of Identify — and one drop in ten is a Scroll of Identify, so the way out of not knowing is the most common thing you find. Amnesia can make you forget one again.
 - The good ones Stun an enemy — it loses that many turns — or teleport you across the map. The bad ones spawn an enemy, or hand every enemy on the board a permanent +1 Strength. Scroll of Fire is the one that cuts both ways: it sets the front column alight and you with it.
 
+### Pills
+
+Pills are the same gamble learned by COLOUR: each run deals the ten pills a capsule each, and taking one teaches you what that colour means for the rest of the run. One in twenty arrives as an oversized HORSE pill, which does a stronger version of the same thing.
+
+- A GOLDEN pill is rarer still. Every time you take it, it does a random pill's effect, good or bad — a golden horse pill does the horse dose — and it stays in your pack, with a 1-in-10 chance to be used up each time. It teaches you no colour.
+
 ### Statuses
 
 A status is first of all a clause bolted onto a GOAL, which is the only currency this game has. That is how an item or an event can make the run harder or easier without knowing anything about goals. It also does something on the BOARD.

@@ -79,7 +79,9 @@ func setup(entry: Dictionary, col: int, position_note: String = "") -> void:
 	head_row.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	header.add_child(head_row)
 	var title := Label.new()
-	title.text = ("☠  " if e.is_boss() else "") + e.display_name
+	# The BODY's name — a phase can be somebody else (the Coven's second is the
+	# Tormentor, §7.6).
+	title.text = ("☠  " if e.is_boss() else "") + GameLoop2.entry_name(entry)
 	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
 	title.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.5))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -168,8 +170,14 @@ func setup(entry: Dictionary, col: int, position_note: String = "") -> void:
 		# ↻ and not a fresh symbol: the shipped glyph subsets carry what the source
 		# already draws (tools/build_glyph_font.py), this file already uses it, and
 		# "it comes back round" is what a phase is.
+		# What brings the next one: a ritual counting this body's turns, or a
+		# death Undying pays back.
+		var ritual: String = BattlefieldView.ritual_text(entry)
+		var next: String = ritual if ritual != "" else (
+			"Undying brings the next" if GameLoop2.entry_has_ability(entry, &"undying")
+			else "this is its last")
 		stat_col.add_child(_stat_row("↻", "Phase",
-			"%s — each one carries its own goal, and Undying brings the next" % phase,
+			"%s — each one carries its own goal. %s" % [phase, next],
 			Color(0.86, 0.66, 1.0)))
 	var stun: int = GameLoop2.stun_stacks(entry)
 	if stun > 0:
