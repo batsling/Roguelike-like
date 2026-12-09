@@ -9118,9 +9118,18 @@ func _build_ui() -> void:
 	# laid out at its minimum width, every autowrapped goal wraps a word a line,
 	# and the height the cap is computed from is nonsense — an earlier attempt at
 	# exactly this took an EMPTY board's page to 1928px that way.
+	#
+	# THE BAR'S LANE IS ALWAYS KEPT (SCROLL_MODE_RESERVE), so the box's width
+	# never depends on whether the bar is showing. Split into two columns, a
+	# narrower list can come out SHORTER, because the break falls somewhere else.
+	# Under AUTO, a list at the scale floor grew the bar, narrowed, got short
+	# enough to lose it, widened, and so on. The test bot found it twice: on 5 Dec
+	# 2026 it crashed the game, and ChecklistFlow's per-frame cap turned that into
+	# a held frame; on 9 Dec, at 634.7 and 642.7 px, it was still looping a frame at
+	# a time. This is the same fix ProofView's hosts carry for the same loop.
 	_verify_scroll = ScrollContainer.new()
 	_verify_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_verify_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_verify_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_verify_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The box rides a plain frame so it can be SCALED to fit (_fit_checklist).
 	_verify_fit = Control.new()

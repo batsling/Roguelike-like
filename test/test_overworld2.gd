@@ -8924,6 +8924,12 @@ func test_a_checklist_that_fits_is_not_split_or_shrunk() -> void:
 	assert_eq(_ui._verify_box.columns, 1)
 	assert_almost_eq(_ui.checklist_scale(), 1.0, 0.001)
 
+# The checklist's scroll keeps the bar's lane, so the list's width never follows
+# its height. On AUTO, two columns at the scale floor went back and forth with the
+# bar (the test bot, 9 Dec 2026). test_checklist_flow.gd plays the loop itself.
+func test_the_checklist_scroll_keeps_the_bars_lane() -> void:
+	assert_eq(_ui._verify_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_RESERVE)
+
 func test_a_short_checklist_is_not_given_a_scrollbar() -> void:
 	_pick_enemies(0)
 	_ui._refresh()

@@ -8,12 +8,14 @@ extends GutTest
 # that cannot settle, and it is not as odd as it sounds — split into columns, a
 # narrower list can come out shorter, because the split falls somewhere else.
 class Contrary extends Control:
+	var cut: float = 150.0          # narrower than this, it is short
+
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
 			update_minimum_size()
 
 	func _get_minimum_size() -> Vector2:
-		return Vector2(0, 20.0 if size.x < 150.0 else 60.0)
+		return Vector2(0, 20.0 if size.x < cut else 60.0)
 
 func _flow(rows: int) -> ChecklistFlow:
 	var flow := ChecklistFlow.new()
@@ -48,6 +50,40 @@ func test_a_layout_that_cannot_settle_waits_for_the_next_frame() -> void:
 	assert_push_error_count(1, "once, not once a frame")
 	assert_lte(flow._layouts, ChecklistFlow.LAYOUTS_PER_FRAME + 1,
 		"and no frame lays it out more than the cap allows")
+
+# THE SAME LOOP IN A REAL SCROLL, and what ends it (the test bot, 9 Dec 2026: the
+# page's checklist, laid out 48 times a frame at 634.7 and 642.7 px). The rows are
+# short only below the width the bar leaves. On AUTO the bar comes up, the rows
+# shrink, the bar goes, the rows grow: the stand-in above, played by Godot's own
+# ScrollContainer. On RESERVE the width is the same with or without the bar, so
+# there is nothing to go back and forth between.
+func _in_a_scroll(mode: ScrollContainer.ScrollMode) -> ChecklistFlow:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = mode
+	scroll.size = Vector2(200, 100)
+	add_child_autofree(scroll)
+	var flow := ChecklistFlow.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(flow)
+	var bar: float = scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	for _i in range(3):
+		var row := Contrary.new()
+		row.cut = 200.0 - maxf(1.0, bar) * 0.5
+		flow.add_child(row)
+	return flow
+
+func test_on_auto_a_real_scroll_plays_the_loop() -> void:
+	var flow := _in_a_scroll(ScrollContainer.SCROLL_MODE_AUTO)
+	await wait_frames(4)
+	assert_push_error("without settling",
+		"Godot's own scroll goes back and forth the way the stand-in does")
+
+func test_a_scroll_that_keeps_the_bars_lane_settles() -> void:
+	var flow := _in_a_scroll(ScrollContainer.SCROLL_MODE_RESERVE)
+	await wait_frames(4)
+	assert_push_error_count(0, "one width, so one answer")
+	assert_false(flow._held, "and nothing is waiting for the next frame")
 
 # The cap is a backstop, not a budget: a list that settles is laid out a handful
 # of times and never comes near it, and says nothing.

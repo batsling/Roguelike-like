@@ -11,6 +11,31 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The checklist stops flickering between two widths (9 Dec 2026).** Found on
+  the next round of bot sessions (seeds 121000–157000, each Godot held to one
+  render thread). A crowded checklist is split into two columns and drawn at
+  the 0.75 scale floor. When it is still too tall, its scroll shows a
+  scrollbar, and that scrollbar takes 6 px of width. With less width the two
+  columns split at a different row and came out SHORTER (444 instead of 458),
+  short enough to fit. So the scrollbar went away, the width came back, and the
+  list was too tall again. `ChecklistFlow`'s cap (5 Dec) had already stopped this
+  from crashing the game, but it was still laying the list out 48 times a frame.
+  The checklist's scroll now always reserves the scrollbar's width
+  (`SCROLL_MODE_RESERVE`, the fix `ProofView`'s hosts already use), so the
+  list's width no longer depends on its height. A short list's rows stop 6 px
+  short of the panel's edge. `test_checklist_flow.gd` now plays the loop in a
+  real ScrollContainer: AUTO loops and RESERVE settles. `test_overworld2.gd`
+  pins the page's setting.
+  - *Slow frames from running four sessions at once.* Software rendering
+    (llvmpipe) spreads each frame over one thread per core. Four sessions on four
+    cores ran the load average to 10, and every session reported a 3–7 s "slow
+    frame" on its first goal. With `LP_NUM_THREADS=1` that went away. Timed
+    alone, nothing the slow frames named was slow:
+    - the first kill: under 0.5 s with its frames;
+    - a Dash: under 0.3 s;
+    - a Teleport: 0.7 s the first time (it escapes the game and arrives at
+      another), then about 0.2 s.
+
 - **Two freezes on very big runs, found by the test bot (9 Dec 2026).** Three
   more sessions (seeds 85000, 97000 and 109000; 54 runs, about 300 games) found
   two stalls. Both happened on the same run (97003, Fracture 1), 35 games deep with
