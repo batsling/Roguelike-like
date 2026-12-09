@@ -776,6 +776,25 @@ whatever moved it, with the reason in the message.
     body shares once would take ~190 rows off. That changes what the list SHOWS,
     so it waits for the owner. Incremental rows (keep the rows whose body did
     not change) is the other fix, and the larger one.
+- **Still open, measured 9 Dec 2026: picking a game on a 1,404-item run takes
+  ~1.1 s.** The save is the test bot's session AB, seed 349002, run 3 (63 Ultra
+  Duplicators, 36 bodies, 18 pieces of loot). Measured headless with four bot
+  sessions loading the machine, so read the numbers as relative. Breakdown:
+  - `_begin_game` ~0.8 s:
+    - `TriggerBus.game_selected` 0.4–0.54 s;
+    - `_commit_board` 0.18 s.
+  - `_populate_play_panel` 0.14 s.
+  - `_refresh` 0.17 s.
+
+  Most of `game_selected` is 32 Warped Tongs. Each one upgrades a piece and sends
+  its own `inventory_changed`, and the listeners on that signal take ~5 ms a
+  send at this size: `_on_pack_changed` 3 ms, the hunger chip 1.5 ms, the deal
+  chip 0.7 ms. Walking the 1,404 items for triggers is nearly free. Holding
+  `inventory_changed` until the outermost `fire_run_item_triggers` finishes
+  would save ~0.17 s. It is not done yet: a later trigger in the same chain could
+  read what `_on_pack_changed` sets (the foods that have become ready), so it
+  needs checking hook by hook first. The bot's 2–3 s frames on this run were
+  these numbers inflated by the machine's load.
 
 ---
 
