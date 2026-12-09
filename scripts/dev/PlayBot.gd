@@ -1622,8 +1622,14 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 	# A TOGGLE answers `toggled`, which `pressed.emit()` never fires: the "choose N"
 	# grids (Destroy, Identify) are toggle cells whose confirm stays off until the
 	# count is met, and the bot once pressed one 40 times without selecting anything.
+	# A click on one sends `pressed` as well, after `toggled`, and some toggles
+	# answer only that: the rating modal's 1-10 are toggles wired to `pressed`, so
+	# the bot never picked a score, Confirm stayed off, and after 50 numbers it
+	# filed "a screen would not close" (9 Dec 2026).
 	if b is CheckBox or b is CheckButton or b.toggle_mode:
 		b.button_pressed = not b.button_pressed
+		if is_instance_valid(b):
+			b.pressed.emit()
 	else:
 		b.pressed.emit()
 	await _frames(1)

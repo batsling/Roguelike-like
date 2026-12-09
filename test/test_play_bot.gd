@@ -320,6 +320,27 @@ func test_a_button_nothing_answers_is_pressed_only_when_it_is_all_there_is() -> 
 	assert_string_contains(str(bot.report.trail.back()), String(blocker.name),
 		"with nothing else there, the blank one is pressed")
 
+# A click on a toggle sends `toggled` and then `pressed`. The rating modal's 1-10
+# answer only `pressed`, and the bot, sending only `toggled`, never picked a score
+# and filed the modal as one that would not close (9 Dec 2026).
+func test_a_toggle_is_clicked_the_way_a_mouse_clicks_it() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var score := Button.new()
+	score.text = "7"
+	score.toggle_mode = true
+	layer.add_child(score)
+	var heard: Array = []
+	score.toggled.connect(func(on: bool): heard.append("toggled %s" % on))
+	score.pressed.connect(func(): heard.append("pressed"))
+	await bot._press_random_button(layer, true)
+	assert_eq(heard, ["toggled true", "pressed"], "both, in the order a click sends them")
+	assert_true(score.button_pressed, "and it is down")
+
 # An empty weapon's screen offers a disabled Swing and Cancel, so the bot opens a
 # weapon only when it can swing or evolve.
 func test_an_empty_weapon_is_not_opened() -> void:

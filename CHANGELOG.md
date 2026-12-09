@@ -37,6 +37,12 @@ For how the project is laid out and how its systems fit together, see
     each opening spent one of the eight uses a game allowed in the *use
     everything* style. The bot now opens a weapon only once it is full or can
     evolve.
+  - *It filed the rating modal as a screen that would not close.* A click on a
+    toggle button sends `toggled` and then `pressed`. The bot sent only
+    `toggled`, and the rating modal's 1–10 are toggles that answer `pressed`. So
+    no score was ever picked and Confirm stayed off. With "Maybe later" one
+    button in eleven, about one opening in seventy ran out of presses first. The
+    bot now clicks a toggle the way a mouse does.
   Tests in `test_play_bot.gd`.
 
 - **Bag o' Glass, a weapon that lays Glass (6 Dec 2026).** Mewgenics' Bag o'
