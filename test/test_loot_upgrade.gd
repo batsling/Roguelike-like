@@ -251,7 +251,11 @@ func test_a_shield_loss_stops_at_none() -> void:
 	var shrug: Dictionary = _rolled(Fixtures.card(self, &"shrug_it_off", 0), -2)
 	GameState.shields = 0
 	var out: Dictionary = _play(shrug)
-	assert_eq(GameState.shields, 0)
+	# Counted the way the test above counts them: a dealt After Image pays its
+	# Shield after the loss (docs/test-flakes.md, 9 Dec 2026).
+	var echoes: int = GameState.loot_items.filter(
+		func(e): return String((e as Dictionary).get("id", "")) == "after_image").size()
+	assert_eq(GameState.shields - echoes, 0)
 	assert_true((out["logs"] as Array).any(func(l): return String(l).contains("no ")),
 		"and it says there was none to lose")
 

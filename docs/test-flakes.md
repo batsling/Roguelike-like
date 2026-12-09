@@ -47,7 +47,18 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     round — 3 Shields less 1 is 2, plus an After Image's is 3 — and failed in one
     shard of a full run; it counts them out the same way now. That is the third
     test this one card pair has bitten: **any test that plays Shrug it Off and
-    counts Shields has to count the After Images it dealt.**
+    counts Shields has to count the After Images it dealt.** The fourth was
+    `test_a_shield_loss_stops_at_none` (9 Dec 2026), two tests further down the
+    same file: 0 Shields stays 0, then a dealt After Image makes it 1. It failed
+    in one shard of a full run and counts them out now too. A sweep of every test
+    that plays Shrug it Off found a fifth, not yet seen to fail:
+    `test_players.gd::test_a_rolled_shield_card_lays_its_roll_and_identifies_it`.
+    It plays as Retro Bat, where a dealt After Image carries its OWN hidden roll
+    and pays 1 + roll. So counting it out as one Shield is wrong there (a -1
+    After Image pays none). That test HOLDS THE DEAL BACK instead: it listens for
+    `GameState.loot_offered` and places nothing, and an offer someone listens
+    for is never put in the pack. Holding it back is the sturdier fix wherever
+    the dealt card is not what the test is about.
   - `test_overworld2.gd::test_dash_offers_every_connected_game_and_spends_a_charge`
     (PR #375, 26 Nov 2026) got 3 Dash targets where it counted 4, on a branch
     that never touched the offering. The Dash list leaves RIFT games out
