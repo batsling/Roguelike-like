@@ -638,6 +638,20 @@ func test_beating_the_amulet_on_ten_turns_the_run_round() -> void:
 		screen.finish_animation()
 		screen.close()
 
+# A Collapse called up at the start, with nothing walked yet (the dev panel's, or
+# the test bot's `collapse=1`): nothing fractures, so the screen has nothing to
+# play. It used to start an empty tween, which is an engine error the moment it
+# runs or is skipped.
+func test_a_collapse_with_nothing_to_fracture_opens_quietly() -> void:
+	var ui = OVERWORLD.instantiate()
+	add_child_autofree(ui)
+	var screen: CollapseScreen = CollapseScreen.open(ui, [], [&"hades"], [&"hades"])
+	screen.finish_animation()
+	await get_tree().process_frame
+	assert_eq(screen.changed_count(), 0, "nothing changed")
+	assert_null(screen._tween, "so nothing is played")
+	screen.close()
+
 func test_arriving_home_with_the_amulet_wins_the_run() -> void:
 	var ui = _walked_run(2)
 	GameState.fracture = 10

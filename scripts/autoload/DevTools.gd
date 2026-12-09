@@ -90,6 +90,8 @@ func _start_bot_from_args(args: PackedStringArray) -> void:
 			opts["max_games"] = int(a.get_slice("=", 1))
 		elif a.begins_with("fracture="):
 			opts["fracture"] = int(a.get_slice("=", 1))
+		elif a.begins_with("collapse="):
+			opts["collapse"] = int(a.get_slice("=", 1))
 		elif a.begins_with("player=") or a.begins_with("character=") or a.begins_with("style="):
 			opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
 		elif a == "watch":

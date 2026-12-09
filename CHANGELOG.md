@@ -11,6 +11,25 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot can walk the Collapse home (9 Dec 2026).** Across about 230
+  runs the bot won 34 times, at Fractures 0 to 8, and never at 9 or 10. A
+  session pinned to Fracture 10 died within five games every run. So Fracture
+  10's Collapse (carrying the Amulet back to the start over a fractured road,
+  `docs/fracture-design.md` §7) was never played end to end. `collapse=N` on
+  the command line (`PlayBot.collapse_after`) turns each run round for home after
+  N games, through the dev panel's way in (`Overworld2.begin_collapse_now`). It
+  checks the Amulet is in hand and the start is the goal, and then the bot's
+  steering, which aims at `GameState.goal_game_id()`, walks it home. A run that
+  was turned round reports `home` or `died going home`. Test in
+  `test_play_bot.gd`.
+  - *A Collapse with nothing to fracture raised an engine error.* Called up
+    at the start before anything was walked, the Collapse screen had no game to
+    turn over, and still started its animation with nothing in it. Godot calls
+    that an error the moment it runs. The screen now plays only the games that
+    changed, and nothing when none did (`CollapseScreen._play`). An Amulet win
+    always fractures at least the Amulet's own game, so only the dev panel (and
+    now the bot's `collapse=1`) could reach it. Test in `test_fracture.gd`.
+
 - **The checklist stops flickering between two widths (9 Dec 2026).** Found on
   the next round of bot sessions (seeds 121000–157000, each Godot held to one
   render thread). A crowded checklist is split into two columns and drawn at

@@ -332,6 +332,8 @@ func _markdown(list: Array, sum: Dictionary) -> String:
 			pins.append("%s %s" % [k, options[k]])
 	if int(options.get("fracture", -1)) >= 0:
 		pins.append("Fracture %d" % int(options["fracture"]))
+	if int(options.get("collapse", 0)) > 0:
+		pins.append("each run turned round for home after %d games (the Collapse)" % int(options["collapse"]))
 	if not pins.is_empty():
 		md.append("")
 		md.append("Pinned: %s." % ", ".join(pins))

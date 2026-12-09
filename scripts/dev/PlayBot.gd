@@ -119,6 +119,14 @@ var pin_player: StringName = &""
 var pin_character: StringName = &""
 var pin_fracture: int = -1
 var pin_style: String = ""
+# THE COLLAPSE, BROUGHT FORWARD (9 Dec 2026). Fracture 10's walk home with the
+# Amulet (docs/fracture-design.md §7) only starts once the Amulet is beaten on
+# Fracture 10, and the bot dies there within five games, so no session ever
+# reached it. With `collapse` = N, a run that has played N games is turned round
+# where it stands. It uses the dev panel's way in (Overworld2.begin_collapse_now),
+# which raises the same screen, fractures the same road and points the same
+# offering home. 0 leaves runs alone.
+var collapse_after: int = 0
 
 var _stop: bool = false
 var _style: String = STYLE_SENSIBLE
@@ -166,7 +174,8 @@ func _ready() -> void:
 # serious was found), isolate (false: stay on the active profile — tests), host (a
 # node to mount the page under instead of changing scene — tests); and the pins,
 # player / character (an id) / fracture (0-10) / style (everything, sensible),
-# each left out to cycle or roll it.
+# each left out to cycle or roll it; and collapse (turn each run round for home
+# after that many games, see `collapse_after`).
 func start(opts: Dictionary = {}) -> bool:
 	if running:
 		return false
@@ -185,6 +194,7 @@ func start(opts: Dictionary = {}) -> bool:
 	pin_style = String(opts.get("style", ""))
 	if not STYLES.has(pin_style):
 		pin_style = ""
+	collapse_after = maxi(0, int(opts.get("collapse", 0)))
 	_stop = false
 	running = true
 	_session()
@@ -198,7 +208,7 @@ func _session() -> void:
 	report = load(REPORT_SCRIPT).new()
 	report.begin({"runs": runs, "seed": seed0, "watch": watch, "max_games": max_games,
 		"player": String(pin_player), "character": String(pin_character),
-		"fracture": pin_fracture, "style": pin_style})
+		"fracture": pin_fracture, "style": pin_style, "collapse": collapse_after})
 	_last_tick = Time.get_ticks_msec()
 	_build_strip()
 	_prev_bypass = Achievements.bypass
@@ -407,7 +417,7 @@ func _play_run(run_seed: int) -> Dictionary:
 		"result": "cap", "games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false,
 		"kills": 0, "lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
 		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0, "beaten": 0,
-		"played": []}
+		"played": [], "collapsed": false}
 	await _act("new run, seed %d: %s as %s, Fracture %d, %s" % [run_seed, player.id, ch.id,
 		fracture, _style])
 	GameStats.set_player_fracture_pick(player.id, fracture)
@@ -454,6 +464,10 @@ func _play_run(run_seed: int) -> Dictionary:
 		else:
 			same = 0
 		last_sig = sig
+		if _collapse_due(row):
+			await _turn_round(row)
+			await _settle(row)
+			continue
 		match _ui._phase:
 			_ui.Phase.SELECT:
 				await _choose_next(row)
@@ -471,8 +485,27 @@ func _play_run(run_seed: int) -> Dictionary:
 	if not _left() and (GameLoop2.run_over or _ui._phase == _ui.Phase.OVER):
 		row["won"] = GameLoop2.won
 		row["result"] = "won" if GameLoop2.won else "died"
+		if bool(row["collapsed"]):
+			row["result"] = "home" if GameLoop2.won else "died going home"
 	await _act("run over: %s after %d games" % [row["result"], _game_i])
 	return _end_row(row, t0)
+
+# Between games, once the run has played `collapse_after` of them, and once.
+func _collapse_due(row: Dictionary) -> bool:
+	return collapse_after > 0 and not bool(row["collapsed"]) and _game_i >= collapse_after \
+		and _ui._phase == _ui.Phase.SELECT and not GameState.carrying_amulet \
+		and not GameLoop2.run_over
+
+# The Collapse on demand: the road walked fractures, the start becomes the goal,
+# and the screen that says so goes up (the settle after this answers it).
+func _turn_round(row: Dictionary) -> void:
+	row["collapsed"] = true
+	await _act("turn the run round for home (the Collapse, after %d games)" % _game_i)
+	_ui.begin_collapse_now()
+	if not GameState.carrying_amulet:
+		_broken("the Collapse did not put the Amulet in hand")
+	elif GameState.goal_game_id() != GameState.start_game_id:
+		_broken("the Collapse did not make the start the goal")
 
 # WHO PLAYS, IN TURN (the owner, 5 Dec 2026): every player × character pair in
 # order, and the Fractures 0-10 in order, so a session covers them rather than

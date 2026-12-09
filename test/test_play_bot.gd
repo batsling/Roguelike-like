@@ -407,6 +407,42 @@ func test_the_bot_charges_a_carried_weapon_off_its_goal_row() -> void:
 			"ticking %s's row put a charge in, though the row before it rebuilt the list"
 			% c["entry"]["id"])
 
+# `collapse` = N turns a run round for home after N games, once, between games:
+# the Amulet in hand, the start the goal, and the offering pointing there.
+func test_the_bot_turns_a_run_round_for_home_when_asked() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	if ui._phase != ui.Phase.SELECT:
+		pending("the opening did not leave an offering up")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	var row: Dictionary = {"collapsed": false}
+	bot._game_i = 2
+	assert_false(bot._collapse_due(row), "not asked, not done")
+	bot.collapse_after = 3
+	assert_false(bot._collapse_due(row), "not before the games asked for")
+	bot._game_i = 3
+	assert_true(bot._collapse_due(row), "due once they are played")
+	await bot._turn_round(row)
+	assert_true(GameState.carrying_amulet, "the Amulet is in hand")
+	assert_eq(GameState.goal_game_id(), GameState.start_game_id, "and home is the goal")
+	assert_eq(bot.report.serious(), 0, "which the bot checked")
+	assert_false(bot._collapse_due(row), "and once is all")
+	if not ui._choices.is_empty():
+		var near: int = bot._nearest_card()
+		assert_gte(near, 0, "the bot finds the card nearest home")
+	for c in ui.get_children():
+		if c is CanvasLayer:
+			for cc in c.get_children():
+				if cc is CollapseScreen:
+					cc.finish_animation()
+					cc.close()
+
 func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
 	var r = _report()
 	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])
