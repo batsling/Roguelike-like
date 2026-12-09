@@ -11,6 +11,16 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A pile of Steam Sales broke the shop's prices (9 Dec 2026).** The test
+  bot's session V held 31 Ultra Duplicators when it bought a Steam Sale, so it
+  ended up with 32 of them. The shop works a price out exactly, as a fraction:
+  every price cut multiplies the bottom of the fraction by 100. After 32 cuts
+  that number no longer fits in the game's integers and wraps round to exactly
+  0, so the shelf divided by zero. Before that point the top of the fraction had
+  already overflowed into nonsense prices. Now the first five cuts are worked
+  out exactly, as before, and any further cuts in floating point
+  (`ShopSystem.discounted`). A price above 0 still never drops below 1, and a
+  100% cut still makes it free. With 32 Steam Sales everything costs 1 gold.
 - **Taking an item with many Ultra Duplicators crashed the game (9 Dec
   2026).** The test bot's session AB (Retro Bat, Fracture 3, seed 349002) had
   63 Duplicators when it took a Cauldron (5 potions on pickup) from the haul
