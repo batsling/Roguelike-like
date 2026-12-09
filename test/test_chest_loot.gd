@@ -98,6 +98,63 @@ func test_a_chest_banked_between_games_is_offered_as_loot() -> void:
 	assert_eq(GameState.pending_chests, 0, "and the bank is drained")
 	modal.leave()
 
+# A FLOOD OF BANKED CHESTS IS ROLLED A BATCH AT A TIME (the test bot, 9 Dec
+# 2026: 12,289 chests in one report under 12 Sacred Barks, 42 s and 1.6 GB before
+# anything opened). Each answer opens the next batch, so every chest is paid.
+func _open_loot_modal() -> LootDropModal:
+	for layer in _ui.get_children():
+		for c in layer.get_children():
+			if c is LootDropModal and not c.is_queued_for_deletion():
+				return c
+	return null
+
+func test_a_flood_of_banked_chests_is_offered_a_batch_at_a_time() -> void:
+	Page.open_at_first_offering(_ui)
+	var batch: int = _ui.CHEST_BATCH
+	GameState.grant_chest(batch + 3, 2)
+	_ui._redeem_pending_chests()
+	await wait_frames(2)
+	var modal: LootDropModal = _open_loot_modal()
+	assert_not_null(modal, "the loot screen asks about them")
+	if modal == null:
+		return
+	assert_eq(modal._offers.size(), batch, "one batch on the table")
+	assert_eq(GameState.pending_chests, 3, "the rest still banked")
+	modal.leave()
+	await wait_frames(2)
+	var next: LootDropModal = _open_loot_modal()
+	assert_true(next != null and next != modal, "answering opens the next batch")
+	if next == null:
+		return
+	assert_eq(next._offers.size(), 3, "the three left over")
+	assert_eq(GameState.pending_chests, 0, "and the bank is drained")
+	next.leave()
+
+func test_the_haul_takes_a_batch_and_the_rest_open_after_it() -> void:
+	Page.open_at_first_offering(_ui)
+	_ui.pick(0)
+	Page.report_beat(_ui)
+	_ui._end_resolve()
+	var screen = _ui._post_screen
+	if screen == null:
+		pending("the win opened no reward screen")
+		return
+	var before: int = screen.chests_waiting()
+	var batch: int = _ui.CHEST_BATCH
+	GameState.grant_chest(batch + 4)
+	_ui._hand_chests_to_post_game()
+	assert_eq(screen.chests_waiting(), before + batch, "one batch on the haul's table")
+	assert_eq(GameState.pending_chests, 4, "the rest still banked")
+	screen.dismiss()
+	await wait_frames(3)
+	var modal: LootDropModal = _open_loot_modal()
+	assert_not_null(modal, "the rest open once the haul closes")
+	if modal == null:
+		return
+	assert_eq(modal._offers.size(), 4)
+	assert_eq(GameState.pending_chests, 0)
+	modal.leave()
+
 # XP AS IT LANDS: a goal ticked mid-game slides the rank bars up from the corner
 # (XpPopup), and a climb across a rank says so.
 func test_xp_landing_mid_game_slides_the_bars_up() -> void:

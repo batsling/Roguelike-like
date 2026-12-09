@@ -421,6 +421,18 @@ func resolve_throw(cell: Vector2i) -> void:
 func put_away() -> void:
 	_finish()
 
+# The run this screen was opened in is over (Overworld2._dismiss_uses). Taken
+# down WITHOUT _finish, so nothing hears `finished`: on a lost run the answer to
+# it is the verdict opening again (_on_fatal_use_closed). Nothing is spent. Out
+# of the group at once, so a death check this frame cannot wait on it, and the
+# arrival a teleport owed is released by _exit_tree, as any teardown does.
+func dismiss() -> void:
+	remove_from_group(&"loot_use_modal")
+	if _layer != null and is_instance_valid(_layer):
+		_layer.queue_free()
+	else:
+		queue_free()
+
 func throw_cancelled() -> void:
 	_verb = "quaff"
 	_target = null

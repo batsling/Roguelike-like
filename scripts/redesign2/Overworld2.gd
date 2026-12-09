@@ -757,8 +757,9 @@ func _warm_screens() -> void:
 # first authored 2.0 character.
 func start_run(character_id: StringName = &"", player_id: StringName = Data.BASIC_PLAYER) -> void:
 	# Whatever the last run left on the page goes with it: a verdict screen, a
-	# resolve still being played back, an offering.
+	# resolve still being played back, an offering, a piece's use left open.
 	_dismiss_run_over()
+	_dismiss_uses()
 	_dismiss_post_game()
 	# …and the three screens that describe a run rather than sitting over it: an
 	# offered game's card, the route map, and a start screen that never got
@@ -3392,8 +3393,9 @@ func _on_post_game_finished(haul: PostCombatScreen) -> void:
 		screen.finished.connect(_open_pending_event)
 		return
 	_open_pending_event()
-	# A Mysterious Mask taken off the haul waited for it to close (§3.1).
-	if GameState.pending_masks > 0:
+	# A Mysterious Mask taken off the haul waited for it to close (§3.1), and so
+	# did any chests past the haul's batch (CHEST_BATCH).
+	if GameState.pending_masks > 0 or GameState.pending_chests > 0:
 		call_deferred("_redeem_pending_chests")
 
 # `_adopt_shop` lived here: it took the shelf the haul screen had borrowed and
@@ -4344,6 +4346,16 @@ func _exit_tree() -> void:
 
 # --- reward chests (§8) ---------------------------------------------------
 
+# THE MOST CHESTS ROLLED AT ONCE (the test bot, 9 Dec 2026). Every banked chest
+# used to be rolled the moment the page handed chests out, and a run under 12
+# Sacred Barks banked 12,289 of them in one report (a grant of 3 at ×4,096): 42 s
+# and 1.6 GB before the haul could open, and the session was killed for memory.
+# They are rolled a batch at a time now. The rest stay banked (`pending_chests`
+# is run state, so a save keeps them) and each answer opens the next batch, so
+# every chest is still paid, in the order it was banked. A run without a Bark
+# never has this many: a haul is a few chests.
+const CHEST_BATCH := 20
+
 # A chest was banked (an enemy drop, a level-up reward, Unstable Genome, …).
 # Redeem on the next idle frame so it runs after the current resolve finishes.
 func _on_chest_granted(_ctx: Dictionary) -> void:
@@ -4406,10 +4418,13 @@ func _redeem_pending_chests() -> void:
 	# Every banked chest is rolled now, as a chest on the reward screen's table is,
 	# and offered like any other loot: the same drop screen, where it can be
 	# opened on the spot or put in the pack for later. Its gold is paid when it
-	# opens (ChestLoot). All at once, one question.
+	# opens (ChestLoot). All at once, one question, CHEST_BATCH chests at most; the
+	# answer opens this again for the rest.
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
 	var entries: Array = []
-	while GameState.pending_chests > 0:
+	var taken: int = 0
+	while GameState.pending_chests > 0 and taken < CHEST_BATCH:
+		taken += 1
 		var choices: int = GameState.take_pending_chest()  # -1 none / 0 default / N
 		if choices < 0:
 			break
@@ -4492,10 +4507,15 @@ func _redeem_pending_masks(now: bool = false) -> void:
 # ten times over in one frame, each build bigger than the last — the play bot saw
 # 25,000 objects made and dropped in a single frame from it (4 Dec 2026). They are
 # rolled first, in the same order off the same stream, and placed together.
+#
+# …UP TO CHEST_BATCH OF THEM. The rest stay banked and open once the haul
+# closes (_on_post_game_finished), a batch at a time.
 func _hand_chests_to_post_game() -> void:
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
 	var rolled: Array = []   # [{offer, gold, pool}], in the order they were banked
-	while GameState.pending_chests > 0:
+	var taken: int = 0
+	while GameState.pending_chests > 0 and taken < CHEST_BATCH:
+		taken += 1
 		var choices: int = GameState.take_pending_chest()
 		if choices < 0:
 			break
@@ -5657,6 +5677,25 @@ func _camp_made(line: String) -> void:
 		camp_exit.call()
 	else:
 		get_tree().change_scene_to_file("res://scenes/menu/MainMenu.tscn")
+
+# A USE THE RUN LEFT OPEN GOES WITH IT (the test bot, 9 Dec 2026). A piece's use
+# screen opened as the run died (a death checked a frame later, after a pill)
+# stayed on the page under the verdict and into the next run, which started
+# with the old run's Cleave asking to be played. Everything a use can leave
+# waiting is put away, with nothing spent and no callbacks: the aim on the
+# board, the use screens, a pick in the pack, the Smelter's popup. Called as the
+# verdict opens and again as a run starts.
+func _dismiss_uses() -> void:
+	_throw_modal = null
+	if _board != null and is_instance_valid(_board) and _board.is_aiming():
+		_board.disarm()
+	for m in get_tree().get_nodes_in_group(LOOT_USE_MODAL_GROUP):
+		if is_instance_valid(m) and m.has_method("dismiss"):
+			m.dismiss()
+	cancel_owned_pick()
+	if _smelt_modal != null and is_instance_valid(_smelt_modal):
+		_smelt_modal.close()
+	_smelt_modal = null
 
 func cancel_owned_pick() -> void:
 	if _owned_pick != null and is_instance_valid(_owned_pick):
@@ -8551,6 +8590,9 @@ func _show_run_over() -> void:
 	# of Health), and abandoning it rather than dismissing it stops the way out of
 	# a finished run resuming its event chain from under the verdict.
 	_dismiss_post_game()
+	# And a piece's use screen opened as the run died: the verdict has waited for
+	# the one that killed it (_hold_death), and any other belongs to no run now.
+	_dismiss_uses()
 	if not is_inside_tree():
 		return
 	if _run_over_screen != null and is_instance_valid(_run_over_screen):

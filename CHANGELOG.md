@@ -11,6 +11,24 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A use screen left open when the run died followed you into the next run
+  (9 Dec 2026).** The test bot's session T (seed 253019, run 20) played a card
+  that had to be aimed, and the card killed the run. The card's screen stayed
+  open, hidden behind the run-over screen, waiting for a throw. The next run
+  inherited it, and it still had no target. Now the run-over verdict closes any
+  use left open: a card or potion screen, an aimed throw, an owned pick, the
+  Smelter. A new run does the same, in case one got past the verdict
+  (`Overworld2._dismiss_uses`). The card's screen is closed without saying it
+  finished, since that would call the death a second time.
+- **12,289 chests at once froze the haul for 43 seconds (9 Dec 2026).** The
+  test bot's session S (seed 241006) stacked Sacred Barks until one report
+  banked 12,289 chests. The haul screen rolled every one of them as it opened:
+  43 s and 1.6 GB, and with three other sessions sharing the machine the bot
+  was killed for lack of memory.
+  The haul now rolls 20 at most (`Overworld2.CHEST_BATCH`). The rest stay
+  banked and open 20 at a time once the haul closes, each batch opening the
+  next. The same report now takes 1.1 s and 311 MB. No chest is lost and none
+  is rolled differently; the doubling is as it was.
 - **One Fruit Juice froze a very big run for 10 seconds (9 Dec 2026).** The
   test bot's session L (seed 193000, Fracture 0) grew a pack of 3,321 relics
   from 511 Ultra Duplicators, and one Fruit Juice froze the game for over 20 s

@@ -431,7 +431,10 @@ Once the animation ends (`_end_resolve`):
    reward in that order (`RankRewardPage`), each landing on what was already
    drawn, or **Skip**, which toasts them all the way they were toasted before the
    wheel. Then the haul: kill drops that had no square, chests, the boss warning,
-   and *Go to Shop* at a game with a shop. Autosave when it closes. A report with
+   and *Go to Shop* at a game with a shop. The haul rolls 20 chests at most
+   (`CHEST_BATCH`): more than that (a Sacred Bark stack banked 12,289 at once)
+   stay banked and open a batch at a time once the haul has closed and the
+   screens below have been raised. Autosave when it closes. A report with
    no haul screen (the run over, or nothing to show) toasts whatever was held
    instead.
 3. The **Collapse** screen, Fracture 10's Amulet only.

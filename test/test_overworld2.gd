@@ -8645,6 +8645,41 @@ func test_a_fatal_use_from_the_pack_waits_for_its_own_screen() -> void:
 	await get_tree().process_frame
 	assert_not_null(_ui._run_over_screen, "closing the use screen raises the verdict")
 
+# A USE SCREEN LEFT OPEN GOES WITH ITS RUN (the test bot, 9 Dec 2026: a Cleave
+# opened as the run died stayed on the page, and the next run started with it
+# asking to be played). It goes quietly: nothing spent, and no `finished`, which
+# on a lost run would raise the verdict a second time.
+func test_a_use_screen_opened_as_the_run_died_goes_with_the_verdict() -> void:
+	GameState.set_hp(1)
+	GameState.change_hp(-1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(GameLoop2.run_over, "the run is over")
+	var card = _ui._death_card
+	if card == null:
+		pending("the death raised no card to continue from")
+		return
+	var modal = load("res://scripts/redesign2/LootUseModal.gd").new()
+	add_child_autofree(modal)
+	_ui._throw_modal = modal
+	watch_signals(modal)
+	card.continue_button.pressed.emit()
+	# Asked before the frame ends: the screen is freed with it.
+	assert_not_null(_ui._run_over_screen, "the verdict is up")
+	assert_false(modal.is_in_group(&"loot_use_modal"), "and the use screen was put away")
+	assert_true(modal.is_queued_for_deletion(), "taken down")
+	assert_null(_ui._throw_modal, "with nothing waiting on a throw")
+	assert_signal_not_emitted(modal, "finished", "quietly")
+	await get_tree().process_frame
+
+func test_a_new_run_starts_with_no_use_screen_from_the_last() -> void:
+	var modal = load("res://scripts/redesign2/LootUseModal.gd").new()
+	add_child_autofree(modal)
+	_ui._throw_modal = modal
+	_ui.start_run()
+	assert_false(modal.is_in_group(&"loot_use_modal"), "the old run's use screen is gone")
+	assert_null(_ui._throw_modal)
+
 func test_a_health_cost_that_is_paid_back_in_the_same_breath_is_not_a_death() -> void:
 	# The death check is deferred for this: effects are applied as a BATCH, and a
 	# cell that spends Health and gives it back would otherwise read as fatal on
