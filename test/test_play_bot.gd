@@ -341,6 +341,33 @@ func test_a_toggle_is_clicked_the_way_a_mouse_clicks_it() -> void:
 	assert_eq(heard, ["toggled true", "pressed"], "both, in the order a click sends them")
 	assert_true(score.button_pressed, "and it is down")
 
+# Each button gets its turn before any gets a second. On the rating modal the
+# bot drew from ten scores and a Confirm at random, pressed scores 40 times and
+# filed the modal as one that would not close (9 Dec 2026, session U).
+func test_the_bot_tries_every_button_before_pressing_one_again() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	for t in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Confirm"]:
+		var b := Button.new()
+		b.text = t
+		b.toggle_mode = t != "Confirm"
+		layer.add_child(b)
+		b.pressed.connect(func(): pressed.append(t))
+	for _i in range(11):
+		await bot._press_random_button(layer, true)
+	assert_true(pressed.has("Confirm"), "Confirm comes up within eleven presses")
+	var once: Dictionary = {}
+	for t in pressed:
+		once[t] = true
+	assert_eq(once.size(), 11, "no button twice before every button once")
+	await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 12, "and once each has had a turn, any may go again")
+
 # Late in a settle the bot looks for the way out. With forward-or-random only, it
 # spent a whole settle in a tier list full of row buttons and filed the screen
 # under it as one that would not close (9 Dec 2026).

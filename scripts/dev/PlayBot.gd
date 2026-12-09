@@ -1348,6 +1348,7 @@ func _press_confirm() -> bool:
 
 # Answer whatever the page has put up until it is quiet again.
 func _settle(row: Dictionary) -> void:
+	_pressed.clear()
 	for step in range(MAX_SETTLE):
 		await _frames(1)
 		if _left():
@@ -1642,6 +1643,10 @@ func _covers(node: Node, found: Array) -> void:
 			found.append(c)
 		_covers(c, found)
 
+# The buttons pressed since the page last went quiet (instance ids), cleared by
+# each `_settle` and `_drive_generic`.
+var _pressed: Dictionary = {}
+
 func _press_random_button(node: Node, prefer_forward: bool, prefer_back: bool = false) -> void:
 	var all: Array = []
 	_buttons(_clickable_root(node), all)
@@ -1674,7 +1679,18 @@ func _press_random_button(node: Node, prefer_forward: bool, prefer_back: bool = 
 		pool = forward
 	elif prefer_back and not back.is_empty():
 		pool = back
+	# A BUTTON NOT YET TRIED goes before one already pressed, until each has had its
+	# turn. The rating modal's ten scores and its Confirm are eleven forward
+	# buttons: drawing at random, the bot pressed scores 40 times, missed Confirm
+	# every time and filed a screen that would not close, and before that it
+	# left by "Maybe later" twice and reopened the same modal with "Edit score and
+	# notes" (9 Dec 2026). A screen that wants one button pressed again (a reroll)
+	# still gets it, once nothing on it is new.
+	var fresh: Array = pool.filter(func(x): return not _pressed.has(x.get_instance_id()))
+	if not fresh.is_empty():
+		pool = fresh
 	var b: BaseButton = pool[_rng.randi_range(0, pool.size() - 1)]
+	_pressed[b.get_instance_id()] = true
 	var said: String = ((b.text if "text" in b else "") as String).strip_edges()
 	await _act("press \"%s\" [%s] on %s" % [said.left(40), b.name, node.name])
 	if not is_instance_valid(b):
@@ -1705,6 +1721,7 @@ static func _does_nothing(b: BaseButton) -> bool:
 	return true
 
 func _drive_generic(node: Node, steps: int) -> void:
+	_pressed.clear()
 	for _i in range(steps):
 		if node == null or not is_instance_valid(node) or _left():
 			return
