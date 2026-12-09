@@ -969,19 +969,19 @@ func _play_game(row: Dictionary) -> void:
 		if _ui.log_attempt() != "":
 			row["lost_runs"] = int(row["lost_runs"]) + 1
 		await _settle(row)
-	if GameLoop2.run_over or _left():
+	if _moved_on(game, note):
 		return
 	await _kill(k - early, row)
-	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+	if _moved_on(game, note):
 		return
 	# The level-up, the weapons' goals and the status rows: ticked when the bot
 	# "did" them, and before it spends things, so a weapon the tick fills is
 	# swung in the same game.
 	await _tick_extras(odds)
-	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+	if _moved_on(game, note):
 		return
 	await _use_things(row)
-	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+	if _moved_on(game, note):
 		return
 	_eat_if_hungry()
 	if beat:
@@ -1017,6 +1017,19 @@ func _play_game(row: Dictionary) -> void:
 	await _settle(row)
 
 # Tick `count` goal rows on the checklist, the way a player does (box, then Yes).
+# This game is over for the bot: the run ended, the page went, or the game in play
+# is no longer this one. A Scroll of Teleportation read mid-game walks you out of it
+# and the haul and the next game's card follow at once; the bot used to go on
+# reporting the game it had left, against the one the teleport put in play.
+func _moved_on(game: GameData, note: Dictionary) -> bool:
+	if GameLoop2.run_over or _left():
+		return true
+	if _ui._phase != _ui.Phase.PLAYING or _ui._chosen.get("game") != game:
+		if note.get("end", "") == "run over" and not GameLoop2.run_over:
+			note["end"] = "left"
+		return true
+	return false
+
 func _kill(count: int, row: Dictionary) -> void:
 	for _i in range(count):
 		if _left() or _ui._checklist == null:
@@ -1375,7 +1388,12 @@ func _settle(row: Dictionary) -> void:
 					"%s (buttons: %s) scripts %s" % [layer.name, _buttons_text(layer), scripts])
 				layer.queue_free()
 			else:
-				await _press_random_button(layer, step < MAX_SETTLE - 20)
+				# Forward first, to see what a screen does; then the way out. With
+				# only forward and random, the bot spent a whole settle inside a tier
+				# list opened off a rating, pressing its rows, and filed the game card
+				# under it as a screen that would not close (9 Dec 2026).
+				await _press_random_button(layer, step < MAX_SETTLE - 30,
+					step >= MAX_SETTLE - 30)
 			continue
 		return
 	report.record("stuck", "the page never went quiet", "", "",
@@ -1461,9 +1479,13 @@ func _answer_drop(drop) -> void:
 			_press_confirm()
 			if is_instance_valid(drop):
 				drop.take()
+		# With no cell it fits and nothing that may leave, the modal closes with the
+		# curse unplaced (LootDropModal.no_way_in): the rule, not a stuck screen. It
+		# was filed as one 82 times in a session (9 Dec 2026).
 		if is_instance_valid(drop) and drop.remaining() > 0:
-			report.record("stuck", "a curse could not be placed", "", "",
-				"pack %d, no way in: %s" % [GameState.loot_items.size(), drop.no_way_in()])
+			if not drop.no_way_in():
+				report.record("stuck", "a curse could not be placed", "", "",
+					"pack %d" % GameState.loot_items.size())
 			drop.leave()
 		return
 	if drop.has_method("offer") and drop.has_method("select"):
@@ -1587,7 +1609,7 @@ func _covers(node: Node, found: Array) -> void:
 			found.append(c)
 		_covers(c, found)
 
-func _press_random_button(node: Node, prefer_forward: bool) -> void:
+func _press_random_button(node: Node, prefer_forward: bool, prefer_back: bool = false) -> void:
 	var all: Array = []
 	_buttons(_clickable_root(node), all)
 	all = all.filter(func(b):
@@ -1613,7 +1635,12 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 			if t == w or t.begins_with(w + " "):
 				return false
 		return true)
-	var pool: Array = forward if prefer_forward and not forward.is_empty() else all
+	var back: Array = all.filter(func(b): return not forward.has(b))
+	var pool: Array = all
+	if prefer_forward and not forward.is_empty():
+		pool = forward
+	elif prefer_back and not back.is_empty():
+		pool = back
 	var b: BaseButton = pool[_rng.randi_range(0, pool.size() - 1)]
 	var said: String = ((b.text if "text" in b else "") as String).strip_edges()
 	await _act("press \"%s\" [%s] on %s" % [said.left(40), b.name, node.name])

@@ -1403,6 +1403,27 @@ func test_losing_mine_r_construction_takes_the_column_back() -> void:
 	assert_eq(GameLoop2.grid_cols(), 4)
 	assert_eq(GameLoop2.grid_rows(), 4)
 
+# The board's size is asked per cell, so its item counts are kept under the
+# inventory's hash (GameState._grid_item_counts). Whatever changes the inventory,
+# through GameState or straight onto the array, has to still move the board.
+func test_the_board_follows_every_change_to_the_inventory() -> void:
+	assert_eq(GameLoop2.grid_cols(), 4, "asked once, so the counts are kept")
+	GameState.inventory.append(_minor())
+	assert_eq(GameLoop2.grid_cols(), 5, "an append straight onto the array")
+	var stretch := ItemData.new()
+	stretch.grid_length_grow = true
+	GameState.inventory.clear()
+	GameState.inventory.append(stretch)
+	assert_eq(GameLoop2.grid_cols(), 5, "the same count of a different item: a length, not a square")
+	assert_eq(GameLoop2.grid_rows(), 4, "so no lane")
+	GameState.inventory = [_minor(), _minor()]
+	assert_eq(GameLoop2.grid_rows(), 6, "a reassigned inventory")
+	GameState.inventory.remove_at(0)
+	assert_eq(GameLoop2.grid_rows(), 5, "a removal")
+	GameState.inventory.clear()
+	assert_eq(GameLoop2.grid_cols(), 4)
+	assert_eq(GameLoop2.grid_rows(), 4, "and back to the base board")
+
 func test_a_grown_board_spawns_enemies_a_column_further_out() -> void:
 	GameState.add_item(_minor())
 	var a: int = Fixtures.choose_solo(_enemy(1))

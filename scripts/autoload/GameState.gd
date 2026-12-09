@@ -3251,10 +3251,40 @@ func death_tile() -> StringName:
 # so a second copy is a second column and a second lane. GameLoop2.grid_cols /
 # grid_rows add it to their base.
 func grid_growth() -> int:
-	var n: int = 0
+	return _grid_item_counts().x
+
+# THE BOARD'S SIZE IS ASKED ONCE PER CELL, so its two item counts are kept, not
+# recounted (the test bot, 9 Dec 2026). GameLoop2._on_board asks grid_cols() and
+# grid_rows() for every cell it checks, and ranking the lanes for ONE spawn
+# (_spawn_rows, _shove_plan, _queue_lane) checks thousands of cells. Each ask was
+# three walks of the inventory. On a run holding 252 relics with a 7×50 board,
+# every body that walked on cost 100–430 ms, and a report that stood up a few
+# bodies froze for seconds.
+#
+# The counts are kept under the inventory's own hash. The engine computes it natively
+# (under a microsecond for 252 items, where one walk in GDScript was ~22 µs), and it
+# changes on any append, erase, clear or reassignment. So a test that edits
+# `inventory` directly is still answered right. What it does NOT see is a
+# grid flag flipped on an item already held. Nothing does that: an ItemData's
+# flags are content, set before the item is ever taken.
+var _grid_items_key: int = 0
+var _grid_items_known: bool = false
+var _grid_items: Vector2i = Vector2i.ZERO   # (grid_grow copies, grid_length_grow copies)
+
+func _grid_item_counts() -> Vector2i:
+	var key: int = inventory.hash()
+	if _grid_items_known and key == _grid_items_key:
+		return _grid_items
+	var n := Vector2i.ZERO
 	for it in inventory:
-		if it is ItemData and it.grid_grow:
-			n += 1
+		if it is ItemData:
+			if it.grid_grow:
+				n.x += 1
+			if it.grid_length_grow:
+				n.y += 1
+	_grid_items = n
+	_grid_items_key = key
+	_grid_items_known = true
 	return n
 
 # Censer: how many columns, counted from the front, whose bodies sit out every
@@ -3307,11 +3337,7 @@ func relic_charge_cap(it: ItemData) -> int:
 # ground to cross, and no extra lane — so the front line still holds grid_rows()
 # attackers and the column is bought purely as time.
 func grid_length_growth() -> int:
-	var n: int = 0
-	for it in inventory:
-		if it is ItemData and it.grid_length_grow:
-			n += 1
-	return n
+	return _grid_item_counts().y
 
 # Runic Dome: whether the enemy behind an OFFERED game is hidden until the game
 # is committed to (§7.1). One copy is enough — you cannot be more blind than

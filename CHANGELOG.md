@@ -11,6 +11,36 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Two freezes on very big runs, found by the test bot (9 Dec 2026).** Three
+  more sessions (seeds 85000, 97000 and 109000; 54 runs, about 300 games) found
+  two stalls. Both happened on the same run (97003, Fracture 1), 35 games deep with
+  252 relics, 14 of them Sacred Barks.
+  - *The Full Health pill froze the game for 145 seconds.* The run held 14
+    Sacred Barks. A Bark DOUBLES what a piece of loot does per copy
+    (`GameState.loot_multiplier`), so 14 of them multiply by 16,384. The pill's
+    echo replays the last pill, and the last pill was Amnesia, whose `add_curse`
+    then put 16,384 curse cards up, one placement screen each. A pill now adds no
+    more curses than the pack has cells (`PillSystem._add_curses`). That's 0.5
+    seconds on the saved run. The Barks still double everything else. Three
+    loops that run once per unit grow the same way and are left for the owner
+    to decide: a scroll's `spawn_enemy`, a potion's `gain_level` and a pill's
+    `charge` with food in the pack. Past 62 Barks the multiplier overflows.
+  - *Every enemy that walked on cost up to 430 ms.* Ranking the lanes for one
+    spawn checks thousands of cells. Each check asked the board's size, and each
+    ask walked the whole inventory three times, which is 252 relics on that run.
+    A report whose Candy Bags rolled a boss stood for over 5 seconds. The board's
+    two item counts are now kept under the inventory's own hash
+    (`GameState._grid_item_counts`), so a spawn costs about 15 ms and the report
+    about 1.2 s. Test in `test_gameloop2.gd`.
+  - *Bot fixes.*
+    - A curse that has nowhere to go (`LootDropModal.no_way_in`) closes its modal
+      unplaced by design, and the bot no longer files that as a finding.
+    - In the last 30 presses of a screen that will not settle, the bot prefers a
+      way out (Back, Close, Cancel) to a way on. That stops it wandering the
+      Tier List until it gives up.
+    - It stops playing a game the run has already left, for example after a
+      teleport (`PlayBot._moved_on`).
+
 - **The test bot charges and swings weapons, and stops pressing nothing (9 Dec
   2026).** The owner asked for more bot runs to find issues. The first two
   sessions (seeds 61000 and 73000) showed three gaps in the bot itself:

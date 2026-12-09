@@ -550,7 +550,13 @@ func _pretty(stat: String) -> String:
 # `random` picks from the whole authored set each time rather than once and
 # repeated, so a doubled Amnesia is two DIFFERENT curses where it can be.
 func _add_curses(op: Dictionary, out: Dictionary, rng: RandomNumberGenerator) -> bool:
-	var count: int = maxi(1, _scaled_value(op, "count", 1))
+	# NO MORE CURSES THAN THE PACK HAS CELLS. A curse never leaves the pack, so
+	# past one per cell none can land: each further one is a placement screen that
+	# closes with it unplaced. Sacred Bark multiplies its copies together, and a
+	# test bot run with 14 of them (x16,384) echoed an Amnesia into 16,384 of those
+	# screens, freezing the game for 145 s on "Take Pill" (9 Dec 2026).
+	var count: int = clampi(_scaled_value(op, "count", 1), 1,
+		maxi(1, GameState.loot_capacity()))
 	var named := StringName(String(op.get("curse", "random")))
 	var taken: Array = []
 	for _i in range(count):

@@ -510,6 +510,24 @@ func test_sacred_bark_doubles_the_negative_rows_too() -> void:
 	_take(&"bad_trip")
 	assert_eq(GameState.hp, 16, "a relic that only doubled the upside would break the gamble")
 
+# Copies multiply: 14 Barks are x16,384, and a test bot run echoed an Amnesia
+# into that many curses, one placement screen each, freezing the game for 145 s
+# (9 Dec 2026). A curse never leaves the pack, so no more can land than it has
+# cells, and none are handed out past that.
+func test_stacked_sacred_barks_curse_no_more_than_the_pack_holds() -> void:
+	for _i in range(14):
+		GameState.add_item(Data.get_item2(&"sacred_bark"))
+	assert_eq(GameState.loot_multiplier(), 16384, "fourteen doublings")
+	# Listened to, as the run page does: each curse is OFFERED, a screen apiece.
+	var offers: Array = []
+	var listen := func(entry: Dictionary) -> void: offers.append(entry)
+	GameState.curse_offered.connect(listen)
+	_take(&"amnesia")
+	GameState.curse_offered.disconnect(listen)
+	GameState.pending_curses.clear()
+	assert_between(offers.size(), 1, GameState.loot_capacity(),
+		"some curses offered, and never more than the pack has cells")
+
 func test_sacred_bark_does_not_double_a_teleports_spread() -> void:
 	GameState.add_item(Data.get_item2(&"sacred_bark"))
 	var out: Dictionary = _take(&"telepills")

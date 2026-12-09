@@ -341,6 +341,27 @@ func test_a_toggle_is_clicked_the_way_a_mouse_clicks_it() -> void:
 	assert_eq(heard, ["toggled true", "pressed"], "both, in the order a click sends them")
 	assert_true(score.button_pressed, "and it is down")
 
+# Late in a settle the bot looks for the way out. With forward-or-random only, it
+# spent a whole settle in a tier list full of row buttons and filed the screen
+# under it as one that would not close (9 Dec 2026).
+func test_late_in_a_settle_the_bot_takes_the_way_out() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	for t in ["S", "A", "B", "C", "D", "F", "Unranked", "✕  Close"]:
+		var b := Button.new()
+		b.text = t
+		layer.add_child(b)
+		b.pressed.connect(func(): pressed.append(t))
+	for _i in range(6):
+		await bot._press_random_button(layer, false, true)
+	assert_eq(pressed, ["✕  Close", "✕  Close", "✕  Close", "✕  Close", "✕  Close", "✕  Close"],
+		"only the way out")
+
 # An empty weapon's screen offers a disabled Swing and Cancel, so the bot opens a
 # weapon only when it can swing or evolve.
 func test_an_empty_weapon_is_not_opened() -> void:
