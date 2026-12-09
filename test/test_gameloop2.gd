@@ -1424,6 +1424,19 @@ func test_the_board_follows_every_change_to_the_inventory() -> void:
 	assert_eq(GameLoop2.grid_cols(), 4)
 	assert_eq(GameLoop2.grid_rows(), 4, "and back to the base board")
 
+# A grower taken out, freed, and replaced in its slot by a plain piece: the new
+# piece can come back at the freed one's address, which is all an array's hash
+# sees of an object. The counts are kept with the pack they came from held, so
+# the old piece is not freed while they stand (GameState._pack_memo).
+func test_the_board_shrinks_when_a_grower_is_replaced_in_its_slot() -> void:
+	for i in 10:
+		GameState.inventory.append(_minor().duplicate())
+		assert_eq(GameLoop2.grid_cols(), 5, "round %d: grown" % i)
+		GameState.inventory.remove_at(GameState.inventory.size() - 1)
+		GameState.inventory.append(ItemData.new())
+		assert_eq(GameLoop2.grid_cols(), 4, "round %d: the plain piece in its place" % i)
+		GameState.inventory.clear()
+
 func test_a_grown_board_spawns_enemies_a_column_further_out() -> void:
 	GameState.add_item(_minor())
 	var a: int = Fixtures.choose_solo(_enemy(1))

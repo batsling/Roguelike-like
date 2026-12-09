@@ -11,6 +11,37 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **One Fruit Juice froze a very big run for 10 seconds (9 Dec 2026).** The
+  test bot's session L (seed 193000, Fracture 0) grew a pack of 3,321 relics
+  from 511 Ultra Duplicators, and one Fruit Juice froze the game for over 20 s
+  under the bot (8–13 s measured on its save). Two loops each walked the whole
+  pack once for every relic:
+  - *Every Max Health gain walked the pack four times* (is there a Salt Shaker,
+    a relic that scales off Max Health, a relic whose statuses wait on Health),
+    ~1.8 ms a walk. A gold payout fires all 258 Dragon Fruits, and Echo Chamber
+    replaying three loot paid out several times. The pack memo that answers
+    those questions (`GameState._pack_memo`, 5 Dec) was only switched on around
+    the Duplicator's copies. It is now always on, keyed on the inventory's hash:
+    one gain went from 7.25 ms to 0.04 ms.
+  - *A Charged Penny sized up every chargeable relic*, ~1,300 of them, and each
+    one's charge cap asked `overcharge_uses()`, a walk of the whole pack. The
+    Battery count is in the memo now, and so is Rejuvenation Rack's
+    `heal_multiplier()`, which every heal asks. One Penny went from 930 ms to
+    500 ms.
+  The whole quaff is now 2.6–3.2 s on that save. What is left grows with the
+  pack rather than with its square (`docs/performance-backlog.md`). No rule
+  changed: the doubling and the copying are as they were.
+  - *The memo holds the pack it answered from.* Godot hashes an object by its
+    address. When a relic was taken out, freed and replaced by a new one in the
+    same slot, the new one came back at the same address 200 times out of 200,
+    and the pack hashed exactly as before. So the board-size cache pushed earlier
+    today could have kept a grown board after its Mine-r Construction was
+    swapped for something else. The memo now keeps a shallow copy of the pack
+    (copy-on-write, 0.1 µs), so no relic in it can be freed while its answers
+    stand. The board-size counts moved into the same memo. Tests in
+    `test_mask_and_duplicator.gd` and `test_gameloop2.gd`, each failing every
+    round without the held copy.
+
 - **The test bot can walk the Collapse home (9 Dec 2026).** Across about 230
   runs the bot won 34 times, at Fractures 0 to 8, and never at 9 or 10. A
   session pinned to Fracture 10 died within five games every run. So Fracture

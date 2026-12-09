@@ -683,6 +683,18 @@ whatever moved it, with the reason in the message.
     took 2.4–5 s. Now `GameState._add_copies` mints them in one pass, and the
     copies' pickups share one look at the pack (`_pack_memo`). Lunch 5,085 ms →
     57 ms; a plain item 2,396 → ~45 ms.
+  - *9 Dec 2026, the memo left on.* It only covered the Duplicator's batch, and
+    the next freeze came from outside it. One Fruit Juice on a pack of 3,321
+    relics took 8–13 s: 258 Dragon Fruits each walked the pack four times for
+    their +1 Max Health, and a Charged Penny sized up ~1,300 relics, each asking
+    `overcharge_uses()` for its own walk of the pack. `_pack_memo` is now keyed
+    on the inventory's hash (12 µs at 3,321) and always on, and it holds the pack
+    it answered from, because an object hashes by its address and a replaced
+    piece came back at the freed one's address 200 times out of 200. One Max
+    Health gain went from 7.25 ms to 0.04 ms, a Penny from 930 to 500 ms, and the
+    quaff to 2.6–3.2 s. What is left grows with the pack rather than with its
+    square: `GameState._on_pack_changed` (30 ms at 3,321) for every relic a
+    charge lands on, and the page's repaint (470 ms, once a frame).
   - *A change to the pack asked every piece whether its food was ready*, and each
     question laid the whole pack out once per passive row
     (`LootPassives.kill_progress` → `loot_index_at_slot`): 18 ms a piece, 0.9 s a

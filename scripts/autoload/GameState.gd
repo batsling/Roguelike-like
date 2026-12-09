@@ -3253,38 +3253,24 @@ func death_tile() -> StringName:
 func grid_growth() -> int:
 	return _grid_item_counts().x
 
-# THE BOARD'S SIZE IS ASKED ONCE PER CELL, so its two item counts are kept, not
-# recounted (the test bot, 9 Dec 2026). GameLoop2._on_board asks grid_cols() and
-# grid_rows() for every cell it checks, and ranking the lanes for ONE spawn
-# (_spawn_rows, _shove_plan, _queue_lane) checks thousands of cells. Each ask was
-# three walks of the inventory. On a run holding 252 relics with a 7×50 board,
-# every body that walked on cost 100–430 ms, and a report that stood up a few
-# bodies froze for seconds.
-#
-# The counts are kept under the inventory's own hash. The engine computes it natively
-# (under a microsecond for 252 items, where one walk in GDScript was ~22 µs), and it
-# changes on any append, erase, clear or reassignment. So a test that edits
-# `inventory` directly is still answered right. What it does NOT see is a
-# grid flag flipped on an item already held. Nothing does that: an ItemData's
-# flags are content, set before the item is ever taken.
-var _grid_items_key: int = 0
-var _grid_items_known: bool = false
-var _grid_items: Vector2i = Vector2i.ZERO   # (grid_grow copies, grid_length_grow copies)
-
+# THE BOARD'S SIZE IS ASKED ONCE PER CELL, so its two item counts are kept in the
+# pack memo (below), not recounted (the test bot, 9 Dec 2026). GameLoop2._on_board
+# asks grid_cols() and grid_rows() for every cell it checks, and ranking the lanes
+# for ONE spawn (_spawn_rows, _shove_plan, _queue_lane) checks thousands of cells.
+# Each ask was three walks of the inventory. On a run holding 252 relics with a
+# 7×50 board, every body that walked on cost 100–430 ms, and a report that stood
+# up a few bodies froze for seconds.
 func _grid_item_counts() -> Vector2i:
-	var key: int = inventory.hash()
-	if _grid_items_known and key == _grid_items_key:
-		return _grid_items
-	var n := Vector2i.ZERO
+	if _pack_memo_has("grid"):
+		return _pack_memo["grid"]
+	var n := Vector2i.ZERO   # (grid_grow copies, grid_length_grow copies)
 	for it in inventory:
 		if it is ItemData:
 			if it.grid_grow:
 				n.x += 1
 			if it.grid_length_grow:
 				n.y += 1
-	_grid_items = n
-	_grid_items_key = key
-	_grid_items_known = true
+	_pack_memo_keep("grid", n)
 	return n
 
 # Censer: how many columns, counted from the front, whose bodies sit out every
@@ -3321,11 +3307,20 @@ func censes_extra_turns() -> bool:
 # A BATTERY THAT LEAVES TAKES WHAT IT WAS HOLDING (`_trim_overcharge`, from
 # `remove_item_at`): every bar comes down to its new ceiling then and there, so
 # charge past full is never something the pack holds without a Battery.
+#
+# KEPT IN THE PACK MEMO, because it is asked once per RELIC: relic_charge_cap
+# reads it, and a random charge (Charged Penny, Habit) sizes up every chargeable
+# relic in the pack to find the ones with room. On the test bot's pack of 3,321
+# relics that was ~1,300 walks of the whole pack, 930 ms for one Penny (9 Dec
+# 2026).
 func overcharge_uses() -> int:
+	if _pack_memo_has("overcharge"):
+		return _pack_memo["overcharge"]
 	var n: int = 0
 	for it in inventory:
 		if it is ItemData:
 			n += maxi(0, int(it.overcharge))
+	_pack_memo_keep("overcharge", n)
 	return n
 
 # How much charge one relic's bar can hold: full, plus a use's worth per Battery.
@@ -3372,11 +3367,16 @@ func loot_multiplier() -> int:
 # the same reason loot_multiplier does, and returns 1 when nothing owned changes
 # it. Read by change_hp below, which is the only caller — nothing else should
 # multiply a heal itself, or the doubling would land twice on the same points.
+# Kept in the pack memo: every heal asks it, and a pack of copies heals hundreds
+# of times in one act.
 func heal_multiplier() -> int:
+	if _pack_memo_has("heal"):
+		return _pack_memo["heal"]
 	var mult: int = 1
 	for it in inventory:
 		if it is ItemData and it.heal_multiplier > 1:
 			mult *= it.heal_multiplier
+	_pack_memo_keep("heal", mult)
 	return mult
 
 # Golden Idol: the extra Gold every defeated enemy pays on top of its drop (§14).
@@ -3883,12 +3883,8 @@ func _add_copies(template: ItemData, copies: int) -> void:
 	_recompute_item_bonuses()
 	for c in made:
 		_apply_status_bonuses(c, 1)
-	_pack_memo_size = inventory.size()
 	for c in made:
 		_fire_item_acquired(c)
-	_check_pack_memo()
-	_pack_memo_size = -1
-	_pack_memo.clear()
 	var shown: String = template.display_name
 	var gained: String = describe_resource_gains(before)
 	var line: String = "Ultra Duplicator: an extra %s%s!" % [shown,
@@ -3904,62 +3900,50 @@ func _add_copies(template: ItemData, copies: int) -> void:
 # True while add_item is minting Ultra Duplicator copies, so a copy is not copied.
 var _duplicating: bool = false
 
-# THE PACK'S STANDING ANSWERS, KEPT FOR ONE BATCH OF COPIES. Every Lunch a
-# Duplicator copies asks the whole pack the same four questions while its +2 Max
-# Health lands — is there a Salt Shaker (stat_gain_bonus_for), a relic that scales
-# off Max Health (scales_with), a relic whose statuses wait on Health (twice) —
-# and at 3,500 items that was 5.5 ms a copy, 1.4 s for 255 of them. The answers
-# depend only on WHICH items are held, and nothing a pickup effect does changes
-# that except adding or taking an item, so `_add_copies` turns this on around
-# the copies' pickups (`_pack_memo_size` = the pack's size; -1 = off), and a pack
-# that changes size mid-batch starts the memo over. Off everywhere else.
+# THE PACK'S STANDING ANSWERS, KEPT UNTIL THE PACK CHANGES. A Max Health gain asks
+# the whole pack the same four questions: is there a Salt Shaker
+# (stat_gain_bonus_for), a relic that scales off Max Health (scales_with), and a
+# relic whose statuses wait on Health (twice, once for the cap and once for the
+# fill). The board's size asks two more for every cell (_grid_item_counts). The
+# answers depend only on WHICH items are held, so they are kept until that changes.
+#
+# This used to be switched on only around Ultra Duplicator's copies (5 Dec 2026),
+# and that was the one batch it covered. The test bot's next freeze (9 Dec 2026)
+# came from outside it: a pack of 3,321 relics held 258 Dragon Fruits, one gold
+# payout fired all 258, and each one's +1 Max Health walked the pack four times
+# (~1.8 ms a walk, 7 ms a Fruit). That is 1.8 s for one payout, and Echo Chamber
+# replaying three loot paid out several times: one Fruit Juice froze the game
+# for 10 s.
+#
+# THE KEY IS THE INVENTORY'S HASH, HELD ALIVE. The engine hashes the array natively
+# (12 µs for 3,321 relics, against ~1.8 ms for one walk in GDScript), and the hash
+# changes on any append, erase, swap, clear or reassignment. So a test or an
+# effect that edits `inventory` directly is still answered right. But an object
+# hashes by its ADDRESS: a relic that is taken out and freed, then replaced by a
+# new one in the same slot, can come back at the same address, and the pack
+# hashes the same. Measured, that happened 200 times out of 200. So the memo
+# keeps a shallow copy of the pack it worked its answers out from
+# (`_pack_memo_held`, copy-on-write, 0.1 µs). Every relic in it stays alive, and
+# no new relic can take an old one's address while the answers stand.
+#
+# What it does NOT see is a field changed on an item already held. Nothing does
+# that: an ItemData's stat_gain_bonus, scaling, status condition and grid flags are
+# content, set before the item is ever taken.
 var _pack_memo: Dictionary = {}
-var _pack_memo_size: int = -1
+var _pack_memo_key: int = 0
+var _pack_memo_held: Array = []
 
 func _pack_memo_has(key: String) -> bool:
-	if _pack_memo_size < 0:
-		return false
-	if inventory.size() != _pack_memo_size:
+	var now: int = inventory.hash()
+	if now != _pack_memo_key or _pack_memo_held.size() != inventory.size():
 		_pack_memo.clear()
-		_pack_memo_size = inventory.size()
+		_pack_memo_key = now
+		_pack_memo_held = inventory.duplicate()
 		return false
 	return _pack_memo.has(key)
 
 func _pack_memo_keep(key: String, value: Variant) -> void:
-	if _pack_memo_size >= 0:
-		_pack_memo[key] = value
-
-# THE MEMO IS CHECKED AS ITS BATCH ENDS, in a debug build: every answer it kept is
-# worked out again from the pack as it is now, and one that differs is reported.
-# The size test above catches an item added or taken; this catches the change it
-# cannot see — an item SWAPPED for another inside the batch (a pickup effect that
-# transforms a relic, say), which leaves the size alone and every kept answer
-# stale. Once per batch, not once per read, so the memo keeps its speed.
-func _check_pack_memo() -> void:
-	if not OS.is_debug_build() or _pack_memo_size < 0 or _pack_memo.is_empty():
-		return
-	var kept: Dictionary = _pack_memo.duplicate()
-	var was: int = _pack_memo_size
-	_pack_memo_size = -1       # off, so each answer below is worked out fresh
-	for key in kept.keys():
-		var fresh: Variant = _pack_memo_fresh(String(key))
-		if fresh != kept[key]:
-			push_error(("[GameState] the pack memo kept '%s' as %s, but the pack now says %s: "
-				+ "something changed WHICH items are held without changing how many, inside "
-				+ "a batch that assumes only a pickup or a loss can (_add_copies).") % [
-				key, kept[key], fresh])
-	_pack_memo_size = was
-
-# One kept answer, asked again. Each key is the question its reader asked.
-func _pack_memo_fresh(key: String) -> Variant:
-	if key.begins_with("scales:"):
-		return scales_with(key.trim_prefix("scales:"))
-	if key.begins_with("gain:"):
-		return stat_gain_bonus_for(key.trim_prefix("gain:"))
-	if key == "conditional":
-		return _conditional_status_items()
-	push_error("[GameState] the pack memo has a key '%s' that _pack_memo_fresh cannot ask again." % key)
-	return null
+	_pack_memo[key] = value
 
 # How many extra copies of `obtained` the held Ultra Duplicators owe: one per
 # Duplicator in the pack, not counting `obtained` itself.
