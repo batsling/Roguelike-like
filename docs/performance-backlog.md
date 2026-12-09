@@ -708,6 +708,24 @@ whatever moved it, with the reason in the message.
     (`hold_auras` / `release_auras`); the turn and every test still derive them
     fresh. A repaint at 92 bodies 269 ms → 129 ms; the 48 Hour Energy as a whole
     18 s → ~0.65 s.
+- **Fixed 9 Dec 2026: the pack's layout was worked out from scratch every time
+  anything asked.** `GameState.loot_layout()` walks every piece's footprint
+  through its bag's frame: 6.5 ms for 103 pieces in 32 bags (the test bot's
+  session P, seed 205008, run 9). The 5 Dec fix above handed it in for one
+  caller. But the pack grid asks per cell (`loot_space` for each empty one,
+  `kill_progress` and the hover card for each piece), and the hover card asks
+  three more times inside (`_carried_slot`, `loot_index_at_slot`). One
+  `LootGrid.rebuild()` took 7.7 s, and the page rebuilds it on every `_refresh`
+  while the loot window is open. Measured on the save: the haul screen 8.9 s,
+  `pick(0)` 33 s, a dash or a scramble 7.7 s. The bot's run got slower game by
+  game as its pack grew, and it looked like a leak until it was timed. Now the
+  layout is kept against `[loot_items, pack_bags].hash()` (~10 µs here), each
+  caller gets a copy, and `kill_progress` without the rows reads only the
+  piece's own anchor (`LootPassives._rows_at`) instead of `active()`, the whole
+  pack's passives at ~4 ms. After: a rebuild 197 ms, the haul 0.84 s, `pick(0)`
+  0.9 s, a dash 0.28 s. The rows of `active()` are NOT cached: they hold live
+  references to the pieces, and a content hash cannot tell two equal pieces
+  apart.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
   rebuild — 301 rows built again whenever the play panel's signature moves (a
   weapon charged is enough). The board's paint is ~86 ms. Both are well under

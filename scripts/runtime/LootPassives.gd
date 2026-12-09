@@ -183,26 +183,7 @@ static func active() -> Array:
 	var out: Array = []
 	var layout: Array = GameState.loot_layout()
 	for slot in range(layout.size()):
-		var index: int = int(layout[slot])
-		if index < 0 or index >= GameState.loot_items.size():
-			continue
-		if layout.find(index) != slot:
-			continue
-		var entry = GameState.loot_items[index]
-		var def: Resource = def_for(entry)
-		if def == null:
-			continue
-		# A copier under Link Cable runs EVERY passive in the pack, one row each,
-		# and each row is `linked` so its counts and once-a-game claims are kept
-		# apart (`count_key`): two copied foods are two counts, not one.
-		var is_linked: bool = copies(def) != "" and linked()
-		for src in copied(slot, layout):
-			out.append({"item": proxy(src["def"]), "def": src["def"],
-				"entry": entry, "source": src["entry"],
-				# is_same, not ==: Dictionaries compare by VALUE, and two Goat Hoofs picked
-				# up the same way are equal rows that are still two pieces.
-				"copy": not is_same(src["entry"], entry), "slot": slot, "copier": def,
-				"linked": is_linked})
+		out.append_array(_rows_at(slot, layout))
 	# THE BAGS THAT DO SOMETHING (docs/loot-passives.md §6), after the pieces. A
 	# bag is not in a slot — it is slots — so `slot` is -1 and `bag` is its index in
 	# `pack_bags`, which is what the `if_in_bag` gate compares a spent piece's slot
@@ -224,6 +205,33 @@ static func active() -> Array:
 			continue
 		out.append({"item": proxy(sdef), "def": sdef, "entry": e, "source": e,
 			"copy": false, "slot": -1, "copier": sdef, "smelted": true})
+	return out
+
+# The rows `active()` has for the piece anchored on `slot` (none for a slot that
+# is empty or is not a piece's anchor). One piece's share of the whole pack's
+# answer, for a question about that piece alone (`kill_progress`).
+static func _rows_at(slot: int, layout: Array) -> Array:
+	var out: Array = []
+	var index: int = int(layout[slot]) if slot >= 0 and slot < layout.size() else -1
+	if index < 0 or index >= GameState.loot_items.size():
+		return out
+	if layout.find(index) != slot:
+		return out
+	var entry = GameState.loot_items[index]
+	var def: Resource = def_for(entry)
+	if def == null:
+		return out
+	# A copier under Link Cable runs EVERY passive in the pack, one row each,
+	# and each row is `linked` so its counts and once-a-game claims are kept
+	# apart (`count_key`): two copied foods are two counts, not one.
+	var is_linked: bool = copies(def) != "" and linked()
+	for src in copied(slot, layout):
+		out.append({"item": proxy(src["def"]), "def": src["def"],
+			"entry": entry, "source": src["entry"],
+			# is_same, not ==: Dictionaries compare by VALUE, and two Goat Hoofs picked
+			# up the same way are equal rows that are still two pieces.
+			"copy": not is_same(src["entry"], entry), "slot": slot, "copier": def,
+			"linked": is_linked})
 	return out
 
 # What the piece in `slot` actually does: {def, entry} of the passive it runs, or
@@ -551,11 +559,17 @@ const COUNTED_HOOKS := {"enemy_killed": "charge", "game_beaten": "game", "game_w
 # that changed it 18 times froze the game for 17 s. A caller asking about every
 # piece hands in `rows` (active()) and `layout` (GameState.loot_layout()) so they
 # are worked out once for the lot; empty means "work them out".
+#
+# ASKED ABOUT ONE PIECE, IT READS THAT PIECE'S ROWS ONLY (9 Dec 2026). `active()`
+# is every passive in the pack, ~4 ms for 103 pieces in 32 bags, and the pack
+# grid asks this for every cell it draws and the hover card for every piece it
+# describes: 1.7 s of an 8 s haul screen. Only the rows on the piece's own anchor
+# can match it, so those are the ones worked out.
 static func kill_progress(index: int, rows: Array = [], layout: Array = []) -> Dictionary:
-	if rows.is_empty():
-		rows = active()
 	if layout.is_empty():
 		layout = GameState.loot_layout()
+	if rows.is_empty():
+		rows = _rows_at(layout.find(index), layout)
 	for row in rows:
 		var slot: int = int(row.get("slot", -1))
 		if slot < 0 or slot >= layout.size() or int(layout[slot]) != index:

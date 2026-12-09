@@ -5008,7 +5008,30 @@ func add_bag_loot(id: StringName) -> bool:
 # A PIECE CAN COVER MORE THAN ONE CELL (docs/loot-passives.md §10). Every cell it
 # covers maps to its index here, so "is this slot free" is still `layout[slot] ==
 # -1` wherever it is asked; its `pack_slot` is the lowest of them, its ANCHOR.
+#
+# KEPT UNTIL THE PACK CHANGES (the test bot, 9 Dec 2026). Laying the pack out
+# walks every piece's footprint through its bag's frame, 6.5 ms for 103 pieces in
+# 32 bags. And it is asked from INSIDE the questions a screen asks once per piece
+# (a hover card finds its own slot three times, `loot_space` counts the free cells
+# for every empty one), so a haul screen drawing that pack took 8 s and every
+# piece of loot used froze the run. The layout is a function of the pieces' contents
+# and the bags alone: indices, not references. So it is kept against the hash of
+# both (a deep hash, ~0.1 ms here), and a piece moved, turned, taken, dropped or
+# replaced changes the hash. Each caller gets its own copy, since some of them
+# try a placement on the array they were handed.
+var _layout_memo: Array = []
+var _layout_memo_key: int = 0
+var _layout_memo_n: int = -1
+
 func loot_layout() -> Array:
+	var key: int = [loot_items, pack_bags].hash()
+	if key != _layout_memo_key or _layout_memo_n != loot_items.size():
+		_layout_memo = _lay_out_loot()
+		_layout_memo_key = key
+		_layout_memo_n = loot_items.size()
+	return _layout_memo.duplicate()
+
+func _lay_out_loot() -> Array:
 	var layout: Array = []
 	layout.resize(loot_capacity())
 	layout.fill(-1)

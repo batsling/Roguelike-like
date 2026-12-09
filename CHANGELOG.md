@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A pack with many bags slowed every screen to a crawl (9 Dec 2026).** The
+  test bot's session P (seed 205008) played a 28-game run whose pack grew to
+  103 pieces in 32 bags. By the end, picking a game took 27 s, the haul screen
+  9 s, and a dash or a purchase 5–16 s. It looked like something leaking within
+  the run, but replaying the save showed the slowness came with the pack. Laying
+  the pack out (which piece sits in which slot) took 6.5 ms. The pack grid asked
+  for it for every cell it drew, and each piece's hover card asked three more
+  times, so one redraw of the pack took 7.7 s. With the loot window open, every
+  refresh of the page redraws it. The layout is now worked out once and kept
+  until the pack changes (`GameState.loot_layout`, keyed on the pieces and the
+  bags). A piece's charge progress now reads only that piece's own passives,
+  not the whole pack's (`LootPassives.kill_progress`). On the same save, picking
+  a game went from 33 s to 0.9 s, the haul from 8.9 s to 0.84 s, and a dash from
+  7.7 s to 0.28 s. No rule changed.
 - **A use screen left open when the run died followed you into the next run
   (9 Dec 2026).** The test bot's session T (seed 253019, run 20) played a card
   that had to be aimed, and the card killed the run. The card's screen stayed
