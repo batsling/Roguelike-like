@@ -736,6 +736,18 @@ whatever moved it, with the reason in the message.
   `OfferingCards.SYNC_COVERS` (12) cards, covers come off a loader thread, as
   in the Collection: opening it takes 0.2 s, and covers land in 0.5–1 s with no
   frame over ~145 ms.
+- **Fixed 9 Dec 2026: every Ultra Duplicator copy offered its loot on its own,
+  and the drawn game crashed.** The test bot's session AB (seed 349002, run 3)
+  took a Cauldron off the haul screen with 63 Duplicators held. The Cauldron and
+  its 63 copies each offered 5 potions on `loot_offered`, and the haul screen,
+  which is listening while it is open, rebuilt its whole growing table for each of
+  the 64 offers. The pickup took 23.1 s headless. Drawn, it took 20.3 s with a
+  5 s frame, then the engine's message queue ran out of room (Godot prints its
+  `CALL` statistics) and the process died. `GameState._add_copies` now holds the
+  copies' offers (`_holding_offers` / `_offers_held`) and sends them in one
+  `loot_offered`, so the Cauldron makes 2 offers instead of 64. The same 369
+  potions reach the table. The pickup now takes 0.83 s headless, or 1.3 s drawn
+  with no frame over 1.5 s and no overflow.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
   rebuild — 301 rows built again whenever the play panel's signature moves (a
   weapon charged is enough). The board's paint is ~86 ms. Both are well under

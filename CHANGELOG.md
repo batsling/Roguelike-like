@@ -11,6 +11,15 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Taking an item with many Ultra Duplicators crashed the game (9 Dec
+  2026).** The test bot's session AB (Retro Bat, Fracture 3, seed 349002) had
+  63 Duplicators when it took a Cauldron (5 potions on pickup) from the haul
+  screen. All 64 Cauldrons offered their potions one at a time, and the haul
+  screen redrew its whole table for each offer. The game froze for 20 s and then
+  crashed: Godot's message queue overflowed. A Duplicator's copies now offer
+  their loot together, in one go (`GameState._add_copies`). The same 369 potions
+  land on the same table, and the pickup takes 0.8–1.3 s. The doubling is
+  unchanged, as the owner asked.
 - **A Dash from a big hub froze the page for a second and a half (9 Dec
   2026).** Four test-bot sessions in a row filed a slow Dash (2.2–4.2 s under
   the bot's load). A Dash lists every game connected to where you stand, and

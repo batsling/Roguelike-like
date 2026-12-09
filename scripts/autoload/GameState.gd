@@ -3883,8 +3883,21 @@ func _add_copies(template: ItemData, copies: int) -> void:
 	_recompute_item_bonuses()
 	for c in made:
 		_apply_status_bonuses(c, 1)
+	# THE COPIES' LOOT IS OFFERED ONCE, all of it together (the test bot, 9 Dec
+	# 2026). A Cauldron taken off the haul screen with 63 Duplicators held made 64
+	# copies, each offering its potions to the table there, and the table redrew
+	# itself whole for every offer: 369 potions, 64 rebuilds of a growing table,
+	# 23 s headless. Drawn, the engine's message queue ran out of room and the game
+	# crashed. The potions are rolled as they always were and land on the same
+	# table, in one offer.
+	_holding_offers = true
 	for c in made:
 		_fire_item_acquired(c)
+	_holding_offers = false
+	var held: Array = _offers_held
+	_offers_held = []
+	if not held.is_empty():
+		loot_offered.emit(held)
 	var shown: String = template.display_name
 	var gained: String = describe_resource_gains(before)
 	var line: String = "Ultra Duplicator: an extra %s%s!" % [shown,
@@ -3899,6 +3912,10 @@ func _add_copies(template: ItemData, copies: int) -> void:
 
 # True while add_item is minting Ultra Duplicator copies, so a copy is not copied.
 var _duplicating: bool = false
+# While the copies' pickups fire, the loot they offer is gathered here and sent
+# on as one offer when they are done (see _add_copies).
+var _holding_offers: bool = false
+var _offers_held: Array = []
 
 # THE PACK'S STANDING ANSWERS, KEPT UNTIL THE PACK CHANGES. A Max Health gain asks
 # the whole pack the same four questions: is there a Salt Shaker
@@ -4268,6 +4285,9 @@ func offer_loot_entries(entries: Array) -> void:
 	if entries.is_empty():
 		return
 	if has_connections("loot_offered"):
+		if _holding_offers:
+			_offers_held.append_array(entries)
+			return
 		loot_offered.emit(entries)
 		return
 	for e in entries:
@@ -4829,6 +4849,9 @@ func offer_loot(kind: String, n: int) -> void:
 		if not entry.is_empty():
 			entries.append(entry)
 	if entries.is_empty():
+		return
+	if _holding_offers:
+		_offers_held.append_array(entries)
 		return
 	loot_offered.emit(entries)
 

@@ -127,6 +127,29 @@ func test_the_copies_are_said_once() -> void:
 	assert_eq(acquired, 1, "the item is announced, its copies are not one by one")
 	assert_eq(duplicated, 1, "one line for all the copies")
 
+# THE COPIES' LOOT IS OFFERED IN ONE GO (the test bot, 9 Dec 2026): a Cauldron
+# taken off the haul screen with 63 Duplicators held offered its potions 64 times,
+# the table redrew itself whole for each, and the drawn game crashed. The item's
+# own offer is one, all its copies' together are the other, and every potion is
+# still there.
+func test_the_copies_loot_is_offered_in_one_go() -> void:
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	assert_gt(held, 1, "more than one Duplicator, so more than one copy")
+	var offers: Array = []
+	var listen := func(entries: Array) -> void:
+		offers.append(entries.size())
+	GameState.loot_offered.connect(listen)
+	Fixtures.give(self, &"cauldron")
+	GameState.loot_offered.disconnect(listen)
+	assert_eq(offers.size(), 2, "one offer for the Cauldron, one for all its copies")
+	var total: int = 0
+	for n in offers:
+		total += int(n)
+	assert_eq(total, 5 * (1 + held), "5 potions from every Cauldron, none lost")
+	assert_true(GameState._offers_held.is_empty(), "nothing left waiting")
+
 # The pack's standing answers are kept until the pack changes
 # (GameState._pack_memo): a Salt Shaker held adds to every copy's Max Health, and
 # a Shaker taken afterwards counts from its first gain.
