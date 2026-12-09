@@ -29,7 +29,7 @@ var _launch: HBoxContainer = null    # the page's _launch_row
 
 # The per-game tick state, PUBLIC because it is this class's whole output and the
 # page publishes read-only views of it under the names the tests already use.
-# Five parallel arrays that must be cleared as one (reset_state).
+# The lists below must be cleared as one (reset_state).
 var fulfil_checks: Array = []        # [{check: CheckBox, instance: int}]
 # Statuses 2.0 (§13) on the report checklist. `status_goal_checks` are the
 # player's own BUFF goals — extra rows that pay when ticked, plus the `demand` rows
@@ -47,6 +47,8 @@ var bonus_checks: Array = []         # [{check: CheckBox, instance: int, status:
 var trigger_checks: Array = []       # the same, for Poison's tick-any-time rows
 var every_game_checks: Array = []    # the same, for Freeze's every-game rows
 var instead_checks: Array = []       # [{check: CheckBox, instance: int, status: StringName}]
+# Each carried weapon's goal row (_add_weapon_rows): [{check: CheckBox, key: String}].
+var weapon_checks: Array = []
 # Bindings for the event-goal section, cleared with the rest in reset_state.
 # Each entry is {check, index into GameState's array}.
 var event_goal_checks: Array = []
@@ -320,6 +322,7 @@ func _add_weapon_rows() -> void:
 		_add_row(row["row"], GameLoop2.row_answered(key))
 		_arm_row(row["check"], key, "You completed %s's goal: %s." % [w.display_name, w.goal],
 			func() -> void: _resolve_weapon_goal(entry, key))
+		weapon_checks.append({"check": row["check"], "key": key})
 
 func _resolve_weapon_goal(entry: Dictionary, key: String) -> void:
 	var w: WeaponData = WeaponSystem.def(entry)
@@ -1312,7 +1315,7 @@ func _status_mark(status: StatusData, stacks: int, which: StringName,
 	HoverCard.attach(frame, _status_card(status, which, stacks, nullified, games, any_time))
 	return frame
 
-# Every per-game checklist binding, dropped together. Five parallel arrays that
+# Every per-game checklist binding, dropped together. The lists that
 # must be cleared as one — a stale CheckBox left in any of them is a claim read
 # off a freed node on the next report.
 # --- a tick is a confirm, and a confirm resolves NOW (§2.1) ------------------
@@ -1836,6 +1839,7 @@ func reset_state() -> void:
 	trigger_checks.clear()
 	every_game_checks.clear()
 	instead_checks.clear()
+	weapon_checks.clear()
 	event_goal_checks.clear()
 	# Rows held back for the bottom belong to ONE build. A build that never reached
 	# its flush must not hand its leftovers to the next one.

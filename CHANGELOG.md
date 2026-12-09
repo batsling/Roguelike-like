@@ -11,6 +11,34 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot charges and swings weapons, and stops pressing nothing (9 Dec
+  2026).** The owner asked for more bot runs to find issues. The first two
+  sessions (seeds 61000 and 73000) showed three gaps in the bot itself:
+  - *No weapon was ever swung.* A weapon charges only when its goal row on the
+    checklist is ticked (`docs/loot-passives.md` §12). The bot ticked body goals,
+    the level-up, and status, bonus and "or instead" rows, but never a weapon's
+    row. So every weapon it carried stayed empty. The checklist now lists those
+    rows (`ReportChecklist.weapon_checks`), and the bot ticks them. It also ticks
+    the other rows it skipped: Poison's any-time rows, Freeze's every-game rows,
+    event goals and a Mysterious Mask's level-ups (`PlayBot._tick_rows`). It
+    ticks before it spends things, so a weapon the tick fills is swung in the
+    same game. A tick that pays on the spot rebuilds the checklist, so the bot
+    reads the lists again after each one. Ticking from a list read beforehand
+    charged only the first of two weapons.
+  - *It pressed a button that does nothing, about 2,000 times.* Every
+    `ModalScaffold` modal puts a blank full-screen Button behind its panel to
+    catch clicks. When the modal has no dismiss, it is wired to nothing. The bot
+    counted it as a way forward, so on an empty weapon's screen (Cancel and a
+    disabled Swing) it pressed it about 47 times before trying Cancel. A button
+    nothing answers is now pressed only when it is all there is
+    (`PlayBot._does_nothing`). That way a screen with no way out is still filed
+    as one that would not close.
+  - *It opened empty weapons.* An empty weapon's screen offers only Cancel, so
+    each opening spent one of the eight uses a game allowed in the *use
+    everything* style. The bot now opens a weapon only once it is full or can
+    evolve.
+  Tests in `test_play_bot.gd`.
+
 - **Bag o' Glass, a weapon that lays Glass (6 Dec 2026).** Mewgenics' Bag o'
   Glass, the owner's request: "a weapon with the goal 'collect 10 shards'. It
   inflicts 1 stun and puts a glass tile to an adjacent square." In Mewgenics it

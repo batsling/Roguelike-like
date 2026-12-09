@@ -287,6 +287,84 @@ func test_the_bot_presses_only_what_a_modal_leaves_clickable() -> void:
 	await bot._press_random_button(layer, true)
 	assert_eq(pressed.back(), "under", "with the modal gone, the screen is clickable again")
 
+# Every ModalScaffold modal puts a blank full-screen Button behind its panel to
+# catch clicks, wired to nothing when the modal has no dismiss. The bot took it for
+# a forward button and pressed it 47 times on an empty weapon's screen before it
+# tried Cancel (9 Dec 2026). Pressed now only when it is all there is, so a screen
+# with no way out is still filed as one that would not close.
+func test_a_button_nothing_answers_is_pressed_only_when_it_is_all_there_is() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var blocker := Button.new()
+	layer.add_child(blocker)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	layer.add_child(cancel)
+	var pressed: Array = []
+	cancel.pressed.connect(func(): pressed.append("cancel"))
+	assert_true(bot._does_nothing(blocker), "a blank button wired to nothing does nothing")
+	assert_false(bot._does_nothing(cancel), "a wired one does something")
+	var toggle := Button.new()
+	toggle.toggle_mode = true
+	autofree(toggle)
+	assert_false(bot._does_nothing(toggle), "a toggle answers by being toggled")
+	for _i in range(8):
+		await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 8, "the way out was pressed every time, not the blank")
+	cancel.hide()
+	await bot._press_random_button(layer, true)
+	assert_string_contains(str(bot.report.trail.back()), String(blocker.name),
+		"with nothing else there, the blank one is pressed")
+
+# An empty weapon's screen offers a disabled Swing and Cancel, so the bot opens a
+# weapon only when it can swing or evolve.
+func test_an_empty_weapon_is_not_opened() -> void:
+	# One nothing evolves, so only its charge decides.
+	var entry: Dictionary = {}
+	for w in Data.all_weapons():
+		var e: Dictionary = WeaponSystem.new_entry(w, false)
+		if (w as WeaponData).max_charges > 0 and WeaponSystem.evolutions_of(e).is_empty():
+			entry = e
+			break
+	assert_false(entry.is_empty(), "a weapon nothing evolves")
+	var bot = load(BOT_SCRIPT)
+	assert_false(bot._usable(entry), "empty, it is not used")
+	entry["charges"] = WeaponSystem.max_charges(entry)
+	assert_true(bot._usable(entry), "full, it is")
+
+# A weapon charges only off its goal row, and the bot ticked none until 9 Dec 2026,
+# so in twenty runs no weapon it carried was ever swung.
+func test_the_bot_charges_a_carried_weapon_off_its_goal_row() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	Page.pick_enemies(ui, 0)
+	if ui._phase != ui.Phase.PLAYING:
+		pending("the first card did not put a game on")
+		return
+	GameState.add_weapon_loot(Data.all_weapons()[0].id)
+	GameState.add_weapon_loot(Data.all_weapons()[1].id)
+	ui._refresh()
+	await get_tree().process_frame
+	# The run may already carry one (an opening haul), which has its own row.
+	var rows: int = WeaponSystem.carried().size()
+	assert_gt(rows, 0, "a weapon is carried")
+	assert_eq(ui._checklist.weapon_checks.size(), rows, "each weapon's goal has a row")
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self      # the page is mounted under the test, not the scene
+	await bot._tick_extras({"levelup": 0.0, "rows": 0.0, "weapon": 1.0})
+	for c in WeaponSystem.carried():
+		assert_eq(WeaponSystem.charges_of(c["entry"]), 1,
+			"ticking %s's row put a charge in, though the row before it rebuilt the list"
+			% c["entry"]["id"])
+
 func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
 	var r = _report()
 	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])

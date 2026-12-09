@@ -30,7 +30,8 @@ extends Node
 #   each game  a Traditional game is almost never beaten but ticks more of its
 #              goals; any other is beaten 50-95% of the time by where its Win %
 #              (the games sheet) ranks (_game_odds). It logs 0-4 lost runs, ticks
-#              K goals, sometimes the level-up and status rows
+#              K goals, sometimes the level-up, each weapon's goal (its charge)
+#              and the status, bonus and event rows
 #   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
 #              push, piece of loot, active item and shop buy whenever it may, to
 #              hit rare interactions fast; SENSIBLE heals when low, buys only what
@@ -878,9 +879,9 @@ static func _has_heal(effects) -> bool:
 func _game_odds(game: GameData, n: int) -> Dictionary:
 	if game != null and game.type == GameData.GameType.TRADITIONAL:
 		return {"beat": TRADITIONAL_BEAT_CHANCE, "flips": mini(6, n), "p": 0.85,
-			"levelup": 0.6, "rows": 0.45}
+			"levelup": 0.6, "rows": 0.45, "weapon": 0.6}
 	return {"beat": _beat_chance(game), "flips": mini(4, n), "p": float(n) / float(n + 2),
-		"levelup": 0.35, "rows": 0.25}
+		"levelup": 0.35, "rows": 0.25, "weapon": 0.5}
 
 # BY HOW HARD THE GAME IS (the owner, 5 Dec 2026: the research behind the games
 # sheet's `Win %`, tools/win_rate_research.py). A game's Win % is the share of its
@@ -971,11 +972,17 @@ func _play_game(row: Dictionary) -> void:
 	if GameLoop2.run_over or _left():
 		return
 	await _kill(k - early, row)
+	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+		return
+	# The level-up, the weapons' goals and the status rows: ticked when the bot
+	# "did" them, and before it spends things, so a weapon the tick fills is
+	# swung in the same game.
+	await _tick_extras(odds)
+	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+		return
 	await _use_things(row)
 	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
 		return
-	# The level-up and the status rows: ticked when the bot "did" them.
-	_tick_extras(odds)
 	_eat_if_hungry()
 	if beat:
 		if _rng.randf() < 0.5 and _ui.has_method("confirm_completed_game"):
@@ -1055,14 +1062,69 @@ func _tick_extras(odds: Dictionary) -> void:
 		report.act("tick the level-up")
 		_ui._levelup_check.button_pressed = true
 		_press_confirm()
-	for list in [_ui._status_goal_checks, _ui._bonus_checks, _ui._instead_checks]:
-		for entry in list:
-			var cb: CheckBox = entry.get("check")
-			if cb != null and is_instance_valid(cb) and not cb.disabled \
-					and _rng.randf() < float(odds["rows"]):
-				report.act("tick a status or bonus row")
-				cb.button_pressed = true
-				_press_confirm()
+	# A Mysterious Mask's worn characters level up off rows of their own.
+	await _tick_rows(["mask_levelup_checks"], float(odds["levelup"]),
+		"tick a worn character's level-up")
+	# A carried weapon's goal is its only charge (docs/loot-passives.md §12). The
+	# bot ticked none of these until 9 Dec 2026, so no weapon of the 20 runs
+	# before then ever filled, and none was ever swung.
+	await _tick_rows(["weapon_checks"], float(odds["weapon"]), "tick a weapon's goal")
+	# Statuses' rows (buff goals and demands, bonuses, "or instead", Poison's
+	# any-time rows, Freeze's every-game rows) and an event's goal.
+	await _tick_rows(["status_goal_checks", "bonus_checks", "instead_checks",
+		"trigger_checks", "every_game_checks", "event_goal_checks"], float(odds["rows"]),
+		"tick a status, bonus or event row")
+
+# Tick the rows of the checklist's lists `names`, each with chance `p`. The lists
+# are read again after every tick, because a tick that resolves on the spot (a
+# weapon's charge, a status paid) rebuilds the checklist and every box in it: the
+# boxes of a list read before it are gone. Each row is rolled for once, known by
+# what it is about rather than by its box.
+func _tick_rows(names: Array, p: float, what: String) -> void:
+	var rolled: Dictionary = {}
+	for _guard in range(64):
+		var cl = _ui._checklist if _ui != null else null
+		if cl == null or not is_instance_valid(cl) or _left() \
+				or _ui._phase != _ui.Phase.PLAYING or GameLoop2.run_over:
+			return
+		var next: CheckBox = null
+		for n in names:
+			var rows = cl.get(n)
+			var entries: Array = []
+			if rows is Dictionary:
+				for k in rows.keys():
+					entries.append({"check": rows[k], "key": str(k)})
+			else:
+				entries = rows
+			for entry in entries:
+				var cb = entry.get("check")
+				if not _tickable(cb):
+					continue
+				var id: String = "%s|%s|%s|%s|%s" % [n, entry.get("key", ""),
+					entry.get("instance", ""), entry.get("status", ""), entry.get("index", "")]
+				if rolled.has(id):
+					continue
+				rolled[id] = true
+				if _rng.randf() < p:
+					next = cb
+					break
+			if next != null:
+				break
+		if next == null:
+			return
+		report.act(what)
+		await _tick(next)
+
+static func _tickable(cb) -> bool:
+	return cb is CheckBox and is_instance_valid(cb) and not (cb as CheckBox).disabled \
+		and not (cb as CheckBox).button_pressed and (cb as CheckBox).is_inside_tree()
+
+# A tick can rebuild the list, so a frame passes before the next one: the rows it
+# freed are gone by then, not ticked on their way out.
+func _tick(cb: CheckBox) -> void:
+	cb.button_pressed = true
+	_press_confirm()
+	await _frames(1)
 
 # Spend things: bombs, pushes, loot and active items, by the run's style.
 func _use_things(row: Dictionary) -> void:
@@ -1142,10 +1204,16 @@ func _heal(row: Dictionary) -> void:
 			await _fire(item, row)
 			return
 
-# A piece that is used rather than only carried: not a passive, a bag or a curse.
+# A piece that is used rather than only carried: not a passive, a bag or a curse —
+# and a weapon only once it is full or can evolve. An empty one's screen offers a
+# disabled Swing and Cancel and nothing else, so opening it spent one of
+# EVERYTHING's eight uses a game on a Cancel (9 Dec 2026).
 static func _usable(entry) -> bool:
-	return entry is Dictionary and not LootPassives.is_passive(entry) \
-		and not GameState.is_bag_entry(entry) and not GameState.is_curse(entry)
+	if not (entry is Dictionary) or LootPassives.is_passive(entry) \
+			or GameState.is_bag_entry(entry) or GameState.is_curse(entry):
+		return false
+	return not LootSystem.is_weapon(entry) or WeaponSystem.is_ready(entry) \
+		or not WeaponSystem.evolutions_ready(entry).is_empty()
 
 func _random_body() -> Dictionary:
 	return GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
@@ -1530,6 +1598,15 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 		return true)
 	if all.is_empty():
 		return
+	# A button nothing answers is pressed only when it is all there is (which is
+	# how a screen with no way out still gets filed as one that would not close).
+	# Every ModalScaffold modal puts a blank full-screen Button behind its panel to
+	# catch clicks, wired to nothing when the modal has no dismiss: it counted as a
+	# forward button, so on an empty weapon's screen (Cancel and a disabled Swing)
+	# the bot pressed it 47 times before trying Cancel (9 Dec 2026).
+	var live: Array = all.filter(func(b): return not _does_nothing(b))
+	if not live.is_empty():
+		all = live
 	var forward: Array = all.filter(func(b):
 		var t: String = (b.text if "text" in b else String(b.name)).to_lower().strip_edges()
 		for w in BACK_WORDS:
@@ -1550,6 +1627,16 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 	else:
 		b.pressed.emit()
 	await _frames(1)
+
+# Pressing it would do nothing: a plain button (no script of its own, not a toggle)
+# with nothing connected to it.
+static func _does_nothing(b: BaseButton) -> bool:
+	if b.get_script() != null or b is CheckBox or b is CheckButton or b.toggle_mode:
+		return false
+	for sig in [b.pressed, b.button_down, b.button_up, b.gui_input]:
+		if not (sig as Signal).get_connections().is_empty():
+			return false
+	return true
 
 func _drive_generic(node: Node, steps: int) -> void:
 	for _i in range(steps):
