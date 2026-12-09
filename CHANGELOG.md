@@ -11,6 +11,18 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A Dash from a big hub froze the page for a second and a half (9 Dec
+  2026).** Four test-bot sessions in a row filed a slow Dash (2.2–4.2 s under
+  the bot's load). A Dash lists every game connected to where you stand, and
+  Slay the Spire is connected to 176. Each card decoded its cover on the spot,
+  ~8 ms apiece, so opening that Dash took 1.5–1.8 s on an idle machine, and
+  again whenever other screens had pushed those covers out of the cache. A list
+  of more than 12 cards now loads its covers on a loader thread, the way the
+  Collection's Games tab does: a cover already decoded goes straight in, and the
+  rest show the loading tile until they arrive
+  (`OfferingCards.SYNC_COVERS`). Opening it now takes 0.2 s, with the covers
+  arriving over the next half-second to second and no frame over 145 ms. The
+  ordinary three-to-five-card offering is drawn exactly as it was.
 - **A pack with many bags slowed every screen to a crawl (9 Dec 2026).** The
   test bot's session P (seed 205008) played a 28-game run whose pack grew to
   103 pieces in 32 bags. By the end, picking a game took 27 s, the haul screen

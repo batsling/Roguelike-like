@@ -726,6 +726,16 @@ whatever moved it, with the reason in the message.
   0.9 s, a dash 0.28 s. The rows of `active()` are NOT cached: they hold live
   references to the pieces, and a content hash cannot tell two equal pieces
   apart.
+- **Fixed 9 Dec 2026: a Dash decoded every connected game's cover at once.**
+  Slay the Spire has 176 connections, and the Dash panel lists them all. Each
+  card read `cover_image`, ~8 ms of PNG decode on the main thread, so it took
+  1.5–1.8 s (measured under Xvfb), Vampire Survivors (104) ~1 s and Isaac (89)
+  0.6–0.9 s. Building the 176 cards themselves is 19 ms, and putting them in the
+  tree 146 ms. The decode was the rest, and the 256-cover LRU doesn't hold a hub's
+  list once other screens have walked the catalog. Above
+  `OfferingCards.SYNC_COVERS` (12) cards, covers come off a loader thread, as
+  in the Collection: opening it takes 0.2 s, and covers land in 0.5–1 s with no
+  frame over ~145 ms.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
   rebuild — 301 rows built again whenever the play panel's signature moves (a
   weapon charged is enough). The board's paint is ~86 ms. Both are well under

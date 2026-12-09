@@ -63,6 +63,7 @@ func render() -> void:
 			l.text = "No reachable games — dead end."
 		_row.add_child(l)
 		return
+	_lazy = _page._choices.size() > SYNC_COVERS and DisplayServer.get_name() != "headless"
 	_fit_row(_page._choices)
 	for i in range(_page._choices.size()):
 		_row.add_child(_make_choice_card(i, _page._choices[i]))
@@ -93,6 +94,61 @@ const RIFT_RING := 7.0
 # before; a row of screenshots gives the checklist back what it was wasting.
 # The name box does the same with the lines the longest name actually wraps to.
 const COVER_MIN_H := 112.0
+
+# A DASH LIST'S COVERS LOAD OFF THE MAIN THREAD (the test bot, 9 Dec 2026). A
+# Dash lists every game connected to where the run stands, and Slay the Spire is
+# connected to 176. Each card read its cover, a PNG decoded on the spot at ~8 ms,
+# so opening that Dash froze the page for 1.5 s (4 s under the bot's load). The
+# cover cache holds 256, so after other screens have pushed them out, every Dash
+# from a hub paid it again. Above SYNC_COVERS cards, a cover already decoded goes
+# straight in, and any other is asked of a loader thread with a LoadingTile in
+# its frame until it lands, as the Collection's Games tab does
+# (`Collection._game_cover_plate`). A cover still on its way counts as the
+# tallest box when the row is fitted: a list that long holds a portrait cover
+# anyway. The ordinary offering is three to five cards and is drawn exactly as it
+# was. Headless, everything loads on the spot: there is no screen to keep smooth,
+# and the headless renderer is not safe across threads
+# (`Collection._art_threads`).
+const SYNC_COVERS := 12
+var _lazy: bool = false
+var _covers_waiting: Array = []
+var _poll_tree: SceneTree = null
+
+func _ask_cover(rect: TextureRect, game: GameData) -> void:
+	LoadingTile.cover(rect)
+	if ResourceLoader.load_threaded_get_status(game.cover_path) \
+			== ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(game.cover_path)
+	_covers_waiting.append({"rect": rect, "game": game})
+	var tree: SceneTree = _page.get_tree() if _page != null and _page.is_inside_tree() else null
+	if tree != null and not tree.process_frame.is_connected(_poll_covers):
+		tree.process_frame.connect(_poll_covers)
+		_poll_tree = tree
+
+func _poll_covers() -> void:
+	var still: Array = []
+	for w in _covers_waiting:
+		var rect = w["rect"]
+		if not is_instance_valid(rect):
+			continue                       # its card was redrawn before it arrived
+		var game: GameData = w["game"]
+		var have: Texture2D = game.cached_cover()
+		if have == null:
+			var st: int = ResourceLoader.load_threaded_get_status(game.cover_path)
+			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still.append(w)
+				continue
+			if st == ResourceLoader.THREAD_LOAD_LOADED:
+				have = ResourceLoader.load_threaded_get(game.cover_path) as Texture2D
+				game.adopt_cover(have)
+			else:
+				have = game.cover_image    # the thread lost it: read it here
+		(rect as TextureRect).texture = have
+		LoadingTile.clear_from(rect)
+	_covers_waiting = still
+	if still.is_empty() and _poll_tree != null and _poll_tree.process_frame.is_connected(_poll_covers):
+		_poll_tree.process_frame.disconnect(_poll_covers)
+		_poll_tree = null
 const NAME_LINE_H := 17
 var _cover_h: float = COVER_SIZE.y
 var _name_h: int = NAME_BOX_H
@@ -105,7 +161,8 @@ func _fit_row(choices: Array) -> void:
 		var game: GameData = choice.get("game")
 		if game == null:
 			continue
-		var tex: Texture2D = game.cover_image
+		# A cover still on its way counts as the tallest box (see SYNC_COVERS).
+		var tex: Texture2D = game.cached_cover() if _lazy else game.cover_image
 		if tex == null or tex.get_width() <= 0:
 			_cover_h = COVER_SIZE.y
 		else:
@@ -395,7 +452,8 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 	# whole frame (most covers do, so a letterbox alone would hide it).
 	if rift:
 		btn.add_child(UITheme.rift_backdrop(float(index) * 3.7))
-	if game.cover_image != null:
+	var cover: Texture2D = game.cached_cover() if _lazy else game.cover_image
+	if cover != null or (_lazy and game.cover_path != "" and ResourceLoader.exists(game.cover_path)):
 		var art := TextureRect.new()
 		art.set_anchors_preset(Control.PRESET_FULL_RECT)
 		if rift:
@@ -406,7 +464,9 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.texture = game.cover_image
+		art.texture = cover
+		if cover == null:
+			_ask_cover(art, game)
 		UITheme.attach_tier_badge(art, game.id)
 		if keyed and not bool(choice.get("free_rift", false)):
 			UITheme.attach_key_badge(art)
