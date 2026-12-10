@@ -127,6 +127,37 @@ func test_smelter_is_charged_three_and_doubles_trinkets() -> void:
 	assert_eq(GameState.loot_kind_weight("scroll"), int(GameState.LOOT_WEIGHTS["scroll"]),
 		"nothing else moved")
 
+# The weights are kept until the relics held change (the test bot, 10 Dec 2026), so
+# every change has to reach them: a second Smelter, one taken away, none at all.
+func test_the_kind_weights_follow_every_change_to_the_relics() -> void:
+	var base: int = int(GameState.LOOT_WEIGHTS["trinket"])
+	assert_eq(GameState.loot_kind_weight("trinket"), base)
+	Fixtures.give(self, &"smelter")
+	assert_eq(GameState.loot_kind_weight("trinket"), base * 2)
+	Fixtures.give(self, &"smelter")
+	assert_eq(GameState.loot_kind_weight("trinket"), base * 4, "two Smelters, twice doubled")
+	GameState.inventory.remove_at(GameState.inventory.size() - 1)
+	assert_eq(GameState.loot_kind_weight("trinket"), base * 2, "one taken away")
+	GameState.inventory.clear()
+	assert_eq(GameState.loot_kind_weight("trinket"), base, "none left")
+	assert_eq(GameState.loot_kind_weight("not a kind"), 0, "a kind with no weight has none")
+
+# A drop's kind is rolled off the pack once, not sixteen times. At 3,600 relics the
+# sixteen walks were 28 ms a drop, and one Pain dropped 196 (BD, seed 673019).
+func test_rolling_the_kind_on_a_big_pack_is_cheap() -> void:
+	Fixtures.give(self, &"smelter")
+	var plain := ItemData.new()
+	for i in 20000:
+		GameState.inventory.append(plain)
+	var seen: Dictionary = {}
+	var t0 := Time.get_ticks_msec()
+	for i in 500:
+		seen[GameState.roll_loot_kind()] = true
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_eq(GameState.loot_kind_weight("trinket"), int(GameState.LOOT_WEIGHTS["trinket"]) * 2)
+	assert_true(seen.has("trinket") and seen.has("scroll"), "the roll still lands on kinds: %s" % seen)
+	assert_lt(ms, 1500, "500 kind rolls over 20,000 relics took %d ms" % ms)
+
 func test_a_smelted_piece_leaves_the_pack_and_keeps_working() -> void:
 	var smelter: ItemData = Fixtures.give(self, &"smelter")
 	Fixtures.trinket(self, &"lucky_toe", 0)

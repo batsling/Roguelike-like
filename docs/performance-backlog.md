@@ -801,6 +801,37 @@ whatever moved it, with the reason in the message.
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026: one Pain on a 3,600-relic run took 10.5 s a Health.**
+  The bot's session BD (Retro Bat, seed 673019, run 20: 139 Piggy Banks, 196
+  Fanny Packs, 108 Dragon Fruits, 8 Habits, 60 bodies on a 111x45 board) froze
+  for 20 s playing a Question Mark Card. Using it was an action, the pack's Pain
+  (and a Blueprint's copy of it) took 1 Health each, and 343 relics answer
+  `health_lost`. Profiled with every function on the chain timed:
+
+  | where one Health went | calls | before | after |
+  |---|---|---|---|
+  | Fanny Packs' drops: the kind roll (`roll_loot_kind`) | 173 | 4.8 s | ~0 |
+  | …finding a free square (`random_free_cell`, `grid_rows` once a column) | 196 | 0.7 s | 0.3 s |
+  | Piggy Banks' Gold → Dragon Fruits' +1 Max Health | 15,228 | 2.1 s | 2.1 s |
+  | the page repainting, once a frame | — | ~1.8 s | ~1.8 s |
+  | one Health lost, all of it | 1 | 10.5–10.7 s | **4.7–4.9 s** |
+
+  The kind roll asked each of the eight kinds' weight twice, and each ask walked
+  the pack for Smelters: sixteen walks a drop. The eight weights are kept in the
+  pack memo now (`GameState._loot_kind_weights`). The board's height was re-read
+  on every column of every whole-board scan, and is read once a scan in all
+  eight of them. Health, Max Health, Gold, the pack and the drops' squares come
+  out the same; which kinds dropped varies from run to run in both versions,
+  from a roll this probe does not seed.
+
+  STILL OPEN: the Dragon Fruits are the rule (139 Gold payouts, each answered by
+  108 Fruits), at ~0.14 ms a Fruit. Most of that is the pack memo's check that
+  the pack has not moved, which hashes 3,600 relics five times a Fruit
+  (`stat_gain_bonus_for`, `scales_with`, `_sync_conditional_statuses` twice).
+  A counter bumped on every change to `inventory` would make the check free,
+  but `inventory` is written in many places and a missed one would serve a
+  stale answer, so it was not done here.
+
 - **Fixed 10 Dec 2026: a game pick on a 13,015-relic run took 59–75 s.** The
   bot's session AY (Retro Bat, Fracture 5, seed 613003: 1,044 Brimstone Bombs,
   515 Landmines, 523 Books of Revelations, 33 bodies on an 81x9 board) froze

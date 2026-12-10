@@ -3627,8 +3627,9 @@ func _blast_cells(origin: Array) -> Array:
 		cols[cell.x] = true
 		rows[cell.y] = true
 	var out: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if rows.has(row) or cols.has(col):
 				out.append(Vector2i(col, row))
 	return out
@@ -3840,8 +3841,9 @@ func _free_drop_cell(from: Vector2i, avoid: Vector2i = OFF_FIELD) -> Vector2i:
 	var taken: Dictionary = occupancy()
 	var best: Vector2i = OFF_FIELD
 	var best_key: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if cell == avoid or taken.has(cell) or drops.has(cell) or units.has(cell):
 				continue
@@ -3876,11 +3878,16 @@ func drop_loot_anywhere(loot: Dictionary) -> Vector2i:
 
 # A random square nothing stands or lies on, or OFF_FIELD when there is none.
 # Public for the screens that put a piece down "somewhere" (FullInventory's floor).
+#
+# THE BOARD'S HEIGHT IS READ ONCE, NOT ONCE A COLUMN (the test bot, 10 Dec 2026),
+# here and in every scan of the whole board: `grid_rows()` asks the relics held,
+# and a 111-column board asked it 111 times a scan. Nothing a scan does moves it.
 func random_free_cell() -> Vector2i:
 	var free: Array = []
 	var taken: Dictionary = occupancy()
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if taken.has(cell) or drops.has(cell) or units.has(cell):
 				continue
@@ -3892,8 +3899,9 @@ func random_free_cell() -> Vector2i:
 # Whether `drop_loot_anywhere` has a square to put a piece on.
 func floor_has_room() -> bool:
 	var taken: Dictionary = occupancy()
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if not (taken.has(cell) or drops.has(cell) or units.has(cell)):
 				return true
@@ -4188,8 +4196,9 @@ func area_cells(cell: Vector2i, area: String = "cell") -> Array:
 			return column_cells(cell.x)
 		"cross":
 			var cross: Array = []
+			var board_rows: int = grid_rows()
 			for col in range(1, grid_cols() + 1):
-				for row in range(grid_rows()):
+				for row in range(board_rows):
 					if row == cell.y or col == cell.x:
 						cross.append(Vector2i(col, row))
 			return cross
@@ -4284,8 +4293,9 @@ func area_instances(cells: Array) -> Array:
 func empty_cells() -> Array:
 	var taken: Dictionary = occupancy()
 	var out: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if taken.has(cell) or units.has(cell) or tiles.has(cell) \
 					or tiles_top.has(cell):
@@ -5448,8 +5458,9 @@ func teleport_unit(instance: int, rng: RandomNumberGenerator = null) -> bool:
 		return false
 	var was := Vector2i(int(entry.get("col", spawn_col())), int(entry.get("row", 0)))
 	var spots: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if Vector2i(col, row) != was and fits_at(enemy, row, col, instance):
 				spots.append(Vector2i(col, row))
 	if spots.is_empty():
@@ -5472,8 +5483,9 @@ func teleport_unit(instance: int, rng: RandomNumberGenerator = null) -> bool:
 func nearest_open_cell(enemy: GoalEnemyData, to: Vector2i, exclude: int = 0) -> Vector2i:
 	var best: Vector2i = OFF_FIELD
 	var best_score := Vector2i(1 << 30, 1 << 30)
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if not fits_at(enemy, row, col, exclude):
 				continue
 			var score := Vector2i(absi(col - to.x) + absi(row - to.y), -col)

@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Losing Health on a run full of relics no longer freezes the game (10 Dec
+  2026).** The test bot's session BD (Retro Bat, seed 673019: 3,600 relics, 60
+  bodies on a 111x45 board) froze for 20 s playing a Question Mark Card. The
+  pack's Pain took 1 Health twice, and 343 relics answer a Health lost: 139
+  Piggy Banks pay Gold, which 108 Dragon Fruits answer, and 196 Fanny Packs drop
+  loot. Each drop rolled its kind by walking the whole pack sixteen times (28 ms
+  a drop) and scanned the board for a free square reading its height once a
+  column. The kind weights are kept until the relics held change
+  (`GameState._loot_kind_weights`), and every whole-board scan in `GameLoop2`
+  reads the height once. One Health lost on BD's save: 10.5 s → 4.8 s, ending
+  with the same Health, Max Health, Gold, pack and drops. Tests in
+  `test_peglin_isaac_loot.gd` and `test_gameloop2.gd`; what is left is in
+  `docs/performance-backlog.md`.
+
 - **A use screen is no longer left waiting on an aim that was never armed (10
   Dec 2026).** The test bot's session BA (Batsaac, Fracture 2, seed 637014) had
   two use screens open on one Wand of Haste Monster. The first zap used it up,

@@ -4988,12 +4988,27 @@ func roll_loot_kind() -> String:
 
 # A kind's weight in that roll as the run stands: LOOT_WEIGHTS, times every held
 # relic's `loot_kind_weights` for it (Smelter doubles the trinkets found).
+#
+# KEPT IN THE PACK MEMO, all eight at once (the test bot, 10 Dec 2026). A roll asks
+# for every kind twice, and each ask walked the whole pack: sixteen walks a drop. At
+# 3,600 relics that was 28 ms a drop, and one Pain on that run lost 1 Health to 139
+# Piggy Banks, 196 Fanny Packs and the loot they drop — 4.8 s of the 20 s the game
+# froze for. The weights are content, fixed while the relics held stand still.
 func loot_kind_weight(kind: String) -> int:
-	var w: int = int(LOOT_WEIGHTS.get(kind, 0))
+	return int(_loot_kind_weights().get(kind, 0))
+
+func _loot_kind_weights() -> Dictionary:
+	if _pack_memo_has("kind_weights"):
+		return _pack_memo["kind_weights"]
+	var out: Dictionary = {}
+	for kind in LOOT_KINDS:
+		out[kind] = int(LOOT_WEIGHTS.get(kind, 0))
 	for it in inventory:
 		if it is ItemData and not it.loot_kind_weights.is_empty():
-			w *= maxi(1, int(it.loot_kind_weights.get(kind, 1)))
-	return w
+			for kind in LOOT_KINDS:
+				out[kind] *= maxi(1, int(it.loot_kind_weights.get(kind, 1)))
+	_pack_memo_keep("kind_weights", out)
+	return out
 
 # IDENTIFY IS A FLAT TENTH OF EVERY DROP, and is not in the scroll pool at all.
 #

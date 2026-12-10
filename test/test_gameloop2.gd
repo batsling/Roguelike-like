@@ -1466,6 +1466,30 @@ func test_fire_laid_across_a_crowded_board_reads_its_size_once_a_square() -> voi
 	assert_eq(GameLoop2.tiles.size(), open.size(), "every open square burns")
 	assert_lt(ms, 1500, "154 squares of fire past 30 bodies took %d ms" % ms)
 
+# Loot dropped "anywhere" scans the whole board for a free square, and the scan
+# read the board's height once a COLUMN, each a walk of the relics held (the test
+# bot, 10 Dec 2026: one Pain dropped 196 pieces on a 111-column board). Read once a
+# scan, and every piece still lands on a free square. A 104x104 board: 273 ms, and
+# 2,352 ms reading it once a column.
+func test_loot_dropped_anywhere_reads_the_board_size_once_a_scan() -> void:
+	for i in 100:
+		GameState.inventory.append(_minor())
+	var plain := ItemData.new()
+	for i in 50000:
+		GameState.inventory.append(plain)
+	for i in 30:
+		GameLoop2.summon(_enemy(0), Vector2i(1 + i % 14, int(i / 14.0)))
+	var taken: Dictionary = GameLoop2.occupancy()
+	var t0 := Time.get_ticks_msec()
+	for i in 100:
+		var at: Vector2i = GameLoop2.drop_loot_anywhere({"type": "scroll", "rarity": "Common"})
+		assert_ne(at, GameLoop2.OFF_FIELD, "there is room for piece %d" % i)
+		assert_false(taken.has(at), "no piece lands under a body")
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_eq(GameLoop2.drops.size(), 100, "a hundred pieces, a hundred squares")
+	assert_true(GameLoop2.floor_has_room(), "the board still has room")
+	assert_lt(ms, 1500, "100 drops on a crowded board took %d ms" % ms)
+
 # Fire laid UNDER a body still burns it, with the size read once a square: the
 # shortcut above must not stop a body being found where it stands.
 func test_fire_laid_under_bodies_still_burns_each_one() -> void:
