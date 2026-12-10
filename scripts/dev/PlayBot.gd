@@ -398,6 +398,14 @@ func _left() -> bool:
 		return _camp_left
 	return get_tree().current_scene != _ui
 
+# The run is over (or the page is gone): nothing more is used, pressed or aimed.
+# A run can end in the middle of a game (a teleport out of the Amulet game won
+# one until 10 Dec 2026), and the bot used to carry on using its loot: the use
+# screen's driver found the run-over screen on top and pressed "⟳ Another run",
+# then Cancel on the picker, and the page left for the menu.
+func _run_ended() -> bool:
+	return _left() or GameLoop2.run_over or _ui._phase == _ui.Phase.OVER
+
 # --- one run ---------------------------------------------------------------------
 
 func _play_run(run_seed: int) -> Dictionary:
@@ -1265,17 +1273,23 @@ func _random_body() -> Dictionary:
 	return GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
 
 func _bomb(e: Dictionary, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("bomb %s" % _body_name(e))
 	_ui.bomb_follower(int(e.get("instance", 0)))
 	row["bombs_used"] = int(row["bombs_used"]) + 1
 	await _settle(row)
 
 func _push(e: Dictionary, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("push %s" % _body_name(e))
 	_ui.push_follower(int(e.get("instance", 0)))
 	await _settle(row)
 
 func _use_loot_at(idx: int, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	var entry = GameState.loot_items[idx]
 	await _act("use loot %s/%s" % [entry.get("type", "?"), entry.get("id", "?")])
 	var modal = _ui.use_loot(idx)
@@ -1286,6 +1300,8 @@ func _use_loot_at(idx: int, row: Dictionary) -> void:
 	await _settle(row)
 
 func _fire(item: ItemData, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("use item %s" % item.id)
 	_ui.use_item(item)
 	row["items_used"] = int(row["items_used"]) + 1
@@ -1723,7 +1739,7 @@ static func _does_nothing(b: BaseButton) -> bool:
 func _drive_generic(node: Node, steps: int) -> void:
 	_pressed.clear()
 	for _i in range(steps):
-		if node == null or not is_instance_valid(node) or _left():
+		if node == null or not is_instance_valid(node) or _run_ended():
 			return
 		if _press_confirm():
 			await _frames(1)

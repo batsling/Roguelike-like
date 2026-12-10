@@ -434,6 +434,41 @@ func test_the_bot_charges_a_carried_weapon_off_its_goal_row() -> void:
 			"ticking %s's row put a charge in, though the row before it rebuilt the list"
 			% c["entry"]["id"])
 
+# A run can end in the middle of a game (a teleport out of the Amulet game won one
+# until 10 Dec 2026). The bot went on using its loot, its use-screen driver found
+# the run-over screen on top and pressed "⟳ Another run", then Cancel on the picker,
+# and filed the page leaving for the menu. Once the run is over it presses nothing.
+func test_once_the_run_is_over_the_bot_uses_and_presses_nothing() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	assert_false(bot._run_ended(), "a run in play has not ended")
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	var again := Button.new()
+	again.text = "⟳  Another run"
+	layer.add_child(again)
+	again.pressed.connect(func(): pressed.append(again.text))
+	var was = ui._phase
+	ui._phase = ui.Phase.OVER
+	assert_true(bot._run_ended(), "the run-over phase is the end")
+	await bot._drive_generic(layer, 6)
+	assert_eq(pressed, [], "the run-over screen's buttons are left alone")
+	GameState.add_weapon_loot(Data.all_weapons()[0].id)
+	var held: int = GameState.loot_items.size()
+	var row: Dictionary = {"loot_used": 0, "items_used": 0, "bombs_used": 0}
+	await bot._use_loot_at(held - 1, row)
+	assert_eq(int(row["loot_used"]), 0, "and nothing more is used")
+	assert_eq(GameState.loot_items.size(), held, "the pack is as it was")
+	ui._phase = was
+
 # `collapse` = N turns a run round for home after N games, once, between games:
 # the Amulet in hand, the start the goal, and the offering pointing there.
 func test_the_bot_turns_a_run_round_for_home_when_asked() -> void:

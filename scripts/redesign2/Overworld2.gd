@@ -2778,7 +2778,16 @@ func report(beaten: bool, fulfilled: Variant = null, escaped: bool = false,
 	# something different from what it says.
 	var fulfilled_instances: Array = fulfilled if fulfilled is Array \
 		else _honoured_fulfilments(beaten and not escaped)
-	var was_amulet: bool = bool(_chosen.get("amulet", false))
+	# AN ESCAPE OFF THE AMULET GAME IS AN ESCAPE (the test bot, 10 Dec 2026). The
+	# run is won by CLEARING the Amulet game (docs/games-first-redesign.md: "Reach
+	# and clear the Amulet game to win"), and an escape is walking away from a game
+	# you could not beat, with no beat on the record. This read only "standing on
+	# it", so three lost runs and the Escape button, or a Telepill taken mid-game,
+	# won the run, and the record already disagreed: the Amulet win was never
+	# written for an escape, but the run went down as won. Escaped, it is an
+	# ordinary escape: the board follows you and the Amulet is still there to come
+	# back to.
+	var was_amulet: bool = bool(_chosen.get("amulet", false)) and not escaped
 	# On Fracture 10 the Amulet game does not end the run: it starts the walk home
 	# (docs/fracture-design.md §7). It is still a game beaten, recorded like any
 	# other; the Amulet's own win waits for the start (GameStats.record_collapse_win).

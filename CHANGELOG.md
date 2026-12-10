@@ -11,6 +11,24 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Escaping the Amulet game won the run (10 Dec 2026).** The spec says a run is
+  won by reaching and clearing the Amulet game, but `report()` treated ANY end of
+  the Amulet game as clearing it, including an escape. So three logged lost runs
+  and the Escape button won a run without beating the game. So did a Telepill or
+  a Scroll of Teleportation used mid-game, since both walk you out the same way.
+  Escaping the Amulet game is now an ordinary escape: the run goes on, the game
+  is still the Amulet game, and you come back to clear it. The test bot found it:
+  session AN (Basic, Fracture 0, seed 481000) "won" runs 2, 4, 10 and 12 by the
+  Escape button, and runs 13 and 15 by a Telepill and a Scroll of Teleportation,
+  which its row filed as "left" and "died". Half of the eight wins it counted were
+  escapes, so bot win rates before this fix run high. Tests in `test_fracture.gd`
+  (an escape and a teleport leave the run going; a completion still wins).
+  - **The bot** stops using things once a run is over (`PlayBot._run_ended`). In
+    run 13 it went on using its pack after the Telepill had ended the run. The
+    use screen's driver found the run-over screen on top, pressed
+    "⟳ Another run" and then Cancel, and the page left for the menu. In run 15
+    it pressed "Begin" instead and played on in a new run inside the old row.
+
 - **Millions of Luck, and a 48 Hour Energy under 22 Sacred Barks, froze the
   game (10 Dec 2026).** The test bot's session AH (Basic, Fracture 0, seed
   409003) held 22 Sacred Barks, which multiply a consumable's numbers by about
