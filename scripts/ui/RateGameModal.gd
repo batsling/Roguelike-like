@@ -39,6 +39,14 @@ var _confirm_btn: Button
 var _rank_btn: Button
 var _score_label: Label
 var _score_buttons: Array[Button] = []
+var _panel: PanelContainer
+var _cover: TextureRect
+
+# The panel's height when there is room for it, and the least the cover gives way
+# to when there is not.
+const PANEL_SIZE := Vector2(600, 668)
+const COVER_H := 172.0
+const COVER_MIN_H := 96.0
 
 # Deferred-build state. The caller builds the modal, wires its `submitted`
 # signal, and only then adds it to the tree, so setup() can run before we're
@@ -98,10 +106,13 @@ func _build_ui(gd: GameData, existing: Dictionary) -> void:
 	# The second way out ("★ Rank it on the tier list") is a whole button row more
 	# than this panel used to carry, and 720p is only 720: the cover and the notes
 	# box each gave up a little rather than the panel growing past the window.
-	var panel_size := Vector2(600, 668)
+	# Placed by _fit_panel once it is filled: in the room BELOW the run's header
+	# bar (ModalScaffold.free_rect), which is opaque and drawn over every gameplay
+	# window. Centred on the whole window, a 668px panel on a 720 one started at
+	# 26px, under a ~62px bar: the bot photographed it with no top edge, "Rate this
+	# game" pressed against the bar (session VJ, 10 Dec 2026).
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = panel_size
-	panel.position = (get_viewport_rect().size - panel_size) / 2.0
+	_panel = panel
 	add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -132,8 +143,9 @@ func _build_ui(gd: GameData, existing: Dictionary) -> void:
 	# The cover at box-art scale, so the game being scored is unmistakable.
 	if gd != null and gd.cover_image != null:
 		var cover := TextureRect.new()
+		_cover = cover
 		cover.texture = gd.cover_image
-		cover.custom_minimum_size = Vector2(0, 172)
+		cover.custom_minimum_size = Vector2(0, COVER_H)
 		cover.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 		cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		UITheme.attach_tier_badge(cover, gd.id)
@@ -196,6 +208,7 @@ func _build_ui(gd: GameData, existing: Dictionary) -> void:
 	if not _offer_ranking:
 		_refresh_score_buttons()
 		_update_confirm_enabled()
+		_fit_panel()
 		return
 	_rank_btn = Button.new()
 	_rank_btn.text = "★  Rank it on the tier list"
@@ -208,6 +221,26 @@ func _build_ui(gd: GameData, existing: Dictionary) -> void:
 
 	_refresh_score_buttons()
 	_update_confirm_enabled()
+	_fit_panel()
+
+# THE PANEL IN THE ROOM IT HAS: as tall as PANEL_SIZE where that fits below the
+# header, shorter where it does not — the notes box (EXPAND_FILL) gives way first,
+# the cover after it, never under COVER_MIN_H — and centred in that room.
+func _fit_panel() -> void:
+	if _panel == null:
+		return
+	var free: Rect2 = ModalScaffold.free_rect(self)
+	var room: float = free.size.y - 2.0 * UITheme.GAP
+	_panel.custom_minimum_size = Vector2(PANEL_SIZE.x, 0.0)
+	var need: float = _panel.get_combined_minimum_size().y
+	if need > room and _cover != null:
+		_cover.custom_minimum_size.y = maxf(COVER_MIN_H, COVER_H - (need - room))
+		need = _panel.get_combined_minimum_size().y
+	var h: float = maxf(need, minf(PANEL_SIZE.y, room))
+	_panel.custom_minimum_size = Vector2(PANEL_SIZE.x, h)
+	_panel.size = _panel.custom_minimum_size
+	_panel.position = free.position + (free.size - _panel.size) / 2.0
+	_panel.position.y = maxf(free.position.y, _panel.position.y)
 
 func _on_score_pressed(n: int) -> void:
 	_score = n

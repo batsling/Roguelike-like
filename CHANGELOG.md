@@ -11,6 +11,17 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The rating window keeps clear of the run's header (10 Dec 2026).** Three
+  more sessions (VI, VJ, VK) on the build below. VJ photographed "Rate this
+  game" with no top edge, its title pressed against the header bar: the
+  window was a fixed 668px, centred on the whole window, so on a 720 one it
+  started at 26px, under a ~62px bar that is drawn over every gameplay
+  window. It reads `ModalScaffold.free_rect` now, as the other windows do,
+  and is centred in the room under the bar; where that room is short, the
+  notes box gives way first and the cover after it, never under 96px
+  (`RateGameModal._fit_panel`). Off a run (the tier list's editor) nothing
+  is reserved and it is the size it was. Test in `test_screens_fit.gd`.
+
 - **The offering's title is never squeezed by its button (10 Dec 2026).**
   Three sessions (VF, VG, VH) on the build above, and a read through their
   pictures:

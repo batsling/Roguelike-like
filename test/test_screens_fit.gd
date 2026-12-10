@@ -717,6 +717,40 @@ func test_the_curse_modal_is_fitted_to_its_contents_and_inside_the_window() -> v
 	drop.queue_free()
 	await wait_process_frames(2)
 
+# THE RATING WINDOW SITS BELOW THE RUN'S HEADER (10 Dec 2026). It was 668px tall
+# and centred on the whole window, so on a 720 one it started at 26px, under the
+# ~62px header that is drawn over every gameplay window: no top edge, its title
+# pressed against the bar. It is centred in the room under the header now
+# (ModalScaffold.free_rect), giving up notes space and then cover to fit.
+func test_the_rating_window_sits_below_the_runs_header() -> void:
+	var game: GameData = null
+	for g in Data.all_games():
+		if (g as GameData).cover_path != "":
+			game = g
+			break
+	assert_not_null(game, "a game with a cover")
+	if game == null:
+		return
+	var box: Rect2 = get_viewport().get_visible_rect()
+	for top in [0.0, 62.0]:
+		ModalScaffold.reserved_top = top
+		var layer := CanvasLayer.new()
+		add_child_autofree(layer)
+		var modal = load("res://scripts/ui/RateGameModal.gd").new()
+		modal.setup(game.id, game)
+		layer.add_child(modal)
+		await wait_process_frames(3)
+		var at: Rect2 = modal._panel.get_global_rect()
+		assert_gte(at.position.y, top, "with %dpx reserved, the panel starts below it: %s" % [top, at])
+		assert_true(box.encloses(at), "and it is inside the window: %s in %s" % [at, box])
+		assert_gte(at.size.y, modal._panel.get_combined_minimum_size().y - 0.5,
+			"nothing in it is squeezed past its minimum")
+		if top == 0.0:
+			assert_eq(at.size.y, modal.PANEL_SIZE.y, "with nothing reserved, its full height")
+		layer.queue_free()
+		await wait_process_frames(1)
+	ModalScaffold.reserved_top = 0.0
+
 # A TOAST FOLLOWS ITS LANE (10 Dec 2026). Each line's width was fixed to the lane
 # it was posted in, so a toast posted while a long game name had widened the
 # canvas stood past the right edge of the window once the width was given back.
