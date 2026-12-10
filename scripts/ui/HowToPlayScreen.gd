@@ -158,6 +158,7 @@ func _build_sidebar() -> Control:
 		btn.tooltip_text = String(ch.get("blurb", ""))
 		btn.custom_minimum_size = Vector2(0, 34)
 		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var idx: int = i
 		btn.pressed.connect(func(): _show_chapter(idx))
 		col.add_child(btn)

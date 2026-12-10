@@ -4252,6 +4252,7 @@ func _split_row(text: String, time: String, current: bool) -> Control:
 	name_lbl.text = text
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lbl.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	name_lbl.add_theme_color_override("font_color",
 		UITheme.ACCENT if current else UITheme.TEXT_DIM)
@@ -9382,6 +9383,7 @@ func _build_ui() -> void:
 	_play_panel.add_child(_report_row)
 	done.size_flags_stretch_ratio = 1.0
 	done.clip_text = true
+	done.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_report_row.add_child(done)
 	_wire_push_hover(done, func() -> int: return -1)
 	_attempt_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -9406,6 +9408,7 @@ func _build_ui() -> void:
 	_escape_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_escape_btn.size_flags_stretch_ratio = 1.0
 	_escape_btn.clip_text = true
+	_escape_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_escape_btn.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 	_escape_btn.add_theme_stylebox_override("normal",
 		UITheme.flat(UITheme.ACCENT.lerp(UITheme.BG, 0.78), 6, 8, 1, UITheme.ACCENT.lerp(UITheme.BG, 0.45)))

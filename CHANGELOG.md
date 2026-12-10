@@ -11,6 +11,49 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **An event carrying a table keeps its way out on screen (10 Dec 2026).**
+  VI photographed A Note For Yourself after Take and Give — the prose, the
+  result line, Iron Wave on a table beside the pack, and "Onward (leaving 1
+  behind)" — as a panel 654px tall in the 657 under the header: touching the
+  header bar, 2px off the window's bottom, Onward cut in half by its scroll.
+  Four things, all in `EventModal2` and `LootDropModal`:
+  - **Sized against the room under the header.** `_panel_size` read the whole
+    window less 64; it reads `ModalScaffold.free_rect` less a gap at each end
+    now, and the chrome is MEASURED (panel minus body) rather than the 110px
+    constant that stood for 124. The panel is 640 with 8.5px either side.
+  - **Hide is on the title's line.** It had a row to itself above the title:
+    ~45px of nothing on a panel whose height is the first thing a table runs
+    out of. The title keeps a margin as wide as the button on both sides, so
+    it stays centred and never runs under it.
+  - **A single offer squeezed by its host goes compact.** The pack gives way
+    by drawing its cells smaller; the offer beside it could not, and was cut
+    off mid-sentence with its Play button under a fold whose scrollbar stood
+    at the far side of the pack. Shrunk below its own height it drops the
+    description (its hover card has it) and keeps picture, name, chips and
+    the button (`LootDropModal._compact_offer`). And the pack is now shrunk
+    by its OWN column's overflow, not the row's — the row's was the offer's.
+  - **Fitted again whenever the column's height moves, and pinned past the
+    table's floor.** A rewrap or a compact rebuild changed the column without
+    the table saying so, and nothing re-fitted. `_right.minimum_size_changed`
+    now does. And if the table is at its floor and the column still does not
+    fit — more prose than any event has, at 720p — the buttons move out of
+    the scroll to sit under it (`_pin_choices`), keeping Onward's focus, so
+    the prose scrolls and the way out cannot. One scroll for words and
+    buttons stays the rule everywhere else.
+  Tests in `test_screens_fit.gd`; the first fails on the old code with the
+  bot's own numbers (64 against the header, 718 at the bottom, Onward off
+  the panel).
+  And from VK (Batsaac, Fracture 1): the shop's narrow column cut its machines
+  to "Blood Donati" and "Donation Mac", clipped mid-word with nothing to say
+  so. A machine's row ends in "…" now (its tooltip has the whole name), as do
+  five more single-line texts that clipped the same way: Escape and the
+  report's button, the splits' names, the manual's chapter buttons and the
+  Stats tab's labels. Nothing changes until a text is too long. VK's other
+  finding, a slow frame on nearly every action over a board of 382 bodies, is
+  measured in `docs/performance-backlog.md` and left for the owner: 820ms of
+  it is a checklist of 961 rows, and that is the rule that a statused body
+  keeps its own row.
+
 - **The rating window keeps clear of the run's header (10 Dec 2026).** Three
   more sessions (VI, VJ, VK) on the build below. VJ photographed "Rate this
   game" with no top edge, its title pressed against the header bar: the

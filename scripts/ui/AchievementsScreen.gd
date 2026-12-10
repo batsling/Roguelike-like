@@ -266,6 +266,7 @@ func _stat_row(r: Dictionary) -> Control:
 	var label := _text(String(r["label"]), UITheme.FONT_TEXT, UITheme.TEXT)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hb.add_child(label)
 	if String(r["note"]) != "":
 		hb.add_child(_text(String(r["note"]), UITheme.FONT_SMALL, UITheme.TEXT_DIM))

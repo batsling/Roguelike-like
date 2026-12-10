@@ -9109,6 +9109,11 @@ func test_a_machine_is_a_row_on_the_page_and_a_card_when_you_open_it() -> void:
 	await get_tree().process_frame
 	var rows: Array = _machine_rows()
 	assert_eq(rows.size(), 1, "one machine, one row")
+	if not rows.is_empty():
+		# A name the row cuts short ends in "…" rather than mid-word: the shop's
+		# narrow column showed "Blood Donati" (test bot, 10 Dec 2026).
+		assert_eq((rows[0] as Button).text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS,
+			"a name cut short says so")
 	assert_eq(_ui._object_panel._row.find_children("*", "ObjectCard", true, false).size(), 0,
 		"the page carries no full card — that is the 341px that did not fit")
 

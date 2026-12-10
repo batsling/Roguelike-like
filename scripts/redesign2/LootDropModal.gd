@@ -88,6 +88,16 @@ var _body_scroll: ScrollContainer = null
 # What the scroll holds, kept to measure it again once laid out (_refit_body).
 var _fit_box: Control = null
 var _refit_queued: bool = false
+# The two halves of the row, held so shrink_body can measure each on its own.
+var _offer_col: Control = null
+var _pack_col: Control = null
+# A SINGLE OFFER DRAWN WITHOUT ITS DESCRIPTION, because the host shrank the body
+# below the column's own height (shrink_body). The pack gives way by drawing its
+# cells smaller; the offer cannot, and it was being cut off mid-sentence with its
+# Play button under the fold of a scroll whose bar stood at the far side of the
+# pack (A Note For Yourself, test bot, 10 Dec 2026). The piece's hover card says
+# everything the line did. Kept across rebuilds, like _pack_fit_h.
+var _compact_offer: bool = false
 # Whether loot can be spent from this screen at all. True in every real drop — by
 # the time the modal opens the report has resolved and the phase is SELECT (see
 # Overworld2._open_next_drop, which is deferred for exactly that reason) — but the
@@ -425,6 +435,8 @@ func _build() -> void:
 	row.add_child(offer_col)
 	var pack_col: Control = _pack_column()
 	row.add_child(pack_col)
+	_offer_col = offer_col
+	_pack_col = pack_col
 	# THE FOLD CHANGES SIDES WHEN EMBEDDED. "Known this run" is not a fact about the
 	# pack — it is what the RUN has learned — and under the pack it was the row that
 	# pushed the bin off the bottom of the post-combat screen's column. The offer
@@ -581,10 +593,11 @@ func _build_single(col: VBoxContainer) -> void:
 		chips.add_child(UITheme.chip("Passive", UITheme.TEXT_DIM))
 	col.add_child(chips)
 
-	var desc: Control = LiveNumbers.body(LootSystem.description(entry, true, true),
-		UITheme.TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
-	desc.custom_minimum_size = Vector2(SINGLE_W - 16, 0)
-	col.add_child(desc)
+	if not _compact_offer:
+		var desc: Control = LiveNumbers.body(LootSystem.description(entry, true, true),
+			UITheme.TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
+		desc.custom_minimum_size = Vector2(SINGLE_W - 16, 0)
+		col.add_child(desc)
 
 	# USE IT WHERE YOU STAND. The offer is not in the pack and does not need to be.
 	# Offered whether the pack is full or not — spending a piece you were not going
@@ -1056,14 +1069,24 @@ func shrink_body(by: float) -> bool:
 	_body_min_h = want
 	_body_scroll.custom_minimum_size.y = want
 	# …and the pack shrinks into it, so what was cut off under the scroll is drawn
-	# smaller instead. How far: everything the body holds over what it now shows.
-	var content: Control = _body_scroll.get_child(0) as Control \
-		if _body_scroll.get_child_count() > 0 else null
-	if content != null and _grid != null and is_instance_valid(_grid):
-		var over: float = content.get_combined_minimum_size().y - want
+	# smaller instead. How far: everything the PACK'S column holds over what the
+	# body now shows. The pack's own column, not the row: when the offer beside it
+	# is the taller of the two, the row's overflow is the offer's, and the pack was
+	# shrunk by height it never had.
+	var pack: Control = _pack_col if _pack_col != null and is_instance_valid(_pack_col) else null
+	if pack != null and _grid != null and is_instance_valid(_grid):
+		var over: float = pack.get_combined_minimum_size().y - want
 		if over > 0.0:
 			_pack_fit_h = maxf(1.0, _grid.get_combined_minimum_size().y - over)
 			_apply_pack_fit()
+	# …and a single offer taller than the body goes compact (_compact_offer). A
+	# rebuild, since the description is a node of its own; the body's height and the
+	# pack's cap are kept across it.
+	if not _compact_offer and _offers.size() == 1 and _offer_col != null \
+			and is_instance_valid(_offer_col) \
+			and _offer_col.get_combined_minimum_size().y > want:
+		_compact_offer = true
+		_rebuild()
 	return true
 
 # Hand the pack its height cap (see _pack_fit_h). The width stays the grid's own

@@ -751,6 +751,116 @@ func test_the_rating_window_sits_below_the_runs_header() -> void:
 		await wait_process_frames(1)
 	ModalScaffold.reserved_top = 0.0
 
+# AN EVENT CARRYING A TABLE STANDS UNDER THE RUN'S HEADER WITH ITS WAY OUT IN VIEW
+# (10 Dec 2026). A Note For Yourself, after Take and Give, is prose, a result line,
+# the card on a table and "Onward (leaving 1 behind)". The test bot's picture had
+# it 654px tall in the 657 under the header — touching the header and the window's
+# bottom edge — with Onward half under the fold. The panel is sized against the
+# room under the header now, the table gives way first, and past the table's floor
+# the buttons are pinned under the scroll. The third text is longer than any event
+# has, to be sure of reaching the pin.
+func _note_epilogue(extra: String) -> EventModal2:
+	var ev: EventData2 = Data.get_event2(&"a_note_for_yourself")
+	var modal: EventModal2 = EventModal2.open(add_child_autofree(Control.new()), ev)
+	modal._last_result = "You spot a loose brick within a pillar that catches your eye. " \
+		+ "You find a folded note and a card inside. It reads, \"The Heart awaits\" " \
+		+ "This is your handwriting." + extra
+	modal._last_text = "+Poisoned Stab, store 1 Card, Took Iron Wave from the note, " \
+		+ "left Poisoned Stab for next time"
+	modal.add_loot([{"type": "card", "id": &"iron_wave", "rarity": "Common",
+		"roll": 0, "roll_known": true}])
+	modal._show_epilogue()
+	return modal
+
+func test_an_event_with_a_table_keeps_its_way_out_in_view() -> void:
+	assert_not_null(Data.get_event2(&"a_note_for_yourself"), "regenerate the events")
+	if Data.get_event2(&"a_note_for_yourself") == null:
+		return
+	GameState.reset_run()
+	ModalScaffold.reserved_top = 62.0
+	var longer: String = " The brick is loose enough to pull out with two fingers, and " \
+		+ "behind it there is room for one more card, which is what the note asks you to leave."
+	for extra in ["", longer, longer + longer + longer]:
+		var modal: EventModal2 = _note_epilogue(extra)
+		await wait_process_frames(12)
+		var panel: Rect2 = modal._panel.get_global_rect()
+		var free: Rect2 = ModalScaffold.free_rect(modal)
+		assert_true(free.encloses(panel), "the panel is in the room under the header: %s in %s" % [panel, free])
+		# Half a gap at least: the bot's panel had 1.5px at the bottom and 1.5 at the top.
+		assert_gt(panel.position.y, free.position.y + UITheme.GAP * 0.5, "clear of the header")
+		assert_lt(panel.end.y, free.end.y - UITheme.GAP * 0.5, "clear of the window's bottom edge")
+		var exit: Rect2 = modal._exit_button.get_global_rect()
+		assert_true(panel.encloses(exit), "Onward is on the panel: %s" % exit)
+		var pinned: bool = modal._choice_box.get_parent() == modal._footer
+		if not pinned:
+			assert_true(modal._scroll.get_global_rect().encloses(exit),
+				"and in the scroll's view, not under its fold: %s in %s" % [exit, modal._scroll.get_global_rect()])
+		if extra.length() > longer.length():
+			assert_true(pinned, "prose no event has pins the buttons under the scroll")
+			assert_true(modal._exit_button.has_focus(), "and Onward keeps the focus it was given")
+		modal.dismiss()
+		await wait_process_frames(1)
+	ModalScaffold.reserved_top = 0.0
+	GameState.reset_run()
+
+# …and the event's Hide button is on the TITLE'S line, not on a row of its own
+# above it: that row was ~45px of nothing on a panel that runs out of height.
+func test_an_events_hide_button_shares_the_titles_line() -> void:
+	var ev: EventData2 = Data.get_event2(&"a_note_for_yourself")
+	assert_not_null(ev)
+	if ev == null:
+		return
+	var modal: EventModal2 = EventModal2.open(add_child_autofree(Control.new()), ev)
+	await wait_process_frames(3)
+	var hide: Button = null
+	for b in modal.find_children("*", "Button", true, false):
+		if (b as Button).text.contains("Hide"):
+			hide = b
+	var title: Label = null
+	for l in modal.find_children("*", "Label", true, false):
+		if (l as Label).text.contains(ev.display_name):
+			title = l
+	assert_not_null(hide)
+	assert_not_null(title)
+	if hide == null or title == null:
+		return
+	var h: Rect2 = hide.get_global_rect()
+	var t: Rect2 = title.get_global_rect()
+	assert_true(h.position.y < t.end.y and h.end.y > t.position.y,
+		"Hide stands on the title's line: %s beside %s" % [h, t])
+	assert_false(h.intersects(t), "and never over the title")
+	modal.dismiss()
+	await wait_process_frames(1)
+
+# A SINGLE OFFER SHRUNK BELOW ITS OWN HEIGHT GOES COMPACT (10 Dec 2026). The pack
+# gives way by drawing its cells smaller; the offer beside it cannot, and was cut
+# off mid-sentence with its Play button under a fold. Its description is dropped
+# (the hover card has it) and the Play button stays.
+func test_a_single_offer_squeezed_by_its_host_drops_its_description() -> void:
+	GameState.reset_run()
+	var host := VBoxContainer.new()
+	add_child_autofree(host)
+	var entry: Dictionary = {"type": "card", "id": &"iron_wave", "rarity": "Common",
+		"roll": 0, "roll_known": true}
+	var section: LootDropModal = LootDropModal.embed(host, host, host, [entry], true, 400.0, true)
+	await wait_process_frames(3)
+	var said: String = LootSystem.description(entry, true, true)
+	var _has_line := func() -> bool:
+		for n in section._offer_col.find_children("*", "", true, false):
+			if n.get("text") is String and String(n.get("text")).contains(said.substr(0, 12)):
+				return true
+		return false
+	assert_true(_has_line.call(), "at its full height the offer says what it does")
+	assert_true(section.shrink_body(1000.0), "the host takes the body down to its floor")
+	await wait_process_frames(3)
+	assert_true(section._compact_offer)
+	assert_false(_has_line.call(), "squeezed, the line goes")
+	var play: bool = false
+	for b in section._offer_col.find_children("*", "Button", true, false):
+		play = play or (b as Button).text.ends_with("now")
+	assert_true(play, "and the button that spends it stays")
+	GameState.reset_run()
+
 # A TOAST FOLLOWS ITS LANE (10 Dec 2026). Each line's width was fixed to the lane
 # it was posted in, so a toast posted while a long game name had widened the
 # canvas stood past the right edge of the window once the width was given back.

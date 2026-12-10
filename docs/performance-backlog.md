@@ -1027,6 +1027,23 @@ whatever moved it, with the reason in the message.
   read what `_on_pack_changed` sets (the foods that have become ready), so it
   needs checking hook by hook first. The bot's 2–3 s frames on this run were
   these numbers inflated by the machine's load.
+- **Measured 10 Dec 2026, open: a board of 382 bodies builds 961 checklist
+  rows.** The bot's session VK (Batsaac, Fracture 1, everything, seed 997000,
+  run 2) reached game 29 with 382 bodies on an 18×11 board (127 Cosmivores, 117
+  Gatekeepers, 112 Stem Cats) and 303 relics, and filed a slow frame on nearly
+  every action that touches the board. On its autosave, one at a time:
+  `_populate_play_panel` 820–844 ms, `_repaint_for_pack` 333 ms, `_refresh`
+  273 ms, `_board.refresh()` 201 ms, and the frame after them 0.7–1.4 s.
+  The checklist is the big one, and it is the RULE, not waste: every one of the
+  382 bodies carries statuses (Strength 1 and Stun 74 on all of them, Burn on
+  119), and `ReportChecklist.groupable` keeps a statused body on a row of its own
+  because its bonus and its way out are rows that hang off THAT body. So the 382
+  make 382 groups, and with their status rows the list is 961 rows at ~0.9 ms
+  each. Two ways on, neither taken without the owner: group bodies whose
+  statuses are IDENTICAL too (but a shared bonus row then has to say which body
+  it pays from, the same question the group's box answers with "the first still
+  open"), or build only the rows in view (a virtual list — the checklist is one
+  VBox today, and its ticks find their rows by node).
 
 ---
 
