@@ -788,17 +788,31 @@ whatever moved it, with the reason in the message.
   - *48 Hour Energy*: 12.6 million single charges. `PillSystem._charge` stops
     once every thing in the pool has refused one.
 
-  **Still open, by the owner's choice (9 Dec 2026), the two that have no
-  natural stop:**
+  **Still open, by the owner's choice (9 Dec 2026):**
   - a Create Monster (or a Wand of Create Monster) spawns `count` bodies one by
-    one (`ScrollSystem._spawn_enemy`, `WandSystem._zap_spawn`);
-  - a level potion levels up `value` times, paying a reward each time
-    (`PotionSystem` `gain_level`).
+    one (`ScrollSystem._spawn_enemy`, `WandSystem._zap_spawn`).
 
-  A food in a 48 Hour Energy's pool is the third: it counts every charge and
+  A food in a 48 Hour Energy's pool is the second: it counts every charge and
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026: Potion of Raise Level under Sacred Bark** (the third of
+  the list above). The bot's session AP (Zagreus, seed 505004, 15 Barks, so
+  ×32,768) drank three, and the first froze for over 20 s while the process
+  grew from 2.4 to 7.8 GB. Each level ran `Achievements.check()` (0.24 ms, most
+  of a level's 0.27 ms), two toasts, a `chest_granted` signal and a log line.
+  Past `GameState.MAX_LOOPED_LEVELS` (16) the levels are now paid in one step
+  (`GameState.grant_level_ups`): the counter moves once, achievements are
+  checked once at the level reached, one toast, one `stats_changed`, the chests
+  banked in one grant, the loot offered in one go. Gold is still paid a level at
+  a time, because each gain is an event (Dragon Fruit). One quaff on AP's save:
+  8,545 ms → 3 ms headless; rendered under Xvfb, quaff plus 30 frames 12.0 s →
+  3.4 s, and the 1.3 s left is the potion screen's first frame, the same as at
+  ×1. The 5 GB the bot saw did not reproduce outside it (peak ~1 GB either
+  way). STILL OPEN: a character whose level pays LOOT (Rodney, the Erratic Deck)
+  still rolls one piece a level onto the haul table, so 32,768 levels are
+  32,768 pieces to lay out. That is the rule, and it is the haul table's size
+  that would need work.
 - **Fixed 10 Dec 2026: Warped Tongs' upgrades each said the pack changed.** The
   measurement below was left open on 9 Dec. The next day the bot's session AF
   (Batsaac, Fracture 1, seed 385006) took Rummage, which gives a Warped Tongs,

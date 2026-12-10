@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Potion of Raise Level under many Sacred Barks froze the game (10 Dec
+  2026).** The test bot's session AP (Zagreus, Fracture 0, seed 505004) held 15
+  Sacred Barks, so one Raise Level paid 32,768 levels. One at a time, each with
+  its own achievement check, toast, chest toast and log line, the quaff froze
+  for over 20 s; the bot drank three, and the session ran out of memory. Past 16
+  levels the potion now pays them in one step (`GameState.grant_level_ups`):
+  the same level, stats, chests and loot as that many single levels, one
+  achievement check at the level reached, one toast, and one line on the potion
+  screen ("You gain 32768 levels and reach level 32776"). Gold is still paid a
+  level at a time, since Dragon Fruit counts every gain. The doubling itself is
+  unchanged. One quaff on AP's save: 8.5 s → 3 ms. Tests in
+  `test_potion_system.gd` hold the batch to what single levels pay, for each
+  kind of payout.
+
 - **The test bot no longer files a debt left standing (10 Dec 2026).** A Credit
   Card can leave the pack while you owe: A Note For Yourself takes a card, and a
   bin or a transmute can too. The debt stands until gold pays it down, as

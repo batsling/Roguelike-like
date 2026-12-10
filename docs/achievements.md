@@ -57,7 +57,8 @@ What is counted is the `metric`:
   in, since neither the pack nor the stats move on an escape.
 - `level` — the hero's level in the run (`GameState.player_level`), counted in
   one run. `GameState.grant_level_up` asks for the count itself, since a level
-  need not move the pack or the stats.
+  need not move the pack or the stats (`grant_level_ups`, many levels at once,
+  asks once, at the level reached).
 - `runs_won` — runs won across all runs, **custom runs left out** (practice
   unlocks nothing), read off every player's Fracture ladder
   (`GameStats.runs_won_counted`), so an old profile's wins count.

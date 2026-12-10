@@ -1497,6 +1497,20 @@ func grant_chest(count: int = 1, choices: int = 0, pool: String = "") -> void:
 		Color(1.0, 0.85, 0.4))
 	TriggerBus.emit_signal("chest_granted", {"count": count})
 
+# Banks chests whose choice counts were already rolled, one entry a chest, as one
+# grant: one toast, one chest_granted (grant_level_ups' rolled sizes).
+func _bank_chest_choices(choices: Array) -> void:
+	if choices.is_empty():
+		return
+	_align_chest_pools()
+	pending_chests += choices.size()
+	for c in choices:
+		pending_chest_choices.append(int(c))
+		pending_chest_pools.append("")
+	Notifications.notify("Gained %d %s!" % [choices.size(),
+		Plural.word(choices.size(), "Chest")], Color(1.0, 0.85, 0.4))
+	TriggerBus.emit_signal("chest_granted", {"count": choices.size()})
+
 # Banks several chests of DIFFERENT sizes as one grant — what a `[chest reward]`
 # pays out (§8.2), where "1 Huge and 1 Small" is one reward rather than two.
 # grant_chest takes a single size for the whole batch, so calling it per chest
@@ -2340,25 +2354,33 @@ const _LEVEL_UP_RANDOM_POOL := ["strength", "dexterity", "intelligence", "charis
 # list of human-readable "+N Stat" strings for logging / notifications. Stat
 # changes emit stats_changed; max_hp routes through set_max_hp and heals the
 # new pool so a level-up always feels like a full top-up of the gained HP.
-func apply_level_up_stats(stats: Dictionary) -> Array:
+#
+# `times` pays the block that many times over in one go (grant_level_ups). Every
+# stat but Gold is a plain sum, so it is added once, `times` over. GOLD is paid a
+# level at a time, because a gain of gold is an EVENT (Dragon Fruit: +1 Max Health
+# whenever you obtain gold), and N levels are N gains. The random picks are rolled
+# one by one as before and their lines summed per stat. `times` 1 is the block
+# exactly as it always was.
+func apply_level_up_stats(stats: Dictionary, times: int = 1) -> Array:
 	var applied: Array = []
 	var touched: bool = false
+	times = maxi(1, times)
 	for stat in _LEVEL_UP_DIRECT_STATS:
 		var v: int = int(stats.get(stat, 0))
 		if v != 0:
 			if v > 0:
 				v += stat_gain_bonus_for(stat)  # Snowball amplifies positive gains
-			set(stat, int(get(stat)) + v)
-			applied.append("+%d %s" % [v, _pretty_stat(stat)])
+			set(stat, int(get(stat)) + v * times)
+			applied.append("+%d %s" % [v * times, _pretty_stat(stat)])
 			touched = true
 	for key in _LEVEL_UP_ABILITY_FIELDS.keys():
 		var av: int = int(stats.get(key, 0))
 		if av != 0:
 			var field: String = _LEVEL_UP_ABILITY_FIELDS[key]
-			set(field, int(get(field)) + av)
-			applied.append("+%d %s" % [av, _pretty_stat(key)])
+			set(field, int(get(field)) + av * times)
+			applied.append("+%d %s" % [av * times, _pretty_stat(key)])
 			touched = true
-	var hp_gain: int = max_hp_gain(int(stats.get("max_hp", 0)))
+	var hp_gain: int = max_hp_gain(int(stats.get("max_hp", 0))) * times
 	if hp_gain != 0:
 		change_max_hp(hp_gain)
 		change_hp(hp_gain, HEALTH_SOURCE_MAX_HP_FILL)
@@ -2368,15 +2390,22 @@ func apply_level_up_stats(stats: Dictionary) -> Array:
 	# gold_changed fires and the purse on screen keeps up.
 	var gold_gain: int = int(stats.get("gold", 0))
 	if gold_gain != 0:
-		change_gold(gold_gain)
-		applied.append("+%d Gold" % gold_gain)
+		for _i in range(times):
+			change_gold(gold_gain)
+		applied.append("+%d Gold" % (gold_gain * times))
 	var random_n: int = int(stats.get("random", 0))
-	for _i in range(maxi(0, random_n)):
+	var picked: Dictionary = {}     # stat -> total, for `times` over 1
+	for _i in range(maxi(0, random_n) * times):
 		var pick: String = _LEVEL_UP_RANDOM_POOL[randi() % _LEVEL_UP_RANDOM_POOL.size()]
 		var amt: int = 1 + stat_gain_bonus_for(pick)  # Snowball amplifies the pick
 		set(pick, int(get(pick)) + amt)
-		applied.append("+%d %s (random)" % [amt, _pretty_stat(pick)])
+		if times == 1:
+			applied.append("+%d %s (random)" % [amt, _pretty_stat(pick)])
+		else:
+			picked[pick] = int(picked.get(pick, 0)) + amt
 		touched = true
+	for pick in picked:
+		applied.append("+%d %s (random)" % [int(picked[pick]), _pretty_stat(pick)])
 	if touched:
 		emit_signal("stats_changed")
 	return applied
@@ -2410,12 +2439,49 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 	Notifications.notify("▲  %s reached level %d" % [ch.display_name, player_level],
 		Color(1.0, 0.80, 0.40), ch.shown_icon() if ch.has_method("shown_icon") else null)
 	var applied: Array = apply_level_up_stats(ch.level_up_stats)
+	_pay_level_rewards(ch, 1, rng)
+	return applied
+
+# MANY LEVELS AT ONCE, paid exactly as that many grant_level_up calls would pay
+# them: the same level, the same stats, the same chests and loot. Potion of Raise
+# Level under Sacred Bark (×2 per Bark, which the owner keeps: 9 Dec 2026) asks
+# for tens of thousands, and the test bot's session AP (seed 505004, Zagreus,
+# ×32,768) froze for over 20 s and grew by 5 GB doing them one at a time: an
+# achievement check, two toasts, a chest_granted signal and a log line PER LEVEL.
+# Here the counter moves once, the achievements are checked once against the
+# level reached (every one of them reads the run as it stands, so the last check
+# is the one that counts), the toast and the stats_changed signal are said once,
+# and the rewards are banked or offered in one go. Returns the stats' lines,
+# summed (apply_level_up_stats' `times`).
+#
+# The potion calls this only past MAX_LOOPED_LEVELS. Below it, each level is its
+# own grant_level_up, so an ordinary run's levels read as they always have.
+const MAX_LOOPED_LEVELS := 16
+
+func grant_level_ups(levels: int, rng: RandomNumberGenerator = null,
+		ch: CharacterData = null) -> Array:
+	if ch == null:
+		ch = Data.get_character2(character_id)
+	if ch == null or levels <= 0:
+		return []
+	player_level += levels
+	Achievements.check()
+	Notifications.notify("▲  %s reached level %d" % [ch.display_name, player_level],
+		Color(1.0, 0.80, 0.40), ch.shown_icon() if ch.has_method("shown_icon") else null)
+	var applied: Array = apply_level_up_stats(ch.level_up_stats, levels)
+	_pay_level_rewards(ch, levels, rng)
+	return applied
+
+# The character's own level-up reward, `levels` times over: what one level pays,
+# by its reward type, banked or offered as one grant rather than `levels` of them.
+func _pay_level_rewards(ch: CharacterData, levels: int,
+		rng: RandomNumberGenerator = null) -> void:
+	var amount: int = maxi(1, ch.level_up_reward_amount)
 	match String(ch.level_up_reward_type):
 		"item", "chest":
 			# A sized chest (Zagreus' Large -> 3) carries its own choice count; an
 			# unsized one passes 0 and takes the screen's default.
-			grant_chest(maxi(1, ch.level_up_reward_amount),
-				maxi(0, ch.level_up_reward_chest_choices))
+			grant_chest(amount * levels, maxi(0, ch.level_up_reward_chest_choices))
 		# OFFERED, NOT SHOVELLED IN. Both loot arms above go through `offer_loot`
 		# rather than `add_loot`, which puts them on the haul screen's own table
 		# beside the chest and the game's drop (§4.3) instead of appearing silently
@@ -2424,14 +2490,23 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 		# still asks; it simply asks there and then.
 		"random_sized_chest":
 			# Vampire Survivors characters: the chest's SIZE is rolled instead of
-			# fixed — Small..Huge on the same odds as every other rarity draw.
+			# fixed — Small..Huge on the same odds as every other rarity draw. One
+			# size a level, so many levels bank a list of sizes in one grant.
 			var r: RandomNumberGenerator = rng
 			if r == null:
 				r = RandomNumberGenerator.new()
 				r.randomize()
-			grant_chest(maxi(1, ch.level_up_reward_amount), Data.roll_chest_size_choices(r))
+			if levels == 1:
+				grant_chest(amount, Data.roll_chest_size_choices(r))
+			else:
+				var choices: Array = []
+				for _i in range(levels):
+					var c: int = Data.roll_chest_size_choices(r)
+					for _j in range(amount):
+						choices.append(c)
+				_bank_chest_choices(choices)
 		"scroll":
-			offer_loot("scroll", maxi(1, ch.level_up_reward_amount))
+			offer_loot("scroll", amount * levels)
 		"card":
 			# A CARD OFF THE REWARD POOL — `roll_loot_entry("card")` goes to
 			# CardSystem.roll_card_loot, the same draw a card reward takes
@@ -2439,17 +2514,16 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 			# the type was written and this arm was never here, so the Erratic
 			# Deck's "+1 Random Card" fell through to `_: pass` and her level-up
 			# paid nothing at all.
-			offer_loot("card", maxi(1, ch.level_up_reward_amount))
+			offer_loot("card", amount * levels)
 		"loot":
 			# The KIND-BLIND payout: a piece of loot, and which kind it is comes off
 			# the same roll a defeated body's drop takes (roll_loot_kind) — scroll,
 			# pill or potion. Rodney's level used to name a SCROLL specifically,
 			# which is a narrower reward than the sheet ever meant: "1 Loot" is one
 			# of the three, not one of the one.
-			offer_loot("loot", maxi(1, ch.level_up_reward_amount))
+			offer_loot("loot", amount * levels)
 		_:
 			pass
-	return applied
 
 # A run verb's value WITHOUT the contribution owned items currently make to it.
 # This is what a save stores, exactly like max_hp: the load restores the base and
