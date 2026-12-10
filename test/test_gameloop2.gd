@@ -1437,6 +1437,48 @@ func test_the_board_shrinks_when_a_grower_is_replaced_in_its_slot() -> void:
 		assert_eq(GameLoop2.grid_cols(), 4, "round %d: the plain piece in its place" % i)
 		GameState.inventory.clear()
 
+# FIRE LAID ACROSS A CROWDED BOARD READS THE BOARD'S SIZE ONCE A SQUARE, not once
+# per body per square (the test bot, 10 Dec 2026). One body shoved onto a mine
+# froze a run of 13,015 relics and 33 bodies for 15 s: the mine's Brimstone blast
+# laid fire down its whole row and column, every mine that fire caught laid more,
+# and each square asked all 33 bodies where they stood. The size comes from the
+# pack, and reading it hashes the whole inventory, so here the pack is padded to
+# 50,000 entries of one plain piece. A read per body per square made this 4.6 s;
+# once a square it is about a tenth of a second.
+func test_fire_laid_across_a_crowded_board_reads_its_size_once_a_square() -> void:
+	for i in 10:
+		GameState.inventory.append(_minor())
+	var plain := ItemData.new()
+	for i in 50000:
+		GameState.inventory.append(plain)
+	assert_eq(GameLoop2.grid_cols(), 14, "ten growers: a 14x14 board")
+	for i in 30:
+		GameLoop2.summon(_enemy(0), Vector2i(1 + i % 14, int(i / 14.0)))
+	assert_eq(GameLoop2.stack.size(), 30)
+	var open: Array = []
+	for row in range(3, GameLoop2.grid_rows()):
+		for c in range(1, GameLoop2.grid_cols() + 1):
+			open.append(Vector2i(c, row))
+	var t0 := Time.get_ticks_msec()
+	for cell in open:
+		GameLoop2.apply_tile(cell, &"fire")
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_eq(GameLoop2.tiles.size(), open.size(), "every open square burns")
+	assert_lt(ms, 1500, "154 squares of fire past 30 bodies took %d ms" % ms)
+
+# Fire laid UNDER a body still burns it, with the size read once a square: the
+# shortcut above must not stop a body being found where it stands.
+func test_fire_laid_under_bodies_still_burns_each_one() -> void:
+	GameState.add_item(_minor())
+	var a: int = GameLoop2.summon(_enemy(0), Vector2i(1, 0))
+	var b: int = GameLoop2.summon(_enemy(0), Vector2i(5, 4))
+	GameLoop2.apply_tile(Vector2i(1, 0), &"fire")
+	GameLoop2.apply_tile(Vector2i(5, 4), &"fire")
+	GameLoop2.apply_tile(Vector2i(3, 2), &"fire")
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(a), &"burn"), 1)
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(b), &"burn"), 1,
+		"the back corner of a grown board is still on it")
+
 func test_a_grown_board_spawns_enemies_a_column_further_out() -> void:
 	GameState.add_item(_minor())
 	var a: int = Fixtures.choose_solo(_enemy(1))

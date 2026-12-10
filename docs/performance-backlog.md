@@ -801,6 +801,47 @@ whatever moved it, with the reason in the message.
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026: a game pick on a 13,015-relic run took 59–75 s.** The
+  bot's session AY (Retro Bat, Fracture 5, seed 613003: 1,044 Brimstone Bombs,
+  515 Landmines, 523 Books of Revelations, 33 bodies on an 81x9 board) froze
+  picking Balatro. Timed step by step with the page up:
+
+  | step of the pick | before | after |
+  |---|---|---|
+  | the second bodies walking on (`_spawn_second_body` x2) | 33.8–56 s | **1.5 s** |
+  | `game_selected` (four Fortune Necklaces) | 5.6–6.4 s | 6.0 s |
+  | the whole pick | 59–75 s | **12.8 s** |
+
+  One body found no room and shoved another onto a mine. The mine's Brimstone
+  blast laid fire down its whole row and column, every mine that fire caught
+  went off in turn (217 of them), and the board said `loop_changed` 1,889 times.
+  Two things ran per square or per notice, and each read the whole pack:
+  - *The board's size* is read from the pack (`GameState._grid_item_counts`), and
+    a read hashes the inventory (38 µs at 13,015 relics). Fire laid on a square
+    asked every body where it stood (`_fire_tile_on_standing` → `entry_cells`),
+    seven size reads a body. Now `grid_cols` makes one pack read, not two;
+    `entry_cells` reads each size once; the fire reads the size once a square,
+    and again only after something burned (an effect is the only thing that can
+    change the pack). The shove planner reads it once a plan (60–77 → 2–4 ms).
+    Without the page, four spawns on AY's save: 15.9 s → 1.1 s, with the board,
+    tiles, Health, Gold and pack identical after.
+  - *The deal chip* repaints on every `loop_changed`, and each paint summed the
+    relics' `deal_chance` three times over the whole pack (19 ms a paint). The
+    sum is a pack-memo question now (`GameState.held_stat_bonus`): 0.3 ms.
+
+  STILL OPEN: the 6 s of `game_selected` is the rule. Each Fortune Necklace's
+  +1 Gold fires 614 Dragon Fruits (+1 Max Health each, 0.24 ms a Fruit), and the
+  first Gold of the pick also repaints the page. And a repaint is 2.3 s on this
+  save (`_refresh_items`: 2,262 tiles in the relic strip, a tile per usable
+  relic), so the pick has two of those and the frame after it four more seconds.
+  Rebuilding the strip only when the pack moves would be the next step.
+
+  Also measured and left open, session AX (Fracture 7, seed 601013, run 14:
+  1,303 relics): *take the payout* froze for 20 s. Taking a payout of 44 pieces
+  took 3.2 s and 88 took 5.3 s on its save, about 70 ms a take with no single
+  listener large (`_on_pack_changed` 3.4 ms, the deal chip 1.2 ms, the page's
+  repaint once a frame). The payout that froze must have been several hundred
+  pieces; the save does not hold it.
 - **Fixed 10 Dec 2026: a Calling Bell and 128 Mine-r Constructions in a
   900-relic run.** The bot's session AR (Fracture 0, seed 529008: 530 relics,
   127 of them Ultra Duplicators, 167 pieces of loot in 45 bags, a Link Cable)

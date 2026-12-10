@@ -141,6 +141,40 @@ func test_a_relic_gives_any_player_its_chance_and_the_chip_shows_it() -> void:
 	GameState.add_item(Data.get_item2(&"the_book_of_belial"))
 	assert_almost_eq(DealRooms.item_chance(), 30.0, 0.001, "17.5 + 12.5")
 
+# The relics' share is kept in the pack memo (GameState.held_stat_bonus) because
+# the chip asks it on every board change: it has to follow the pack however the
+# pack moves, through GameState or straight onto the array.
+func test_the_relics_share_follows_every_change_to_the_pack() -> void:
+	_start()
+	var book: ItemData = Data.get_item2(&"book_of_revelations")
+	assert_almost_eq(DealRooms.item_bonus(), 0.0, 0.001, "asked once with nothing held")
+	var held: ItemData = GameState.add_item(book)
+	assert_almost_eq(DealRooms.item_bonus(), 17.5, 0.001, "taken")
+	GameState.inventory.append(book)
+	assert_almost_eq(DealRooms.item_bonus(), 35.0, 0.001, "an append straight onto the array")
+	GameState.remove_item(held)
+	assert_almost_eq(DealRooms.item_bonus(), 17.5, 0.001, "one given up")
+	GameState.inventory.clear()
+	assert_almost_eq(DealRooms.item_bonus(), 0.0, 0.001, "and none")
+
+# And it is not worked out again while the pack stands still (the test bot, 10
+# Dec 2026): the chip asked it three times a paint and painted on every
+# `loop_changed`, and a chain of mines that changed the board 1,889 times walked a
+# pack of 13,015 relics ~5,700 times in one game pick (33 s). Here the pack is
+# padded to 50,000 entries of one plain piece and asked 1,000 times.
+func test_the_relics_share_is_kept_while_the_pack_stands_still() -> void:
+	_start()
+	GameState.add_item(Data.get_item2(&"book_of_revelations"))
+	var plain := ItemData.new()
+	for i in 50000:
+		GameState.inventory.append(plain)
+	var t0 := Time.get_ticks_msec()
+	for i in 1000:
+		DealRooms.item_bonus()
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_almost_eq(DealRooms.item_bonus(), 17.5, 0.001)
+	assert_lt(ms, 1500, "1,000 asks of a 50,000-piece pack took %d ms" % ms)
+
 func test_the_relic_chance_is_rolled_once_a_difficulty_up() -> void:
 	_start()
 	var book: ItemData = Data.get_item2(&"book_of_revelations").duplicate()

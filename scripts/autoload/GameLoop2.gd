@@ -156,8 +156,14 @@ func grid_growth() -> int:
 # back. Columns get the LENGTH-only growth on top of the square growth above:
 # Philosophers Stone and Runic Dome buy distance without buying a lane, so the
 # board gets deeper without the front line getting wider (§7.3).
+#
+# Both item counts come from ONE pack read (`GameState.grid_item_counts`), not one
+# each through grid_growth() and grid_length_growth(): a read checks whether the
+# pack moved, which hashes the whole inventory (38 µs at 13,015 relics), and the
+# board asks its size for every cell it looks at (the test bot, 10 Dec 2026).
 func grid_cols() -> int:
-	return BASE_GRID_COLS + grid_growth() + GameState.grid_length_growth()
+	var items: Vector2i = GameState.grid_item_counts()
+	return BASE_GRID_COLS + RunDifficulty.current_grid_growth() + items.x + items.y
 
 # Lanes on the board right now, 0-based rows 0..grid_rows() - 1. A Fracture adds
 # a lane and no depth (docs/fracture-design.md §3): more bodies abreast at the
@@ -4058,21 +4064,33 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 # lit up across two of its squares takes two stacks. `top`: the tile just laid is
 # the one on top (Glass), and only it bites — the ground under it was already
 # there.
+#
+# THE BOARD'S SIZE IS READ ONCE, AND AGAIN ONLY AFTER SOMETHING HAS BURNED. Asking
+# every body where it stands asked the size for each (see grid_cols); a Brimstone
+# blast lays fire on its whole row and column, and each mine it catches lays
+# another. On the test bot's run of 13,015 relics and 33 bodies (10 Dec 2026), one
+# body shoved onto a mine froze the game for 15 s. Between two bodies nothing
+# runs but these reads, so the size cannot move; only an effect can change the
+# pack (a kill's payout) and with it the board, so the size is read again after one.
 func _fire_tile_on_standing(cell: Vector2i, top: bool = false) -> void:
 	var layer: Dictionary = _tile_layer(top)
 	var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
 	if tile == null or not tile.has_trigger(ON_ENTER):
 		return
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
 	for entry in stack.duplicate():
 		if run_over or not layer.has(cell):
 			return
 		var instance: int = int(entry.get("instance", 0))
-		if _index_of(instance) < 0 or not entry_cells(entry).has(cell):
+		if _index_of(instance) < 0 or not _entry_cells_in(entry, cols, rows).has(cell):
 			continue
 		for effect in tile.effects_for(ON_ENTER):
 			if _index_of(instance) < 0:
 				break
 			_run_cell_effect(effect, cell, instance, top)
+		cols = grid_cols()
+		rows = grid_rows()
 
 # Stand a unit on `cell`. Same rules as apply_tile, and the same return: false
 # when what was already there consumed it on arrival.
@@ -7584,11 +7602,21 @@ func _on_board(col: int, row: int) -> bool:
 	return col >= 1 and col <= grid_cols() and row >= 0 and row < grid_rows()
 
 # The cells an on-grid stack entry currently fills. Off-grid entries fill none.
+#
+# The board's size is read once each, not four times: `entry.get("col",
+# offgrid_col())` works its default out even when the key is there, and
+# footprint_at reads both sizes again. At 13,015 relics that was 266 µs a body
+# (see grid_cols), and a fire laid on a cell asks it of every body.
 func entry_cells(entry: Dictionary) -> Array:
-	var col: int = int(entry.get("col", offgrid_col()))
-	if col > grid_cols():
+	return _entry_cells_in(entry, grid_cols(), grid_rows())
+
+# entry_cells on a board `cols` x `rows` the caller has already read.
+static func _entry_cells_in(entry: Dictionary, cols: int, rows: int) -> Array:
+	var col: int = int(entry.get("col", cols + 1))
+	if col > cols:
 		return []
-	return footprint_at(entry.get("enemy"), int(entry.get("row", 0)), col)
+	return _cells_at(_footprint_offsets(entry.get("enemy")), int(entry.get("row", 0)),
+		col, cols, rows)
 
 # Which instance holds each occupied cell: Vector2i(column, row) -> instance.
 # `exclude` skips one instance, so a move can be tested against everyone else.
@@ -7910,10 +7938,16 @@ func queue_target_cells(entry: Dictionary) -> Array:
 func _shove_plan(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Dictionary:
 	var best: Array = []
 	var best_cost: int = 1 << 30
-	for row in range(grid_rows()):
-		if footprint_at(enemy, row, col).is_empty():
+	# The board's size read once for the whole plan: planning moves nothing, so it
+	# cannot change, and reading it per cell was most of the plan's cost on a big
+	# pack (see grid_cols; 60–77 ms a plan at 13,015 relics, 2–4 ms read once).
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
+	var offsets: Array = _footprint_offsets(enemy)
+	for row in range(rows):
+		if _cells_at(offsets, row, col, cols, rows).is_empty():
 			continue          # the newcomer does not fit on the board in this lane
-		var plan: Dictionary = _shove_lane(enemy, row, col, exclude)
+		var plan: Dictionary = _shove_lane(enemy, row, col, exclude, cols, rows)
 		if plan.is_empty():
 			continue
 		var cost: int = int(plan["cost"])
@@ -7930,22 +7964,27 @@ func _shove_plan(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Dictionary
 # done. Each pass shoves everything the newcomer's footprint (or a body already
 # shoved this pass) overlaps by ONE column; passes repeat until the footprint is
 # clear, which is what a 3-wide newcomer needing three columns of room takes.
-func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dictionary:
+func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int,
+		cols: int = -1, rows: int = -1) -> Dictionary:
+	if cols < 0:
+		cols = grid_cols()
+	if rows < 0:
+		rows = grid_rows()
 	var pos: Dictionary = {}        # instance -> front column in the plan
 	var lane: Dictionary = {}       # instance -> its row
-	var who: Dictionary = {}        # instance -> its enemy
+	var shape: Dictionary = {}      # instance -> its footprint's offsets
 	var anchored: Dictionary = {}   # instance -> true for the unshovable spawners
 	for e in stack:
 		var inst: int = int(e.get("instance", 0))
-		var c: int = int(e.get("col", offgrid_col()))
-		if inst == exclude or c > grid_cols():
+		var c: int = int(e.get("col", cols + 1))
+		if inst == exclude or c > cols:
 			continue
 		pos[inst] = c
 		lane[inst] = int(e.get("row", 0))
-		who[inst] = e.get("enemy")
+		shape[inst] = _footprint_offsets(e.get("enemy"))
 		if _is_anchored(e):
 			anchored[inst] = true
-	var newcomer: Array = footprint_at(enemy, row, col)
+	var newcomer: Array = _cells_at(_footprint_offsets(enemy), row, col, cols, rows)
 	# A blocking unit is a wall a shove cannot move: a lane with one where the
 	# newcomer would stand, or where a shoved body would go, cannot be shoved.
 	for cell in newcomer:
@@ -7953,10 +7992,10 @@ func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dict
 			return {}
 	var steps: Dictionary = {}
 	var cost: int = 0
-	for _pass in range(grid_cols()):
+	for _pass in range(cols):
 		var taken: Dictionary = {}
 		for inst in pos:
-			for cell in footprint_at(who[inst], lane[inst], pos[inst]):
+			for cell in _cells_at(shape[inst], lane[inst], pos[inst], cols, rows):
 				taken[cell] = inst
 		var moved: Dictionary = {}
 		var frontier: Array = newcomer.duplicate()
@@ -7970,7 +8009,7 @@ func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dict
 			if anchored.has(inst):
 				return {}     # a spawner that never attacks holds its ground
 			moved[inst] = true
-			var cells: Array = footprint_at(who[inst], lane[inst], pos[inst] - 1)
+			var cells: Array = _cells_at(shape[inst], lane[inst], pos[inst] - 1, cols, rows)
 			if cells.is_empty():
 				return {}     # it would be shoved off the front edge: lane is full
 			for c in cells:

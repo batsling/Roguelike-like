@@ -11,6 +11,26 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A mine chain on a crowded board no longer freezes a game pick (10 Dec
+  2026).** The test bot's session AY (Retro Bat, Fracture 5, seed 613003: 13,015
+  relics, 515 Landmines, 1,044 Brimstone Bombs, 33 bodies on an 81x9 board)
+  froze for 59–75 s picking a game. A body that found no room shoved another
+  onto a mine; its Brimstone blast laid fire down its row and column, and 217
+  mines went off in a chain. Every square of fire asked every body where it
+  stood, and each answer read the board's size from the pack (a hash of 13,015
+  relics) seven times. The deal chip, repainting on each of the chain's 1,889
+  board changes, summed every relic's deal chance three times a paint. Now the
+  board's width is one pack read (`GameState.grid_item_counts`), `entry_cells`
+  reads each size once, fire reads it once a square (again after an effect, the
+  only thing that can change it) and the shove planner once a plan; the deal
+  chance is kept in the pack memo (`GameState.held_stat_bonus`). No rule moved:
+  four spawns on AY's save end with the same board, tiles, Health, Gold and pack
+  as before, in 1.1 s instead of 15.9 s. The pick is 12.8 s; what is left is
+  recorded in `docs/performance-backlog.md`. Tests in `test_gameloop2.gd` (fire
+  across a 14x14 board past 30 bodies with a 50,000-piece pack: 4.6 s → 0.13 s)
+  and `test_deal_rooms.gd` (the share follows the pack; 1,000 asks 8.6 s →
+  0.14 s).
+
 - **A bomb or a push repaints the page once, not twice (10 Dec 2026).** The
   loop ends Bomb, Push and the frozen push by saying `loop_changed`, and the
   page repaints the moment it is said; the button's handler then repainted the

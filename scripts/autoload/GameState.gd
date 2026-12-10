@@ -2586,6 +2586,24 @@ func enemy_health_bonus() -> int:
 		bonus += int(equipped_weapon.stat_bonuses.get("enemy_health", 0))
 	return bonus
 
+# The held relics' `stat`, summed from their stat_bonuses as authored — what
+# DealRooms.item_bonus reads for Book of Revelations' deal_chance. Kept in the
+# pack memo like the questions round it: which relics are held is all it depends
+# on. The deal chip beside the stats asked it three times a paint and repainted on
+# every `loop_changed`; on the test bot's run of 13,015 relics (10 Dec 2026) that
+# was 19 ms a paint, and a chain of mines that changed the board 1,889 times in
+# one shove froze a game pick for 33 s.
+func held_stat_bonus(stat: String) -> float:
+	var key: String = "bonus:" + stat
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var total: float = 0.0
+	for it in inventory:
+		if it is ItemData and not (it as ItemData).stat_bonuses.is_empty():
+			total += float((it as ItemData).stat_bonuses.get(stat, 0.0))
+	_pack_memo_keep(key, total)
+	return total
+
 # Snowball: total flat bonus owned items add whenever the player gains a
 # permanent point of `stat`. Summed across the inventory so duplicate Snowballs
 # stack. 0 for the common no-amplifier case.
@@ -3462,6 +3480,12 @@ func relic_charge_cap(it: ItemData) -> int:
 # attackers and the column is bought purely as time.
 func grid_length_growth() -> int:
 	return _grid_item_counts().y
+
+# Both counts at once — (grid_grow copies, grid_length_grow copies) — for
+# GameLoop2.grid_cols, which needs both and asks for every cell it checks: one
+# pack read instead of two.
+func grid_item_counts() -> Vector2i:
+	return _grid_item_counts()
 
 # Runic Dome: whether the enemy behind an OFFERED game is hidden until the game
 # is committed to (§7.1). One copy is enough — you cannot be more blind than
