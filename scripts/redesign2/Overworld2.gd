@@ -5852,7 +5852,7 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 	# it left them rather than repainting them there (BattlefieldView.animate_push).
 	var before: Dictionary = _board.capture_positions() if _board != null else {}
 	if GameLoop2.push(instance, dir):
-		_refresh()
+		_refresh_unless_painted()
 		if _board != null:
 			_board.animate_push(before)
 
@@ -5860,14 +5860,14 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 # to GameLoop2.FROZEN_PUSH_TILES cells.
 func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
 	if GameLoop2.push_frozen(cell, dir) > 0:
-		_refresh()
+		_refresh_unless_painted()
 
 # Bomb a following enemy (§4): spend a Bomb charge to deal it 1 damage (no drop
 # when that kills it). A boss can be bombed but takes none of the damage, so the
 # charge only buys Sticky Bombs' stun there. GameLoop2.bomb guards the charge.
 func bomb_follower(instance: int) -> void:
 	if GameLoop2.bomb(instance):
-		_refresh()
+		_refresh_unless_painted()
 
 # A bomb spent on GROUND rather than on a body (§17). The board hands back the
 # square; the loop spends the charge and sets the blast off there, which is worth
@@ -5878,7 +5878,7 @@ func bomb_cell(cell: Vector2i) -> void:
 		return
 	GameLog.add("A bomb goes off at column %d, row %d." % [cell.x, cell.y + 1],
 		BASH_ORANGE)
-	_refresh()
+	_refresh_unless_painted()
 
 # --- enemy info card ------------------------------------------------------
 
@@ -6524,6 +6524,19 @@ func _on_loop_changed() -> void:
 			_flush_loop_refresh.call_deferred()
 		return
 	_loop_painted_frame = frame
+	_refresh()
+
+# A VERB'S OWN REPAINT, when the loop has not already made it (the test bot, 10
+# Dec 2026). Push, Bomb and the frozen push all end in `loop_changed`, and the
+# listener above repaints the page the moment it is said; the verb then repainted
+# it again, so every bomb was two full repaints. On the bot's session AY (Retro
+# Bat, Fracture 5, seed 613003: 4,823 relics) a repaint is ~250 ms and a bomb was
+# a 2 s frame. Skipped only when that listener painted in THIS frame and nothing
+# has been owed since; held, owed or never painted, the verb repaints as it did.
+func _refresh_unless_painted() -> void:
+	if _loop_painted_frame == Engine.get_process_frames() and not _loop_refresh_owed \
+			and not _hold_loop_refresh:
+		return
 	_refresh()
 
 func _release_loop_refresh() -> void:

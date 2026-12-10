@@ -11,6 +11,17 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A bomb or a push repaints the page once, not twice (10 Dec 2026).** The
+  loop ends Bomb, Push and the frozen push by saying `loop_changed`, and the
+  page repaints the moment it is said; the button's handler then repainted the
+  whole page again. On the test bot's session AY (Retro Bat, Fracture 5, seed
+  613003: 4,823 relics, 54 pieces of loot) a repaint is ~250 ms, and each bomb
+  was a frame of over 2 s drawn. The handlers repaint now only when the loop's
+  listener has not already done it this frame (`Overworld2._refresh_unless_painted`:
+  held, owed or never painted, they repaint as before). A bomb on AY's save:
+  550–670 ms → 240–480 ms headless. Test in `test_overworld2.gd` (the relic strip
+  is built once for a bomb).
+
 - **The reward table draws 48 pieces at most, and a crash with 4,095
   Duplicators is gone (10 Dec 2026).** The test bot's session AU (Batsaac,
   Fracture 6, seed 565019) held 4,095 Ultra Duplicators, so a Caffeine Pill

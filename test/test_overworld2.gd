@@ -934,6 +934,30 @@ func test_the_click_fires_the_bomb_and_disarms_it() -> void:
 	assert_false(_ui._board.bomb_mode, "one press of Bomb spends at most one charge")
 	assert_null(_ui._info_popup, "and the click bombed rather than opening a card")
 
+# ONE REPAINT A BOMB (the test bot, 10 Dec 2026). The loop says `loop_changed`
+# as the bomb's last act and the page repaints on it; `bomb_follower` then
+# repainted again, and on the bot's 4,823-relic run (session AY) each repaint was
+# ~250 ms and a bomb a 2 s frame. Counted on the relic strip, which every repaint
+# builds afresh: one tile per stack of relics, per repaint.
+func test_a_bomb_repaints_the_page_once() -> void:
+	GameState.bombs = 1
+	_pick_enemies(0)
+	_ui.report(false)
+	GameState.add_item(Data.get_item2(&"lunch"))
+	_disarm_board()
+	await wait_frames(2)
+	var entry: Dictionary = GameLoop2.stack[0]
+	entry["health"] = 50
+	var tiles: int = _ui._items_box.get_child_count()
+	assert_gt(tiles, 0, "the strip has a relic to draw")
+	var built: Array = [0]
+	var count := func(_n: Node) -> void: built[0] += 1
+	_ui._items_box.child_entered_tree.connect(count)
+	_ui.bomb_follower(int(entry["instance"]))
+	_ui._items_box.child_entered_tree.disconnect(count)
+	assert_eq(GameState.bombs, 0, "the bomb went off")
+	assert_eq(built[0], tiles, "and the strip was built once for it, not twice")
+
 # Arming one verb puts the other away — two armed verbs would make a click
 # ambiguous, and the board can only light one set of targets.
 func test_arming_one_verb_disarms_the_other() -> void:
