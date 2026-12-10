@@ -15,6 +15,8 @@ extends RefCounted
 #     shot_NN.png    the screen the first time a finding happened (not headless)
 #     save_NN.json   the run as it was last saved before a serious finding first
 #                    happened: the dev panel's Bot tab plays it again from there
+#     slow_NN.json   the same for the first few SLOW frames, on a budget of their
+#                    own so they never take a serious finding's place
 #     last_save.json the same for a session that froze or never finished
 #     CRASH.md       only for a session that never finished (recover_crash)
 #
@@ -34,6 +36,10 @@ const TRAIL := 14              # the steps kept with each finding
 const KEEP := 30               # sessions kept on disk; the oldest go
 const MAX_SHOTS := 12
 const MAX_SAVES := 12
+# A slow frame keeps a save too, from a budget of its own (10 Dec 2026). Without
+# one, a 2 s frame on run 25 of a session was a frame nobody could stand on again:
+# the run is over and its autosave gone by the time the report is read.
+const MAX_SLOW_SAVES := 6
 const MAX_FINDINGS := 400
 const BOT_FILES := ["PlayBot.gd", "BotReport.gd"]
 
@@ -71,6 +77,7 @@ var shots_taken: int = 0
 # The run's autosave, copied beside a serious finding the first time it happens.
 var save_path: String = ""
 var saves_kept: int = 0
+var slow_saves_kept: int = 0
 var ended: String = ""               # "", "finished", "stopped"
 
 var _started_msec: int = 0
@@ -192,6 +199,11 @@ func record(kind: String, title: String, where: String = "", bt: String = "",
 			if keep_save(file):
 				saves_kept += 1
 				f["save"] = file
+		elif kind == "slow" and slow_saves_kept < MAX_SLOW_SAVES:
+			var slow_file: String = "slow_%02d.json" % (slow_saves_kept + 1)
+			if keep_save(slow_file):
+				slow_saves_kept += 1
+				f["save"] = slow_file
 	if not f.is_empty():
 		f["count"] = int(f["count"]) + 1
 		var r: int = int(ctx.get("run", 0))

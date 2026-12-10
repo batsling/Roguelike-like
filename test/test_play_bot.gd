@@ -626,11 +626,28 @@ func test_a_serious_finding_keeps_the_run_as_it_was_last_saved() -> void:
 	var stuck: Dictionary = r.findings[r.order[0]]
 	assert_eq(stuck["save"], "save_01.json", "the first time it happened, the save is kept")
 	assert_true(FileAccess.file_exists(r.dir + "save_01.json"))
-	assert_eq(r.findings[r.order[1]]["save"], "", "a slow frame is not worth one")
 	assert_eq(r.saves_kept, 1, "and a finding seen again keeps no second copy")
+	var slow: Dictionary = r.findings[r.order[1]]
+	assert_eq(slow["save"], "slow_01.json", "a slow frame keeps one from its own budget")
+	assert_eq(r.slow_saves_kept, 1)
 	var listed: Array = load(REPORT_SCRIPT).saves_of(r.dir)
-	assert_eq(listed.size(), 1, "the Bot tab lists it to play again")
+	assert_eq(listed.size(), 2, "the Bot tab lists both to play again")
 	assert_string_contains(FileAccess.get_file_as_string(r.dir + "report.md"), "save_01.json")
+
+# Slow frames are common and serious findings are not, so the slow ones have a
+# budget of their own: a session of slow frames cannot spend the saves a crash
+# needs.
+func test_slow_frames_keep_saves_without_spending_the_serious_ones() -> void:
+	var r = _report()
+	_fake_save(r)
+	for i in r.MAX_SLOW_SAVES + 3:
+		r.record("slow", "a frame took over 2 s, while: step %s" % char(97 + i))
+	assert_eq(r.slow_saves_kept, r.MAX_SLOW_SAVES, "no more than the budget")
+	assert_eq(r.saves_kept, 0, "and none of the serious budget")
+	r.record("hang", "no frame for 20 s")
+	assert_eq(r.saves_kept, 1, "a freeze still keeps its save")
+	var last: Dictionary = r.findings[r.order[r.order.size() - 2]]
+	assert_eq(last["save"], "", "a slow frame past the budget keeps none")
 
 func test_a_frame_that_never_ends_is_filed_by_the_watchdog() -> void:
 	var bot: Node = load(BOT_SCRIPT).new()

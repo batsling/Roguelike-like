@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot keeps a save for its first six slow frames (10 Dec 2026).** A
+  frame over 2 s was filed with no save, so one on the last run of a session
+  could not be stood on again: the run was over and its autosave gone by the
+  time anyone read the report (session BG, Retro Bat, seed 709024: The Book of
+  Belial at game 37). Slow frames now keep `slow_NN.json`, six a session, from a
+  budget of their own so they never take a crash's or a freeze's save
+  (`BotReport.MAX_SLOW_SAVES`). Tests in `test_play_bot.gd`.
+
 - **A press of a counted goal's `+` rebuilds the checklist once (10 Dec 2026).**
   The test bot's session BF (Batsaac, Fracture 6, seed 697001: 100 bodies on the
   board) filed ticks of Skeletal Bastion's "Defeat 3 skeletons with a ball" as
