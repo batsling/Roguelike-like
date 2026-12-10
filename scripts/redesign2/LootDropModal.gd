@@ -281,6 +281,15 @@ func end_pick() -> void:
 func pick_layer() -> int:
 	return (_layer.layer if is_instance_valid(_layer) else LAYER) + 2
 
+# A new width for an embedded payout (the haul screen's _payout_budget), when the
+# canvas under it changes. Redrawn only on a real change: the pack's scale and
+# the table's columns both come out of it.
+func set_width_budget(width: float) -> void:
+	if _width_budget <= 0.0 or absf(width - _width_budget) < 1.0:
+		return
+	_width_budget = width
+	_rebuild()
+
 func _rebuild() -> void:
 	if _answered:
 		return
@@ -423,8 +432,10 @@ func _build() -> void:
 	# where the space already is. As a modal it stays under the pack, which is where
 	# it has always been and where there is room for it.
 	if _slot != null and offer_col is VBoxContainer:
+		# At the offer's width, which the pack's share of the budget was worked
+		# out against (offer_w above): not the three cells it takes under a pack.
 		(offer_col as VBoxContainer).add_child(
-			LootDiscoveries.build(_rebuild, DISCOVERIES_H))
+			LootDiscoveries.build(_rebuild, DISCOVERIES_H, float(offer_w)))
 
 	# NO "YOUR PACK IS FULL" SENTENCE. It used to sit under the two columns, and
 	# the owner (28 Oct 2026) did not want it: the nine full slots beside the
@@ -610,7 +621,21 @@ func _pack_column() -> Control:
 	col.custom_minimum_size = Vector2(PACK_W, 0)
 	col.add_child(_line("Pack  %d/%d" % [
 		GameState.loot_items.size(), GameState.loot_capacity()], UITheme.TEXT_DIM, 12))
-	col.add_child(_grid)
+	# A PACK STILL WIDER THAN ITS ROOM AT ITS SMALLEST SCROLLS ACROSS, inside the
+	# width the host gave it (the haul screen's _payout_budget). Every cell shrinks
+	# alike down to LootGrid.MIN_SCALE and no further, so past that a pack of bags
+	# could only grow the section — and the haul's frame went off the right edge
+	# with the pack and the way out (test bot, 10 Dec 2026). Only then: a pack that
+	# fits is drawn exactly as before, with nothing round it.
+	if _grid.fit_width > 0.0 and _grid.get_combined_minimum_size().x > _grid.fit_width + 1.0:
+		var across := ScrollContainer.new()
+		across.name = "PackAcross"
+		across.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		across.custom_minimum_size = Vector2(_grid.fit_width, 0)
+		across.add_child(_grid)
+		col.add_child(across)
+	else:
+		col.add_child(_grid)
 	# The instruction line goes when the panel is embedded, and the bin it was
 	# explaining is what it goes FOR: on the post-combat screen this column shares
 	# a 720p page with four other sections, and a caption under a labelled bin was

@@ -470,7 +470,7 @@ func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> 
 	var box: Rect2 = get_viewport().get_visible_rect()
 	# …and in the game's font: a CanvasLayer passes no theme down, and the card
 	# was drawn in Godot's own sans until it was dressed (session VC).
-	var engine_font: Font = ThemeDB.get_default_theme().default_font
+	var engine_font: Font = UITheme.engine_font
 	for l in pop.find_children("*", "Label", true, false):
 		assert_ne((l as Label).get_theme_font("font"), engine_font,
 			"\"%s\" is in the game's font" % (l as Label).text)
@@ -485,6 +485,94 @@ func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> 
 		"still in the corner once the game gives the width back: %s in %s" % [
 			pop._card.get_global_rect(), box])
 	pop.queue_free()
+
+# THE HAUL FOLLOWS THE CANVAS TOO (10 Dec 2026). Its payout may grow as wide as
+# the frame leaves it (PostCombatScreen._payout_budget), and that budget was
+# worked out once, off the canvas the screen opened on. The page behind it
+# repopulates while it is up, a narrower offering gives the widened canvas back,
+# and the haul kept the old budget: the test bot (session VE) found its frame
+# 1319px wide in a 1280 window, the pack and the way out past the right edge.
+func test_the_haul_narrows_with_the_canvas_under_it() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	GameState.loot_items.clear()
+	GameState.pack_bags.clear()
+	for id in [&"holdall", &"leather_bag", &"potion_belt", &"fanny_pack"]:
+		GameState.add_bag_loot(id)
+	# "Known this run" open under the offer, as it stays once a player opens it:
+	# held to three cells it widened the payout past its budget by 40px (the
+	# suite found it, in a shard where an earlier test had left it open).
+	var fold_was: bool = LootDiscoveries.open
+	LootDiscoveries.open = true
+	Settings.request_canvas_width(1386)
+	await wait_frames(4)
+	var screen := PostCombatScreen.open(ow,
+		{"game": Data.all_games()[0], "beaten": true, "escaped": false,
+			"amulet": false, "res": {}},
+		[{"loot": {"type": "scroll", "id": &"scroll_of_fire"}}], false)
+	await wait_frames(8)
+	if screen.summary() != null:
+		screen.summary().queue_free()
+	Settings.reset_canvas_width()
+	await wait_frames(8)
+	assert_eq(get_viewport().get_visible_rect().size, Vector2(1280, 720), "the width given back")
+	_assert_fits("the haul once the canvas narrowed under it", screen)
+	screen.queue_free()
+	GameState.pack_bags.clear()
+	LootDiscoveries.open = fold_was
+
+# THE HAUL'S LEFT COLUMN SCROLLS (10 Dec 2026). A game before a boss puts the
+# BOSS INCOMING notice over the inventory, and the column then outgrew the frame:
+# the test bot (session VD, replayed) photographed it 887px tall in a 720 window,
+# with the Resources, the curses and the way out below the bottom edge.
+# EVERY CHARACTER FITS THE HAUL'S COLUMN (10 Dec 2026). The name sat on one line
+# beside the portrait, so the longest on the roster widened the 220px column by
+# 28px and the haul's frame by as much: only a run as that character showed it.
+func test_every_character_fits_the_hauls_character_column() -> void:
+	var host := Control.new()
+	UITheme.dress(host)
+	add_child_autofree(host)
+	var inv = load("res://scripts/redesign2/FullInventory.gd").new()
+	var was: StringName = GameState.character_id
+	var over: Array = []
+	for ch in Data.all_characters2():
+		GameState.character_id = ch.id
+		var col: Control = inv._character_column(PostCombatScreen.INV_CHAR_W)
+		host.add_child(col)
+		await wait_process_frames(1)
+		var w: float = col.get_combined_minimum_size().x
+		if w > PostCombatScreen.INV_CHAR_W + 0.5:
+			over.append("%s %dpx" % [ch.display_name, int(w)])
+		col.free()
+	GameState.character_id = was
+	inv.free()
+	assert_eq(over, [], "every character's column is %dpx at most" % int(PostCombatScreen.INV_CHAR_W))
+
+func test_the_haul_fits_with_a_boss_on_the_way() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	for item in Data.all_items2().slice(0, 6):
+		GameState.add_item(item)
+	var screen := PostCombatScreen.open(ow,
+		{"game": Data.all_games()[0], "beaten": true, "escaped": false,
+			"amulet": false, "res": {}},
+		[{"loot": {"type": "scroll", "id": &"scroll_of_fire"}}], false, &"", "Medium")
+	await wait_frames(8)
+	if screen.summary() != null:
+		screen.summary().proceed()
+	await wait_frames(8)
+	_assert_fits("the haul with a boss on the way", screen)
+	var exit_btn: Control = screen._exit_btn
+	assert_true(get_viewport().get_visible_rect().encloses(exit_btn.get_global_rect()),
+		"and its way out on the screen: %s" % exit_btn.get_global_rect())
+	screen.queue_free()
+	GameState.inventory.clear()
 
 # THE DROP MODAL IS FITTED TO WHAT IT HOLDS ONCE THAT IS LAID OUT (10 Dec 2026).
 # It measured its body once, while building, when a wrapping label has no width

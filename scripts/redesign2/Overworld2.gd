@@ -5251,6 +5251,8 @@ func peek_board(for_aim: bool = false) -> void:
 	_ensure_peek_layer()
 	_peek_bar = PanelContainer.new()
 	_peek_bar.name = "BoardPeekBar"
+	# Its layer is its own, and a theme does not cross a CanvasLayer.
+	UITheme.dress(_peek_bar)
 	_peek_layer.add_child(_peek_bar)
 	_paint_peek_bar()
 

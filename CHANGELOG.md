@@ -11,6 +11,70 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **No screen falls back to Godot's own look (10 Dec 2026).** Two more
+  sessions (VD, VE) on the new checks, and what they found:
+  - **The safety net under the fonts never held.** Settings pointed Godot's
+    fallback font at VT323, but a control under no theme stops at Godot's
+    DEFAULT theme, which has a font of its own (Open Sans), so the fallback
+    was never asked. Every screen on a layer nobody dressed drew its text in
+    Open Sans: the board's "⚔ Choose a target" bar (with no ⚔), every relic's
+    reading card, the "Click 1 card in your pack…" banner, and the body of
+    every ConfirmPanel raised on a bare layer ("Destroy it?", a deadly event
+    choice, a deadly deal) — whose Cancel was also the engine's grey. The
+    default theme's font is the game's now (`UITheme.floor_engine_font`), and
+    those screens are dressed (`ItemInfoCard`, `OwnedPick`, `ConfirmPanel`,
+    the peek bar). `test_screens_dressed.gd` opens every screen the run page
+    opens on demand and fails one with no theme above its text; LayoutCheck
+    reports Godot's stock look (its grey button, or its font by an override)
+    in place of the font check, which could no longer fire.
+  - **The haul screen ran off the right edge** when the canvas narrowed under
+    it: the page behind repopulates while it is up, and a narrower offering
+    gives a widened canvas back. The payout's width was worked out once, off
+    the canvas it opened on; it follows the screen's size now
+    (`PostCombatScreen._refit_payout`). And with four bags, the pack at its
+    smallest (half size) is wider than a 1280 window leaves it: it scrolls
+    sideways inside its own column instead of pushing the frame out
+    (`LootDropModal._pack_column`), and its fit width can now narrow the
+    default box as well as widen it (`LootGrid.fit_width`). Test in
+    `test_screens_fit.gd`.
+  - **The haul's way out was below the window on a game before a boss.** The
+    BOSS INCOMING notice sits over the inventory in the left column, which
+    had stopped scrolling when the inventory moved into it, so the frame grew
+    to 887px in a 720 window and took the Resources, the curses and the
+    Travel on button below the bottom edge. The column scrolls again
+    (`PostCombatScreen._left_column`), and the payout is budgeted for its
+    scrollbar. Test in `test_screens_fit.gd`.
+  - **The haul's inventory column held to its width.** Its Resources grid
+    stood two names abreast ("⚗ Transmute 0" beside "🎲 Scramble 3", 229px in
+    a 220px column) and now wraps a pair that does not fit; a long relic name
+    is trimmed with a "…" instead of being cut mid-letter, and a smelted
+    piece's name no longer widens the column (`FullInventory`). The
+    character's name wraps beside its portrait as well ("The Makeshift
+    Sisyphus" needs 248px of the 220); `test_screens_fit.gd` builds the column
+    for every character on the roster.
+  - **"Known this run", open, widened the haul's payout.** On the haul it sits
+    under the offer, one piece wide (232px), but it was built three pack cells
+    wide (312px) wherever it went, so the payout came out wider than the width
+    the screen had worked the pack's share out against, and the frame stood
+    40px past a 720p window. The fold stays however the player last
+    left it, so that was every haul after the first time they opened it. It
+    is built at the width of the column it opens into now
+    (`LootDiscoveries.build`'s `width`). The suite found it, in a shard where
+    an earlier test had left the fold open; the haul test opens it itself.
+  - **Two tests had leaned on Godot's own font.** A rank badge with no theme
+    above it measured "120" in Open Sans and shrank it; in the game's VT323 it
+    fits, so `test_game_ranks.gd` now draws the badge under the theme, as
+    every screen does, with a four-digit rank that does need shrinking. And
+    `test_screens_dressed.gd` puts the window back after pinning it to
+    1280x720, which `test_tier_list.gd` measured against later in the shard.
+  - **The bot no longer files what the haul's summary page hides**: a
+    full-window cover drawn later on the same layer hides what is under it,
+    as one on a higher layer already did. And it now presses the summary's
+    Continue, as a player does: it answered the haul through the screen's own
+    methods, which work under the summary too, so the haul itself had never
+    been on screen for it to look at. Its first look found the boss case
+    above.
+
 - **What the second look found (10 Dec 2026).** Two more sessions (VB, VC)
   with the screen checks on, and a read through their 74 pictures:
   - **The XP card was drawn in Godot's own font.** A CanvasLayer passes no

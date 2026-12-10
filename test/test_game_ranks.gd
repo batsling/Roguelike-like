@@ -306,16 +306,22 @@ func test_a_character_badge_shows_the_characters_rank() -> void:
 	assert_eq(b._number.text, "1", "5 wins as them is 300 XP: rank 1")
 	assert_null(b._star, "a character's badge carries no awards")
 
-func test_a_three_digit_rank_is_shrunk_to_fit_its_circle() -> void:
-	for i in range(600):  # 100 + 599 * 50 XP: rank 120
-		GameStats.record_character_game(HERO, &"hades")
+# Under the game's theme, as every screen that shows a badge draws it. Bare, the
+# number measured in Godot's own Open Sans, wide enough that "120" spilled; in the
+# game's VT323 it fits, and only a four-digit rank still needs shrinking (the
+# font safety net, 10 Dec 2026, is what stopped the bare badge being in Open Sans).
+func test_a_rank_too_wide_for_its_circle_is_shrunk_to_fit() -> void:
+	GameStats.character_game_log[String(HERO)] = {"hades": {"beaten": 6000}}
+	var host := Control.new()
+	UITheme.dress(host)
+	add_child_autofree(host)
 	var art := TextureRect.new()
 	art.custom_minimum_size = Vector2(76, 76)
 	_holder = RankBadge.wrap_character(art, HERO)
-	add_child_autofree(_holder)
+	host.add_child(_holder)
 	await wait_process_frames(2)
 	var b: RankBadge = _holder.get_node("RankBadge")
-	assert_eq(b._number.text, "120")
+	assert_eq(b._number.text.length(), 4, "a four-digit rank: %s" % b._number.text)
 	var w: float = b._number.get_theme_font("font").get_string_size("120",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, b._number.get_theme_font_size("font_size")).x
 	assert_true(w * b._number.scale.x <= b.diameter(), "the number fits inside the circle")

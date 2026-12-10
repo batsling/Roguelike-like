@@ -38,6 +38,10 @@ func setup(item: ItemData, usable: bool) -> void:
 	# tree, where anchors alone preserve the node's current (zero) rect.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# The page mounts the card on a CanvasLayer of its own (_mount_reading_card),
+	# and a theme does not cross one: its description was drawn in Godot's sans
+	# and its ✕ in the engine's grey (test bot, 10 Dec 2026).
+	UITheme.dress(self)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.62)

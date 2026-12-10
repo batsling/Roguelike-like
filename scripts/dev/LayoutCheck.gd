@@ -16,11 +16,14 @@ extends RefCounted
 #   missing glyph    a character none of the label's fonts can draw (a box)
 #   markup as text   a Label or Button showing BBCode ("[color=#4dc76b]+2[/color]")
 #                    that only a RichTextLabel would draw as colour
-#   engine font      text in Godot's own default font rather than the game's: a
-#                    screen on a CanvasLayer nobody gave UITheme (UITheme.dress),
-#                    since a theme does not travel down from the page to a layer.
-#                    Every text in the game is VT323 or Px437 (the owner, 18 Nov
-#                    2026); reported once a screen
+#   stock look       Godot's own look rather than the game's: a button in the
+#                    engine's grey, or text in its Open Sans (only by an explicit
+#                    override now: UITheme.floor_engine_font made the game's font
+#                    the one an undressed layer falls to). Either means a screen on
+#                    a CanvasLayer nobody gave UITheme (UITheme.dress), since a
+#                    theme does not travel down from the page to a layer. Every
+#                    text in the game is VT323 or Px437 (the owner, 18 Nov 2026);
+#                    reported once a screen
 #
 # Everything is measured as DRAWN, which is what makes it more than a tree walk:
 #   * a parent that clips (a ScrollContainer, clip_contents) hides what runs past
@@ -60,8 +63,13 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 	var out: Array = []
 	var texts: Array = []
 	var covers: Array = []
-	var engine_font: Font = ThemeDB.get_default_theme().default_font \
-		if ThemeDB.get_default_theme() != null else null
+	# Godot's own font as it was before Settings replaced it, and its own grey
+	# button: what a screen nobody dressed shows.
+	var engine: Theme = ThemeDB.get_default_theme()
+	var engine_font: Font = UITheme.engine_font if UITheme.engine_font != null \
+		else (engine.default_font if engine != null else null)
+	var stock_button: StyleBox = engine.get_stylebox(&"normal", &"Button") \
+		if engine != null else null
 	var plain_screens: Dictionary = {}
 	# Each step: the node, the clip its ancestors draw it in, its layer, the alpha
 	# it is drawn at, the screen it belongs to, and whether an ancestor has already
@@ -71,6 +79,9 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 	# scrim, a verdict): nothing on a layer under it can be seen, so nothing there
 	# is a problem a player has.
 	var hidden_below: int = -1000000000
+	# …and on its OWN layer, everything drawn before it (the haul's summary page is
+	# laid over the haul on the haul's layer: session VD filed the frame under it).
+	var full_covers: Array = []   # [z, order, node]
 	var order: int = 0
 	while not walk.is_empty():
 		var item: Array = walk.pop_back()
@@ -122,18 +133,28 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 						texts.append({"node": c, "rect": seen, "layer": layer, "z": z, "order": order,
 							"text": String(t["text"]), "screen": screen})
 					_check_text(c, t, tr, screen, out)
-					if engine_font != null and t["font"] == engine_font \
-							and _wordy(String(t["text"])) and not plain_screens.has(layer):
-						plain_screens[layer] = true
-						out.append({"title": "text in Godot's own font, not the game's",
-							"where": screen if screen != "" else _where(c, screen),
-							"detail": "%s: nothing above it carries UITheme (UITheme.dress)" % _describe(c)})
+					if not plain_screens.has(layer) and _wordy(String(t["text"])):
+						var why: String = ""
+						if engine_font != null and t["font"] == engine_font:
+							why = "in Godot's own font"
+						elif c is Button and stock_button != null and not (c as Button).flat \
+								and c.get_theme_stylebox(&"normal") == stock_button:
+							why = "a button in Godot's stock grey"
+						if why != "":
+							plain_screens[layer] = true
+							out.append({"title": "Godot's stock look, not the game's",
+								"where": screen if screen != "" else _where(c, screen),
+								"detail": "%s, %s: nothing above it carries UITheme (UITheme.dress)"
+									% [_describe(c), why]})
 				if alpha >= COVER_ALPHA and _is_cover(c):
 					covers.append({"node": c, "rect": shown, "layer": layer, "order": order})
 					if shown.grow(EDGE_SLACK).encloses(box):
 						hidden_below = maxi(hidden_below, z)
+						full_covers.append([z, order, c])
 			for k in range(found, out.size()):
 				out[k]["z"] = z
+				out[k]["order"] = order
+				out[k]["node"] = c
 			if c.clip_contents or c is ScrollContainer:
 				clip = shown
 		var kids: Array = n.get_children()
@@ -142,8 +163,20 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 	_overlaps(texts, covers, out)
 	var seen_out: Array = []
 	for p in out:
-		if int(p.get("z", 0)) >= hidden_below:
-			p.erase("z")
+		var pz: int = int(p.get("z", 0))
+		var hid: bool = pz < hidden_below
+		if not hid and p.has("order"):
+			for cov in full_covers:
+				# Drawn later on the same layer, and not inside what was found (a
+				# panel's own child is not what hides it).
+				if int(cov[0]) == pz and int(cov[1]) > int(p["order"]) \
+						and not (is_instance_valid(p["node"]) and (p["node"] as Node).is_ancestor_of(cov[2])):
+					hid = true
+					break
+		p.erase("z")
+		p.erase("order")
+		p.erase("node")
+		if not hid:
 			seen_out.append(p)
 	return seen_out
 

@@ -1336,6 +1336,28 @@ static func dress(control: Control) -> void:
 	if control != null and control.theme == null:
 		control.theme = shared()
 
+# GODOT'S OWN FONT, as it was before `floor_engine_font` replaced it (Open Sans
+# SemiBold), which no screen in the game is meant to show. Kept so the test bot's
+# LayoutCheck can still tell a text that fell through to it.
+static var engine_font: Font = null
+
+# Make the game's text font the one a control under NO theme ends up with.
+# ThemeDB.fallback_font alone never did it: a control's font lookup ends at
+# Godot's DEFAULT theme, which carries its own font, and the fallback font is only
+# asked when that theme has none. So a label on a CanvasLayer nobody dressed drew
+# in Open Sans while fallback_font said VT323 — the XP card, the board's "Choose a
+# target" bar and the body of every ConfirmPanel raised on a bare layer (found by
+# the test bot, 10 Dec 2026). Called once, from Settings, before any screen.
+static func floor_engine_font(text_font: Font) -> void:
+	if text_font == null:
+		return
+	var engine: Theme = ThemeDB.get_default_theme()
+	if engine != null:
+		if engine_font == null:
+			engine_font = engine.default_font
+		engine.default_font = text_font
+	ThemeDB.fallback_font = text_font
+
 # --- the glyph font --------------------------------------------------------
 #
 # THE UI IS DRAWN OUT OF SYMBOLS — ⚔ ☠ ⚡ 🏆 🎲 🍀 ⛏ ⚗ and about seventy more —

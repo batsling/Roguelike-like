@@ -71,6 +71,10 @@ func _ready() -> void:
 	name = "Confirm"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Three callers raise it on a bare CanvasLayer of its own (a destroy, a deadly
+	# event choice, a deadly deal), where no theme reaches: Cancel came up in
+	# Godot's stock grey there. Under a themed screen this changes nothing.
+	UITheme.dress(self)
 	_build()
 
 # Escape is a No. It is the one answer safe to give by reflex, which is exactly

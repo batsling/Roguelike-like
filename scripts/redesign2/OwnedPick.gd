@@ -243,6 +243,9 @@ func _build() -> void:
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# This is a CanvasLayer, and a theme does not cross one: the banner's line and
+	# its Back button came up in Godot's own look (test bot, 10 Dec 2026).
+	UITheme.dress(holder)
 	add_child(holder)
 	var panel := PanelContainer.new()
 	panel.name = "PickBanner"

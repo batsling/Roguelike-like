@@ -201,18 +201,82 @@ func test_where_is_the_same_whatever_numbers_godot_gave_the_nodes() -> void:
 	await wait_process_frames(2)
 	assert_eq(String(LC.scan(_layer, BOX)[0]["where"]), first)
 
-# A screen on a CanvasLayer nobody gave the theme draws in Godot's own sans: the
-# XP card did, and its font had no 🛞 (session VC, 10 Dec 2026).
+const STOCK := "Godot's stock look, not the game's"
+
+# A screen on a CanvasLayer nobody gave the theme drew in Godot's own sans: the
+# XP card did, and its font had no 🛞 (session VC, 10 Dec 2026). Settings now
+# makes the game's font the one such a screen falls to, so the sans only comes
+# back by an override; the check still has to see it.
 func test_text_in_the_engines_own_font_is_found_once_a_screen() -> void:
 	var bare := Control.new()
 	_layer.add_child(bare)
 	for i in 3:
-		_label("+120 XP", Vector2(20, 20 + i * 30), Vector2.ZERO, bare)
+		var l := _label("+120 XP", Vector2(20, 20 + i * 30), Vector2.ZERO, bare)
+		l.add_theme_font_override("font", UITheme.engine_font)
 	await wait_process_frames(2)
 	var titles: Array = _titles()
-	assert_has(titles, "text in Godot's own font, not the game's")
-	assert_eq(titles.count("text in Godot's own font, not the game's"), 1,
-		"once for the screen, not once a label")
+	assert_has(titles, STOCK)
+	assert_eq(titles.count(STOCK), 1, "once for the screen, not once a label")
+
+# …and its buttons come up in the engine's grey, which the font floor does not
+# reach: ConfirmPanel's Cancel did on a bare layer (session VE, 10 Dec 2026).
+func test_a_button_in_godots_stock_grey_is_found() -> void:
+	var bare := Control.new()
+	_layer.add_child(bare)
+	var b := Button.new()
+	b.text = "Cancel"
+	bare.add_child(b)
+	b.position = Vector2(20, 20)
+	await wait_process_frames(2)
+	assert_has(_titles(), STOCK)
+
+func test_a_button_under_the_game_theme_is_not() -> void:
+	var b := Button.new()
+	b.text = "Cancel"
+	_holder.add_child(b)
+	b.position = Vector2(20, 20)
+	await wait_process_frames(2)
+	assert_eq(_titles(), [])
+
+# THE FLOOR ITSELF (UITheme.floor_engine_font): a label on a layer nobody dressed
+# is drawn in the game's font, not Open Sans. Settings' fallback_font alone left
+# it in Open Sans: the lookup stops at Godot's default theme, which has a font.
+func test_a_label_on_a_bare_layer_falls_to_the_games_font() -> void:
+	var bare := CanvasLayer.new()
+	add_child_autofree(bare)
+	var l := Label.new()
+	l.text = "⚔ Choose a target"
+	bare.add_child(l)
+	await wait_process_frames(1)
+	assert_not_null(UITheme.engine_font, "Settings recorded the engine's own font")
+	assert_ne(l.get_theme_font(&"font"), UITheme.engine_font)
+	assert_eq(l.get_theme_font(&"font"), UITheme.glyph_font())
+
+# …and on the SAME layer, a full-window cover drawn later hides what was drawn
+# before it: the haul's summary page lies over the haul on the haul's own layer,
+# and session VD filed the haul's frame under it (10 Dec 2026).
+func test_a_cover_drawn_later_on_the_same_layer_hides_what_is_under_it() -> void:
+	_label("A name too long for where it was put", Vector2(1200, 20))
+	var page := ColorRect.new()
+	page.color = Color(0, 0, 0, 1)
+	_holder.add_child(page)
+	page.position = Vector2.ZERO
+	page.size = Vector2(1280, 720)
+	await wait_process_frames(2)
+	assert_eq(_titles(), [], "under the summary, nobody sees the frame")
+
+func test_a_cover_inside_what_runs_off_does_not_hide_it() -> void:
+	var wide := Control.new()
+	_holder.add_child(wide)
+	wide.position = Vector2(-40, 0)
+	wide.size = Vector2(1400, 720)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 1)
+	wide.add_child(bg)
+	bg.size = Vector2(1400, 720)
+	_label("Continue", Vector2(1300, 600), Vector2.ZERO, wide)
+	await wait_process_frames(2)
+	assert_has(_titles(), "runs off the window")
 
 # Under a full-window panel that is opaque, nothing can be seen, so nothing there
 # is a problem: the page under the haul screen's scrim was filed as running off

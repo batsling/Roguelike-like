@@ -1549,6 +1549,14 @@ func _settle(row: Dictionary) -> void:
 func _answer_haul() -> void:
 	_doing = "haul"
 	var screen = _ui._post_screen
+	# PAST THE SUMMARY FIRST, as a player goes: the haul is answered through the
+	# screen's own API, which works under the summary page as well, so the bot used
+	# to take, leave and walk off without the haul ever being on screen to look at.
+	if is_instance_valid(screen) and screen.has_method("summary") and screen.summary() != null:
+		await _act("continue past the summary")
+		screen.summary().proceed()
+		await _frames(2)
+		await _look()
 	var guard: int = 0
 	while guard < 8 and is_instance_valid(screen) and not _left():
 		guard += 1
@@ -1938,6 +1946,13 @@ func _screen_sig() -> String:
 			if named != "" and not parts.has(named):
 				parts.append(named)
 	parts.sort()
+	# The haul's first page (ReportSummary) is laid over it on the same layer, so
+	# without this the haul read as one screen before and after Continue, and was
+	# not looked at again for LOOK_EVERY frames once its summary had gone.
+	var post = _ui.get("_post_screen")
+	if post != null and is_instance_valid(post) and post.has_method("summary") \
+			and post.summary() != null:
+		parts.append("summary")
 	var phase: String = ["choose", "play", "over", "start"][clampi(int(_ui._phase), 0, 3)]
 	var pack: String = " + pack" if _ui._loot_window != null and _ui._loot_window.open else ""
 	return "%s%s%s" % [phase, pack, (" + " + " + ".join(parts)) if not parts.is_empty() else ""]

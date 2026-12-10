@@ -139,9 +139,13 @@ var locked: bool = false
 # 3x3 alone is never shrunk — every surface was fitted to it at full size — and a
 # bag or two beside it costs a little size rather than a relayout of the page.
 var max_fit: Vector2 = Vector2.ZERO
-# …or just a WIDER box than the default, when the host has the room (the haul
-# screen, whose left column is mostly air). A pack with bags beside it is wide
-# rather than tall, so width is what decides how far it shrinks. 0 keeps the default.
+# …or the width the HOST has for it, in place of the default four cells (the haul
+# screen): wider when its left column is mostly air, NARROWER when the window is.
+# A pack with bags beside it is wide rather than tall, so width is what decides
+# how far it shrinks. It used to only ever widen the box, and on a 1280 window the
+# haul has less than four cells' room beside its table: a four-bag pack stood
+# 52px wider than it was given and took the frame off the window (test bot,
+# 10 Dec 2026). 0 keeps the default.
 var fit_width: float = 0.0
 
 # The scale every cell is drawn at right now, and the cell drawn in the top-left.
@@ -309,7 +313,7 @@ func _fit_box() -> Vector2:
 	# Four columns and three and a half rows of full-size cells: room for the 3x3
 	# plus a bag's worth either way before anything shrinks.
 	var box: Vector2 = Vector2(4.0, 3.5) * _pitch() - Vector2(GAP, GAP)
-	return Vector2(maxf(box.x, fit_width), box.y)
+	return Vector2(fit_width if fit_width > 0.0 else box.x, box.y)
 
 # THE SCALE A PACK THIS BIG IS DRAWN AT — 1 for anything that fits the box, less
 # for a pack that has grown past it, never less than MIN_SCALE. Every cell shrinks
