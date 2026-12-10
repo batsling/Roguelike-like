@@ -137,3 +137,12 @@ func test_a_for_each_with_none_gives_nothing() -> void:
 	EffectSystem.apply({"type": "gain_stat", "stat": "shields", "value": 1,
 		"per": 1, "of": "bombs"}, {})
 	assert_eq(GameState.shields, 0, "no Dexterity on a gain that never happened")
+
+# A plain Label that must trim with "…" gets the text with the colour taken out
+# and the live number kept (the shop's two-line loot tile, 10 Dec 2026).
+func test_plain_takes_the_colour_out_and_keeps_the_number() -> void:
+	var rich: String = "Gain %s Temporary Shield [lb]and more]" % LiveNumbers.colored("+2", true)
+	assert_true(LiveNumbers.is_rich(rich))
+	assert_eq(LiveNumbers.plain(rich), "Gain +2 Temporary Shield [and more]")
+	assert_eq(LiveNumbers.plain("Gain +1 Temporary Shield"), "Gain +1 Temporary Shield",
+		"text with no markup comes back as it was")

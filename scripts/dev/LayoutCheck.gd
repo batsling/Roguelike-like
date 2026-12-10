@@ -6,7 +6,7 @@ extends RefCounted
 # longest game name on the map in the smallest card.
 #
 # `test_screens_fit.gd` asks one question of a few screens built by hand (does
-# anything run off the canvas?). This asks five, of whatever is up:
+# anything run off the canvas?). This asks seven, of whatever is up:
 #
 #   off the window   a visible Control that runs past the edge of the window
 #   text over text   two pieces of text drawn on top of each other
@@ -14,6 +14,13 @@ extends RefCounted
 #   cut-off text     text clipped mid-letter, or stopped after its last line,
 #                    with no "…" to say there was more
 #   missing glyph    a character none of the label's fonts can draw (a box)
+#   markup as text   a Label or Button showing BBCode ("[color=#4dc76b]+2[/color]")
+#                    that only a RichTextLabel would draw as colour
+#   engine font      text in Godot's own default font rather than the game's: a
+#                    screen on a CanvasLayer nobody gave UITheme (UITheme.dress),
+#                    since a theme does not travel down from the page to a layer.
+#                    Every text in the game is VT323 or Px437 (the owner, 18 Nov
+#                    2026); reported once a screen
 #
 # Everything is measured as DRAWN, which is what makes it more than a tree walk:
 #   * a parent that clips (a ScrollContainer, clip_contents) hides what runs past
@@ -45,17 +52,25 @@ const SQUEEZE_CHARS := 4         # a wrapping column narrower than this many let
 const COVER_ALPHA := 0.9         # a panel at least this opaque hides what is under it
 const FADED := 0.1               # text at or below this alpha is not being read
 
-static var _glyph_cache: Dictionary = {}   # "font rid|char" -> bool
+static var _glyph_cache: Dictionary = {}   # "font id|char" -> bool
 static var _digits: RegEx = null
+static var _bbcode: RegEx = null
 
 static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 	var out: Array = []
 	var texts: Array = []
 	var covers: Array = []
+	var engine_font: Font = ThemeDB.get_default_theme().default_font \
+		if ThemeDB.get_default_theme() != null else null
+	var plain_screens: Dictionary = {}
 	# Each step: the node, the clip its ancestors draw it in, its layer, the alpha
 	# it is drawn at, the screen it belongs to, and whether an ancestor has already
 	# been reported off the window (its children are, of course, off it too).
-	var walk: Array = [[root, Rect2(Vector2(-1e7, -1e7), Vector2(2e7, 2e7)), 0, 1.0, "", false, false]]
+	var walk: Array = [[root, Rect2(Vector2(-1e7, -1e7), Vector2(2e7, 2e7)), 0, 1.0, "", false, false, 0]]
+	# The highest layer a full-window opaque panel is drawn on (the haul screen's
+	# scrim, a verdict): nothing on a layer under it can be seen, so nothing there
+	# is a problem a player has.
+	var hidden_below: int = -1000000000
 	var order: int = 0
 	while not walk.is_empty():
 		var item: Array = walk.pop_back()
@@ -66,12 +81,14 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 		var screen: String = item[4]
 		var off_done: bool = item[5]
 		var passing: bool = item[6]
+		var z: int = item[7]
 		if skip.has(n):
 			continue
 		if n is CanvasLayer:
 			if not (n as CanvasLayer).visible:
 				continue
 			layer = n.get_instance_id()
+			z = (n as CanvasLayer).layer
 			screen = _script_name(n, screen)
 		elif n is CanvasItem:
 			var ci: CanvasItem = n
@@ -87,6 +104,7 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 		if n is Control:
 			var c: Control = n
 			order += 1
+			var found: int = out.size()
 			var r: Rect2 = c.get_global_rect()
 			var shown: Rect2 = r.intersection(clip) if r.intersects(clip) else Rect2()
 			if c.size.x > 0.0 and c.size.y > 0.0 and shown.has_area():
@@ -101,18 +119,33 @@ static func scan(root: Node, box: Rect2, skip: Array = []) -> Array:
 					var tr: Rect2 = _text_rect(c, t)
 					var seen: Rect2 = tr.intersection(clip) if tr.intersects(clip) else Rect2()
 					if seen.has_area() and not passing:
-						texts.append({"node": c, "rect": seen, "layer": layer, "order": order,
+						texts.append({"node": c, "rect": seen, "layer": layer, "z": z, "order": order,
 							"text": String(t["text"]), "screen": screen})
 					_check_text(c, t, tr, screen, out)
+					if engine_font != null and t["font"] == engine_font \
+							and _wordy(String(t["text"])) and not plain_screens.has(layer):
+						plain_screens[layer] = true
+						out.append({"title": "text in Godot's own font, not the game's",
+							"where": screen if screen != "" else _where(c, screen),
+							"detail": "%s: nothing above it carries UITheme (UITheme.dress)" % _describe(c)})
 				if alpha >= COVER_ALPHA and _is_cover(c):
 					covers.append({"node": c, "rect": shown, "layer": layer, "order": order})
+					if shown.grow(EDGE_SLACK).encloses(box):
+						hidden_below = maxi(hidden_below, z)
+			for k in range(found, out.size()):
+				out[k]["z"] = z
 			if c.clip_contents or c is ScrollContainer:
 				clip = shown
 		var kids: Array = n.get_children()
 		for i in range(kids.size() - 1, -1, -1):
-			walk.append([kids[i], clip, layer, alpha, screen, off_done, passing])
+			walk.append([kids[i], clip, layer, alpha, screen, off_done, passing, z])
 	_overlaps(texts, covers, out)
-	return out
+	var seen_out: Array = []
+	for p in out:
+		if int(p.get("z", 0)) >= hidden_below:
+			p.erase("z")
+			seen_out.append(p)
+	return seen_out
 
 # --- one text at a time --------------------------------------------------------
 
@@ -192,6 +225,16 @@ static func _check_text(c: Control, t: Dictionary, _tr: Rect2, screen: String, o
 	var text: String = String(t["text"])
 	var font: Font = t["font"]
 	var fs: int = int(t["size"])
+	# Markup only a RichTextLabel reads, printed by a control that does not.
+	if not c is RichTextLabel:
+		if _bbcode == null:
+			_bbcode = RegEx.create_from_string(
+				"\\[/?(color|b|i|u|s|url|font_size|font|center|right|lb|rb)(=[^\\]]*)?\\]")
+		var m: RegExMatch = _bbcode.search(text)
+		if m != null:
+			out.append({"title": "formatting code shown as text",
+				"where": _where(c, screen),
+				"detail": "%s in %s" % [m.get_string(), _describe(c)]})
 	# A character no font in the chain has is drawn as a box with its code in it.
 	if font != null:
 		for ch in _missing_chars(font, text):
@@ -235,7 +278,9 @@ static func _check_text(c: Control, t: Dictionary, _tr: Rect2, screen: String, o
 
 static func _missing_chars(font: Font, text: String) -> Array:
 	var out: Array = []
-	var rid: String = str(font.get_rid())
+	# By the font OBJECT: two FontFiles can answer get_rid() alike, which once
+	# lent the engine's default font's "no 🛞" to a Px437 button.
+	var rid: String = str(font.get_instance_id())
 	for i in text.length():
 		var ch: int = text.unicode_at(i)
 		if ch < 0x20 or ch == 0x20 or ch == 0xA0 or (ch >= 0xFE00 and ch <= 0xFE0F) \
@@ -290,7 +335,7 @@ static func _overlaps(texts: Array, covers: Array, out: Array) -> void:
 				continue
 			reported[key] = true
 			var upper: Dictionary = b if lower == a else a
-			out.append({"title": "text drawn over other text",
+			out.append({"title": "text drawn over other text", "z": int(lower["z"]),
 				"where": "%s  x  %s" % [_where(lower["node"], lower["screen"]),
 					_node_name(upper["node"])],
 				"detail": "%s over %s, crossing %s" % [_describe(upper["node"]),

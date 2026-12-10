@@ -200,3 +200,55 @@ func test_where_is_the_same_whatever_numbers_godot_gave_the_nodes() -> void:
 	_label("A name too long for where it was put", Vector2(1200, 20))
 	await wait_process_frames(2)
 	assert_eq(String(LC.scan(_layer, BOX)[0]["where"]), first)
+
+# A screen on a CanvasLayer nobody gave the theme draws in Godot's own sans: the
+# XP card did, and its font had no 🛞 (session VC, 10 Dec 2026).
+func test_text_in_the_engines_own_font_is_found_once_a_screen() -> void:
+	var bare := Control.new()
+	_layer.add_child(bare)
+	for i in 3:
+		_label("+120 XP", Vector2(20, 20 + i * 30), Vector2.ZERO, bare)
+	await wait_process_frames(2)
+	var titles: Array = _titles()
+	assert_has(titles, "text in Godot's own font, not the game's")
+	assert_eq(titles.count("text in Godot's own font, not the game's"), 1,
+		"once for the screen, not once a label")
+
+# Under a full-window panel that is opaque, nothing can be seen, so nothing there
+# is a problem: the page under the haul screen's scrim was filed as running off
+# the window (session VC) while no player could see it.
+func test_what_a_full_window_cover_hides_is_not_looked_at() -> void:
+	var under := CanvasLayer.new()
+	under.layer = 100
+	_layer.add_child(under)
+	var page := Control.new()
+	page.theme = UITheme.shared()
+	under.add_child(page)
+	_label("A name too long for where it was put", Vector2(1200, 20), Vector2.ZERO, page)
+	var scrim := ColorRect.new()
+	scrim.color = Color(0, 0, 0, 0.92)
+	_holder.add_child(scrim)
+	scrim.position = Vector2.ZERO
+	scrim.size = BOX.size
+	await wait_process_frames(2)
+	assert_does_not_have(_titles(), "runs off the window", "the scrim hides the page")
+	scrim.color = Color(0, 0, 0, 0.5)
+	await wait_process_frames(1)
+	assert_has(_titles(), "runs off the window", "a see-through dim does not")
+
+# A live number's colour put in a plain Label prints its markup: the shop's sold
+# "Shrug it Off" read "Gain [color=#4dc76b]+2[/color] Temporary Shield" (session
+# VB's screen gallery, 10 Dec 2026). The same text in a RichTextLabel is colour.
+func test_markup_printed_by_a_plain_label_is_found() -> void:
+	_label("Gain [color=#4dc76b]+2[/color] Temporary Shield", Vector2(20, 20))
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.text = "Gain [color=#4dc76b]+2[/color] Temporary Shield"
+	_holder.add_child(r)
+	r.position = Vector2(20, 200)
+	r.size = Vector2(400, 30)
+	await wait_process_frames(2)
+	var found: Array = LC.scan(_layer, BOX).filter(
+		func(p): return p["title"] == "formatting code shown as text")
+	assert_eq(found.size(), 1, "the Label, and not the RichTextLabel")

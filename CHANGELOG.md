@@ -11,6 +11,34 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **What the second look found (10 Dec 2026).** Two more sessions (VB, VC)
+  with the screen checks on, and a read through their 74 pictures:
+  - **The XP card was drawn in Godot's own font.** A CanvasLayer passes no
+    theme down, and the card and its RANK UP banners were never given one, so
+    every word on them was the engine's sans rather than VT323, and the "🛞
+    Reward waiting" line was missing its wheel. Both are dressed with the
+    game's theme now (`XpPopup`). LayoutCheck has a check for it, so any other
+    screen built the same way is found: text in the engine's default font,
+    reported once a screen. Tests in `test_screens_fit.gd` and
+    `test_layout_check.gd`.
+  - **The shop printed a coloured number's markup.** A sold "Shrug it Off"
+    read "Gain [color=#4dc76b]+2[/color] Temporary Shield": the shelf joins the
+    hover card's lines, which carry Dexterity's colour, into a plain Label.
+    The two-line tile now takes the colour out and keeps the number
+    (`LiveNumbers.plain`); the opened card draws the colour
+    (`LiveNumbers.body`). LayoutCheck reports markup printed by any plain
+    Label or Button. Tests in `test_live_numbers.gd` and
+    `test_layout_check.gd`.
+  - **A toast stood past the right edge** after a long game name had widened
+    the canvas and given the width back: each line's width was fixed to the
+    lane it was posted in. Standing toasts now follow the lane
+    (`NotificationToasts.set_lane`). Test in `test_screens_fit.gd`.
+  - **The bot no longer reports what nobody can see:** a problem must still be
+    there half a second later (a card sliding away, a panel's first frame),
+    and nothing under a full-window opaque cover (the haul screen's scrim) is
+    looked at. Its glyph check also gave one font's answer to another, which
+    filed the haul's "🛞 Rank-up rewards" button that draws its wheel fine.
+
 - **The test bot looks at the screen (10 Dec 2026).** The owner asked for the
   bot's runs to catch what looks wrong as well as what breaks. At every step,
   `scripts/dev/LayoutCheck.gd` walks the drawn screen and files a `visual`

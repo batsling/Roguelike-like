@@ -428,7 +428,11 @@ func _loot_tile(slot: int, row: Dictionary) -> Control:
 		var hover: Dictionary = LootSystem.hover_card(entry)
 		var card := _card_button(LootSystem.LOOT_COLOR, sold, row,
 			LootSystem.art_tex(entry, _loot_icon()), LootSystem.display_name(entry),
-			" ".join(PackedStringArray(hover.get("lines", []))),
+			# Plain: two lines trimmed with "…" is a Label's job, and a Label shows
+			# a live number's colour markup as text ("Gain [color=#4dc76b]+2[/color]
+			# Temporary Shield", the test bot's screen gallery, 10 Dec 2026). The
+			# hover card and the opened card keep the colour.
+			LiveNumbers.plain(" ".join(PackedStringArray(hover.get("lines", [])))),
 			Vector2(_row_w(), _loot_h()), 2)
 		card.name = "LootTile%d" % slot
 		HoverCard.attach(card, hover)
@@ -518,13 +522,10 @@ func open_loot_card(slot: int) -> Node:
 	for bit in [[String(hover.get("title", "")), UITheme.FONT_LABEL, LootSystem.LOOT_COLOR],
 			[String(hover.get("subtitle", "")), UITheme.FONT_TINY, UITheme.TEXT_FAINT],
 			["\n".join(PackedStringArray(hover.get("lines", []))), UITheme.FONT_SMALL, UITheme.TEXT]]:
-		var l := Label.new()
-		l.text = bit[0]
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# Through LiveNumbers.body: what the piece does can carry a live number's
+		# colour, which only a RichTextLabel draws rather than prints.
+		var l: Control = LiveNumbers.body(bit[0], bit[2], bit[1], HORIZONTAL_ALIGNMENT_CENTER)
 		l.custom_minimum_size.x = CARD_WIDTH
-		l.add_theme_font_size_override("font_size", bit[1])
-		l.add_theme_color_override("font_color", bit[2])
 		col.add_child(l)
 	var buy_btn := Button.new()
 	buy_btn.custom_minimum_size = Vector2(0, 32)

@@ -100,9 +100,19 @@ var _lane_w: float = TOAST_W
 func set_lane(left: float, width: float) -> void:
 	if _stack == null or not is_instance_valid(_stack) or width <= 0.0:
 		return
+	var changed: bool = not is_equal_approx(width, _lane_w)
 	_lane_w = width
 	_stack.offset_left = left
 	_stack.offset_right = left + width
+	# THE TOASTS ALREADY UP FOLLOW THE LANE. Each line's width was fixed to the
+	# lane it was made in, so one posted while a long game name had widened the
+	# canvas stood past the right edge once the canvas gave the width back (the
+	# test bot's LayoutCheck, 10 Dec 2026). A line keeps what it gives up to its
+	# stripe, padding and picture (`lane_less`) and takes the rest of the new lane.
+	if changed:
+		for l in _stack.find_children("*", "Label", true, false):
+			if l.has_meta(&"lane_less"):
+				(l as Label).custom_minimum_size.x = maxf(0.0, width - float(l.get_meta(&"lane_less")))
 
 # Lift the stack clear of whatever else is standing at the foot of the screen.
 # Called by the overworld as its shop pointer comes and goes; 0 puts the stack
@@ -201,6 +211,7 @@ func _on_notified(text: String, color: Color, icon: Texture2D = null, key: Strin
 	if pic != null:
 		room -= ICON_SIZE + UITheme.GAP_WIDE
 	lbl.custom_minimum_size = Vector2(room, 0)
+	lbl.set_meta(&"lane_less", _lane_w - room)
 	row.add_child(lbl)
 
 	_stack.add_child(toast)
@@ -303,6 +314,7 @@ func _card_line(text: String, color: Color, size: int, room: float) -> Label:
 	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lbl.clip_text = true
 	lbl.custom_minimum_size = Vector2(room, 0)
+	lbl.set_meta(&"lane_less", _lane_w - room)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_font_size_override("font_size", size)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

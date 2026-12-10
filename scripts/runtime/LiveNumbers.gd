@@ -91,6 +91,18 @@ static func colored(s: String, up: bool) -> String:
 	return "[color=#%s]%s[/color]" % [
 		(UITheme.SUCCESS if up else UITheme.DANGER).to_html(false), s]
 
+# `text` with this file's markup taken back out, for a plain Label that has to
+# trim with "…" (which a RichTextLabel cannot): the live number stays, its colour
+# goes. Undoes exactly what `colored` and `_plain` write.
+static func plain(text: String) -> String:
+	if not is_rich(text) and not text.contains("[lb]"):
+		return text
+	if _markup == null:
+		_markup = RegEx.create_from_string("\\[color=#[0-9a-fA-F]+\\]|\\[/color\\]")
+	return _markup.sub(text, "", true).replace("[lb]", "[")
+
+static var _markup: RegEx
+
 # Prose between numbers. In rich mode a "[" in it would be read as markup.
 static func _plain(s: String, rich: bool) -> String:
 	return s.replace("[", "[lb]") if rich else s

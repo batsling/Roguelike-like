@@ -45,6 +45,10 @@ static func open(host: Node, layer: CanvasLayer, game: GameData, gfrom: int, gto
 	return pop
 
 func _ready() -> void:
+	# THE GAME'S THEME, which a CanvasLayer does not pass down. Without it every
+	# word on the card was Godot's own sans rather than VT323, and the font had no
+	# 🛞 for "Reward waiting" (the test bot's LayoutCheck, 10 Dec 2026).
+	UITheme.dress(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -195,6 +199,7 @@ func _rank_up_banners() -> void:
 func _banner(who: String, rank: int) -> Control:
 	var wrap := CenterContainer.new()
 	wrap.name = "RankUpBanner"
+	UITheme.dress(wrap)   # it goes on the layer beside the card, not under it
 	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var card := PanelContainer.new()

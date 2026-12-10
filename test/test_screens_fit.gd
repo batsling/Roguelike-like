@@ -468,6 +468,12 @@ func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> 
 	await wait_process_frames(2)
 	await wait_seconds(0.5)     # slid up (XpPopup.SLIDE), and holding for seconds yet
 	var box: Rect2 = get_viewport().get_visible_rect()
+	# …and in the game's font: a CanvasLayer passes no theme down, and the card
+	# was drawn in Godot's own sans until it was dressed (session VC).
+	var engine_font: Font = ThemeDB.get_default_theme().default_font
+	for l in pop.find_children("*", "Label", true, false):
+		assert_ne((l as Label).get_theme_font("font"), engine_font,
+			"\"%s\" is in the game's font" % (l as Label).text)
 	assert_gt(box.size.x, 1300.0, "the canvas widened, as a long game name widens it")
 	assert_true(box.encloses(pop._card.get_global_rect()),
 		"in the corner of the wide canvas: %s in %s" % [pop._card.get_global_rect(), box])
@@ -502,3 +508,25 @@ func test_the_curse_modal_is_fitted_to_its_contents_and_inside_the_window() -> v
 		"the body is as tall as what it holds, with no band of nothing under it")
 	drop.queue_free()
 	await wait_process_frames(2)
+
+# A TOAST FOLLOWS ITS LANE (10 Dec 2026). Each line's width was fixed to the lane
+# it was posted in, so a toast posted while a long game name had widened the
+# canvas stood past the right edge of the window once the width was given back.
+func test_a_standing_toast_narrows_with_its_lane() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.theme = UITheme.shared()
+	add_child_autofree(host)
+	var toasts := NotificationToasts.new()
+	host.add_child(toasts)
+	await wait_process_frames(2)
+	toasts.set_lane(700, 680)
+	toasts._on_notified("New in the Collection: Leather Bag", UITheme.TEXT)
+	toasts._on_carded("Rank up", "Hades — Rank 2", UITheme.GOLD)
+	await wait_process_frames(3)
+	toasts.set_lane(690, 573)
+	await wait_process_frames(3)
+	for t in toasts._stack.get_children():
+		var r: Rect2 = (t as Control).get_global_rect()
+		assert_lte(r.end.x, 690.0 + 573.0 + 1.0,
+			"the toast ends where its lane does: %s" % r)

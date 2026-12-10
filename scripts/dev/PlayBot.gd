@@ -74,6 +74,7 @@ const LayoutCheck := preload("res://scripts/dev/LayoutCheck.gd")
 # while it stays up, since a screen's content changes under it (a pack fills up).
 const LOOK_SETTLE := 8
 const LOOK_EVERY := 120
+const LOOK_RECHECK := 30
 const PROFILE_NAME := "Test Bot"
 const MAX_GAMES := 90
 const MAX_SETTLE := 60
@@ -1899,8 +1900,21 @@ func _look() -> void:
 		report.save_screen(get_viewport().get_texture().get_image(), sig)
 	_look_sig = sig
 	_look_frame = Engine.get_process_frames()
-	var problems: Array = LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(),
-		[_strip] if _strip != null else [])
+	var skip: Array = [_strip] if _strip != null else []
+	var problems: Array = LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(), skip)
+	# ONLY WHAT IS STILL THERE HALF A SECOND LATER. A card sliding away is off the
+	# window on its way out, and a panel rebuilt this frame has its labels one
+	# pixel wide until its containers sort (both filed by session VC, 10 Dec 2026).
+	# Neither is something a player sees as broken, so a problem has to survive
+	# LOOK_RECHECK frames on the same screen to count.
+	if not problems.is_empty():
+		await _frames(LOOK_RECHECK)
+		if _left() or _screen_sig() != sig:
+			return
+		var again: Dictionary = {}
+		for p in LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(), skip):
+			again["%s|%s" % [p["title"], p["where"]]] = true
+		problems = problems.filter(func(p): return again.has("%s|%s" % [p["title"], p["where"]]))
 	for p in problems:
 		report.record("visual", String(p["title"]), String(p["where"]), "",
 			"%s — on %s" % [p["detail"], sig])
