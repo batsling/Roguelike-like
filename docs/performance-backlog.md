@@ -825,12 +825,15 @@ whatever moved it, with the reason in the message.
   from a roll this probe does not seed.
 
   STILL OPEN: the Dragon Fruits are the rule (139 Gold payouts, each answered by
-  108 Fruits), at ~0.14 ms a Fruit. Most of that is the pack memo's check that
-  the pack has not moved, which hashes 3,600 relics five times a Fruit
-  (`stat_gain_bonus_for`, `scales_with`, `_sync_conditional_statuses` twice).
-  A counter bumped on every change to `inventory` would make the check free,
-  but `inventory` is written in many places and a missed one would serve a
-  stale answer, so it was not done here.
+  108 Fruits), at ~0.12 ms a Fruit. About half of that is the pack memo's check
+  that the pack has not moved: an `inventory.hash()` (12.5 µs at 4,485 relics)
+  four times a Fruit (`stat_gain_bonus_for`, `scales_with`,
+  `_sync_conditional_statuses` twice). A counter bumped on every change to
+  `inventory` would make the check free, but the code and the tests write
+  `GameState.inventory` directly, and a write that skipped the counter would
+  serve a stale answer, so it was not done here. On the same run a Full Health
+  pill (with its echoes) still took 17–21 s and the frame after it 6–8 s, after
+  this fix: 715 Gold payouts, so 77,220 Fruits.
 
 - **Fixed 10 Dec 2026: a game pick on a 13,015-relic run took 59–75 s.** The
   bot's session AY (Retro Bat, Fracture 5, seed 613003: 1,044 Brimstone Bombs,
