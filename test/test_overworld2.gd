@@ -12135,6 +12135,36 @@ func test_minus_takes_a_press_back_while_the_goal_is_unfinished() -> void:
 	_ui._populate_play_panel()
 	assert_true(_count_buttons("−")[0].disabled, "and there is nothing left to undo")
 
+# ONE REBUILD A PRESS (the test bot, 10 Dec 2026). The page's repaint rebuilds
+# the list when the tally it shows is behind; the list then rebuilt itself again,
+# and with 100 bodies on the board each rebuild was ~200 ms. A press the page has
+# already repainted owes nothing more; one it could not repaint at once (a second
+# press in the same frame) still catches up.
+func test_a_press_of_plus_rebuilds_the_list_once() -> void:
+	_pick_solo(0)
+	var inst: int = _make_front_body(&"attack_fly")
+	if inst == 0:
+		pending("the board had no body to make a counted one of")
+		return
+	await get_tree().process_frame
+	_count_buttons("+")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 1)
+	assert_string_contains(Page.text_of(_ui._verify_box), "1 / 3",
+		"the page's repaint rebuilt the row at once")
+	assert_false(_ui._checklist._rebuild_owed, "so no second rebuild is owed")
+	_count_buttons("+")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 2, "a second press in the same frame")
+	assert_true(_ui._checklist._rebuild_owed or _ui._loop_refresh_owed,
+		"the page could not repaint it at once, so a rebuild is owed")
+	await get_tree().process_frame
+	assert_string_contains(Page.text_of(_ui._verify_box), "2 / 3", "and it caught up")
+	await get_tree().process_frame
+	_count_buttons("−")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 1)
+	assert_string_contains(Page.text_of(_ui._verify_box), "1 / 3",
+		"a press of − is one rebuild too")
+	assert_false(_ui._checklist._rebuild_owed)
+
 # A COUNTED TALLY SURVIVES THE WALK TO THE NEXT GAME. A goal can be answered in
 # any later game (§2), so three bugs need not all be in one — and a counter that
 # reset every time the player moved on would be a counter nobody could finish.

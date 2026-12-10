@@ -11,6 +11,17 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A press of a counted goal's `+` rebuilds the checklist once (10 Dec 2026).**
+  The test bot's session BF (Batsaac, Fracture 6, seed 697001: 100 bodies on the
+  board) filed ticks of Skeletal Bastion's "Defeat 3 skeletons with a ball" as
+  2.3 s frames. Each press of `+` or `−` repaints the page, which rebuilds the
+  checklist when the tally it shows is behind, and then the list rebuilt itself
+  a second time from the same state (~200 ms with 100 bodies). It now rebuilds
+  only when the page has not (`ReportChecklist._rebuild_if_behind`). A row
+  answered or a goal armed still rebuilds every time. Two presses on a 100-body
+  board: 1.7–1.9 s → 1.5–1.6 s; the rest is the page's own repaint, recorded in
+  `docs/performance-backlog.md`. Test in `test_overworld2.gd`.
+
 - **Losing Health on a run full of relics no longer freezes the game (10 Dec
   2026).** The test bot's session BD (Retro Bat, seed 673019: 3,600 relics, 60
   bodies on a 111x45 board) froze for 20 s playing a Question Mark Card. The

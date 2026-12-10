@@ -785,7 +785,7 @@ func _count_up(instance: int, enemy: GoalEnemyData) -> void:
 	# been spent, so there is nothing to ask about.
 	if GameLoop2.goal_progress(instance) + 1 < target:
 		GameLoop2.advance_goal(instance)
-		_rebuild_soon()
+		_rebuild_if_behind()
 		return
 	var name_of: String = enemy_name_of(instance)
 	var at_the_end: bool = enemy != null and enemy.settled_by_beating()
@@ -827,7 +827,23 @@ func _count_down(instance: int) -> void:
 	if GameLoop2.row_answered("goal:%d" % instance):
 		return
 	if GameLoop2.retreat_goal(instance):
-		_rebuild_soon()
+		_rebuild_if_behind()
+
+# A TALLY STEP REBUILDS THE LIST ONLY IF THE PAGE HAS NOT (the test bot, 10 Dec
+# 2026). `advance_goal` and `retreat_goal` say `loop_changed`, and the page's
+# repaint rebuilds this list straight away when the tally it shows is behind
+# (`play_panel_stale`: the signature carries every body's progress). The rebuild
+# owed after it was a second one of the same list: with 100 bodies on the board,
+# ~200 ms each (the bot's session BF filed a Skeletal Bastion's presses as 2.3 s
+# frames; two presses: 1.7-1.9 s -> 1.5-1.6 s). Only the tally moves here, so a
+# list the signature calls current is current. Anything else that rebuilds (a row
+# answered, a goal armed) still rebuilds every time: the signature does not see
+# those.
+func _rebuild_if_behind() -> void:
+	if _page != null and is_instance_valid(_page) and not _page._chosen.is_empty() \
+			and not play_panel_stale():
+		return
+	_rebuild_soon()
 
 # The (game, enemy) note the confirm writes, as the {read, write, placeholder}
 # _arm_row wants — or {} when there is no pair to write about. The same accessors

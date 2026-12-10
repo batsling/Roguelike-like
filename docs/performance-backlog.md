@@ -801,6 +801,23 @@ whatever moved it, with the reason in the message.
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026 (in part): a counted goal's `+` on a 100-body board.** The
+  bot's session BF (Batsaac, Fracture 6, seed 697001, run 2: an ordinary pack,
+  100 bodies on a 12x12 board) filed Skeletal Bastion's presses as 2.3 s frames.
+  Rebuilt in a test with 100 bodies and timed:
+
+  | one press of `+` | before | after |
+  |---|---|---|
+  | the page's repaint, at once (`_refresh`: board 93 ms, checklist 206 ms) | ~320 ms | ~320 ms |
+  | the checklist rebuilt again, deferred (`_rebuild_soon`) | ~206 ms | **0** |
+  | the frame after (freeing and laying out ~200 rows) | ~250 ms | ~250 ms |
+
+  The second rebuild is gone (`ReportChecklist._rebuild_if_behind`). STILL OPEN:
+  a tally step moves one number and the page repaints the whole board and
+  rebuilds every row for it. Repainting the one row and the one body would make
+  a press cheap; the checklist is built as a whole today, so that is a change to
+  how it is built rather than a guard.
+
 - **Fixed 10 Dec 2026: one Pain on a 3,600-relic run took 10.5 s a Health.**
   The bot's session BD (Retro Bat, seed 673019, run 20: 139 Piggy Banks, 196
   Fanny Packs, 108 Dragon Fruits, 8 Habits, 60 bodies on a 111x45 board) froze
