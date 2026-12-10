@@ -11,6 +11,19 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A use screen is no longer left waiting on an aim that was never armed (10
+  Dec 2026).** The test bot's session BA (Batsaac, Fracture 2, seed 637014) had
+  two use screens open on one Wand of Haste Monster. The first zap used it up,
+  and the second then armed its aim on a wand that had left the pack. The board
+  put that aim away as it armed it, in the same redraw, and said so before the
+  page had noted which screen was waiting, so nobody heard. The screen hid itself
+  to wait for a click on the board that could never come. Now the board will not
+  arm an aim for a piece that is gone (`BattlefieldView.begin_loot_throw`), the
+  page notes a waiting screen only when the board is still aiming
+  (`Overworld2.begin_loot_throw`), and a screen whose piece is gone says "no
+  longer in your pack" and closes, as it already did when the piece left
+  mid-aim (`LootUseModal._arm_throw`, `_arm_aim`). Test in `test_overworld2.gd`.
+
 - **A mine chain on a crowded board no longer freezes a game pick (10 Dec
   2026).** The test bot's session AY (Retro Bat, Fracture 5, seed 613003: 13,015
   relics, 515 Landmines, 1,044 Brimstone Bombs, 33 bodies on an 81x9 board)

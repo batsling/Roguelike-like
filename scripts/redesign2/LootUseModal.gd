@@ -382,6 +382,12 @@ func _arm_throw() -> void:
 		# the picker would go on. NOTHING IS SPENT, because a throw that never
 		# left your hand is not a throw, and the player is put back in front of
 		# the same choice rather than being handed a broken button.
+		#
+		# Unless the piece has left the pack since this screen opened: then there
+		# is no choice to come back to, and it says so (as throw_cancelled does).
+		if _carried() and carried_index() < 0:
+			_gone()
+			return
 		Notifications.notify("There is nowhere to throw it from right now.",
 			UITheme.TEXT_DIM)
 		return
@@ -400,6 +406,9 @@ func _arm_throw() -> void:
 func _arm_aim() -> void:
 	if _overworld == null or not _overworld.has_method("begin_loot_throw") \
 			or not _overworld.begin_loot_throw(self, _entry, _piece):
+		if _carried() and carried_index() < 0:
+			_gone()
+			return
 		Notifications.notify("There is nowhere to point it right now.",
 			UITheme.TEXT_DIM)
 		return

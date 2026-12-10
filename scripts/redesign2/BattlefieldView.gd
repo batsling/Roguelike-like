@@ -1291,8 +1291,16 @@ func cancel_item_aim() -> void:
 # NO CONFIRMATION FOLLOWS THE CLICK (decision #27): arming and clicking are two
 # deliberate acts, and a dialog between them would sit in front of the fastest
 # board verb in the game.
+#
+# NOR FOR A PIECE ALREADY GONE (the play bot, 10 Dec 2026). A use screen can be
+# open on a piece that has since left the pack (two screens on one wand, the first
+# zap using it up). Armed anyway, the redraw below would put the aim away at once
+# (`_check_aim`), before the page had noted which screen waits on it, and that
+# screen would hide itself to wait for a click that never comes.
 func begin_loot_throw(entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if entry.is_empty() or aim_cells(throw_request(entry)).is_empty():
+		return false
+	if not piece.is_empty() and GameState.loot_index_of(piece) < 0:
 		return false
 	return arm({"use": &"loot", "entry": entry.duplicate(true), "piece": piece})
 

@@ -3065,6 +3065,34 @@ func test_a_bottle_that_leaves_the_pack_mid_aim_takes_the_aim_with_it() -> void:
 	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
 		"and the screen for it is gone, not waiting on a choice it can't offer")
 
+# A SCREEN OPENED ON A PIECE THAT HAS SINCE LEFT THE PACK, armed anyway (found by
+# the play bot, 10 Dec 2026: two use screens were open on one wand, the first zap
+# used it up, and the second then armed its aim). The board put the aim away as it
+# armed it, before the page had noted which screen was waiting, so the cancel
+# reached nobody, and the screen hid itself to wait for a click that could never
+# come. It has to say the piece is gone and close, with nothing left waiting.
+func test_a_throw_armed_for_a_piece_already_gone_leaves_nothing_waiting() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var toast_from: int = Notifications.history.size()
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	GameState.remove_loot_at(1)
+	modal._arm_throw()
+	await wait_frames(2)
+	assert_false(_ui._board.is_aiming(), "nothing is aimed")
+	assert_null(_ui._throw_modal, "and no screen is left waiting on a throw")
+	assert_eq(GameState.loot_items.size(), 2, "neither scroll was spent in its place")
+	assert_true(_toasts_since(toast_from).contains("no longer in your pack"),
+		"it says why: %s" % _toasts_since(toast_from))
+	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
+		"and the screen for it is gone")
+
 func test_a_teleport_says_where_it_put_you() -> void:
 	# THE PIECE THAT USED TO SAY NOTHING. A teleport is the one op on either
 	# consumable that resolves nowhere near the system that owns it — read_scroll and

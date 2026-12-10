@@ -5347,6 +5347,11 @@ func begin_loot_throw(modal: Node, entry: Dictionary, piece: Dictionary = {}) ->
 	# with every other covering screen, and it comes back when the throw lands.
 	if not _board.begin_loot_throw(entry, piece):
 		return false
+	# Still armed once the board has redrawn: an aim put away as it was armed sent
+	# its cancel before `_throw_modal` named this screen, so nothing would ever
+	# bring the screen back (the play bot, 10 Dec 2026).
+	if not _board.is_aiming():
+		return false
 	_throw_modal = modal
 	# THE FULL INVENTORY STEPS ASIDE for an aim (the owner, 20 Nov 2026: using
 	# something there keeps you there "unless directed somewhere else") — the
