@@ -3942,12 +3942,12 @@ func test_the_window_counts_unlearned_colours_rather_than_naming_them() -> void:
 # does this road go" arrived as a window on top of it. The chart is the Map and it
 # is the header's; the ladder is the Optimal Path and it is the offering's.
 func test_the_offering_opens_the_optimal_path_and_the_header_opens_the_map() -> void:
+	# Anywhere in the offering's box: since 10 Dec 2026 it shares a line with the
+	# title, laid over it (Overworld2._fit_select_head), rather than a row of its own.
 	var found: Button = null
-	for c in _ui._select_box.get_children():
-		if c is HBoxContainer:
-			for b in c.get_children():
-				if b is Button and String((b as Button).text).contains("Optimal Path"):
-					found = b
+	for b in _ui._select_box.find_children("*", "Button", true, false):
+		if String((b as Button).text).contains("Optimal Path"):
+			found = b
 	assert_not_null(found, "the offering's own button opens the road it is choosing a step of")
 	assert_false(String(found.text if found != null else "").contains("Map"),
 		"and it does not also call itself the Map")

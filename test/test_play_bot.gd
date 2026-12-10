@@ -484,6 +484,59 @@ func test_more_curses_than_a_settle_has_steps_are_placed_without_a_stuck_finding
 		func(f): return String(f.get("kind", "")) == "stuck")
 	assert_eq(stuck, [], "and none of it was filed as a stuck page")
 
+# A window opened OVER the haul (a piece's use window off its pack, an info card off
+# one of its tiles) is answered before the haul, as a player's click has to be. The
+# haul's own code works under it, so the bot walked VG's haul, its event and the
+# next offering with a Bulwark's use window open over all three (10 Dec 2026).
+func test_a_window_over_the_haul_is_answered_before_the_haul() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	Page.pick_enemies(ui)
+	await get_tree().process_frame
+	Page.report_beat(ui)
+	# Landing the resolve is what opens the haul; it does not always land by itself
+	# within a few frames (test_overworld2 lands it the same way).
+	if ui._resolving:
+		ui._end_resolve()
+	for _i in range(5):
+		await get_tree().process_frame
+	if ui._post_screen == null or not is_instance_valid(ui._post_screen):
+		pending("the report raised no haul")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	bot._mark_baseline()
+	assert_eq(bot._on_top().get("kind", ""), "haul", "the haul alone is the haul")
+	# On the page, where the page's own windows are mounted and the bot looks.
+	var below := CanvasLayer.new()
+	below.layer = UITheme.Layer.DROP
+	ui.add_child(below)
+	below.add_child(Button.new())
+	assert_eq(bot._on_top().get("kind", ""), "haul", "a layer under it changes nothing")
+	below.queue_free()
+	var over := CanvasLayer.new()
+	over.layer = UITheme.Layer.POST_COMBAT_CARD
+	ui.add_child(over)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	over.add_child(cancel)
+	var closed: Array = []
+	cancel.pressed.connect(func():
+		closed.append(true)
+		over.queue_free())
+	await get_tree().process_frame
+	var top: Dictionary = bot._on_top()
+	assert_eq(top.get("kind", ""), "over", "a window over it is answered first")
+	assert_eq(top.get("node"), over, "and it is that window")
+	var row: Dictionary = {"events_seen": 0, "shops_used": 0, "items_used": 0,
+		"loot_used": 0, "bombs_used": 0}
+	await bot._settle(row)
+	assert_eq(closed, [true], "the settle pressed the window's own button first")
+
 # A run can end in the middle of a game (a teleport out of the Amulet game won one
 # until 10 Dec 2026). The bot went on using its loot, its use-screen driver found
 # the run-over screen on top and pressed "⟳ Another run", then Cancel on the picker,

@@ -373,6 +373,26 @@ static func set_height_cap(px: int) -> bool:
 static func height_cap() -> int:
 	return _height_cap
 
+# …AND ACROSS, for a board the widest canvas cannot hold even at CELL_MIN. Every
+# relic that grows the ground adds a column, and copies stack: the test bot's
+# session VH carried 23 Mine-R Constructions (Ultra Duplicators), a board of ~37
+# columns, 1,850px at the smallest readable cell, and the page ran off the right
+# of a canvas already at Settings.CANVAS_MAX_WIDTH (10 Dec 2026). The page
+# measures what it is over by (Overworld2._fit_board_across) and the grid gives
+# up exactly that much, its cells going under CELL_MIN only then, and never under
+# CELL_FLOOR. -1 for none, which is every board an ordinary run builds.
+static var _width_cap: int = -1
+const CELL_FLOOR: int = 16
+
+static func set_width_cap(px: int) -> bool:
+	if px == _width_cap:
+		return false
+	_width_cap = px
+	return true
+
+static func width_cap() -> int:
+	return _width_cap
+
 static func is_sharing_column() -> bool:
 	return _height_budget == FIELD_HEIGHT_BUDGET_SHARED
 
@@ -403,7 +423,11 @@ static func fitted_cell(cols: int, rows: int = -1) -> int:
 	var per_w: float = float(FIELD_WIDTH_BUDGET - (cols - 1) * CELL_SEP) / float(cols)
 	var budget: int = _height_budget if _height_cap < 0 else mini(_height_budget, _height_cap)
 	var per_h: float = float(budget - (r - 1) * CELL_SEP) / float(r)
-	return clampi(int(floor(minf(per_w, per_h))), CELL_MIN, CELL_MAX)
+	var cell: int = clampi(int(floor(minf(per_w, per_h))), CELL_MIN, CELL_MAX)
+	if _width_cap >= 0:
+		var per_cap: float = float(_width_cap - (cols - 1) * CELL_SEP) / float(cols)
+		cell = mini(cell, maxi(CELL_FLOOR, int(floor(per_cap))))
+	return cell
 # Shields (§3) share the overworld's steel blue.
 const SHIELD_BLUE := Color(0.62, 0.78, 0.95)
 # Everything on the board layers by TREE ORDER, never z_index: z_index is relative
@@ -646,6 +670,15 @@ func _field_size() -> Vector2:
 func grid_height() -> int:
 	var rows: int = maxi(1, _cells_drawn.y)
 	return rows * _cell + (rows - 1) * CELL_SEP
+
+# …and its drawn width.
+func grid_width() -> int:
+	var cols: int = maxi(1, _cells_drawn.x)
+	return cols * _cell + (cols - 1) * CELL_SEP
+
+# The cell edge it is fitted to now.
+func cell_edge() -> int:
+	return _cell
 
 func refit() -> void:
 	_cells_drawn = Vector2i(-1, -1)

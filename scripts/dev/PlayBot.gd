@@ -612,7 +612,14 @@ func _camp(row: Dictionary) -> void:
 	else:
 		var opt: Dictionary = deal[_rng.randi_range(0, deal.size() - 1)]
 		await _act("make camp: %s" % opt.get("id", "?"))
-		_ui.camp_choose(opt)
+		# Through the Camp's own pick, as a click is: it closes the Camp and then
+		# answers the page. Calling the page's camp_choose straight left the Camp
+		# up over a Tinker's "Click 1 relic…" pick, a screen no player can reach
+		# (VF's screenshot 32, 10 Dec 2026).
+		if screen.has_method("pick"):
+			screen.pick(opt)
+		else:
+			_ui.camp_choose(opt)
 	await _settle(row)
 	if _left():
 		row["camps"] = int(row["camps"]) + 1
@@ -1485,18 +1492,22 @@ func _settle(row: Dictionary) -> void:
 			continue
 		if _ui._run_over_screen != null and is_instance_valid(_ui._run_over_screen):
 			return
-		if _ui._post_screen != null and is_instance_valid(_ui._post_screen):
+		# A window over the haul, a drop or an event ("over") falls through to the
+		# layer branch at the bottom, which presses on the topmost layer and files
+		# one that never closes.
+		var top: Dictionary = _on_top()
+		if top.get("kind", "") == "haul":
 			await _answer_haul()
 			continue
-		var drop = _ui._drop_modal
-		if drop != null and is_instance_valid(drop):
+		if top.get("kind", "") == "drop":
+			var drop = top["node"]
 			var a_curse: bool = drop.has_method("is_curse") and drop.is_curse()
 			await _answer_drop(drop)
 			if a_curse and curses < MAX_SETTLE_CURSES:
 				curses += 1
 				step -= 1
 			continue
-		if _ui._event_modal != null and is_instance_valid(_ui._event_modal):
+		if top.get("kind", "") == "event":
 			await _answer_event(row)
 			continue
 		if _ui._camp_screen != null and is_instance_valid(_ui._camp_screen):
@@ -1545,6 +1556,48 @@ func _settle(row: Dictionary) -> void:
 		return
 	report.record("stuck", "the page never went quiet", "", "",
 		"open after %d steps and %d curses placed: %s" % [MAX_SETTLE, curses, _open_screens()])
+
+# WHAT IS DRAWN ON TOP IS ANSWERED FIRST, as a player's click has to be: the
+# topmost of the screens _settle answers through their own code (the haul, a drop,
+# an event), or, when a layer is drawn over all of them, that layer — a piece's use
+# window opened off the haul's pack, an info card off one of its tiles — whose
+# backdrop takes every click meant for the screen under it. Answered in a fixed
+# order (haul, drop, event), the bot walked VG's haul, its event and the next
+# offering with a Bulwark's use window still open over all three, and an item's
+# info card over the next three (10 Dec 2026): the haul's code works under a
+# window a player would have had to close first. A curse being placed over the
+# haul (CURSE, 132, over POST_COMBAT, 128) is answered before the haul now too.
+# Empty when none of the three is open.
+func _on_top() -> Dictionary:
+	var best: Dictionary = {}
+	var best_layer: int = -1
+	# `_drop_screen()`: the queue's drop screen or one the page opened itself (the
+	# chests' screen, the Camp's draft), which the bot used to press at random.
+	var open: Array = [["haul", _ui._post_screen], ["drop", _ui._drop_screen()],
+		["event", _ui._event_modal]]
+	for pair in open:
+		var node = pair[1]
+		if node == null or not is_instance_valid(node):
+			continue
+		var at: int = _layer_of(node)
+		if at > best_layer:
+			best_layer = at
+			best = {"kind": pair[0], "node": node}
+	if best.is_empty():
+		return best
+	var over: CanvasLayer = _top_layer()
+	if over != null and over.layer > best_layer:
+		return {"kind": "over", "node": over}
+	return best
+
+func _layer_of(node: Node) -> int:
+	if node is CanvasLayer:
+		return (node as CanvasLayer).layer
+	if node is CanvasItem:
+		var layer: CanvasLayer = (node as CanvasItem).get_canvas_layer_node()
+		if layer != null:
+			return layer.layer
+	return 0
 
 func _answer_haul() -> void:
 	_doing = "haul"

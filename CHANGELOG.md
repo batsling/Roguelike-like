@@ -11,6 +11,77 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The offering's title is never squeezed by its button (10 Dec 2026).**
+  Three sessions (VF, VG, VH) on the build above, and a read through their
+  pictures:
+  - **"Choose a Game" a letter a line.** Its line was a pad as wide as the
+    Optimal Path button, the title, then the button, so the title was
+    centred on the panel. A wide board leaves the left column at its
+    minimum, which that line set, and the pad and the button had all of it:
+    VF photographed the title 1px wide. The title and the button are laid
+    over each other across the whole line now, so the title is centred on
+    the panel with nothing to pad it; where the line is short of the title
+    and the button twice over, the title keeps clear of the button instead,
+    and its floor is its longest word (`Overworld2._fit_select_head`). Test
+    in `test_screens_fit.gd`, which stands the line at 1px and at 600px.
+  - **A board wider than the widest canvas ran off the window.** Every
+    relic that grows the ground adds a column and copies stack: VH carried
+    23 Mine-R Constructions (Ultra Duplicators), a board of ~37 columns that
+    needs 1,850px even at the smallest readable cell (44px), and the canvas
+    stops widening at 1,760. The page now measures what it is over by and the
+    board gives up exactly that much, its cells going under 44px then and
+    only then, never under 16 (`BattlefieldView`'s width cap, set by
+    `Overworld2._fit_board_across`, lifted when the board changes size, the
+    way the height cap already worked). The title's room on that page is
+    what showed it can still be short of the button: it is held in by a
+    margin box now, since a Label centres its text on its whole width
+    whatever its own right margin says. Test in `test_screens_fit.gd`.
+  - **The header ran off the window and took the Menu with it.** VG's
+    Retro Bat reached level 106 with 1,418/1,478 Health and 227 Shields;
+    the stat chips grew with the numbers, and with twelve stops on the road
+    strip the header wanted 1,859px against the canvas's 1,760, so Menu
+    sat past the right edge. The strip is the one part of the header that
+    can give way: it now drops its oldest stops, one cover at a time, until
+    the header fits the widest canvas, and takes them back when the numbers
+    shrink (`Overworld2._fit_strip_to_header`). On VG's save it shows nine
+    stops in a 1,706px header. Test in `test_screens_fit.gd`, which fails
+    at 1,830px without it.
+  - **"✓ Comple".** The left column had no floor: it was as narrow as its
+    contents allowed, and Completed Game clips its text (to keep the two
+    halves of its row equal), so on a board grown past the window the
+    board took the rest and VH photographed "✓ Comple" over a checklist a
+    word a line, in a 300px column. It is never under 420px now
+    (`Overworld2.LEFT_FLOOR`). A board fitted to its budget leaves it
+    ~595px at 1280, so the floor is only met past ~10 columns, and the
+    board's width cap above pays for it: on VH's save the column is 420px,
+    the button reads in full, and the board's cells are 22px.
+  - **A pick asked from the chests' screen went under it.** The page opens
+    two drop screens itself rather than through the queue: the chests'
+    screen (`_redeem_pending_chests`, chests an event or a shop handed over)
+    and the Camp's draft. Every "is a drop screen up?" asked the queue's
+    `_drop_modal` alone, so a Scroll of Identify read from the chests'
+    screen's pack started its pick in the page's pack, under the screen's
+    backdrop: VH photographed "Click up to 1 piece in your pack to identify"
+    dimmed at the bottom, its Done out of reach. It is the owner's report of
+    15 Nov ("didn't do the proper selection screen"), in the one place that
+    fix did not reach. `Overworld2._drop_screen()` answers for both kinds
+    now, and the pick, its cancel, the backpack key and a drag let go all
+    ask it; the pick lights the chests' screen's own pack, over it. Test in
+    `test_chest_loot.gd`.
+  - **The bot answers the Camp through the Camp**, as a click does. It
+    called the page's `camp_choose` straight, which skipped the Camp closing
+    itself, so a Tinker's "Click 1 relic…" came up under the Camp's window:
+    a screen no player can reach.
+  - **The bot answers what is on top first.** It answered the haul, a drop
+    and an event in that fixed order and through their own code, which
+    works under a window a player would have to close first: VG walked a
+    haul, its event and the next offering with a Bulwark's use window still
+    open over all three, and an item's info card over the next three. It
+    now answers the topmost of them, and a window over all of them before
+    any (`PlayBot._on_top`); the chests' screen and the Camp's draft count
+    as drop screens, where it used to press their buttons at random. Test
+    in `test_play_bot.gd`.
+
 - **No screen falls back to Godot's own look (10 Dec 2026).** Two more
   sessions (VD, VE) on the new checks, and what they found:
   - **The safety net under the fonts never held.** Settings pointed Godot's

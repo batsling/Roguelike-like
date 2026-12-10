@@ -98,6 +98,39 @@ func test_a_chest_banked_between_games_is_offered_as_loot() -> void:
 	assert_eq(GameState.pending_chests, 0, "and the bank is drained")
 	modal.leave()
 
+# A pick asked while the chests' screen is up (a Scroll of Identify read from its
+# pack) is asked in THAT screen's pack, over it, as on the drop queue's own
+# screens. It went to the page's pack, under the screen's backdrop, where it could
+# be neither seen nor clicked (the test bot, session VH, 10 Dec 2026).
+func test_a_pick_asked_over_the_chests_screen_is_asked_in_its_pack() -> void:
+	Page.open_at_first_offering(_ui)
+	GameState.grant_chest(1, 2)
+	_ui._redeem_pending_chests()
+	await wait_frames(2)
+	var modal = _ui._drop_screen()
+	assert_true(modal is LootDropModal, "the chests' screen is the drop screen up")
+	if not modal is LootDropModal:
+		pending("no chests' screen opened")
+		return
+	_ui._loot_window.open = false
+	GameState.add_weapon_loot(Data.all_weapons()[0].id)
+	var entry: Dictionary = GameState.loot_items[GameState.loot_items.size() - 1]
+	var started: bool = _ui.begin_owned_pick({"candidates": [entry], "count": 1},
+		func(_chosen: Array): pass)
+	assert_true(started, "the pick is asked")
+	var pick = _ui.owned_pick()
+	assert_not_null(pick)
+	if pick == null:
+		return
+	assert_eq(modal._pick, pick, "in the chests' screen's own pack")
+	assert_gt(pick.layer, modal._layer.layer, "its banner over that screen")
+	assert_false(_ui._loot_window.open, "and the page's pack, under the screen, stays shut")
+	_ui.cancel_owned_pick()
+	assert_null(modal._pick, "a cancelled pick lets go of that pack")
+	modal.leave()
+	await wait_frames(1)
+	assert_null(_ui._drop_screen(), "and an answered screen is no longer the one up")
+
 # A FLOOD OF BANKED CHESTS IS ROLLED A BATCH AT A TIME (the test bot, 9 Dec
 # 2026: 12,289 chests in one report under 12 Sacred Barks, 42 s and 1.6 GB before
 # anything opened). Each answer opens the next batch, so every chest is paid.

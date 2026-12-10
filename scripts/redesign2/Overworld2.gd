@@ -495,6 +495,10 @@ var _select_box: VBoxContainer
 # Its heading, which says which question the cards below are asking: where to
 # start the run (START_SELECT) or where to travel next (SELECT).
 var _select_head: Label
+# The Optimal Path button at the other end of its line (_fit_select_head).
+var _select_head_btn: Button
+# What holds the title in from the button's side when the line is short.
+var _select_head_box: MarginContainer
 # The STAGE, two columns wide: the report checklist on the left, and on the right
 # the board with the pack strip (the carried items) above it.
 var _left_col: VBoxContainer
@@ -589,6 +593,23 @@ var _drop_modal: Node:
 var _drag_pack: DragPackPanel:
 	get: return _drops.drag_pack if _drops != null else null
 var _reward_open: bool = false      # a RewardScreen is currently showing
+# A drop screen the PAGE opened, outside the queue: the chests' screen
+# (`_redeem_pending_chests`) and the Camp's draft. Asked for through
+# `_drop_screen()`, with the queue's own, wherever "is a drop screen up?" matters.
+var _side_drop: Node = null
+
+# The drop screen in front of the page, whoever opened it. Every check of
+# "is a drop screen up?" asked `_drop_modal` alone, which only the queue sets: a
+# Scroll of Identify read from the chests' screen's pack started its pick in the
+# page's pack, under that screen's backdrop, where it could be neither seen nor
+# clicked (the test bot, session VH, 10 Dec 2026) — what the owner met on the
+# "You are cursed" screen on 15 Nov, in the one place that fix did not reach.
+func _drop_screen() -> Node:
+	if _drop_modal != null and is_instance_valid(_drop_modal):
+		return _drop_modal
+	if _side_drop != null and is_instance_valid(_side_drop):
+		return _side_drop
+	return null
 # The game most recently reported on. Rating is OPT-IN and never pops itself up
 # (see _prompt_rating); the ★ Rate buttons live on the haul screen and on the
 # card a game opens (GameChoiceModal).
@@ -4461,12 +4482,15 @@ func _redeem_pending_chests() -> void:
 		return
 	_reward_open = true
 	var modal := LootDropModal.open(self, entries, true)
+	_side_drop = modal
 	# Above the location's popup when that is where it was bought.
 	if over_location and modal._layer != null:
 		modal._layer.layer = UITheme.Layer.CHOICE + 1
 		modal._layer.name = "LocationChestLayer"
 	modal.answered.connect(func(taken: Array):
 		_reward_open = false
+		if _side_drop == modal:
+			_side_drop = null
 		_drops.note_taken(taken)
 		_refresh()
 		autosave()
@@ -5480,10 +5504,11 @@ func begin_owned_pick(cfg: Dictionary, on_done: Callable) -> bool:
 	# owner, 15 Nov 2026, read a Scroll of Identify on the "You are cursed" screen
 	# and got a picker of the use modal's own instead of the pack.
 	var host = null
-	if _drop_modal != null and is_instance_valid(_drop_modal):
-		if not _drop_modal.has_method("can_host_pick") or not _drop_modal.can_host_pick():
+	var drop: Node = _drop_screen()
+	if drop != null:
+		if not drop.has_method("can_host_pick") or not drop.can_host_pick():
 			return false
-		host = _drop_modal
+		host = drop
 	# Nor under the post-game screen: it covers the page, so a pick in the page's
 	# pack was invisible there — a Scroll of Identify read on the rewards screen
 	# showed nothing until the player was back on the run (owner, 5 Nov 2026). The
@@ -5686,7 +5711,10 @@ func _camp_draft(n: int) -> void:
 		_camp_made("There was no card to draft.")
 		return
 	var modal := LootDropModal.open(self, entries, true)
+	_side_drop = modal
 	modal.answered.connect(func(taken: Array):
+		if _side_drop == modal:
+			_side_drop = null
 		_drops.note_taken(taken)
 		_camp_made("You draft a card." if not taken.is_empty() else "You let the card go."))
 
@@ -5730,8 +5758,9 @@ func cancel_owned_pick() -> void:
 	if _owned_pick != null and is_instance_valid(_owned_pick):
 		_owned_pick.queue_free()
 	_owned_pick = null
-	if _drop_modal != null and is_instance_valid(_drop_modal) and _drop_modal.has_method("end_pick"):
-		_drop_modal.end_pick()
+	var drop: Node = _drop_screen()
+	if drop != null and drop.has_method("end_pick"):
+		drop.end_pick()
 	if _board != null and is_instance_valid(_board):
 		_board.end_body_pick()
 
@@ -6613,6 +6642,7 @@ func _repaint() -> void:
 	elif _phase == Phase.SELECT:
 		_select_head.text = ("Stay here, or head back?"
 			if _asking_return() else "Choose a Game")
+		_fit_select_head()
 		_render_controls()
 		# A KEY GAINED OR SPENT WITH THE OFFERING UP (a loot pickup, an item) changes
 		# whether its empty slots carry rift cards, so the table is dealt again — on
@@ -6695,10 +6725,79 @@ func _fit_canvas_to_page() -> void:
 	# layer of its own (_mount_header). Left out, a long road-walked strip would
 	# push the title and the menu off the right edge of a canvas that had been
 	# fitted to the columns underneath and nothing else.
-	var needed: float = root.get_combined_minimum_size().x
+	var page_w: float = root.get_combined_minimum_size().x
+	var needed: float = page_w
 	if _header_bar != null and is_instance_valid(_header_bar):
 		needed = maxf(needed, _header_bar.get_combined_minimum_size().x)
 	Settings.request_canvas_width(int(ceil(needed + 32.0)))
+	# The page's own overflow only: a header too long for the widest canvas is
+	# not the board's to make room for, since it is on a layer of its own. The
+	# header makes its own room, out of the road strip.
+	_fit_board_across(page_w + 32.0 - float(Settings.CANVAS_MAX_WIDTH))
+	_fit_strip_to_header()
+
+# THE ROAD STRIP GIVES THE HEADER ITS ROOM BACK (see _strip_stops). Over the
+# widest canvas, it drops as many of its oldest stops as the overflow is wide;
+# with a whole stop's room to spare, it takes one back, up to STRIP_MAX_STOPS.
+# Each move is a whole stop and a stop only comes back when it still fits after,
+# so the two can never chase each other.
+func _fit_strip_to_header() -> void:
+	if _header_bar == null or not is_instance_valid(_header_bar) or _route_strip == null:
+		return
+	var header_w: float = _header_bar.get_combined_minimum_size().x + 32.0
+	var over: float = header_w - float(Settings.CANVAS_MAX_WIDTH)
+	var stop_w: float = STRIP_COVER.x + STRIP_ARROW
+	var want: int = _strip_stops
+	if over > 0.0:
+		want = maxi(1, _strip_stops - int(ceil(over / stop_w)))
+	elif over + stop_w <= 0.0:
+		want = mini(STRIP_MAX_STOPS, _strip_stops + 1)
+	if want == _strip_stops:
+		return
+	_strip_stops = want
+	_refresh_route_strip()
+	_fit_canvas_to_page.call_deferred()
+
+# THE BOARD GIVES UP WHAT THE WIDEST CANVAS CANNOT HOLD (BattlefieldView's width
+# cap). The canvas widens for the page up to Settings.CANVAS_MAX_WIDTH, and past
+# that the page ran off the right of the window: only a board grown by a pile of
+# copied Mine-R Constructions gets there. The cap is lifted whenever the grid
+# changes size and measured again, and otherwise only tightens, the way the
+# height cap does (_fit_board_to_room).
+var _board_across_sig: String = ""
+
+# THE LEFT COLUMN'S FLOOR. It had none: it was as narrow as its contents allowed,
+# and "✓ Completed Game" clips its text (so the two halves of its row stay equal),
+# which left the column's minimum to the covers. On a board grown past the window
+# the board took everything else: VH photographed "✓ Comple" and a checklist a
+# word a line in a 300px column (10 Dec 2026). A board fitted to its budget
+# (BattlefieldView.FIELD_WIDTH_BUDGET) leaves the column ~595px at 1280, so the
+# floor is only met once relics have grown the board past ~10 columns, and the
+# board's width cap pays for it there.
+const LEFT_FLOOR := 420
+
+func _fit_board_across(over: float) -> void:
+	if _board == null or not is_instance_valid(_board):
+		return
+	var sig: String = "%d|%d" % [GameLoop2.grid_cols(), GameLoop2.grid_rows()]
+	if sig != _board_across_sig:
+		_board_across_sig = sig
+		if BattlefieldView.set_width_cap(-1):
+			_board.refit()
+			_fit_canvas_to_page.call_deferred()
+			return
+	# Nothing to give, or nothing left to give it with: at CELL_FLOOR the cells
+	# have stopped shrinking, and tightening the cap again would only refit the
+	# same board every frame.
+	if over <= 0.0 or _board.cell_edge() <= BattlefieldView.CELL_FLOOR:
+		return
+	var cap: int = int(floor(_board.grid_width() - over))
+	var current: int = BattlefieldView.width_cap()
+	if current >= 0:
+		cap = mini(cap, current)
+	if BattlefieldView.set_width_cap(maxi(cap, 0)):
+		_board.refit()
+		_fit_canvas_to_page.call_deferred()
 
 # --- the road walked, across the top of the page ---------------------------
 #
@@ -6720,6 +6819,13 @@ const STRIP_ARROW := 15.0
 # hub a dozen times does not, and the recent end of the road is the half worth
 # keeping.
 const STRIP_MAX_STOPS := 12
+# …and FEWER when the header cannot hold twelve even on the widest canvas: the
+# stat chips grow with their numbers, and the test bot's session VG (level 106,
+# 1418/1478 Health, 227 Shields) had a header 1,859px wide on a canvas that stops
+# at 1,760, with the Menu button pushed off the right edge (10 Dec 2026). The
+# strip clips what it draws, but an HBox still asks for every cover's width, so
+# clipping alone never gave the room back. `_fit_strip_to_header` sets this.
+var _strip_stops: int = STRIP_MAX_STOPS
 
 func _refresh_route_strip() -> void:
 	if _route_strip == null:
@@ -6749,9 +6855,9 @@ func _refresh_route_strip() -> void:
 	# none, because it makes a claim.
 	var won: Array = GameState.walked_outcomes()
 
-	var trimmed: bool = stops.size() > STRIP_MAX_STOPS
+	var trimmed: bool = stops.size() > _strip_stops
 	if trimmed:
-		var cut: int = stops.size() - STRIP_MAX_STOPS
+		var cut: int = stops.size() - _strip_stops
 		stops = stops.slice(cut)
 		won = won.slice(cut) if won.size() > cut else []
 	if trimmed:
@@ -8056,7 +8162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _loot_window == null or _phase == Phase.OVER:
 		return
-	if _drop_modal != null and is_instance_valid(_drop_modal):
+	if _drop_screen() != null:
 		return
 	if _item_card != null and is_instance_valid(_item_card):
 		return
@@ -8343,7 +8449,7 @@ func release_pack_drag(data: Dictionary, at: Vector2) -> void:
 	var index: int = int(data.get("index", -1))
 	if index < 0 or _board == null or not is_instance_valid(_board) or GameLoop2.run_over:
 		return
-	if (_drop_modal != null and is_instance_valid(_drop_modal)) \
+	if _drop_screen() != null \
 			or (_post_screen != null and is_instance_valid(_post_screen)) or _board.is_aiming() \
 			or full_inventory_open():
 		return
@@ -8863,6 +8969,7 @@ func _build_ui() -> void:
 	_left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_left_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_left_col.add_theme_constant_override("separation", UITheme.GAP)
+	_left_col.custom_minimum_size.x = LEFT_FLOOR
 	main_row.add_child(_left_col)
 
 	# Everything that belongs to CHOOSING a game, in one box the phase toggles: the
@@ -8881,36 +8988,52 @@ func _build_ui() -> void:
 	# whole road this panel is choosing the next step of, so it belongs to the
 	# panel rather than to the page's title bar — and a button here is one the
 	# mouse is already near when the question comes up.
-	var select_head_row := HBoxContainer.new()
-	select_head_row.add_theme_constant_override("separation", UITheme.GAP)
-	# CENTRED ON THE PANEL, not on what the button leaves of it: a pad on the left
-	# as wide as the Optimal Path button on the right, so the title sits over the
-	# middle of the cards it is the question for.
-	# (The shop's button stood in this pad until 12 Nov 2026; it is at the foot of
+	# CENTRED ON THE PANEL, not on what the button leaves of it — and never
+	# squeezed by the button. The title and the button are laid OVER each other
+	# across the whole line (a MarginContainer stacks its children), so the title
+	# is centred on the panel with nothing to pad it out; where the line is too
+	# short for that, the title steps left of the button instead (_fit_select_head).
+	# It used to be a pad as wide as the button, the title, then the button, in a
+	# row: a wide board leaves this column at its minimum, which that row set, and
+	# the test bot photographed "Choose a Game" squeezed to 1px, a letter a line
+	# (session VF, 10 Dec 2026).
+	# (The shop's button stood in the pad until 12 Nov 2026; it is at the foot of
 	# the panel now, see `SelectFoot`.)
-	var head_pad := HBoxContainer.new()
-	head_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	select_head_row.add_child(head_pad)
+	var select_head_row := MarginContainer.new()
+	select_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_select_head = _section("Choose a Game")
 	_select_head.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
 	_select_head.add_theme_color_override("font_color", UITheme.GOLD)
 	_select_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_select_head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_select_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_select_head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# WRAPPED, and it matters more than a heading usually does. A Label that does
 	# not wrap reports its whole text as its MINIMUM width, and the detour's
 	# stay-or-return question is a whole sentence: one of those once set the left
 	# column's minimum at ~900px by itself and pushed the board off the canvas.
+	# Its floor is its longest word instead (_fit_select_head).
 	_select_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	select_head_row.add_child(_select_head)
+	_select_head_box = MarginContainer.new()
+	_select_head_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_select_head_box.add_child(_select_head)
+	select_head_row.add_child(_select_head_box)
+	var btn_line := HBoxContainer.new()
+	btn_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lead := Control.new()
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_line.add_child(lead)
 	var map_btn := HoverButton.new()
 	map_btn.text = "→  Optimal Path"
 	map_btn.tooltip_text = "The shortest road from here to the Amulet, rung by rung."
 	map_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	map_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	map_btn.pressed.connect(open_optimal_path)
-	map_btn.resized.connect(func(): head_pad.custom_minimum_size.x = map_btn.size.x)
-	select_head_row.add_child(map_btn)
+	btn_line.add_child(map_btn)
+	select_head_row.add_child(btn_line)
+	_select_head_btn = map_btn
+	select_head_row.resized.connect(_fit_select_head)
+	map_btn.resized.connect(_fit_select_head)
 	_select_box.add_child(select_head_row)
 	# Controls row (Dash) — populated per refresh.
 	_controls_row = HBoxContainer.new()
@@ -9338,6 +9461,42 @@ func _build_ui() -> void:
 	# the toasts' layer: its own 56px inset was written against a page with no bar
 	# pinned across the top of it.
 	_fit_page_under_header()
+
+# THE OFFERING'S TITLE AGAINST ITS BUTTON (see the heading in _build_ui). The two
+# share one line, laid over each other. With room for the title, one line long,
+# centred on the panel and clear of the button on both sides, it is centred on the
+# panel; short of that, it keeps out from under the button and is centred on what
+# the button leaves. Either way its floor is its longest word (beside the button,
+# when it keeps clear of it), so it wraps between words and is never one letter a
+# line.
+#
+# Decided by the line's width alone, never by anything this sets: the floor is at
+# most the longest word and the button, well under the width that picks the
+# centred layout (the whole title and the button twice), so the choice cannot
+# hold itself in place.
+var _select_head_clear: float = -1.0
+
+func _fit_select_head() -> void:
+	if _select_head == null or not is_instance_valid(_select_head) \
+			or _select_head_btn == null or not is_instance_valid(_select_head_btn) \
+			or _select_head_box == null:
+		return
+	var font: Font = _select_head.get_theme_font("font")
+	var fs: int = _select_head.get_theme_font_size("font_size")
+	var line: float = font.get_string_size(_select_head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var word: float = 0.0
+	for w in _select_head.text.split(" ", false):
+		word = maxf(word, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var beside: float = _select_head_btn.size.x + UITheme.GAP
+	var width: float = (_select_head_box.get_parent() as Control).size.x
+	var clear: float = 0.0 if width >= line + beside * 2.0 else beside
+	# A margin on a box around the title, not on the title's own stylebox: a
+	# Label centres its text on its whole width whatever its right content
+	# margin says, so the text stood under the button all the same.
+	if clear != _select_head_clear:
+		_select_head_clear = clear
+		_select_head_box.add_theme_constant_override("margin_right", int(clear))
+	_select_head.custom_minimum_size.x = ceilf(word)
 
 func _fit_toast_lane() -> void:
 	if _toasts == null or not is_instance_valid(_toasts) or _right_col == null \

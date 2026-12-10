@@ -492,6 +492,126 @@ func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> 
 # repopulates while it is up, a narrower offering gives the widened canvas back,
 # and the haul kept the old budget: the test bot (session VE) found its frame
 # 1319px wide in a 1280 window, the pack and the way out past the right edge.
+# THE OFFERING'S TITLE IS NEVER SQUEEZED BY ITS BUTTON (10 Dec 2026). A pad as
+# wide as Optimal Path stood on its left to centre it, so on a page whose board
+# left the column at its minimum the pad and the button had the whole line and the
+# bot photographed "Choose a Game" 1px wide, a letter a line (session VF). The
+# line is stood at a narrow and a wide width here, off the page.
+func test_the_offerings_title_keeps_its_words_beside_its_button() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var title: Label = ow._select_head
+	var line: Control = title.get_parent()
+	while not line.find_children("*", "Button", true, false).size() > 0:
+		line = line.get_parent()
+	var btn: Control = line.find_children("*", "Button", true, false)[0]
+	var host := VBoxContainer.new()
+	UITheme.dress(host)
+	add_child_autofree(host)
+	line.get_parent().remove_child(line)
+	host.add_child(line)
+	var font: Font = title.get_theme_font("font")
+	var fs: int = title.get_theme_font_size("font_size")
+	var word: float = 0.0
+	for w in title.text.split(" ", false):
+		word = maxf(word, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var whole: float = font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	for width in [1.0, 600.0]:
+		host.size = Vector2(width, 0)
+		await wait_frames(4)
+		var room: float = title.size.x
+		assert_gte(room, word - 0.5,
+			"at %dpx the title has its longest word's room: %.0f of %.0f" % [width, room, word])
+		# The text is centred on the label; where it ends must be clear of the button.
+		var shown: float = minf(whole, room)
+		var text_end: float = title.global_position.x + (room + shown) * 0.5
+		assert_lte(text_end, btn.global_position.x + 0.5,
+			"at %dpx the title ends before the button: %.0f vs %.0f" % [width, text_end, btn.global_position.x])
+	# And with room, it is centred on the whole line, not on what the button leaves.
+	assert_almost_eq(title.global_position.x + title.size.x * 0.5,
+		line.global_position.x + line.size.x * 0.5, 1.0, "centred on the panel when there is room")
+
+# A BOARD THE WIDEST CANVAS CANNOT HOLD GIVES UP THE DIFFERENCE (10 Dec 2026).
+# Every relic that grows the ground adds a column and copies stack: the test bot
+# (session VH) carried 23 Mine-R Constructions, a board of ~37 columns, and the
+# page ran off the right of a canvas already at its widest. The board's cells go
+# under CELL_MIN then, and only then; the cap lifts when the board shrinks back.
+func test_a_board_wider_than_the_widest_canvas_shrinks_to_fit_it() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var mine: ItemData = Data.get_item2(&"mine_r_construction")
+	for i in 30:
+		GameState.add_item(mine)
+	ow._refresh()
+	await wait_frames(12)
+	var page: Control = ow._scroll.get_child(0)
+	assert_lte(page.get_combined_minimum_size().x + 32.0, float(Settings.CANVAS_MAX_WIDTH) + 1.0,
+		"a %d-column board fits the widest canvas" % GameLoop2.grid_cols())
+	assert_lt(ow._board.cell_edge(), BattlefieldView.CELL_MIN, "by drawing its cells smaller")
+	assert_gte(ow._board.cell_edge(), BattlefieldView.CELL_FLOOR, "though never under the floor")
+	for it in GameState.inventory.duplicate():
+		if it is ItemData and (it as ItemData).id == mine.id:
+			GameState.remove_item(it)
+	ow._refresh()
+	await wait_frames(12)
+	assert_eq(BattlefieldView.width_cap(), -1, "and the cap is lifted once the board shrinks back")
+	assert_gte(ow._board.cell_edge(), BattlefieldView.CELL_MIN, "at the usual cell again")
+	BattlefieldView.set_width_cap(-1)
+
+# THE HEADER FITS THE WIDEST CANVAS (10 Dec 2026). Its stat chips grow with their
+# numbers, and the road strip clips what it draws but still asked for every
+# cover's width, so the test bot's session VG (level 106, 1418/1478 Health, 227
+# Shields, twelve stops) had a header 1,859px wide on a canvas that stops at
+# 1,760 and the Menu button off the right edge. The strip drops its oldest stops
+# until the header fits, and takes them back when there is room again.
+func test_the_header_drops_road_stops_rather_than_its_menu() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var was := {"path": GameState.path_taken.duplicate(), "beaten": GameState.path_beaten.duplicate(),
+		"hp": GameState.hp, "max_hp": GameState.max_hp, "gold": GameState.gold,
+		"shields": GameState.bonus_shields, "level": GameState.player_level}
+	var road: Array[StringName] = []
+	var beaten: Array[bool] = []
+	for g in Data.all_games().slice(0, 14):
+		road.append(g.id)
+		beaten.append(true)
+	road.append(GameState.current_game_id)
+	beaten.append(false)
+	GameState.path_taken = road
+	GameState.path_beaten = beaten
+	GameState.max_hp = 99999999999
+	GameState.hp = 99999999999
+	GameState.gold = 999999999
+	GameState.bonus_shields = 99999999999
+	GameState.player_level = 999999
+	ow._refresh()
+	await wait_frames(12)
+	var header: Control = ow._header_bar
+	assert_lte(header.get_combined_minimum_size().x + 32.0, float(Settings.CANVAS_MAX_WIDTH) + 1.0,
+		"the header fits the widest canvas")
+	var stops: int = ow.route_strip_stops().size()
+	assert_lt(stops, ow.STRIP_MAX_STOPS, "by showing fewer stops (%d)" % stops)
+	assert_gte(stops, 1, "though never none")
+	GameState.max_hp = int(was["max_hp"])
+	GameState.hp = int(was["hp"])
+	GameState.gold = int(was["gold"])
+	GameState.bonus_shields = int(was["shields"])
+	GameState.player_level = int(was["level"])
+	ow._refresh()
+	await wait_frames(30)
+	assert_eq(ow.route_strip_stops().size(), ow.STRIP_MAX_STOPS, "and back to them all with the room back")
+	GameState.path_taken.assign(was["path"])
+	GameState.path_beaten.assign(was["beaten"])
+
 func test_the_haul_narrows_with_the_canvas_under_it() -> void:
 	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
 	add_child_autofree(ow)
