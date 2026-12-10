@@ -555,6 +555,54 @@ func test_the_bot_turns_a_run_round_for_home_when_asked() -> void:
 					cc.finish_animation()
 					cc.close()
 
+# Session BH (10 Dec 2026): five of Blood Dungeon's six doors bashed, the route
+# badge still reading 3 hops through one of them, and a bot that took the nearest
+# card walking in and out of the dead end for 27 games. The bot now counts only
+# the games still standing; the badge is left as the game draws it.
+func test_the_bot_does_not_count_a_route_through_a_bashed_game() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	if ui._phase != ui.Phase.SELECT:
+		pending("the opening did not leave an offering up")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	# A card on the map, not the Amulet's and not next to it, to turn into a dead end.
+	var pick: Dictionary = {}
+	for c in ui._choices:
+		var slot: StringName = StringName(c.get("slot", &""))
+		if bool(c.get("amulet", false)) or ui._key_cards.has(slot) \
+				or RunGraph.neighbors(slot).has(amulet) or ui.steps_to_amulet(slot) < 1:
+			continue
+		pick = c
+		break
+	if pick.is_empty():
+		pending("no card on this offering stands clear of the Amulet")
+		return
+	var slot: StringName = StringName(pick["slot"])
+	var badge: int = ui.steps_to_amulet(slot)
+	assert_eq(bot._card_steps(pick), badge, "with nothing bashed the bot reads the badge's count")
+	# Every door out of it but the one the run would come back through.
+	for nb in RunGraph.neighbors(slot):
+		if nb != here and not GameLoop2.bashed.has(nb):
+			GameLoop2.bashed.append(nb)
+	var back: int = bot._open_steps(here)
+	assert_eq(ui.steps_to_amulet(slot), badge, "the badge still counts the bashed doors")
+	assert_eq(bot._card_steps(pick), back + 1 if back >= 0 else -1,
+		"the bot counts the dead end as the way back plus one")
+	var open: Dictionary = bot._open_distances(amulet, here)
+	var through: Array = []
+	for g in GameLoop2.bashed:
+		if g != here and open.has(g):
+			through.append(g)
+	assert_eq(through, [], "and never steps through a bashed game")
+
 func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
 	var r = _report()
 	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])

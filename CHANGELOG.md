@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot walks only routes that still exist (10 Dec 2026).** Session BH
+  (Fracture 8, uses everything, seed 721000) spent games 44 to 74 of one run
+  going back and forth between 20 Minutes Till Dawn and Blood Dungeon. Five of
+  Blood Dungeon's six neighbours had been bashed, but the route badge
+  (`Overworld2.steps_to_amulet`) measures the whole map, so it still read 3 hops
+  through the bashed Spelunky Classic, and the bot took the nearest card nine
+  times in ten. The badge is left as it is: it is the same distance the Amulet
+  pressure is priced on (`GameLoop2.hops_to_amulet`), and its comment says bashing
+  is meant not to move it. The bot now counts hops over the games still
+  standing (`PlayBot._open_distances`). Test in `test_play_bot.gd`. A pick in the
+  pack is now logged with its verb ("destroy", "copy its effect"), because
+  session BI's 20 s freeze was filed only as "a pick of 42" after a chain of uses
+  that could each have opened one.
+
 - **The test bot keeps a save for its first six slow frames (10 Dec 2026).** A
   frame over 2 s was filed with no save, so one on the last run of a session
   could not be stood on again: the run was over and its autosave gone by the

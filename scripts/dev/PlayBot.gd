@@ -743,7 +743,55 @@ func _nearest_card() -> int:
 func _card_steps(c: Dictionary) -> int:
 	if bool(c.get("amulet", false)):
 		return 0
-	return _ui.steps_to_amulet(StringName(c.get("slot", &"")))
+	var slot: StringName = StringName(c.get("slot", &""))
+	if _ui._key_cards.has(slot) and _open_steps(slot) < 0:
+		# A Rift Key card's game is off the map until it is opened: one hop short of
+		# where its rift leads, as the page counts it.
+		var on: int = _open_steps(StringName(_ui._key_cards[slot]))
+		return on + 1 if on >= 0 else -1
+	return _open_steps(slot)
+
+# HOPS TO THE AMULET OVER THE MAP AS IT STANDS: games a Bash destroyed are not a
+# way through. The page's route badge (Overworld2.steps_to_amulet) reads the whole
+# map by design, because it is the same distance the Amulet pressure is priced on
+# (GameLoop2.hops_to_amulet). After enough bashes that sends the nearest card into
+# a dead end: session BH (10 Dec 2026) stood on Blood Dungeon with five of its six
+# doors bashed, read as 3 hops through the bashed Spelunky Classic, and the bot
+# walked into it and back out of it for 27 games. A player sees the dead end; the
+# bot asks the open map instead. Worked out again only when the frame, the goal,
+# where the run stands or the number of games bashed has moved.
+var _open_dist: Dictionary = {}
+var _open_dist_key: String = ""
+
+func _open_steps(game_id: StringName) -> int:
+	var amulet: StringName = GameState.goal_game_id()
+	if amulet == &"" or game_id == &"":
+		return -1
+	var here: StringName = GameState.current_game_id
+	var key: String = "%d|%s|%s|%d" % [Engine.get_process_frames(), amulet, here,
+		GameLoop2.bashed.size()]
+	if key != _open_dist_key:
+		_open_dist_key = key
+		_open_dist = _open_distances(amulet, here)
+	return int(_open_dist.get(game_id, -1))
+
+# A BFS out from the Amulet that never steps through a bashed game (where the run
+# stands is let through, whatever it is). Static so a test can ask it directly.
+static func _open_distances(amulet: StringName, here: StringName) -> Dictionary:
+	var dist: Dictionary = {amulet: 0}
+	var queue: Array[StringName] = [amulet]
+	var qi: int = 0
+	while qi < queue.size():
+		var cur: StringName = queue[qi]
+		qi += 1
+		for nb in RunGraph.neighbors(cur):
+			if dist.has(nb):
+				continue
+			if nb != here and GameLoop2.is_bashed(nb):
+				continue
+			dist[nb] = int(dist[cur]) + 1
+			queue.append(nb)
+	return dist
 
 func _offering_gone() -> bool:
 	return _left() or _ui._phase != _ui.Phase.SELECT
@@ -777,7 +825,7 @@ func _every_verb(row: Dictionary) -> void:
 # SENSIBLE: a scramble, or failing that a Dash, when no card on offer gets it
 # nearer the Amulet than where it stands; a bash or a transmute now and then.
 func _sensible_verb(row: Dictionary) -> void:
-	var here_steps: int = _ui.steps_to_amulet(GameState.current_game_id)
+	var here_steps: int = _open_steps(GameState.current_game_id)
 	var near: int = _nearest_card()
 	var best: int = _card_steps(_ui._choices[near]) if near >= 0 else -1
 	var no_help: bool = here_steps > 0 and (best < 0 or best >= here_steps)
@@ -1407,7 +1455,11 @@ func _settle(row: Dictionary) -> void:
 				await _act("cancel an empty pick")
 				pick.cancel()
 			else:
-				await _act("pick in the pack (%d candidates)" % cands.size())
+				# The verb names WHICH pick it was ("destroy", "copy its effect", "eat"):
+				# BI's 20 s freeze (10 Dec 2026) was filed as a pick of 42 and nothing
+				# more, after a long chain of uses that could each have opened one.
+				await _act("pick in the pack to %s (%d candidates, %d asked)" % [
+					pick.verb, cands.size(), pick.need])
 				pick.choose(cands[_rng.randi_range(0, cands.size() - 1)])
 				if not pick.is_finished() and _rng.randf() < 0.5:
 					pick.finish()
