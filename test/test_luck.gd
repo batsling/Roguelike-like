@@ -161,6 +161,67 @@ func _rarity_total(trials: int) -> int:
 	return total
 
 
+# --- a great deal of it ------------------------------------------------------
+#
+# Past Stats.MAX_LOOPED_REROLLS the best of the rerolls is drawn in one go from
+# its exact odds (the test bot, 10 Dec 2026: 8,388,608 Luck from a Luck Up pill
+# under 22 Sacred Barks, and one rarity roll took 8.4 s). Each one-go draw is
+# held to the odds the loop gives.
+
+func test_millions_of_luck_roll_at_once_and_roll_the_best() -> void:
+	GameState.luck = 8_388_608
+	var t0 := Time.get_ticks_msec()
+	for _i in range(200):
+		assert_eq(Data.roll_item_rarity(_rng), ItemData.Rarity.LEGENDARY)
+		assert_true(Stats.roll_chance(_rng, 1.0, Stats.Favour.HIGH), "a 1% hit, sure")
+		assert_eq(Stats.roll_range(_rng, 2, 5, Stats.Favour.HIGH), 5)
+	assert_lt(Time.get_ticks_msec() - t0, 500, "600 rolls, not 2.5 billion")
+	GameState.luck = -8_388_608
+	assert_eq(Data.roll_item_rarity(_rng), ItemData.Rarity.COMMON, "and the worst, unlucky")
+	assert_false(Stats.roll_chance(_rng, 99.0, Stats.Favour.HIGH))
+	assert_eq(Stats.roll_range(_rng, 2, 5, Stats.Favour.HIGH), 2)
+
+func test_past_the_loop_a_chance_rolls_at_the_looped_odds() -> void:
+	GameState.luck = 600  # 300 sure rerolls, past MAX_LOOPED_REROLLS
+	assert_gt(Stats.luck_rerolls(_rng), Stats.MAX_LOOPED_REROLLS)
+	# 301 rolls at 0.5%: any hits with 1 - 0.995^301 = 0.7787.
+	assert_almost_eq(_hits(4000, 0.5, Stats.Favour.HIGH), 3115, 130)
+	# 301 rolls at 99% where a hit is bad: all hit with 0.99^301 = 0.0486.
+	assert_almost_eq(_hits(4000, 99.0, Stats.Favour.LOW), 194, 70)
+
+func test_past_the_loop_a_range_rolls_at_the_looped_odds() -> void:
+	GameState.luck = 600
+	# The best of 301 rolls of 1..1000 is 991 or more with 1 - 0.99^301 = 0.9514.
+	var high: int = 0
+	for _i in range(4000):
+		if Stats.roll_range(_rng, 1, 1000, Stats.Favour.HIGH) >= 991:
+			high += 1
+	assert_almost_eq(high, 3806, 70)
+	GameState.luck = -600
+	var low: int = 0
+	for _i in range(4000):
+		if Stats.roll_range(_rng, 1, 1000, Stats.Favour.HIGH) <= 10:
+			low += 1
+	assert_almost_eq(low, 3806, 70, "the worst, as far down")
+
+func test_the_one_go_rarity_draw_matches_rolling_them_all() -> void:
+	# Best of 3 on 75/20/4/1: Common 0.75^3, up to Uncommon 0.95^3, up to Rare 0.99^3.
+	var best := _rungs(func(): return Stats._best_rarity_step_of(_rng, 3, true), 20000)
+	assert_almost_eq(best[0], 0.4219, 0.012, "Common")
+	assert_almost_eq(best[1], 0.8574 - 0.4219, 0.012, "Uncommon")
+	assert_almost_eq(best[2], 0.9703 - 0.8574, 0.012, "Rare")
+	assert_almost_eq(best[3], 1.0 - 0.9703, 0.006, "Legendary")
+	# Worst of 3: Uncommon or better 0.25^3, Rare or better 0.05^3.
+	var worst := _rungs(func(): return Stats._best_rarity_step_of(_rng, 3, false), 20000)
+	assert_almost_eq(worst[0], 1.0 - 0.015625, 0.006, "Common")
+	assert_almost_eq(worst[1], 0.015625 - 0.000125, 0.004, "Uncommon")
+
+func _rungs(draw: Callable, trials: int) -> Array:
+	var seen: Array = [0.0, 0.0, 0.0, 0.0]
+	for _i in range(trials):
+		seen[int(draw.call())] += 1.0 / trials
+	return seen
+
 func test_a_caller_supplying_its_own_roll_is_not_second_guessed() -> void:
 	# roll01 means "I have already decided the draw" — a Luck reroll on top would
 	# be applying it twice.

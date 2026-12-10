@@ -342,6 +342,22 @@ func test_48_hour_energy_charges_relics_and_says_so_when_there_are_none() -> voi
 	assert_eq(d6.current_charge, d6.max_charge(),
 		"three separate charges all land somewhere — here, on the only relic there is")
 
+# 22 Sacred Barks made one 48 Hour Energy 12.6 million single charges, and the
+# pill never came back (the test bot, 10 Dec 2026). Once every thing in the pool
+# has refused a charge, the rest land nowhere, so the loop stops there.
+func test_millions_of_charges_stop_once_everything_is_full() -> void:
+	GameState.add_item(Data.get_item2(&"d6"))
+	var d6: ItemData = GameState.inventory[GameState.inventory.size() - 1]
+	d6.current_charge = 0
+	var out := {"logs": [], "requests": []}
+	var t0 := Time.get_ticks_msec()
+	var took: bool = PillSystem._charge({"op": "charge", "mode": "random",
+		"count": 12_582_912, "full": false}, out, Fixtures.rng())
+	assert_lt(Time.get_ticks_msec() - t0, 500, "stops once the D6 is full")
+	assert_true(took)
+	assert_eq(d6.current_charge, d6.max_charge(), "and it is full")
+	assert_eq(str(out["logs"]).count("D6"), 1, "named once")
+
 func test_the_horse_48_hour_energy_fills_the_relics_it_picks() -> void:
 	GameState.add_item(Data.get_item2(&"d6"))
 	var d6: ItemData = GameState.inventory[GameState.inventory.size() - 1]

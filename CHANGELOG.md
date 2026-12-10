@@ -11,6 +11,26 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Millions of Luck, and a 48 Hour Energy under 22 Sacred Barks, froze the
+  game (10 Dec 2026).** The test bot's session AH (Basic, Fracture 0, seed
+  409003) held 22 Sacred Barks, which multiply a consumable's numbers by about
+  4.2 million, and 22 Echo Chambers. Each Echo Chamber use replayed the last
+  three pills, Luck Up among them. That left the run with 8.4 million Luck.
+  Luck gives one extra roll per two points and keeps the best result, so every
+  roll in the game looped about 4 million times: one rarity roll took 8.4 s, and
+  the next haul froze long enough that the session ran out of memory. Two fixes,
+  and neither changes the odds:
+  - Past 256 extra rolls (`Stats.MAX_LOOPED_REROLLS`, Luck above 512), the best
+    of the extra rolls is drawn in one step from its exact odds. This covers
+    every roll Luck touches: a chance, a range, the rarity ladder. Below that,
+    rolls loop as they always have, so an ordinary run rolls exactly as before,
+    seeds included. There is no cap: a million Luck is still a million Luck.
+  - The same replays sometimes rolled a 48 Hour Energy: 12.6 million single
+    charges, each picking something in the pack and naming it. A relic, wand or
+    weapon that refuses a charge is full, so once everything has refused, the
+    rest of the charges land nowhere and the pill stops there
+    (`PillSystem._charge`). With food in the pack, every charge still counts.
+  The pill now takes 2 ms; it took up to 45 s.
 - **Many Warped Tongs froze the game when you picked a game (10 Dec 2026).**
   The test bot's session AF (Batsaac, Fracture 1, seed 385006) held 511 Ultra Duplicators and took the
   Ominous Forge's Rummage three times. Each Rummage gives a Warped Tongs, so

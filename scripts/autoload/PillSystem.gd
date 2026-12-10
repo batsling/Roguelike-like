@@ -661,11 +661,29 @@ func _charge(op: Dictionary, out: Dictionary, rng: RandomNumberGenerator) -> boo
 			if GameState.charge_thing(thing, maxi(1, room)) and not touched.has(nm):
 				touched.append(nm)
 	else:
+		# ONCE EVERYTHING HAS REFUSED A CHARGE, THE REST LAND NOWHERE (the test bot,
+		# 10 Dec 2026). 22 Sacred Barks made a 48 Hour Energy 12.6 million single
+		# charges, each one picking a thing, naming it and trying it: the pill never
+		# came back. A relic, a wand or a weapon that refuses is full, and nothing
+		# in a charge empties it again, so a refused thing is passed over (the pick
+		# is still rolled, so the draws are the ones they always were), and when
+		# every thing in the pool has refused the loop is done. A food never
+		# refuses (every charge counts toward its payout), so a pool with one in
+		# it runs every charge as before.
+		var refused: Dictionary = {}
 		for _i in range(count):
-			var thing = pool[rng.randi_range(0, pool.size() - 1)]
+			var idx: int = rng.randi_range(0, pool.size() - 1)
+			if refused.has(idx):
+				continue
+			var thing = pool[idx]
 			var nm: String = GameState.charge_thing_name(thing)
-			if GameState.charge_thing(thing, 1) and not touched.has(nm):
-				touched.append(nm)
+			if GameState.charge_thing(thing, 1):
+				if not touched.has(nm):
+					touched.append(nm)
+			else:
+				refused[idx] = true
+				if refused.size() == pool.size():
+					break
 	if touched.is_empty():
 		out["logs"].append("Everything in the pack is already charged.")
 		return false

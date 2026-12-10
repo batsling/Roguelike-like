@@ -776,6 +776,29 @@ whatever moved it, with the reason in the message.
     body shares once would take ~190 rows off. That changes what the list SHOWS,
     so it waits for the owner. Incremental rows (keep the rows whose body did
     not change) is the other fix, and the larger one.
+- **Fixed 10 Dec 2026: a loop per unit of something Sacred Bark multiplies.**
+  The owner keeps Bark's doubling (9 Dec 2026: "once I add more items, getting
+  the same item multiple times will be more rare"). So a rule that does one thing
+  per unit has to stop when the units stop mattering, or do them in one step;
+  it can't be capped. The test bot's session AH (seed 409003, 22 Barks, so
+  ×4,194,304) found two:
+  - *Luck*: 8.4 million of it looped every roll ~4 million times (8.4 s for one
+    rarity roll). Past `Stats.MAX_LOOPED_REROLLS` (256) the best of the rerolls
+    is drawn from its closed form.
+  - *48 Hour Energy*: 12.6 million single charges. `PillSystem._charge` stops
+    once every thing in the pool has refused one.
+
+  **Still open, by the owner's choice (9 Dec 2026), the two that have no
+  natural stop:**
+  - a Create Monster (or a Wand of Create Monster) spawns `count` bodies one by
+    one (`ScrollSystem._spawn_enemy`, `WandSystem._zap_spawn`);
+  - a level potion levels up `value` times, paying a reward each time
+    (`PotionSystem` `gain_level`).
+
+  A food in a 48 Hour Energy's pool is the third: it counts every charge and
+  pays every N, so millions of charges are millions of payouts. Each of these
+  freezes in proportion to the multiplier, and the bot will find them when a run
+  multiplies one.
 - **Fixed 10 Dec 2026: Warped Tongs' upgrades each said the pack changed.** The
   measurement below was left open on 9 Dec. The next day the bot's session AF
   (Batsaac, Fracture 1, seed 385006) took Rummage, which gives a Warped Tongs,

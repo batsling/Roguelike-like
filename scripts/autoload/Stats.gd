@@ -129,6 +129,16 @@ enum Favour { HIGH, LOW, NONE }
 const LUCK_POINTS_PER_REROLL := 2
 const LUCK_REROLL_CHANCE := 0.5
 
+# PAST THIS MANY REROLLS THE BEST OF THEM IS DRAWN IN ONE GO (the test bot,
+# 10 Dec 2026). A Luck Up pill replayed by Echo Chamber under 22 Sacred Barks
+# gave 8,388,608 Luck, and every roll then looped four million times: one rarity
+# roll took 8.4 s and the next haul froze. The best of n rolls has a closed form
+# for each roll Luck touches (roll_chance, roll_range, the rarity ladder), so a
+# roll past this many is sampled from exactly the odds the loop would have given.
+# Below it the loop runs as it always has, so an ordinary run rolls exactly as
+# before, seeds and all. No cap: a million Luck is still a million Luck.
+const MAX_LOOPED_REROLLS := 256
+
 # How many coins Luck flips — the most extra rolls it can buy — and which way
 # they point. Split out so a caller can quote the real odds on a button
 # (EventSystem.chance_percent) with the same numbers the roll will use.
@@ -190,7 +200,14 @@ func roll_chance(rng: RandomNumberGenerator, percent: float, favour: int = Favou
 	# and "all of them hit" when hitting is bad — the second is what makes Luck
 	# steer you AWAY from a jam rather than into it.
 	var wants_hit: bool = (favour == Favour.HIGH) == luck_keeps_high()
-	for _i in range(luck_rerolls(rng)):
+	var n: int = luck_rerolls(rng)
+	if n > MAX_LOOPED_REROLLS:
+		# n more rolls at once: any of them hits with 1 - (1-p)^n, all of them with p^n.
+		var p: float = clampf(percent / 100.0, 0.0, 1.0)
+		if wants_hit:
+			return hit or rng.randf() < 1.0 - pow(1.0 - p, n)
+		return hit and rng.randf() < pow(p, n)
+	for _i in range(n):
 		var again: bool = rng.randf() * 100.0 < percent
 		hit = (hit or again) if wants_hit else (hit and again)
 	return hit
@@ -231,7 +248,15 @@ func roll_range(rng: RandomNumberGenerator, lo: int, hi: int, favour: int = Favo
 	if favour == Favour.NONE or lo == hi:
 		return best
 	var keep_high: bool = (favour == Favour.HIGH) == luck_keeps_high()
-	for _i in range(luck_rerolls(rng)):
+	var n: int = luck_rerolls(rng)
+	if n > MAX_LOOPED_REROLLS:
+		# The best of n more rolls at once. Of m values, the highest of n rolls is
+		# at most the j-th with chance (j/m)^n, so j = ceil(m * u^(1/n)); the lowest
+		# is the same distance down from the top.
+		var m: int = hi - lo + 1
+		var j: int = clampi(ceili(m * pow(rng.randf(), 1.0 / n)), 1, m)
+		return maxi(best, lo + j - 1) if keep_high else mini(best, hi - j + 1)
+	for _i in range(n):
 		var again: int = rng.randi_range(lo, hi)
 		best = (maxi(best, again) if keep_high else mini(best, again))
 	return best
@@ -243,10 +268,40 @@ func roll_range(rng: RandomNumberGenerator, lo: int, hi: int, favour: int = Favo
 # knowing Luck exists.
 func roll_rarity_step_with_luck(rng: RandomNumberGenerator) -> int:
 	var best: int = Data.roll_rarity_step(rng)
-	for _i in range(luck_rerolls(rng)):
+	var n: int = luck_rerolls(rng)
+	if n > MAX_LOOPED_REROLLS:
+		var again: int = _best_rarity_step_of(rng, n, luck_keeps_high())
+		return maxi(best, again) if luck_keeps_high() else mini(best, again)
+	for _i in range(n):
 		var again: int = Data.roll_rarity_step(rng)
 		best = (maxi(best, again) if luck_keeps_high() else mini(best, again))
 	return best
+
+# The best (or worst) of `n` rungs rolled on the ladder, drawn in one go. With
+# v = u^(1/n), P(v <= s) = s^n, which is exactly the chance that all n rolls land
+# within a share s of the ladder. The highest of n is the lowest rung whose
+# cumulative weight reaches v; the lowest of n is the highest rung whose share
+# from it upwards still reaches v.
+func _best_rarity_step_of(rng: RandomNumberGenerator, n: int, high: bool) -> int:
+	var steps: Array = Data.RarityStep.values()
+	var total: float = 0.0
+	for step in steps:
+		total += float(Data.RARITY_WEIGHTS[step])
+	var v: float = pow(rng.randf(), 1.0 / n)
+	if high:
+		var below: float = 0.0
+		for step in steps:
+			below += float(Data.RARITY_WEIGHTS[step]) / total
+			if below >= v:
+				return step
+		return steps[-1]
+	var above: float = 1.0
+	var found: int = steps[0]
+	for step in steps:
+		if above >= v:
+			found = step
+		above -= float(Data.RARITY_WEIGHTS[step]) / total
+	return found
 
 # ---------------------------------------------------------------------------
 # Constitution auto-gain — call when max_hp grows mid-run
