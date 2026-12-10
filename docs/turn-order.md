@@ -31,7 +31,9 @@ ground act; **☠** marks a step that can end the run.
 
 Every "items" step goes through `GameState.fire_run_item_triggers(hook)`:
 
-1. **Relics, in the order you got them** (the inventory, oldest first).
+1. **Relics, in the order you got them** (the inventory, oldest first). Only the
+   relics with a trigger on this hook are walked (`_items_answering`, kept until
+   what is held changes); the rest have nothing to do.
 2. **The equipped weapon.**
 3. **Pack passives**, in `LootPassives.active()` order — Blueprint copies and Link
    Cable neighbours included.
@@ -47,9 +49,9 @@ lands.
 
 ```order
 scripts/autoload/GameState.gd :: fire_run_item_triggers
-sources.append_array(inventory)
-equipped_weapon
+_items_answering(trigger_name)
 _fire_source_triggers(item, trigger_name
+equipped_weapon
 not (nested and trigger_name == "gold_gained")
 LootPassives.active()
 ```

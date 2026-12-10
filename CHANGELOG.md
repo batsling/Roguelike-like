@@ -11,6 +11,27 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **An Old Coin taken with 511 Ultra Duplicators froze the game (10 Dec 2026).**
+  The test bot's session AS (Batsaac, Fracture 1, seed 541006) held 1,521
+  relics, 511 of them Ultra Duplicators, and two Paddings. An Old Coin arrived
+  as 512 copies, each paying its +6 Gold. Each gain of Gold re-added the
+  whole pack's bonuses, because Padding's Max Health follows the purse, and
+  each gain fired `gold_gained`, which asked every relic held whether it
+  answers that hook. That froze for over 20 s while the process grew by 3 GB.
+  Two changes, no rule changed:
+  - A move of Gold reruns only the scaling pass (`_rescale_item_bonuses`).
+    What is owned didn't change, so the flat bonuses kept from the last full
+    pass still stand, and the answer is the one the full pass gives.
+  - A hook asks only the relics with a trigger on it, kept in the pack memo
+    until what is held changes (`_items_answering`). This speeds every hook in
+    a big pack, not only this one.
+
+  The same pickup on AS's save: 2,537 ms → 46 ms headless, and 5,293 ms →
+  646 ms with the page built, with the same Gold, Max Health and Health at
+  the end. Tests in `test_padding.gd` (a move of Gold lands where a full pass
+  would; every Old Coin copy pays) and `test_items2.gd` (a relic answers a
+  hook from when it is taken until it goes).
+
 - **Potion of Raise Level under many Sacred Barks froze the game (10 Dec
   2026).** The test bot's session AP (Zagreus, Fracture 0, seed 505004) held 15
   Sacred Barks, so one Raise Level paid 32,768 levels. One at a time, each with

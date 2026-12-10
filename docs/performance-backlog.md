@@ -796,6 +796,18 @@ whatever moved it, with the reason in the message.
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026: Gold and the hooks in a 2,000-relic pack.** The bot's
+  session AS (Batsaac, Fracture 1, seed 541006: 1,521 relics, 511 Ultra
+  Duplicators, 2 Paddings) took an Old Coin: 512 copies, each +6 Gold. Each
+  `set_gold` re-added the whole pack (`_recompute_item_bonuses`, 6 ms headless,
+  16 ms with the page's listeners), and each `gold_gained` walked all 2,000
+  relics for the few with that trigger. Now a move of Gold reruns the scaling
+  pass alone (`_rescale_item_bonuses`, off the flat pass the last full
+  recompute kept), and a hook walks only the relics that answer it
+  (`_items_answering`, in the pack memo). 2,537 → 46 ms headless; 5,293 →
+  646 ms with the page; under Xvfb 3,168 → 1,205 ms before the hook index.
+  What is left with the page is `LootPassives.active()`, rebuilt for every
+  hook (`fire_run_item_triggers`), and the triggers' own effects.
 - **Fixed 10 Dec 2026: Potion of Raise Level under Sacred Bark** (the third of
   the list above). The bot's session AP (Zagreus, seed 505004, 15 Barks, so
   ×32,768) drank three, and the first froze for over 20 s while the process

@@ -861,13 +861,12 @@ var _loot_hook_callables: Dictionary = {}
 func fire_run_item_triggers(trigger_name: String, ctx_extras: Dictionary = {}) -> void:
 	var nested: bool = _trigger_depth > 0
 	_trigger_depth += 1
-	var sources: Array = []
-	sources.append_array(inventory)
-	if equipped_weapon != null:
-		sources.append(equipped_weapon)
-	for item in sources:
-		if item is ItemData:
-			_fire_source_triggers(item, trigger_name, ctx_extras, {})
+	# Only the relics that answer this hook, in pack order: the rest have no
+	# trigger to fire (_items_answering).
+	for item in _items_answering(trigger_name):
+		_fire_source_triggers(item, trigger_name, ctx_extras, {})
+	if equipped_weapon is ItemData:
+		_fire_source_triggers(equipped_weapon, trigger_name, ctx_extras, {})
 	if not (nested and trigger_name == "gold_gained"):
 		for passive in LootPassives.active():
 			_fire_source_triggers(passive["item"], trigger_name, ctx_extras, passive)
@@ -875,6 +874,29 @@ func fire_run_item_triggers(trigger_name: String, ctx_extras: Dictionary = {}) -
 	if _trigger_depth == 0 and _pack_change_owed:
 		_pack_change_owed = false
 		inventory_changed.emit()
+
+# THE HELD RELICS WITH A TRIGGER ON `trigger_name`, in pack order (the test bot,
+# 10 Dec 2026). A hook used to walk every relic held and ask each one; at 2,000
+# relics an Old Coin taken with 511 Ultra Duplicators fired gold_gained 512 times,
+# a million relics asked to answer a hook a handful of them have. Which relics
+# answer which hook is content, fixed before a relic is taken, so it is kept in
+# the pack memo until what is held changes. The list is the memo's own: walk it,
+# never change it. A relic taken mid-hook is not in it, as it was not in the copy
+# of the pack the walk used to take.
+func _items_answering(trigger_name: String) -> Array:
+	var key: String = "on:" + trigger_name
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var out: Array = []
+	for it in inventory:
+		if not (it is ItemData):
+			continue
+		for trig in (it as ItemData).triggers:
+			if String(trig.get("on", "")) == trigger_name:
+				out.append(it)
+				break
+	_pack_memo_keep(key, out)
+	return out
 
 # AN UPGRADE MADE INSIDE A TRIGGER CHAIN SAYS SO ONCE, when the chain is over
 # (the test bot, 10 Dec 2026). Warped Tongs upgrades a piece every time a game is
@@ -1949,6 +1971,8 @@ func _reset_item_tracking() -> void:
 	_applied_item_max_energy = 0
 	_applied_item_verbs = {}
 	_applied_scaling_max_hp = 0
+	_flat_item_totals = {}
+	_scaling_sources = []
 	_applied_pack_statuses = {}
 	_applied_conditional_statuses = {}
 	max_hp_cap = -1
@@ -2180,9 +2204,10 @@ func set_gold(new_gold: int, debt_ok: bool = false) -> void:
 	var before: int = gold
 	gold = new_gold if debt_ok else max(mini(0, gold), new_gold)
 	# A relic that SCALES off Gold (Padding: +1 Max Health per 10 Gold) moves with
-	# the purse, both ways, as Brotato's does. Only recomputed when one is owned.
+	# the purse, both ways, as Brotato's does. Only rescaled when one is owned, and
+	# only the scaling: Gold changes nothing else a relic gives.
 	if gold != before and scales_with("gold"):
-		_recompute_item_bonuses()
+		_rescale_item_bonuses()
 	emit_signal("gold_changed", gold)
 
 # Does any owned relic have a `scaling` rule read off run stat `stat`?
@@ -4494,13 +4519,46 @@ func _recompute_item_bonuses() -> void:
 		max_energy = maxi(0, max_energy + en_delta)
 		_applied_item_max_energy = max_energy_total
 
+	# The flat pass is kept, with the relics that scale, for _rescale_item_bonuses:
+	# a move of Gold changes the scaling alone, not what is owned.
+	_flat_item_totals = totals.duplicate()
+	_scaling_sources = sources.filter(func(it) -> bool:
+		return it is ItemData and not (it as ItemData).scaling.is_empty())
+	_apply_item_scaling(totals)
+	# Paper Bag, Rock Bottom, Cricket's Head: what owned relics turn on.
+	_note_item_switches(sources)
+	emit_signal("stats_changed")
+
+# THE SCALING PASS AGAIN, AND NOTHING ELSE (the test bot, 10 Dec 2026). Gold moved
+# and a relic scales off it (Padding: +1 Max Health per 10 Gold); what is owned did
+# not move, so the flat pass the last full recompute kept still stands. set_gold
+# used to re-add the whole pack's bonuses, and an Old Coin taken with 511 Ultra
+# Duplicators held is 512 pickups of +6 Gold each: 512 passes over 2,000 relics,
+# a 20 s freeze on the test bot's session AS (Batsaac, seed 541006). The answer is
+# the one the full pass gives, since everything it would redo is what was kept.
+# Says stats_changed only when the scaling moved something.
+func _rescale_item_bonuses() -> void:
+	var before: Array = [item_stat_bonus.duplicate(), _applied_scaling_max_hp,
+		_applied_item_verbs.duplicate()]
+	_apply_item_scaling(_flat_item_totals.duplicate())
+	if before != [item_stat_bonus, _applied_scaling_max_hp, _applied_item_verbs]:
+		emit_signal("stats_changed")
+
+# The flat pass as the last full recompute left it (stat -> total, vitals apart),
+# and the owned relics that scale. Set only by _recompute_item_bonuses.
+var _flat_item_totals: Dictionary = {}
+var _scaling_sources: Array = []
+
+# Second pass: SCALING items, on top of `totals` (the flat pass), then the result
+# is the run's item_stat_bonus and the verbs it carries are folded in.
+func _apply_item_scaling(totals: Dictionary) -> void:
 	# Second pass: SCALING items. Resolved against the post-vitals state so
 	# a Beefy Ring + Alien Baby combo sees the bumped max_hp. Non-vital output
 	# goes into item_stat_bonus alongside flat bonuses; reads through Stats see
 	# both transparently. max_hp output (Jelly) is tracked separately below,
 	# through the same capped-delta path as the flat pass above.
 	var scaling_max_hp_total: int = 0
-	for it in sources:
+	for it in _scaling_sources:
 		if not (it is ItemData) or it.scaling.is_empty():
 			continue
 		for rule in it.scaling:
@@ -4534,6 +4592,8 @@ func _recompute_item_bonuses() -> void:
 			set(field, maxi(0, int(get(field)) + (desired - applied)))
 			_applied_item_verbs[verb] = desired
 		item_stat_bonus.erase(verb)
+
+func _note_item_switches(sources: Array) -> void:
 	# Cache whether any owned item mirrors a stat onto a pool (Paper Bag), so
 	# Stats.get_value can skip the per-read inventory scan in the common case.
 	stat_mirror_active = false
@@ -4563,7 +4623,6 @@ func _recompute_item_bonuses() -> void:
 		for s in it.stat_multipliers.keys():
 			var m: float = float(it.stat_multipliers[s])
 			stat_multiplier[String(s)] = float(stat_multiplier.get(String(s), 1.0)) * m
-	emit_signal("stats_changed")
 
 # ---------------------------------------------------------------------------
 # Loot (scrolls / pills / keys)

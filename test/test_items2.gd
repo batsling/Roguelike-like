@@ -1180,6 +1180,23 @@ func test_dragon_fruit_pays_once_per_payout_not_per_coin() -> void:
 	assert_eq(GameState.max_hp, 11, "one payout, one Max Health — not five")
 	assert_eq(GameState.hp, 11, "and the new point comes filled, like every gain_max_hp")
 
+# Which relics answer a hook is kept until what is held changes
+# (GameState._items_answering; the test bot, 10 Dec 2026: every hook asked all
+# 2,000 relics of a big pack). A relic taken after the hook was last asked answers
+# it the next time, and one that has gone no longer does.
+func test_a_relic_answers_a_hook_from_when_it_is_taken_until_it_goes() -> void:
+	GameState.max_hp = 10
+	GameState.hp = 10
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, 10, "no Fruit held, nothing answers")
+	var fruit: ItemData = Fixtures.give(self, &"dragon_fruit")
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, 11, "taken after the hook was asked, it answers")
+	GameState.remove_item(fruit)
+	var now: int = GameState.max_hp
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, now, "and gone, it no longer does")
+
 func test_dragon_fruit_ignores_gold_going_the_other_way() -> void:
 	Fixtures.give(self, &"dragon_fruit")
 	GameState.max_hp = 10
