@@ -1696,3 +1696,45 @@ func test_a_chest_announces_only_the_item_taken() -> void:
 	Notifications.notified.disconnect(catch)
 	GameStats.seen = saved_seen
 	GameStats.seen_bypass = saved_bypass
+
+# PAPER BAG, ROCK BOTTOM, CRICKET'S HEAD: what an owned relic turns on for the
+# stats (`stat_mirror`, `stat_floor`, `stat_multipliers`). No relic in the
+# catalogue carries one today, so they are made here. The recompute picks them out
+# in its one walk of the pack (the test bot, 10 Dec 2026: a second walk for them
+# was a third of every recompute in a 5,000-relic run), among relics that turn
+# nothing on, and copies multiply.
+func test_the_relics_that_turn_a_stat_rule_on_are_found_among_the_rest() -> void:
+	var plain: Array = Data.reward_item2_pool().slice(0, 3)
+	for it in plain:
+		GameState.inventory.append((it as ItemData).duplicate(true))
+	GameState._recompute_item_bonuses()
+	assert_false(GameState.stat_mirror_active or GameState.stat_floor_active
+		or GameState.stat_multiplier_active, "plain relics turn nothing on")
+	var floor_relic := ItemData.new()
+	floor_relic.id = &"__floor__"
+	floor_relic.stat_floor = PackedStringArray(["luck"])
+	var mirror := ItemData.new()
+	mirror.id = &"__mirror__"
+	mirror.stat_mirror = {"luck": ["gold"]}
+	var double := ItemData.new()
+	double.id = &"__double__"
+	double.stat_multipliers = {"luck": 2.0}
+	var half_again := ItemData.new()
+	half_again.id = &"__half_again__"
+	half_again.stat_multipliers = {"luck": 1.5}
+	var made: Array = [floor_relic, mirror, double, half_again]
+	for it in made:
+		GameState.inventory.insert(1, it)
+	GameState._recompute_item_bonuses()
+	assert_true(GameState.stat_floor_active, "Rock Bottom's floor is on")
+	assert_true(GameState.stat_floor_stats.has("luck"), "for the stat it names")
+	assert_true(GameState.stat_mirror_active, "Paper Bag's mirror is on")
+	assert_true(GameState.stat_multiplier_active, "Cricket's Head's multiplier is on")
+	assert_almost_eq(float(GameState.stat_multiplier.get("luck", 0.0)), 3.0, 0.0001,
+		"two of them multiply: x2 and x1.5")
+	for it in made:
+		GameState.inventory.erase(it)
+	GameState._recompute_item_bonuses()
+	assert_false(GameState.stat_mirror_active or GameState.stat_floor_active
+		or GameState.stat_multiplier_active, "and they go off with the relics")
+	assert_true(GameState.stat_floor_stats.is_empty() and GameState.stat_multiplier.is_empty())

@@ -113,6 +113,16 @@ const MARGIN := 18
 const SINGLE_W := 232
 # How many rows of offers stand beside the pack before the rest scroll.
 const OFFER_ROWS := 3
+# THE MOST CELLS THE TABLE DRAWS (the test bot, 10 Dec 2026). Every offer on it
+# was a cell of its own, and a Caffeine Pill taken with 4,095 Ultra Duplicators
+# put 4,096 pills on the haul's table at once: two rebuilds of about 200,000
+# controls each in one frame, and the engine's message queue ran out of room and
+# the game crashed (session AU, Fracture 6, seed 565019). The table still holds
+# every piece, takes them all, and counts them all on the way out; it draws the
+# first MAX_OFFER_CELLS and says how many more are waiting, and those move up as
+# the drawn ones are taken. Sixteen rows of three is more than any table shows
+# without a pile of Duplicators or Sacred Barks behind it.
+const MAX_OFFER_CELLS := 48
 # The "Known this run" fold gets a shorter slice here than in the loot window: this
 # panel carries the offer beside the pack as well, and an unfolded record must not
 # push the answer buttons off a 720p screen.
@@ -476,6 +486,10 @@ func _offer_column(multi: bool) -> Control:
 		var offers := _offer_grid()
 		offers.tooltip_text = "Drag each one into a slot, or use it where it stands."
 		col.add_child(offers)
+		var waiting: int = _offers.size() - MAX_OFFER_CELLS
+		if waiting > 0:
+			col.add_child(_line("+%d more on the table: they move up as these are taken" % waiting,
+				UITheme.TEXT_DIM, 12))
 		return col
 	_build_single(col)
 	return col
@@ -489,7 +503,7 @@ func _offer_grid() -> Control:
 	grid.columns = _offer_columns()
 	grid.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
 	grid.add_theme_constant_override("v_separation", UITheme.GAP_SNUG)
-	for i in range(_offers.size()):
+	for i in range(mini(_offers.size(), MAX_OFFER_CELLS)):
 		var idx: int = i
 		var bag: bool = GameState.is_bag_entry(_offers[i])
 		grid.add_child(LootGrid.loose_piece(_offers[i], _can_take(_offers[i]),

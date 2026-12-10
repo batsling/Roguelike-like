@@ -11,6 +11,35 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The reward table draws 48 pieces at most, and a crash with 4,095
+  Duplicators is gone (10 Dec 2026).** The test bot's session AU (Batsaac,
+  Fracture 6, seed 565019) held 4,095 Ultra Duplicators, so a Caffeine Pill
+  taken off the haul came with 4,096 pills, all of them offered to the haul's
+  table at once. The table drew a cell for every piece, twice (once for the
+  offer, once when the chest it came from closed): about 400,000 controls in one
+  frame. The engine's message queue ran out of room and the game crashed.
+  The table now draws the first `LootDropModal.MAX_OFFER_CELLS` (48, sixteen rows
+  of three) with a line under them, "+N more on the table: they move up as these
+  are taken". Nothing about the table's rules moved: every piece is still on it,
+  *Take* takes from all of them, and leaving counts them all. Test in
+  `test_chest_loot.gd` (192 pills: 587 nodes drawn rather than 2,170).
+
+- **A relic's pickup recomputes the pack in one walk, not two (10 Dec 2026).**
+  Session AS (Batsaac, Fracture 1, seed 541006) froze for 20 s on a Calling
+  Bell taken with 511 Ultra Duplicators held: 512 bells, each placing a curse and
+  handing over three relics, so 1,537 relics taken one at a time into a pack
+  growing from 1,521 to 5,102. Timing each step of those pickups put 29 s of the
+  38 in the two recomputes each one runs, and half of each recompute was a
+  second walk of the whole pack looking for the three relic kinds that switch a
+  stat rule on (Paper Bag, Rock Bottom, Cricket's Head), which no relic in the
+  catalogue is today. The first walk picks them out now, and a relic with no flat
+  stat is not asked to copy its empty bonus list. The state after a Calling Bell,
+  a Cauldron, a Padding and a Lucky Hat on AS's save was compared before and
+  after: identical. Calling Bell 38–39 s → 26–27 s, Cauldron 2.1–2.3 s →
+  1.4–1.5 s. The bell is still a freeze at that size: see
+  `docs/performance-backlog.md`. Test in `test_items2.gd` (the three switches,
+  which no test covered, are found among plain relics and multiply).
+
 - **Bot: the two buttons that write into the project are never pressed (10
   Dec 2026).** The Radio's *Export song list* and Settings' tag *Export* write
   into `tools/` when the game runs from the project, which is where the bot runs.

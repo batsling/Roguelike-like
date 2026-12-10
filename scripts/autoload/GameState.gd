@@ -4547,17 +4547,34 @@ func _recompute_item_bonuses() -> void:
 	# a pack of up to 900, and the cap check and the scaling filter were a walk
 	# each on top of this one. Nothing in the walk has a side effect, so the cap is
 	# settled after it exactly as it was before it.
+	#
+	# …and a relic that grants no flat stat costs no more than a look (the test
+	# bot, 10 Dec 2026): most relics carry no stat_bonuses at all, and asking each
+	# for `effective_stat_bonuses()` made a fresh copy of an empty Dictionary per
+	# relic per recompute. A Calling Bell with 511 Ultra Duplicators held is 1,537
+	# pickups over a pack growing to 5,100 (session AS, seed 541006), and the
+	# recomputes were 29 s of its 38. The sum is the same one: an unupgraded relic's
+	# effective bonuses ARE its stat_bonuses, read here without the copy.
 	var has_cap_item: bool = false
 	var scaling_sources: Array = []
+	var switch_sources: Array = []
 	for it in sources:
-		if not (it is ItemData):
+		var item := it as ItemData
+		if item == null:
 			continue
-		if it.caps_max_hp:
+		if item.caps_max_hp:
 			has_cap_item = true
-		if not (it as ItemData).scaling.is_empty():
-			scaling_sources.append(it)
-		var eff: Dictionary = it.effective_stat_bonuses()
-		for stat in eff.keys():
+		if not item.scaling.is_empty():
+			scaling_sources.append(item)
+		if not (item.stat_mirror.is_empty() and item.stat_floor.is_empty()
+				and item.stat_multipliers.is_empty()):
+			switch_sources.append(item)
+		var eff: Dictionary = item.stat_bonuses
+		if eff.is_empty():
+			continue
+		if item.upgrade_level != 0:
+			eff = item.effective_stat_bonuses()
+		for stat in eff:
 			var v: int = int(eff[stat])
 			if v == 0:
 				continue
@@ -4594,8 +4611,10 @@ func _recompute_item_bonuses() -> void:
 	_flat_item_totals = totals.duplicate()
 	_scaling_sources = scaling_sources
 	_apply_item_scaling(totals)
-	# Paper Bag, Rock Bottom, Cricket's Head: what owned relics turn on.
-	_note_item_switches(sources)
+	# Paper Bag, Rock Bottom, Cricket's Head: what owned relics turn on. Picked
+	# out in the walk above, so a pack of 5,000 relics that turn nothing on is not
+	# walked a second time for them (it was half of every recompute).
+	_note_item_switches(switch_sources)
 	emit_signal("stats_changed")
 
 # THE SCALING PASS AGAIN, AND NOTHING ELSE (the test bot, 10 Dec 2026). Gold moved
@@ -4677,7 +4696,8 @@ func _note_item_switches(sources: Array) -> void:
 	stat_multiplier_active = false
 	stat_multiplier = {}
 	# One walk for all three (the test bot, 10 Dec 2026): this runs on every relic
-	# taken, and three walks of a pack of 900 were a third of the recompute.
+	# taken, and three walks of a pack of 900 were a third of the recompute. It is
+	# handed only the relics that carry one of the three, in pack order.
 	for it in sources:
 		if not (it is ItemData):
 			continue

@@ -157,6 +157,47 @@ func test_the_haul_takes_a_batch_and_the_rest_open_after_it() -> void:
 
 # XP AS IT LANDS: a goal ticked mid-game slides the rank bars up from the corner
 # (XpPopup), and a climb across a rank says so.
+# A Caffeine Pill taken with 4,095 Ultra Duplicators put 4,096 pills on the haul's
+# table, a cell each, and the controls that made overflowed the engine's message
+# queue and crashed the game (the test bot's session AU, 10 Dec 2026). The table
+# draws MAX_OFFER_CELLS and says how many more wait; nothing on it is lost. (Four
+# screenfuls here: drawn whole, 192 pills were 2,170 nodes; drawn capped, 587.)
+func test_a_table_of_thousands_draws_a_screenful_and_keeps_the_rest() -> void:
+	var host := Control.new()
+	add_child_autofree(host)
+	GameState.loot_items.clear()
+	var many: int = LootDropModal.MAX_OFFER_CELLS * 4
+	var offers: Array = []
+	for i in range(many):
+		offers.append({"type": "pill", "id": &"luck_up", "horse": false})
+	var nodes_before: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var modal := LootDropModal.open(host, offers)
+	var cells: Array = modal.find_children("*", "LootSlot", true, false).filter(
+		func(c): return (c as LootSlot).slot_index < 0)
+	assert_eq(cells.size(), LootDropModal.MAX_OFFER_CELLS, "a screenful of cells is drawn")
+	var made: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - nodes_before
+	assert_lt(made, 1500, "not a cell for each of %d pieces (%d nodes)" % [many, made])
+	assert_eq(modal.remaining(), many, "and every piece is still on the table")
+	var text: String = ""
+	for l in modal.find_children("*", "Label", true, false):
+		text += (l as Label).text + "\n"
+	assert_string_contains(text, "+%d more on the table" % (many - LootDropModal.MAX_OFFER_CELLS))
+	# The last drawn cell is the 48th piece; taking the first brings the 49th up.
+	var last: LootSlot = cells.back()
+	assert_eq(last.offer_index, LootDropModal.MAX_OFFER_CELLS - 1)
+	modal._take_offer(offers[0], 0, 0)
+	assert_eq(GameState.loot_items.size(), 1, "a drawn piece is taken as ever")
+	assert_eq(modal.remaining(), many - 1)
+	text = ""
+	for l in modal.find_children("*", "Label", true, false):
+		text += (l as Label).text + "\n"
+	assert_string_contains(text, "+%d more on the table" % (many - 1 - LootDropModal.MAX_OFFER_CELLS),
+		"and one more of those waiting is drawn in its place")
+	modal._take_all()
+	assert_eq(GameState.loot_items.size(), GameState.loot_capacity(),
+		"Take fills the pack from every piece on the table, drawn or not")
+	modal.leave()
+
 func test_xp_landing_mid_game_slides_the_bars_up() -> void:
 	Page.open_at_first_offering(_ui)
 	_ui.pick(0)

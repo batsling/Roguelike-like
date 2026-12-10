@@ -748,6 +748,11 @@ whatever moved it, with the reason in the message.
   `loot_offered`, so the Cauldron makes 2 offers instead of 64. The same 369
   potions reach the table. The pickup now takes 0.83 s headless, or 1.3 s drawn
   with no frame over 1.5 s and no overflow.
+  - *The same crash at 4,095 Duplicators, 10 Dec 2026* (session AU, seed
+    565019): one offer now, but of 4,096 pills, and the table drew a cell for
+    each, twice. The overflow dump was ~400,000 controls waiting on their first
+    size and draw. The table draws `LootDropModal.MAX_OFFER_CELLS` (48) and says
+    how many more wait; 192 pills on it are 587 nodes rather than 2,170.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
   rebuild — 301 rows built again whenever the play panel's signature moves (a
   weapon charged is enough). The board's paint is ~86 ms. Both are well under
@@ -841,6 +846,35 @@ whatever moved it, with the reason in the message.
   `add_item` and `inventory_changed`) plus 250 real changes of the pack. Both
   are the rule as written; batching them needs a hook-by-hook check that no
   effect in the chain reads the stats in between.
+
+  **Measured again at 511 Duplicators (session AS, seed 541006).** A bell there
+  is 1,537 single pickups into a pack growing from 1,521 relics to 5,102, and it
+  froze for 38 s. Each step of `add_item`, timed over those pickups:
+
+  | step | time |
+  |---|---|
+  | `_recompute_item_bonuses` in `add_item` | 13.0 s |
+  | `inventory_changed` (its listener recomputes again) | 15.9 s |
+  | the relics' own pickup effects | 2.7 s |
+  | minting the copies | 0.45 s |
+  | everything else in `add_item` | < 0.1 s |
+  | outside `add_item` (512 curses placed, the rolls) | ~5.5 s |
+
+  Half of each recompute was `_note_item_switches` walking the whole pack a
+  second time; the first walk now picks out the few relics it needs (a
+  recompute of 5,102 relics: 9.0 → 5.4 ms). The bell is 26–27 s after it, and
+  still a freeze. The rest is the shape of the rule, and two ways on:
+  - *Skip the listener's recompute while the copies are made* (`_on_pack_changed`
+    when `_duplicating`): measured at 39 → 24.5 s on its own, before the walk was
+    halved. Exact only if nothing between a pickup's own recompute and the next
+    pickup's reads what the second recompute would have changed, which is the
+    hook-by-hook check above.
+  - *Batch the relics the copies hand over*, as the copies themselves were on 5
+    Dec (mint all, recompute once, then each one's statuses and pickup effects in
+    order). This is the asymptotic answer, but it moves each granted relic's
+    pickup effects after every copy's rather than between them, which reorders
+    the dice and lets Max Health land before healing. The owner agreed to that
+    for the copies themselves; the grants would need asking.
 - **Fixed 10 Dec 2026: Gold and the hooks in a 2,000-relic pack.** The bot's
   session AS (Batsaac, Fracture 1, seed 541006: 1,521 relics, 511 Ultra
   Duplicators, 2 Paddings) took an Old Coin: 512 copies, each +6 Gold. Each
