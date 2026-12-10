@@ -139,6 +139,9 @@ var _ui = null
 var _run_i: int = 0
 var _game_i: int = 0
 var _run_seed: int = 0
+# Gold at the last invariant check: a debt past the Credit Card's allowance is
+# only a finding when gold FELL there (see _check_invariants).
+var _last_gold: int = 0
 var _expect_leave: bool = false
 var _camp_left: bool = false
 var _changing: bool = false
@@ -414,6 +417,7 @@ func _play_run(run_seed: int) -> Dictionary:
 	_rng.seed = run_seed
 	seed(run_seed)
 	_game_i = 0
+	_last_gold = 0
 	_sync_ctx("")
 	var setup: Dictionary = _setup_for(run_seed)
 	var player = setup["player"]
@@ -612,9 +616,17 @@ func _check_invariants() -> void:
 		_broken("Health is above Max Health", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
 	if GameState.hp < 0 or GameState.max_hp < 0:
 		_broken("Health or Max Health is below 0", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
-	if GameState.gold < -GameState.gold_debt_limit():
-		_broken("Gold is below what a Credit Card allows",
-			"Gold %d, debt allowed %d" % [GameState.gold, GameState.gold_debt_limit()])
+	# A DEBT MAY STAND past the allowance, but never FALL past it. The Credit Card
+	# can leave the pack while you owe (A Note For Yourself, a bin, a transmute), and
+	# the debt stays until gold pays it down (GameState.set_gold). This compared
+	# gold with the allowance alone, so it filed a standing debt as a broken rule
+	# (session AN, 10 Dec 2026: -6 Gold owed, then the card left for a note).
+	var allowed: int = -GameState.gold_debt_limit()
+	if GameState.gold < allowed and GameState.gold < _last_gold:
+		_broken("Gold went below what a Credit Card allows",
+			"Gold %d (was %d), debt allowed %d" % [GameState.gold, _last_gold,
+				GameState.gold_debt_limit()])
+	_last_gold = GameState.gold
 	if GameState.out_of_health() and not GameLoop2.run_over:
 		_broken("the run goes on with no Health and no Shields",
 			"Health %d/%d, permanent Shields %d" % [GameState.hp, GameState.max_hp, GameState.bonus_shields])

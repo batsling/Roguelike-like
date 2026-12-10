@@ -538,6 +538,27 @@ func test_the_rules_of_the_run_are_checked() -> void:
 	assert_has(titles, "Health is above Max Health")
 	assert_eq(titles.size(), 2, "and a sound run breaks none")
 
+# A Credit Card can leave the pack while you owe, and the debt stands until gold
+# pays it down. Session AN filed that as a broken rule (10 Dec 2026). Gold FALLING
+# past what a card allows is still one.
+func test_a_debt_left_standing_is_not_filed_but_one_that_falls_is() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var saved: int = GameState.gold
+	GameState.set_gold(-6, true)
+	bot._last_gold = -6           # owed under a card, at the last check
+	bot._check_invariants()       # the card has gone: none allows a debt now
+	assert_eq(bot.report.findings.size(), 0, "a debt left standing is no broken rule")
+	GameState.set_gold(-9, true)
+	bot._check_invariants()
+	var titles: Array = []
+	for sig in bot.report.order:
+		titles.append(bot.report.findings[sig]["title"])
+	assert_eq(titles, ["Gold went below what a Credit Card allows"],
+		"gold falling deeper with nothing to allow it is")
+	GameState.set_gold(saved, true)
+
 # A save to keep: the run's autosave as a file the report can copy.
 func _fake_save(r) -> void:
 	r.save_path = r.dir + "autosave_under_test.json"

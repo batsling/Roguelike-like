@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot no longer files a debt left standing (10 Dec 2026).** A Credit
+  Card can leave the pack while you owe: A Note For Yourself takes a card, and a
+  bin or a transmute can too. The debt stands until gold pays it down, as
+  `GameState.set_gold` says. The bot compared gold with the allowance alone, so
+  session AN (seed 481019, game 22) filed −6 Gold with no card left as a broken
+  rule. It now files gold that FALLS past what a card allows, which is still
+  never meant to happen. No change to the game.
+
 - **Escaping the Amulet game won the run (10 Dec 2026).** The spec says a run is
   won by reaching and clearing the Amulet game, but `report()` treated ANY end of
   the Amulet game as clearing it, including an escape. So three logged lost runs
