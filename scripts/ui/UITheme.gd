@@ -254,6 +254,10 @@ const GAP_BREAK := 24
 # Read it top to bottom: later entries draw over earlier ones.
 class Layer:
 	const PICK_BANNER := 110   # "click a piece in your pack" — a caption on the page
+	# The XP a game paid (XpPopup) and its RANK UP banners: over the page, under
+	# every modal. It sat at HEADER + 1 until 10 Dec 2026, which put the banner
+	# across an event's text and the card over the event's corner.
+	const XP_CARD := 115
 	const MENU_SCREEN := 120   # a screen the MAIN MENU raises (custom run)
 	const DROP := 122          # loot drop, an object's card
 	const EVENT := 123         # the D20 event, the boss notice

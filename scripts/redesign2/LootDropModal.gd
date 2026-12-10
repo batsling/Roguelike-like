@@ -85,6 +85,9 @@ var _answered: bool = false
 var _grid: LootGrid = null
 var _panel: PanelContainer = null
 var _body_scroll: ScrollContainer = null
+# What the scroll holds, kept to measure it again once laid out (_refit_body).
+var _fit_box: Control = null
+var _refit_queued: bool = false
 # Whether loot can be spent from this screen at all. True in every real drop — by
 # the time the modal opens the report has resolved and the phase is SELECT (see
 # Overworld2._open_next_drop, which is deferred for exactly that reason) — but the
@@ -925,13 +928,48 @@ func _fit_body(box: Control) -> void:
 		_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_body_scroll.custom_minimum_size.y = _body_min_h
 		return
-	var content: float = box.get_combined_minimum_size().y
+	_fit_box = box
+	_refit_body()
+	# MEASURED AGAIN ONCE IT IS LAID OUT, and whenever what it holds changes height.
+	# Built, a wrapping label has no width yet and reports a line per word, so the
+	# first measure is far too tall: the bot's curse modal (10 Dec 2026) kept a
+	# 533px body for 434px of content, a band of nothing above the bin, and ended
+	# 6px below the window. The label settling fires minimum_size_changed, which
+	# is when the real height is known.
+	if not box.minimum_size_changed.is_connected(_queue_refit):
+		box.minimum_size_changed.connect(_queue_refit)
+	_queue_refit()
+
+func _queue_refit() -> void:
+	if _refit_queued:
+		return
+	_refit_queued = true
+	_refit_deferred.call_deferred()
+
+func _refit_deferred() -> void:
+	_refit_queued = false
+	if _fit_box != null and is_instance_valid(_fit_box) and _fit_box.is_inside_tree():
+		_refit_body()
+
+func _refit_body() -> void:
+	if _body_scroll == null or not is_instance_valid(_body_scroll):
+		return
+	var content: float = _fit_box.get_combined_minimum_size().y
+	# WHAT THE PANEL SPENDS OUTSIDE THE SCROLL, measured rather than assumed: the
+	# curse modal pins a bin over its button, which the fixed CHROME_H never
+	# counted. The panel's own height less the scroll's is exactly that.
+	var chrome: float = CHROME_H
+	if _panel != null and is_instance_valid(_panel):
+		chrome = maxf(CHROME_H,
+			_panel.get_combined_minimum_size().y - _body_scroll.custom_minimum_size.y)
 	# Against the room a modal is actually ALLOWED (ModalScaffold.free_rect), not
 	# against the screen: the run's header bar is opaque and drawn over every modal,
 	# so the top of the screen is not this panel's to use. Measuring against the
 	# whole 720 left the panel ending 19px below the window.
-	var room: float = ModalScaffold.free_rect(self).size.y - SCREEN_MARGIN * 2.0 - CHROME_H
-	_body_scroll.custom_minimum_size.y = minf(content, maxf(240.0, room))
+	var room: float = ModalScaffold.free_rect(self).size.y - SCREEN_MARGIN * 2.0 - chrome
+	var want: float = minf(content, maxf(240.0, room))
+	if not is_equal_approx(_body_scroll.custom_minimum_size.y, want):
+		_body_scroll.custom_minimum_size.y = want
 
 # The overworld: what the use modal, the info card and the pack-strip refresh are
 # mounted on and asked of. Handed in when embedded, and reached through the layer

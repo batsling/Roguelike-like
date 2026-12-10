@@ -435,7 +435,7 @@ func test_the_scale_still_holds_the_values_it_was_built_from() -> void:
 # haul screen, and the start screen's own two popups below it.)
 func test_the_layer_registry_reads_bottom_to_top() -> void:
 	var order: Array = [
-		["PICK_BANNER", UITheme.Layer.PICK_BANNER],
+		["PICK_BANNER", UITheme.Layer.PICK_BANNER], ["XP_CARD", UITheme.Layer.XP_CARD],
 		["MENU_SCREEN", UITheme.Layer.MENU_SCREEN], ["DROP", UITheme.Layer.DROP],
 		["EVENT", UITheme.Layer.EVENT], ["CHOICE", UITheme.Layer.CHOICE],
 		["POST_COMBAT", UITheme.Layer.POST_COMBAT], ["MAP", UITheme.Layer.MAP],
@@ -468,6 +468,8 @@ func test_the_layers_that_have_to_outrank_each_other_do() -> void:
 		"a curse card is placed over the haul screen, which cannot take one")
 	assert_gt(UITheme.Layer.CURSE, UITheme.Layer.EVENT,
 		"and over the event that handed it out")
+	assert_lt(UITheme.Layer.XP_CARD, UITheme.Layer.DROP,
+		"the XP card and its RANK UP banner sit under every modal that asks something")
 
 # --- the modal surface ------------------------------------------------------
 

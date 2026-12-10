@@ -65,6 +65,15 @@ signal finished(summary: Dictionary)
 const OVERWORLD := "res://scenes/redesign2/Overworld2.tscn"
 const MENU := "res://scenes/menu/MainMenu.tscn"
 const REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
+const LayoutCheck := preload("res://scripts/dev/LayoutCheck.gd")
+# HOW THE SCREEN LOOKS (the owner, 10 Dec 2026: "make sure with all these tests that
+# there aren't any visual issues and that things look clean"). A kind of screen the
+# session has not shown before is given LOOK_SETTLE frames to finish opening, then
+# photographed for the report (BotReport.save_screen) and measured (LayoutCheck);
+# one already seen is measured as it stands, at most once every LOOK_EVERY frames
+# while it stays up, since a screen's content changes under it (a pack fills up).
+const LOOK_SETTLE := 8
+const LOOK_EVERY := 120
 const PROFILE_NAME := "Test Bot"
 const MAX_GAMES := 90
 const MAX_SETTLE := 60
@@ -681,6 +690,9 @@ func _check_growth() -> void:
 
 func _choose_next(row: Dictionary) -> void:
 	_doing = "offering"
+	await _look()
+	if _left():
+		return
 	# A shop here, or a full shop bar to open one with: EVERYTHING always walks in,
 	# SENSIBLE most of the time.
 	var here: StringName = GameState.current_game_id
@@ -1066,6 +1078,9 @@ func _play_game(row: Dictionary) -> void:
 	(row["played"] as Array).append(note)
 	await _act("play %s: %d on the board, %d to kill, %d lost runs, %s" % [gid, n, k, lost,
 		"beat it" if beat else "escape"])
+	await _look()
+	if _left():
+		return
 	# Kills spread through the evening: some before the lost runs, some after.
 	var early: int = _rng.randi_range(0, k)
 	await _kill(early, row)
@@ -1437,6 +1452,9 @@ func _settle(row: Dictionary) -> void:
 	while step + 1 < MAX_SETTLE:
 		step += 1
 		await _frames(1)
+		if _left():
+			return
+		await _look()
 		if _left():
 			return
 		if _ui._resolving:
@@ -1858,6 +1876,57 @@ func _act(text: String) -> void:
 	report.act(text)
 	_paint_strip()
 	await _beat()
+
+# --- how the screen looks --------------------------------------------------------
+
+var _seen_screens: Dictionary = {}
+var _look_sig: String = ""
+var _look_frame: int = -100000
+
+func _look() -> void:
+	if report == null or _ui == null or not is_instance_valid(_ui) \
+			or DisplayServer.get_name() == "headless":
+		return
+	var sig: String = _screen_sig()
+	var frame: int = Engine.get_process_frames()
+	if sig == _look_sig and frame - _look_frame < LOOK_EVERY:
+		return
+	if not _seen_screens.has(sig):
+		_seen_screens[sig] = true
+		await _frames(LOOK_SETTLE)
+		if _left() or _screen_sig() != sig:
+			return
+		report.save_screen(get_viewport().get_texture().get_image(), sig)
+	_look_sig = sig
+	_look_frame = Engine.get_process_frames()
+	var problems: Array = LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(),
+		[_strip] if _strip != null else [])
+	for p in problems:
+		report.record("visual", String(p["title"]), String(p["where"]), "",
+			"%s — on %s" % [p["detail"], sig])
+	# The picture of the screen as it was measured, not as the next step left it.
+	if not report.shots_wanted.is_empty():
+		report.save_shot(get_viewport().get_texture().get_image())
+
+# What kind of screen is up: the phase, the pack window, and every layer over the
+# page by its script. Two pickers of different loot are one kind; a picker and the
+# pack window over it are another.
+func _screen_sig() -> String:
+	var parts: PackedStringArray = []
+	for c in _ui.get_children() + get_tree().root.get_children():
+		if c is CanvasLayer and c.visible and c.layer >= 1 and not _baseline.has(c.get_instance_id()):
+			var named: String = LayoutCheck._script_name(c, "")
+			if named == "":
+				for k in c.get_children():
+					named = LayoutCheck._script_name(k, "")
+					if named != "":
+						break
+			if named != "" and not parts.has(named):
+				parts.append(named)
+	parts.sort()
+	var phase: String = ["choose", "play", "over", "start"][clampi(int(_ui._phase), 0, 3)]
+	var pack: String = " + pack" if _ui._loot_window != null and _ui._loot_window.open else ""
+	return "%s%s%s" % [phase, pack, (" + " + " + ".join(parts)) if not parts.is_empty() else ""]
 
 func _beat() -> void:
 	if watch:

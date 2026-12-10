@@ -451,3 +451,54 @@ func test_the_tier_list_opens_with_its_detail_pane_closed() -> void:
 	assert_false(screen._detail_panel.visible,
 		"and an unrated board is six empty lanes, not six empty lanes and an empty pane")
 	_assert_fits("the tier list with no game open", screen)
+
+# THE XP CARD FOLLOWS THE CANVAS (10 Dec 2026). It slides up into the bottom-right
+# corner, and the canvas can change size while it is up: a game with a long name
+# widens the page, and when the game ends the page gives the width back. The card
+# was placed once, for the canvas it opened on, and the test bot (LayoutCheck)
+# found it left 90 px past the right edge and 43 past the bottom of a 1280x720
+# window, where a 1386x779 one had put it.
+func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var game: GameData = Data.all_games()[0]
+	var pop: Control = load("res://scripts/redesign2/XpPopup.gd").open(self, layer, game, 0, 40,
+		null, 0, 0)
+	Settings.request_canvas_width(1386)
+	await wait_process_frames(2)
+	await wait_seconds(0.5)     # slid up (XpPopup.SLIDE), and holding for seconds yet
+	var box: Rect2 = get_viewport().get_visible_rect()
+	assert_gt(box.size.x, 1300.0, "the canvas widened, as a long game name widens it")
+	assert_true(box.encloses(pop._card.get_global_rect()),
+		"in the corner of the wide canvas: %s in %s" % [pop._card.get_global_rect(), box])
+	Settings.reset_canvas_width()
+	await wait_process_frames(2)
+	box = get_viewport().get_visible_rect()
+	assert_eq(box.size, Vector2(1280, 720), "and the width given back")
+	assert_true(box.encloses(pop._card.get_global_rect()),
+		"still in the corner once the game gives the width back: %s in %s" % [
+			pop._card.get_global_rect(), box])
+	pop.queue_free()
+
+# THE DROP MODAL IS FITTED TO WHAT IT HOLDS ONCE THAT IS LAID OUT (10 Dec 2026).
+# It measured its body once, while building, when a wrapping label has no width
+# and reports a line per word: the curse modal the test bot photographed kept a
+# 533px body for 434px of content, a band of nothing above its bin, and ended
+# 6px below a 720p window. It also allowed a fixed 92px for what sits outside the
+# scroll, and a curse pins a bin over its button.
+func test_the_curse_modal_is_fitted_to_its_contents_and_inside_the_window() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child_autofree(host)
+	GameState.loot_items.clear()
+	var curse: Dictionary = GameState.curse_entry(Data.all_curse_cards()[0].id)
+	var drop: LootDropModal = LootDropModal.open_curse(host, curse)
+	await wait_process_frames(6)
+	var box: Rect2 = get_viewport().get_visible_rect()
+	assert_true(box.encloses(drop._panel.get_global_rect()),
+		"the panel is inside the window: %s in %s" % [drop._panel.get_global_rect(), box])
+	var content: float = (drop._body_scroll.get_child(0) as Control).get_combined_minimum_size().y
+	assert_almost_eq(drop._body_scroll.size.y, content, 1.0,
+		"the body is as tall as what it holds, with no band of nothing under it")
+	drop.queue_free()
+	await wait_process_frames(2)

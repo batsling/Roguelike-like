@@ -1661,13 +1661,21 @@ func show_xp_gain(gfrom: int, gto: int, cfrom: int, cto: int) -> Control:
 	if _xp_layer == null or not is_instance_valid(_xp_layer):
 		_xp_layer = CanvasLayer.new()
 		_xp_layer.name = "XpLayer"
-		# Over the page and its pinned header, under every modal that asks something.
-		_xp_layer.layer = UITheme.Layer.HEADER + 1
+		# Over the page, under every modal (an event, a drop, the haul): a card
+		# that only reports must not sit across one that asks something.
+		_xp_layer.layer = UITheme.Layer.XP_CARD
 		add_child(_xp_layer)
 	_xp_popup = load(XP_POPUP_SCRIPT).open(self, _xp_layer,
 		Data.get_game(GameState.current_game_id), gfrom, gto,
 		Data.get_character2(GameState.character_id), cfrom, cto)
+	# The card and the toast stack share the foot of the right column: the stack
+	# rises over the card while it is up (XpPopup.foot_changed).
+	_xp_popup.foot_changed.connect(_on_xp_foot)
 	return _xp_popup
+
+func _on_xp_foot(px: float) -> void:
+	if _toasts != null and is_instance_valid(_toasts):
+		_toasts.set_bottom_inset(px)
 
 # WHILE A RANK-UP'S REWARD IS HELD FOR THE WHEEL (RankRewardQueue): a game in
 # play, the report resolving, the haul not opened yet, and the haul's summary page
@@ -3370,6 +3378,11 @@ func _open_post_game() -> void:
 	# layer above this screen — it would otherwise sit on top of the haul with the
 	# chests and the payout hidden behind it.
 	_dismiss_route_map()
+	# …and so does the XP card. Its climb is the summary's first page, drawn there
+	# in full; left up, the corner card sat over the summary's own buttons (the
+	# test bot's look at the screen, 10 Dec 2026: "Rank-up reward" half hidden).
+	if _xp_popup != null and is_instance_valid(_xp_popup):
+		_xp_popup.retreat()
 	_post_screen = PostCombatScreen.open(self, snap, drops,
 		_pending_event != null or _pending_deal, shop_id, boss_tier, bosses)
 	# The screen is up, so it is the one holding the offering back now (see above).

@@ -11,6 +11,55 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The test bot looks at the screen (10 Dec 2026).** The owner asked for the
+  bot's runs to catch what looks wrong as well as what breaks. At every step,
+  `scripts/dev/LayoutCheck.gd` walks the drawn screen and files a `visual`
+  finding, with a picture (`look_NN.png`), for any of five things: a piece
+  running off the window, text drawn over other text on the same layer (not
+  counting a drop shadow, a panel drawn over it, or the toasts, which float over
+  the board on purpose), wrapped text squeezed into a column a few letters wide,
+  text cut off with no "…" (a "…" is the screen choosing to trim, and is left
+  alone), and a character the font cannot draw. The report also keeps a picture
+  of every new combination of screens the bot reached (`screen_NN.png`, under
+  *Screens seen*), because most of what looks wrong is nothing a check can
+  name. Tests in `test_layout_check.gd`. The first session (VA, three runs) and a
+  read through its 40 pictures found these, all fixed:
+  - **The XP card was left off the window.** It slides into the bottom-right
+    corner, and a game with a long name widens the canvas (1386x779) while it
+    is up. When the game gave the width back, the card stayed where the wide
+    canvas had put it: 90 px past the right edge and 43 past the bottom. It is
+    now placed again whenever the canvas or the card changes size
+    (`XpPopup._place`). Test in `test_screens_fit.gd`.
+  - **The XP card covered the toasts and the haul's buttons.** The toast stack
+    now rises over the card while it is up (`XpPopup.foot_changed`, via the
+    stack's own `set_bottom_inset`, which nothing had called), and the card
+    slides away when the haul's summary opens, showing its RANK UP banners
+    first. Tests in `test_chest_loot.gd`.
+  - **The XP card and its RANK UP banner were drawn over every modal.** Its
+    layer was the header's plus one, so the banner sat across an event's text
+    and the item card's chips, and the card over an event's corner, though
+    its own comment said it belonged under them. It has a layer of its own now,
+    `UITheme.Layer.XP_CARD`, over the page and under every modal. Test in
+    `test_design_tokens.gd`.
+  - **The drop modal ran off the bottom with a band of nothing inside.** It
+    measured its body once, while building, when a wrapping label has no width
+    and reports a line per word, and it allowed a fixed 92 px for what sits
+    outside the scroll, which a curse (a bin over its button) outgrows. The
+    curse modal kept a 533 px body for 434 px of content and ended 6 px below a
+    720p window. It now measures again once laid out, and measures its chrome
+    (`LootDropModal._refit_body`). Test in `test_screens_fit.gd`.
+  - **The use modal was a fixed 440x460, whatever it said.** "It smashes.
+    Nothing happens." and its Done button sat in the top quarter of a panel
+    three-quarters empty. It is fitted to its content now, up to the 420 px it
+    always scrolled at (`LootUseModal._fit_scroll`).
+  - **The haul's summary cut a source's goal off mid-sentence.** A tile
+    labelled "Earthquake — Attack an enemy with a spherical rock" showed
+    "Earthquake — Attack an". The tile shows the name, with a "…" if it must,
+    and the goal is on its hover card (`ReportSummary._source_tile`).
+
+  What the check found and was judged right as it is: names trimmed with a "…"
+  on tiles and buttons, a rarity star on a chest badge, and toasts over the board.
+
 - **The test bot walks only routes that still exist (10 Dec 2026).** Session BH
   (Fracture 8, uses everything, seed 721000) spent games 44 to 74 of one run
   going back and forth between 20 Minutes Till Dawn and Blood Dungeon. Five of

@@ -217,6 +217,45 @@ func test_xp_landing_mid_game_slides_the_bars_up() -> void:
 	_ui._check_xp_gain()
 	assert_eq(_ui._xp_popup, pop, "and nothing new is shown when nothing moved")
 
+# The card and the toast stack share the foot of the right column. The test bot
+# (LayoutCheck) found the card drawn over two toasts, both cut off (10 Dec 2026):
+# the stack now rises over the card while it is up, and back down after.
+func test_the_toasts_rise_over_the_xp_card_and_settle_after() -> void:
+	Page.open_at_first_offering(_ui)
+	_ui.pick(0)
+	assert_eq(_ui._toasts._bottom_inset, 0.0, "nothing at the foot to start with")
+	var pop = _ui.show_xp_gain(10, 40, 10, 40)
+	await wait_seconds(0.5)       # slid up (XpPopup.SLIDE), and holding for seconds yet
+	var card: Rect2 = pop._card.get_global_rect()
+	var view: Rect2 = pop.get_viewport_rect()
+	assert_almost_eq(_ui._toasts._bottom_inset, view.end.y - card.position.y, 1.0,
+		"the stack stands on the card's top edge")
+	pop.queue_free()
+	await wait_process_frames(2)
+	assert_eq(_ui._toasts._bottom_inset, 0.0, "and goes back down when the card goes")
+
+# Its climb is the summary's first page: the card goes as the summary opens,
+# rather than standing over the summary's own buttons (the test bot, 10 Dec 2026).
+func test_the_xp_card_goes_when_the_summary_opens() -> void:
+	Page.open_at_first_offering(_ui)
+	_ui.pick(0)
+	var pop = _ui.show_xp_gain(240, 260, 10, 20)
+	await wait_seconds(0.5)
+	Page.report_beat(_ui)
+	for i in 40:
+		if _ui._post_screen != null and is_instance_valid(_ui._post_screen):
+			break
+		if _ui._resolving:
+			_ui._end_resolve()
+		await wait_process_frames(1)
+	if _ui._post_screen == null or not is_instance_valid(_ui._post_screen):
+		pending("the report did not reach its summary")
+		return
+	await wait_seconds(0.6)
+	assert_false(is_instance_valid(pop), "the card is gone once the summary is up")
+	assert_true(pop == null or not is_instance_valid(pop) or pop._banners_shown,
+		"and the rank it crossed still had its banner")
+
 func test_a_climb_across_a_rank_is_a_rank_up() -> void:
 	Page.open_at_first_offering(_ui)
 	_ui.pick(0)

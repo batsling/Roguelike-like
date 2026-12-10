@@ -13,6 +13,9 @@ extends RefCounted
 #                    session that takes the game down with it still says what it
 #                    was doing last
 #     shot_NN.png    the screen the first time a finding happened (not headless)
+#     screen_NN.png  the first time each kind of screen came up in the session,
+#                    once it had finished opening: the session's pictures to LOOK
+#                    at, beside what LayoutCheck measured (not headless)
 #     save_NN.json   the run as it was last saved before a serious finding first
 #                    happened: the dev panel's Bot tab plays it again from there
 #     slow_NN.json   the same for the first few SLOW frames, on a budget of their
@@ -35,6 +38,10 @@ const ROOT := "user://bot_reports/"
 const TRAIL := 14              # the steps kept with each finding
 const KEEP := 30               # sessions kept on disk; the oldest go
 const MAX_SHOTS := 12
+# A visual finding's picture comes from a budget of its own, so a session with a
+# dozen cut-off labels still has pictures left for a crash.
+const MAX_VISUAL_SHOTS := 24
+const MAX_SCREENS := 40
 const MAX_SAVES := 12
 # A slow frame keeps a save too, from a budget of its own (10 Dec 2026). Without
 # one, a 2 s frame on run 25 of a session was a frame nobody could stand on again:
@@ -44,12 +51,14 @@ const MAX_FINDINGS := 400
 const BOT_FILES := ["PlayBot.gd", "BotReport.gd"]
 
 # Most serious first; the report is ordered by this. `bot` is a fault in the bot.
-const KINDS := ["crash", "hang", "error", "invariant", "stuck", "slow", "leak", "warning", "left", "bot"]
+const KINDS := ["crash", "hang", "error", "invariant", "stuck", "slow", "visual", "leak",
+	"warning", "left", "bot"]
 const SERIOUS := ["crash", "hang", "error", "invariant", "stuck"]
 const KIND_WORDS := {
 	"crash": "the game stopped", "hang": "the game froze", "error": "engine or script error",
 	"invariant": "a rule of the run broken", "stuck": "stuck screen",
-	"slow": "slow frame", "leak": "growing node count", "warning": "warning",
+	"slow": "slow frame", "visual": "looks wrong on screen (LayoutCheck)",
+	"leak": "growing node count", "warning": "warning",
 	"left": "left the run", "bot": "in the bot itself",
 }
 
@@ -74,6 +83,8 @@ var trail: Array = []                # the last TRAIL steps
 var ctx: Dictionary = {"run": 0, "seed": 0, "game": 0, "game_id": "", "doing": "setup"}
 var shots_wanted: Array = []         # signatures still waiting for their picture
 var shots_taken: int = 0
+var visual_shots_taken: int = 0
+var screens: Array = []              # {"file", "screen", "run", "game", "doing"}, first seen first
 # The run's autosave, copied beside a serious finding the first time it happens.
 var save_path: String = ""
 var saves_kept: int = 0
@@ -247,17 +258,39 @@ func save_shot(img: Image) -> void:
 	_mutex.lock()
 	var sig: String = shots_wanted.pop_front()
 	shots_wanted.clear()          # one picture a frame covers whatever else is waiting
-	var ok: bool = shots_taken < MAX_SHOTS and findings.has(sig)
-	if ok:
+	var visual: bool = findings.has(sig) and String(findings[sig]["kind"]) == "visual"
+	var ok: bool = findings.has(sig) and (visual_shots_taken < MAX_VISUAL_SHOTS if visual
+		else shots_taken < MAX_SHOTS)
+	var n: int = 0
+	if ok and visual:
+		visual_shots_taken += 1
+		n = visual_shots_taken
+	elif ok:
 		shots_taken += 1
+		n = shots_taken
 	_mutex.unlock()
 	if not ok:
 		return
-	var file: String = "shot_%02d.png" % shots_taken
+	var file: String = ("look_%02d.png" if visual else "shot_%02d.png") % n
 	if img.save_png(dir + file) == OK:
 		_mutex.lock()
 		findings[sig]["shot"] = file
 		_mutex.unlock()
+
+# A picture of a kind of screen the session had not shown before (PlayBot._look):
+# the pictures a person looks through, since a measure only finds what it was
+# written to look for. False once the budget is spent.
+func save_screen(img: Image, screen: String) -> bool:
+	if img == null or dir == "" or screens.size() >= MAX_SCREENS:
+		return false
+	var file: String = "screen_%02d.png" % (screens.size() + 1)
+	if img.save_png(dir + file) != OK:
+		return false
+	_mutex.lock()
+	screens.append({"file": file, "screen": screen, "run": int(ctx.get("run", 0)),
+		"game": int(ctx.get("game", 0)), "doing": String(ctx.get("doing", ""))})
+	_mutex.unlock()
+	return true
 
 # --- reading it back -------------------------------------------------------------
 
@@ -318,7 +351,7 @@ func write() -> void:
 	var list: Array = sorted_findings()
 	var sum: Dictionary = summary()
 	var data: Dictionary = {"session": {"options": options, "started": _started_unix,
-		"ended": ended, "summary": sum}, "findings": list, "runs": runs}
+		"ended": ended, "summary": sum}, "findings": list, "runs": runs, "screens": screens}
 	_store(dir + "findings.json", JSON.stringify(data, " "))
 	_store(dir + "report.md", _markdown(list, sum))
 	_mutex.unlock()
@@ -405,6 +438,19 @@ func _markdown(list: Array, sum: Dictionary) -> String:
 				md.append(String(f["backtrace"]).strip_edges())
 				md.append("```")
 				md.append("")
+	if not screens.is_empty():
+		md.append("## Screens seen")
+		md.append("")
+		md.append("Each kind of screen the first time it came up, once it had finished " +
+			"opening: to look through, since a measure only finds what it was written to " +
+			"look for.")
+		md.append("")
+		for sc in screens:
+			md.append("**%s** — run %d, game %d, while: %s" % [sc["screen"], int(sc["run"]),
+				int(sc["game"]), sc["doing"]])
+			md.append("")
+			md.append("![%s](%s)" % [sc["screen"], sc["file"]])
+			md.append("")
 	if not runs.is_empty():
 		md.append("## Runs")
 		md.append("")
