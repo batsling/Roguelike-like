@@ -3305,11 +3305,20 @@ func has_low_rarity_reroll() -> bool:
 # True while any owned item sets the named ItemData bool. The games-first run-loop
 # flags (keep_shields / bomb_cardinal) change a RULE rather than move
 # a number, so GameLoop2 reads them off the inventory instead of firing effects.
+# A pack question like the others (`_pack_memo_has`): the four flags it is asked
+# for are content. Link Cable's is asked once a piece by every neighbour rule, and
+# walking 530 relics with `get` for it was 20 µs a time (10 Dec 2026).
 func _any_item_flag(field: String) -> bool:
+	var key: String = "flag:" + field
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var found: bool = false
 	for it in inventory:
 		if it is ItemData and bool(it.get(field)):
-			return true
-	return false
+			found = true
+			break
+	_pack_memo_keep(key, found)
+	return found
 
 # Barricade: the Temporary Shields a resolved game left standing become ordinary
 # Shields (§4.3) — the pool that stays — instead of expiring with the game that
@@ -4280,10 +4289,41 @@ func _sync_conditional_statuses() -> void:
 func adopt_conditional_statuses() -> void:
 	_applied_conditional_statuses = _conditional_statuses_wanted()
 
+# THE PACK'S SHARE IS ASKED AGAIN ONLY WHEN THE PACK HAS MOVED (the test bot, 10 Dec
+# 2026). `inventory_changed` is said for a relic as much as for loot, and a relic
+# moves neither the statuses the pack's pieces hold up nor which food is ready:
+# both are a function of the pieces (their counts included), the bags, the smelted
+# pieces and whether a Link Cable joins them, and nothing else. On a pack of 167
+# pieces in 45 bags the two asked 42 ms between them, and a Calling Bell taken with
+# 127 Ultra Duplicators hands out 384 relics one by one: 5 s of a frozen game for
+# a pack that never moved. So the pair is skipped when that state hashes as it did
+# the last time they ran.
+#
+# …AND WHEN WHAT THEY KEPT IS STILL WHAT THEY LEFT. A new run or a load hands both
+# a fresh record (`_applied_pack_statuses`, `_ready_foods`) for a pack that can hash
+# exactly as the last one did — the same starting piece in two tests — and a
+# skipped sync would then never apply that piece's status. They are compared by
+# identity, so any reassignment at all is a reason to ask again.
+var _pack_synced_key: int = 0
+var _pack_synced_statuses: Dictionary = {}
+var _pack_synced_ready: Array = []
+
+func _pack_share_key() -> int:
+	return [loot_items, pack_bags, smelted_loot, links_loot()].hash()
+
 func _on_pack_changed() -> void:
 	_recompute_item_bonuses()
+	if _pack_share_key() == _pack_synced_key \
+			and is_same(_pack_synced_statuses, _applied_pack_statuses) \
+			and is_same(_pack_synced_ready, _ready_foods):
+		return
 	_sync_pack_statuses()
 	_note_ready_foods()
+	# Read AFTER the pair: a status they applied can itself have moved the pack (and
+	# answered it in a nested call), and the state to compare with next is this one.
+	_pack_synced_key = _pack_share_key()
+	_pack_synced_statuses = _applied_pack_statuses
+	_pack_synced_ready = _ready_foods
 
 # THE FOOD A MOVE HAS MADE READY (docs/loot-passives.md §11), said out loud.
 #
@@ -4302,8 +4342,14 @@ func _note_ready_foods() -> void:
 	# once for all of them (see LootPassives.kill_progress).
 	var rows: Array = LootPassives.active()
 	var layout: Array = loot_layout()
+	# Each piece's own rows, in their order, found in one pass: kill_progress reads
+	# only the rows anchored on the piece it is asked about, and handing it the
+	# whole pack made this pieces x rows (25,000 checks on a pack of 167).
+	var mine: Dictionary = _rows_by_piece(rows, layout)
 	for i in range(loot_items.size()):
-		var p: Dictionary = LootPassives.kill_progress(i, rows, layout)
+		if not mine.has(i):
+			continue
+		var p: Dictionary = LootPassives.kill_progress(i, mine[i], layout)
 		if not p.is_empty() and bool(p.get("ready", false)):
 			now.append(loot_items[i])
 			if not _ready_foods.any(func(e): return is_same(e, loot_items[i])):
@@ -4312,6 +4358,23 @@ func _note_ready_foods() -> void:
 						LootSystem.display_name(loot_items[i]), int(p["need"])],
 					UITheme.ACCENT)
 	_ready_foods = now
+
+# active() rows grouped by the piece (index into loot_items) each is anchored on,
+# each piece's rows in the order active() gave them. A bag's or a smelted piece's
+# row (slot -1) belongs to no piece.
+static func _rows_by_piece(rows: Array, layout: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for row in rows:
+		var slot: int = int(row.get("slot", -1))
+		if slot < 0 or slot >= layout.size():
+			continue
+		var index: int = int(layout[slot])
+		if index < 0:
+			continue
+		if not out.has(index):
+			out[index] = []
+		(out[index] as Array).append(row)
+	return out
 
 func _sync_pack_statuses() -> void:
 	var want: Dictionary = LootPassives.desired_statuses()
@@ -4334,8 +4397,9 @@ func adopt_pack_statuses() -> void:
 	_ready_foods = []
 	var rows: Array = LootPassives.active()
 	var layout: Array = loot_layout()
+	var mine: Dictionary = _rows_by_piece(rows, layout)
 	for i in range(loot_items.size()):
-		if bool(LootPassives.kill_progress(i, rows, layout).get("ready", false)):
+		if mine.has(i) and bool(LootPassives.kill_progress(i, mine[i], layout).get("ready", false)):
 			_ready_foods.append(loot_items[i])
 
 # BIN a carried piece — the one place that says a piece was thrown away rather
@@ -4478,25 +4542,20 @@ func _recompute_item_bonuses() -> void:
 	for passive in LootPassives.active():
 		sources.append(passive["item"])
 
-	# Handcuffs: (re)establish the max_hp ceiling. Snapshotting here (rather
-	# than only on acquisition) means a fresh pickup locks in the value it
-	# owned at the moment it's added, AND a save load — which restores
-	# inventory before this runs — locks in the restored base value the same
-	# way. Clearing the moment no capping item remains lets max_hp grow again.
+	# ONE PASS over the sources (the test bot, 10 Dec 2026): a Calling Bell taken
+	# with 127 Ultra Duplicators adds 384 relics one at a time, each one recomputes
+	# a pack of up to 900, and the cap check and the scaling filter were a walk
+	# each on top of this one. Nothing in the walk has a side effect, so the cap is
+	# settled after it exactly as it was before it.
 	var has_cap_item: bool = false
-	for it in sources:
-		if it is ItemData and it.caps_max_hp:
-			has_cap_item = true
-			break
-	if has_cap_item:
-		if max_hp_cap < 0:
-			max_hp_cap = max_hp
-	else:
-		max_hp_cap = -1
-
+	var scaling_sources: Array = []
 	for it in sources:
 		if not (it is ItemData):
 			continue
+		if it.caps_max_hp:
+			has_cap_item = true
+		if not (it as ItemData).scaling.is_empty():
+			scaling_sources.append(it)
 		var eff: Dictionary = it.effective_stat_bonuses()
 		for stat in eff.keys():
 			var v: int = int(eff[stat])
@@ -4508,6 +4567,17 @@ func _recompute_item_bonuses() -> void:
 				max_energy_total += v
 			else:
 				totals[stat] = int(totals.get(stat, 0) + v)
+
+	# Handcuffs: (re)establish the max_hp ceiling. Snapshotting here (rather
+	# than only on acquisition) means a fresh pickup locks in the value it
+	# owned at the moment it's added, AND a save load — which restores
+	# inventory before this runs — locks in the restored base value the same
+	# way. Clearing the moment no capping item remains lets max_hp grow again.
+	if has_cap_item:
+		if max_hp_cap < 0:
+			max_hp_cap = max_hp
+	else:
+		max_hp_cap = -1
 
 	# Vitals are applied as direct deltas (NOT through set_max_hp) so we
 	# don't trigger Constitution auto-gain on every inventory mutation
@@ -4522,8 +4592,7 @@ func _recompute_item_bonuses() -> void:
 	# The flat pass is kept, with the relics that scale, for _rescale_item_bonuses:
 	# a move of Gold changes the scaling alone, not what is owned.
 	_flat_item_totals = totals.duplicate()
-	_scaling_sources = sources.filter(func(it) -> bool:
-		return it is ItemData and not (it as ItemData).scaling.is_empty())
+	_scaling_sources = scaling_sources
 	_apply_item_scaling(totals)
 	# Paper Bag, Rock Bottom, Cricket's Head: what owned relics turn on.
 	_note_item_switches(sources)
@@ -4597,32 +4666,32 @@ func _note_item_switches(sources: Array) -> void:
 	# Cache whether any owned item mirrors a stat onto a pool (Paper Bag), so
 	# Stats.get_value can skip the per-read inventory scan in the common case.
 	stat_mirror_active = false
-	for it in sources:
-		if it is ItemData and not it.stat_mirror.is_empty():
-			stat_mirror_active = true
-			break
 	# Rock Bottom: rebuild the union of floored stats so Stats.get_value can
 	# gate its high-water clamp on a single bool + dict lookup. high-water
 	# marks are NOT cleared here — they persist for the run even if the item
 	# is briefly removed and re-added.
 	stat_floor_active = false
 	stat_floor_stats = {}
-	for it in sources:
-		if it is ItemData and not it.stat_floor.is_empty():
-			stat_floor_active = true
-			for s in it.stat_floor:
-				stat_floor_stats[String(s)] = true
 	# Cricket's Head: rebuild the product of stat multipliers across owned items
 	# (copies stack multiplicatively). Stats.get_value applies these last.
 	stat_multiplier_active = false
 	stat_multiplier = {}
+	# One walk for all three (the test bot, 10 Dec 2026): this runs on every relic
+	# taken, and three walks of a pack of 900 were a third of the recompute.
 	for it in sources:
-		if not (it is ItemData) or it.stat_multipliers.is_empty():
+		if not (it is ItemData):
 			continue
-		stat_multiplier_active = true
-		for s in it.stat_multipliers.keys():
-			var m: float = float(it.stat_multipliers[s])
-			stat_multiplier[String(s)] = float(stat_multiplier.get(String(s), 1.0)) * m
+		if not it.stat_mirror.is_empty():
+			stat_mirror_active = true
+		if not it.stat_floor.is_empty():
+			stat_floor_active = true
+			for s in it.stat_floor:
+				stat_floor_stats[String(s)] = true
+		if not it.stat_multipliers.is_empty():
+			stat_multiplier_active = true
+			for s in it.stat_multipliers.keys():
+				var m: float = float(it.stat_multipliers[s])
+				stat_multiplier[String(s)] = float(stat_multiplier.get(String(s), 1.0)) * m
 
 # ---------------------------------------------------------------------------
 # Loot (scrolls / pills / keys)
@@ -5379,13 +5448,21 @@ func _slot_frame(slot: int) -> Dictionary:
 
 # THE SLOTS A PIECE COVERS with its anchor on `anchor`, turned `rot` — [] when the
 # rectangle runs off its owner. Lowest first, so [0] is the anchor again.
+#
+# A ONE-CELL PIECE IS ITS ANCHOR, asked before the frame (the test bot, 10 Dec 2026):
+# the frame finds the anchor's bag with a walk over the bags, and laying out a
+# pack of 167 pieces in 45 bags did that walk for every piece — 8.7 ms, on every
+# change to the pack. Every slot below the capacity has a frame (the 3x3 or a
+# bag), so the answer is the one the frame gave.
 func piece_slots(entry, anchor: int, rot: int) -> Array:
-	var f: Dictionary = _slot_frame(anchor)
-	if f.is_empty():
+	if anchor < 0 or anchor >= loot_capacity():
 		return []
 	var size: Vector2i = piece_size(entry)
 	if size == Vector2i.ONE:
 		return [anchor]
+	var f: Dictionary = _slot_frame(anchor)
+	if f.is_empty():
+		return []
 	var w: int = int(f["w"])
 	var h: int = int(f["h"])
 	var ext: Vector2i = bag_extent(size, rot - int(f["rot"]))

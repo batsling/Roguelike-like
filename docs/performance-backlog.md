@@ -796,6 +796,51 @@ whatever moved it, with the reason in the message.
   pays every N, so millions of charges are millions of payouts. Each of these
   freezes in proportion to the multiplier, and the bot will find them when a run
   multiplies one.
+- **Fixed 10 Dec 2026: a Calling Bell and 128 Mine-r Constructions in a
+  900-relic run.** The bot's session AR (Fracture 0, seed 529008: 530 relics,
+  127 of them Ultra Duplicators, 167 pieces of loot in 45 bags, a Link Cable)
+  froze for 20 s taking from a chest. Every relic on AR's save, taken one at a
+  time, found four slow pickups. With the run's hooks connected, as in a game:
+  Calling Bell 29–31 s, Mine-r Construction 2.6 s, Philosopher's Stone and
+  Runic Dome ~0.46 s. A bell's 127 copies each place a curse and hand over three
+  relics (510 more), and growing the board by 128 seated three waiting bodies.
+  Seven fixes, all the same answer computed less often:
+  - *The pack's share* (`GameState._on_pack_changed`): the pack's statuses and
+    the ready-food check are skipped when the pieces, bags, smelted pieces and
+    Link Cable hash as they did last time, and the records they keep are the
+    same objects. A relic moves neither. 42 ms a relic on AR's pack.
+  - *`LootPassives.active()`* is kept against the same hash and the pieces'
+    identity (a load swaps every piece for an equal one). The stat recompute,
+    the statuses and the food check each asked it; 1.3 ms a time.
+  - *Each piece's food* (`LootPassives._pack_foods`): under Link Cable every
+    piece is beside every other, so each food asked each piece what food it was.
+    37 ms → 2.5 ms for the ready-food check, with its rows found per piece in one
+    pass (`GameState._rows_by_piece`).
+  - *Link Cable's flag* (`_any_item_flag`) is a pack-memo question: 20 µs a time
+    walking 530 relics with `get`, asked once a piece by every neighbour rule.
+  - *A one-cell piece's cells* (`piece_slots`) are its anchor, answered before
+    the walk that finds its bag: laying out the pack 8.7 ms → 1.2 ms.
+  - *The recompute* walks its sources once (cap, bonuses, scaling) and its
+    switches once, not six times.
+  - *The board's size* is read once a question (`GameLoop2.footprint_at`,
+    `occupancy`, `path_blockers`), not four times a cell (each a hash of the
+    pack), and lane scoring works out who stands where once
+    (`_spawn_rows`, `_queue_lane`). Seating three bodies on a 151x137 board:
+    2,987 → 98 ms.
+
+  | AR's save, hooks connected | before | after |
+  |---|---|---|
+  | Calling Bell | 29–31 s | **4.8–5.8 s** |
+  | Mine-r Construction | 2.6 s | **0.11 s** |
+  | Philosopher's Stone, Runic Dome | ~0.46 s | **~0.06 s** |
+
+  The game's state after each of the four (and a Lucky Hat) was compared field
+  by field, before against after: the same relics, pack, bags, statuses, stats,
+  Max Health, Health, Gold, board and bodies. STILL OPEN: the bell's 5 s is 640
+  relics each recomputing a pack of up to 1,400 (2–3 ms a time, twice a relic:
+  `add_item` and `inventory_changed`) plus 250 real changes of the pack. Both
+  are the rule as written; batching them needs a hook-by-hook check that no
+  effect in the chain reads the stats in between.
 - **Fixed 10 Dec 2026: Gold and the hooks in a 2,000-relic pack.** The bot's
   session AS (Batsaac, Fracture 1, seed 541006: 1,521 relics, 511 Ultra
   Duplicators, 2 Paddings) took an Old Coin: 512 copies, each +6 Gold. Each
@@ -806,8 +851,9 @@ whatever moved it, with the reason in the message.
   recompute kept), and a hook walks only the relics that answer it
   (`_items_answering`, in the pack memo). 2,537 → 46 ms headless; 5,293 →
   646 ms with the page; under Xvfb 3,168 → 1,205 ms before the hook index.
-  What is left with the page is `LootPassives.active()`, rebuilt for every
-  hook (`fire_run_item_triggers`), and the triggers' own effects.
+  What was left with the page was `LootPassives.active()`, rebuilt for every
+  hook (`fire_run_item_triggers`), and the triggers' own effects; `active()` is
+  kept until the pack changes since the entry below.
 - **Fixed 10 Dec 2026: Potion of Raise Level under Sacred Bark** (the third of
   the list above). The bot's session AP (Zagreus, seed 505004, 15 Barks, so
   ×32,768) drank three, and the first froze for over 20 s while the process

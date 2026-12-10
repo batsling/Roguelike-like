@@ -11,6 +11,70 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bot: the two buttons that write into the project are never pressed (10
+  Dec 2026).** The Radio's *Export song list* and Settings' tag *Export* write
+  into `tools/` when the game runs from the project, which is where the bot runs.
+  One pressed by a bot left a `tools/radio_import.json` in the checkout; a
+  `tools/tag_edits.json` would have read as the owner's own tagging and been
+  applied to the sheet. `PlayBot.NEVER_PRESS` names both buttons. Test in
+  `test_play_bot.gd`, which builds both screens for real so a renamed button
+  fails it.
+
+- **A test that compared where loot landed now counts what was offered (10 Dec
+  2026).** `test_potion_system.gd`'s check that six levels at once pay what six
+  single ones do compared Rodney's pack after each, and failed now and then in a
+  full run: which kinds the loot rolls are depends on what the profile has
+  unlocked, and that moved between the two halves. It now counts the pieces
+  offered (six), which is what a level pays.
+
+- **Bot: a run of curses to place is progress, not a stuck page (10 Dec
+  2026).** The bot answers what the page raises for at most 60 steps before it
+  files "the page never went quiet". Session AT (Retro Bat, Fracture 2, seed
+  553015) was handed more than 60 curses in a row, one modal each, and filed
+  that while every step had closed a modal. A curse answered now gives its step
+  back, up to `MAX_SETTLE_CURSES` (2,000), so a curse that came back forever is
+  still filed. The game is unchanged. Test in `test_play_bot.gd` (70 curses are
+  placed with no stuck finding).
+
+- **A Calling Bell taken with 127 Ultra Duplicators froze the game (10 Dec
+  2026).** The test bot's session AR (Rodney, Fracture 0, seed 529008) held 530
+  relics, 127 of them Ultra Duplicators, and 167 pieces of loot in 45 bags
+  joined by a Link Cable. It froze for 20 s taking from a chest. Taking each
+  relic in turn on its save found four slow ones:
+
+  | pickup | before | after |
+  |---|---|---|
+  | Calling Bell | 29–31 s | 4.8–5.8 s |
+  | Mine-r Construction | 2.6 s | 0.11 s |
+  | Philosopher's Stone, Runic Dome | ~0.46 s | ~0.06 s |
+
+  Nothing a pickup does changed: the state after each (relics, pack, statuses,
+  stats, Health, Gold, board, bodies) was compared field by field, before
+  against after. What changed is how often the same answers are worked out:
+  - *A relic taken no longer re-asks the pack.* The pack's statuses and the
+    "this food is ready" check run when the pack itself moved, and the list of
+    the pack's passives is kept until it does. A bell's 127 copies hand over
+    384 relics, and each one used to redo all three.
+  - *Each piece's food is worked out once a pack* (`LootPassives._pack_foods`).
+    Under Link Cable every piece is beside every other, so the ready-food check
+    asked every piece about every piece: 37 ms → 2.5 ms on AR's pack.
+  - *The board's size is read once a question, not once a cell.* 128 Mine-r
+    Constructions grew the board to 151x137, and seating the three bodies
+    waiting off it checked about 100,000 cells, each asking the relics how big
+    the board was: 2,987 → 98 ms.
+  - Smaller ones: Link Cable's flag is answered from the pack memo, a one-cell
+    piece's cells are its slot (laying out the pack 8.7 → 1.2 ms), and the
+    relic recompute walks its sources once instead of six times.
+
+  The bell's 5 s left is the rule as written: 640 relics, each recomputing a
+  pack of up to 1,400, and 120 curses that really do change the pack
+  (`docs/performance-backlog.md`). Tests in `test_loot_passives.gd` (a ready
+  food says so once and a relic is not news again; a new run's piece holds its
+  status up; a pack swapped for an equal one is answered with its own pieces; a
+  food moved away stops counting) and `test_gameloop2.gd` (a lane scored with
+  the stack worked out once scores as asked fresh; a body waiting off a board
+  grown by forty copies walks on).
+
 - **An Old Coin taken with 511 Ultra Duplicators froze the game (10 Dec 2026).**
   The test bot's session AS (Batsaac, Fracture 1, seed 541006) held 1,521
   relics, 511 of them Ultra Duplicators, and two Paddings. An Old Coin arrived

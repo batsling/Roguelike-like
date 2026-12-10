@@ -270,14 +270,18 @@ func test_raise_level_pays_the_characters_ordinary_level_up() -> void:
 # MAX_LOOPED_LEVELS they are paid in one step. Every character's kind of payout
 # is here: chests (Ironclad), stats with Gold (Manager, beside a Dragon Fruit,
 # which counts every gain of gold), a verb (Minä), Max Health and loot (Rodney),
-# and a rolled chest size (Antonio). Six levels, so Rodney's loot fits the pack
-# (a full pack with no page to offer on stops a grant), and the same seed for
-# both, so his loot rolls the same kinds.
+# and a rolled chest size (Antonio). Loot is counted as OFFERED (a listener on
+# `loot_offered`, as the page is): which kinds are rolled and where they land is
+# the dice's, and comparing where pieces landed failed now and then in a full run
+# (10 Dec 2026), when what the profile had unlocked changed the rolls between the
+# two halves. What a level pays is a piece of loot, and six levels offer six.
 func test_many_levels_at_once_pay_what_one_at_a_time_pays() -> void:
 	for cid in [&"ironclad", &"manager", &"min", &"rodney", &"antonio_belpaese"]:
 		var one_by_one: Dictionary = _levelled(cid, 6, false)
 		var at_once: Dictionary = _levelled(cid, 6, true)
 		assert_eq(at_once, one_by_one, "%s: 6 levels at once pay what 6 single ones do" % cid)
+	# …and Rodney's levels did offer their loot, so the comparison above means something.
+	assert_eq(int(_levelled(&"rodney", 6, true)["offered"]), 6, "six levels offer six pieces")
 
 func _levelled(cid: StringName, levels: int, at_once: bool) -> Dictionary:
 	GameState.reset_run()
@@ -285,17 +289,20 @@ func _levelled(cid: StringName, levels: int, at_once: bool) -> Dictionary:
 	GameState.character_id = cid
 	if cid == &"manager":
 		GameState.add_item(Data.get_item2(&"dragon_fruit"))
+	var offered: Array = [0]
+	var on_offer: Callable = func(entries: Array) -> void: offered[0] += entries.size()
+	GameState.loot_offered.connect(on_offer)
 	seed(4242)
 	if at_once:
 		GameState.grant_level_ups(levels)
 	else:
 		for _i in range(levels):
 			GameState.grant_level_up()
+	GameState.loot_offered.disconnect(on_offer)
 	return {"level": GameState.player_level, "chests": GameState.pending_chests,
 		"choices": GameState.pending_chest_choices.size(), "gold": GameState.gold,
 		"push": GameState.push, "transmute": GameState.transmute,
-		"max_hp": GameState.max_hp, "hp": GameState.hp, "loot": GameState.loot_items.size(),
-		"bags": GameState.pack_bags.size()}
+		"max_hp": GameState.max_hp, "hp": GameState.hp, "offered": offered[0]}
 
 func test_a_big_raise_level_is_paid_in_one_step_and_one_line() -> void:
 	GameState.character_id = &"ironclad"

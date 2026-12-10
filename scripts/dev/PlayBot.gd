@@ -68,6 +68,13 @@ const REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
 const PROFILE_NAME := "Test Bot"
 const MAX_GAMES := 90
 const MAX_SETTLE := 60
+# A CURSE PLACED IS PROGRESS, NOT A STEP (10 Dec 2026). A curse is one modal each,
+# and a run that copies a Calling Bell 127 times has 127 of them to place in a row:
+# session AT (seed 553015) placed curses until the settle ran out and filed a page
+# that "never went quiet" while every step had closed a modal. A curse answered
+# gives its step back; this is the ceiling on that, so a curse that came back
+# forever would still be filed.
+const MAX_SETTLE_CURSES := 2000
 const SLOW_FRAME_MS := 2000
 const HANG_MS := 20000
 # Unattended (`quit`), a game frozen this long is ended, so a night's session
@@ -1377,7 +1384,10 @@ func _press_confirm() -> bool:
 # Answer whatever the page has put up until it is quiet again.
 func _settle(row: Dictionary) -> void:
 	_pressed.clear()
-	for step in range(MAX_SETTLE):
+	var step: int = -1
+	var curses: int = 0
+	while step + 1 < MAX_SETTLE:
+		step += 1
 		await _frames(1)
 		if _left():
 			return
@@ -1409,7 +1419,11 @@ func _settle(row: Dictionary) -> void:
 			continue
 		var drop = _ui._drop_modal
 		if drop != null and is_instance_valid(drop):
+			var a_curse: bool = drop.has_method("is_curse") and drop.is_curse()
 			await _answer_drop(drop)
+			if a_curse and curses < MAX_SETTLE_CURSES:
+				curses += 1
+				step -= 1
 			continue
 		if _ui._event_modal != null and is_instance_valid(_ui._event_modal):
 			await _answer_event(row)
@@ -1459,7 +1473,7 @@ func _settle(row: Dictionary) -> void:
 			continue
 		return
 	report.record("stuck", "the page never went quiet", "", "",
-		"open after %d steps: %s" % [MAX_SETTLE, _open_screens()])
+		"open after %d steps and %d curses placed: %s" % [MAX_SETTLE, curses, _open_screens()])
 
 func _answer_haul() -> void:
 	_doing = "haul"
@@ -1622,8 +1636,19 @@ func _top_layer() -> CanvasLayer:
 				best = c
 	return best
 
+# Buttons that write into the PROJECT when the game runs from it (`res://tools/`):
+# the Radio's song list and Settings' tag export, each a file an owner's upload
+# means something by (`tools/tag_edits.json` is applied to the sheet as the
+# owner's own tagging). A bot that pressed one left a `tools/radio_import.json`
+# in the checkout (10 Dec 2026). Never pressed, by name, whatever screen holds them.
+const NEVER_PRESS := [&"ExportSongsBtn", &"ExportTagsBtn"]
+
+func _pressable(node: Node) -> bool:
+	return node is BaseButton and node.is_visible_in_tree() and not node.disabled \
+		and not NEVER_PRESS.has(node.name)
+
 func _has_button(node: Node) -> bool:
-	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+	if _pressable(node):
 		return true
 	for c in node.get_children():
 		if _has_button(c):
@@ -1631,7 +1656,7 @@ func _has_button(node: Node) -> bool:
 	return false
 
 func _buttons(node: Node, out: Array) -> void:
-	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+	if _pressable(node):
 		out.append(node)
 	for c in node.get_children():
 		_buttons(c, out)

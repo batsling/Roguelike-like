@@ -320,6 +320,33 @@ func test_a_button_nothing_answers_is_pressed_only_when_it_is_all_there_is() -> 
 	assert_string_contains(str(bot.report.trail.back()), String(blocker.name),
 		"with nothing else there, the blank one is pressed")
 
+# The Radio's song-list export and Settings' tag export write into `tools/` when
+# the game runs from the project, and the bot runs from the project. One pressed
+# by a bot left a `tools/radio_import.json` in the checkout (10 Dec 2026); a
+# `tools/tag_edits.json` would read as the owner's own tagging. Both screens are
+# built for real here, so a rename of either button fails this test.
+func test_the_buttons_that_write_into_the_project_are_never_pressed() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var radio := RadioScreen.open(self)
+	var settings := SettingsModal.new()
+	add_child_autofree(settings)
+	await get_tree().process_frame
+	for screen in [radio, settings]:
+		var names: Array = []
+		var out: Array = []
+		bot._buttons(screen, out)
+		for b in out:
+			names.append(String(b.name))
+		assert_gt(out.size(), 0, "%s has buttons the bot may press" % screen.get_class())
+		for never in bot.NEVER_PRESS:
+			assert_false(names.has(String(never)), "%s is never pressed" % never)
+	assert_not_null(radio.find_child("ExportSongsBtn", true, false), "the Radio still has its export")
+	assert_not_null(settings.find_child("ExportTagsBtn", true, false), "and Settings its own")
+	radio.close()
+	await get_tree().process_frame
+
 # A click on a toggle sends `toggled` and then `pressed`. The rating modal's 1-10
 # answer only `pressed`, and the bot, sending only `toggled`, never picked a score
 # and filed the modal as one that would not close (9 Dec 2026).
@@ -433,6 +460,29 @@ func test_the_bot_charges_a_carried_weapon_off_its_goal_row() -> void:
 		assert_eq(WeaponSystem.charges_of(c["entry"]), 1,
 			"ticking %s's row put a charge in, though the row before it rebuilt the list"
 			% c["entry"]["id"])
+
+# A Calling Bell copied by many Ultra Duplicators hands over one curse modal each,
+# and the bot's session AT placed curses until its 60-step settle ran out, then
+# filed a page that "never went quiet" (10 Dec 2026). A curse placed is progress.
+func test_more_curses_than_a_settle_has_steps_are_placed_without_a_stuck_finding() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	bot._mark_baseline()    # the page's own layers, as a run's start marks them
+	var n: int = bot.MAX_SETTLE + 10
+	for _i in range(n):
+		GameState.add_curse_card(&"curse_of_the_bell")
+	await get_tree().process_frame
+	await bot._settle({"loot_used": 0, "items_used": 0, "bombs_used": 0})
+	assert_eq(GameState.pending_curses.size(), 0, "every curse was answered")
+	var stuck: Array = bot.report.findings.values().filter(
+		func(f): return String(f.get("kind", "")) == "stuck")
+	assert_eq(stuck, [], "and none of it was filed as a stuck page")
 
 # A run can end in the middle of a game (a teleport out of the Amulet game won one
 # until 10 Dec 2026). The bot went on using its loot, its use-screen driver found

@@ -2096,6 +2096,46 @@ func test_growing_the_board_walks_the_overflow_queue_on() -> void:
 	assert_lt(GameLoop2.offgrid_count(), waiting,
 		"the tier's new column takes some of the queue")
 
+# THE BOARD'S SIZE AND WHO STANDS WHERE, WORKED OUT ONCE A QUESTION (10 Dec 2026).
+# 128 Mine-r Constructions grew a board to 151x137 and scoring the lanes for three
+# waiting bodies took 3 s, because every cell asked the relics how big the board
+# was. `_spawn_rows` and `_queue_lane` now hand one occupancy to every lane they
+# score; a lane scored that way scores exactly as one asked fresh.
+func test_a_lane_scored_with_the_stack_worked_out_once_scores_as_asked_fresh() -> void:
+	GameState.add_item(_minor())
+	GameState.add_item(_minor())                    # a 6x6 board
+	GameLoop2.stack = [_body(901, _bastion(), 2, 1), _body(902, _shaped(1, 1, 1), 4, 4),
+		_body(903, _shaped(1, 2, 2), 5, 0)]
+	var probe: GoalEnemyData = _bastion()
+	var differ: Array = []
+	for exclude in [0, 901, 903]:
+		var taken: Dictionary = GameLoop2.occupancy(exclude)
+		for row in range(GameLoop2.grid_rows()):
+			for col in range(1, GameLoop2.grid_cols() + 1):
+				if GameLoop2.fits_at(probe, row, col, exclude, taken) \
+						!= GameLoop2.fits_at(probe, row, col, exclude):
+					differ.append(["fits", exclude, row, col])
+				if GameLoop2.path_blockers(probe, row, col, exclude, taken) \
+						!= GameLoop2.path_blockers(probe, row, col, exclude):
+					differ.append(["path", exclude, row, col])
+	assert_eq(differ, [], "every spot answers the same either way")
+	assert_eq(GameLoop2.occupancy(0).size(), 4 + 1 + 4, "the L's four cells, the one, the 2x2")
+	assert_eq(GameLoop2.footprint_at(probe, 5, 4), [], "a footprint off the bottom edge is no footprint")
+	assert_eq(GameLoop2.footprint_at(null, 0, 1), [Vector2i(1, 0)], "no enemy is one cell")
+	assert_eq(GameLoop2.footprint_at(null, 0, 7), [], "…and off the board, none")
+
+func test_a_body_waiting_off_a_board_grown_by_many_copies_walks_on() -> void:
+	GameLoop2.stack = [_body(901, _enemy(0), GameLoop2.offgrid_col(), 0)]
+	GameState._duplicating = true                   # forty copies at once, as a Duplicator hands them over
+	for _i in range(40):
+		GameState._mint_item(_minor())
+	GameState._duplicating = false
+	GameState._recompute_item_bonuses()
+	GameState.emit_signal("inventory_changed")
+	assert_eq(GameLoop2.grid_cols(), 44)
+	assert_eq(int(_entry(901).get("col", -1)), GameLoop2.grid_cols(),
+		"it walked onto the new back column")
+
 # --- the current enemy is a body on the board, not a body beside it -------
 #
 # `current` and its stack entry are the same Dictionary (§7.2), so everything

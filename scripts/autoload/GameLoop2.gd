@@ -7552,13 +7552,30 @@ func _tick_player_clauses(any_goal_completed: bool) -> Array:
 # The solid cells `enemy` would fill standing at (`row`, `col`), as
 # Vector2i(column, row) with 1-based columns and 0-based rows. Empty when the
 # placement runs off the board, so callers can treat "no cells" as "won't fit".
+#
+# THE BOARD'S SIZE IS READ ONCE A QUESTION, NOT ONCE A CELL (the test bot, 10 Dec
+# 2026). grid_cols() and grid_rows() each ask the relics how far the board has
+# grown, and that hashes the whole pack every time: ~4 µs at 900 relics, and this
+# used to ask four of them for every cell. 128 Mine-r Constructions taken at once
+# grew a board to 151x137, and the three bodies waiting off it scored every lane
+# by walking every column of it: ~100,000 cells and 3 s of a frozen game. So the
+# questions asked over the whole board (`occupancy`, `_open_rows`, `path_blockers`)
+# read the size once and lay footprints out with `_cells_at`, which asks nothing,
+# and a caller asking about every lane works out who stands where once
+# (`taken`), not once a lane.
 func footprint_at(enemy: GoalEnemyData, row: int, col: int) -> Array:
+	return _cells_at(_footprint_offsets(enemy), row, col, grid_cols(), grid_rows())
+
+# An enemy's solid cells as offsets from its top-left; a missing enemy is one cell.
+static func _footprint_offsets(enemy: GoalEnemyData) -> Array:
+	return enemy.footprint_cells() if enemy != null else [Vector2i.ZERO]
+
+# footprint_at's rule on a board `cols` x `rows`: the cells, or [] off the board.
+static func _cells_at(offsets: Array, row: int, col: int, cols: int, rows: int) -> Array:
 	var out: Array = []
-	if enemy == null:
-		return [Vector2i(col, row)] if _on_board(col, row) else []
-	for off in enemy.footprint_cells():
+	for off in offsets:
 		var cell := Vector2i(col + off.x, row + off.y)
-		if not _on_board(cell.x, cell.y):
+		if cell.x < 1 or cell.x > cols or cell.y < 0 or cell.y >= rows:
 			return []
 		out.append(cell)
 	return out
@@ -7576,24 +7593,33 @@ func entry_cells(entry: Dictionary) -> Array:
 # Which instance holds each occupied cell: Vector2i(column, row) -> instance.
 # `exclude` skips one instance, so a move can be tested against everyone else.
 func occupancy(exclude: int = 0) -> Dictionary:
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
 	var out: Dictionary = {}
 	for entry in stack:
 		var inst: int = int(entry.get("instance", 0))
 		if inst == exclude:
 			continue
-		for cell in entry_cells(entry):
+		# entry_cells, with the board's size read once for the whole stack.
+		var col: int = int(entry.get("col", cols + 1))
+		if col > cols:
+			continue
+		for cell in _cells_at(_footprint_offsets(entry.get("enemy")),
+				int(entry.get("row", 0)), col, cols, rows):
 			out[cell] = inst
 	return out
 
 # Can `enemy` stand at (`row`, `col`) — fully on the board, with every solid cell
-# clear of every other enemy?
-func fits_at(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) -> bool:
+# clear of every other enemy? `taken` is occupancy(exclude), handed in by a caller
+# asking about many spots at once (`_open_rows`); null means "work it out".
+func fits_at(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0,
+		taken = null) -> bool:
 	var cells: Array = footprint_at(enemy, row, col)
 	if cells.is_empty():
 		return false
-	var taken: Dictionary = occupancy(exclude)
+	var held: Dictionary = taken if taken is Dictionary else occupancy(exclude)
 	for cell in cells:
-		if taken.has(cell) or blocks_at(cell):
+		if held.has(cell) or blocks_at(cell):
 			return false
 	return true
 
@@ -7607,8 +7633,9 @@ func blocks_at(cell: Vector2i) -> bool:
 # Every row `enemy` could stand in at column `col` right now.
 func _open_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 	var rows: Array = []
+	var taken: Dictionary = occupancy(exclude)
 	for row in range(grid_rows()):
-		if fits_at(enemy, row, col, exclude):
+		if fits_at(enemy, row, col, exclude, taken):
 			rows.append(row)
 	return rows
 
@@ -7624,15 +7651,22 @@ func _open_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 # lane is a wall that may never move, while a mine is a toll — it costs a point of
 # Health and then it is gone. Which of those matters more is the caller's to
 # decide, and `_spawn_rows` decides it by ranking a wall above a toll.
-func path_blockers(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) -> Dictionary:
-	var taken: Dictionary = occupancy(exclude)
+#
+# `taken` is occupancy(exclude), handed in by a caller scoring every lane
+# (`_spawn_rows`, `_queue_lane`); null means "work it out".
+func path_blockers(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0,
+		taken = null) -> Dictionary:
+	var held: Dictionary = taken if taken is Dictionary else occupancy(exclude)
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
+	var offsets: Array = _footprint_offsets(enemy)
 	var who: Dictionary = {}
 	var cells: int = 0
 	var mines: int = 0
 	for c in range(col, 0, -1):
-		for cell in footprint_at(enemy, row, c):
-			if taken.has(cell):
-				who[int(taken[cell])] = true
+		for cell in _cells_at(offsets, row, c, cols, rows):
+			if held.has(cell):
+				who[int(held[cell])] = true
 				cells += 1
 			if units.has(cell):
 				mines += 1
@@ -7664,8 +7698,9 @@ func has_clear_path(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) 
 func _spawn_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 	var best: Array = []
 	var best_score := Vector3i(1 << 30, 1 << 30, 1 << 30)
+	var taken: Dictionary = occupancy(exclude)
 	for row in _open_rows(enemy, col, exclude):
-		var blockers: Dictionary = path_blockers(enemy, int(row), col, exclude)
+		var blockers: Dictionary = path_blockers(enemy, int(row), col, exclude, taken)
 		var score := Vector3i(int(blockers["enemies"]), int(blockers["mines"]),
 			int(blockers["cells"]))
 		if _better_lane(score, best_score):
@@ -7830,10 +7865,11 @@ func _place_on_spawn(entry: Dictionary, shove: bool = false, waiting: bool = fal
 func _queue_lane(enemy: GoalEnemyData, col: int, exclude: int = 0) -> int:
 	var best: Array = []
 	var best_score := Vector3i(1 << 30, 1 << 30, 1 << 30)
+	var taken: Dictionary = occupancy(exclude)
 	for row in range(grid_rows()):
 		if footprint_at(enemy, row, col).is_empty():
 			continue
-		var blockers: Dictionary = path_blockers(enemy, row, col, exclude)
+		var blockers: Dictionary = path_blockers(enemy, row, col, exclude, taken)
 		var score := Vector3i(int(blockers["enemies"]), int(blockers["mines"]),
 			int(blockers["cells"]))
 		if _better_lane(score, best_score):
