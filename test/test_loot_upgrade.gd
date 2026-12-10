@@ -427,6 +427,33 @@ func test_the_tongs_upgrade_a_random_piece_for_the_game_selected() -> void:
 	GameLoop2.beat_game(false, [], {}, false)
 	assert_eq(LootUpgrade.bonus_of(Fixtures.at(0)), 0, "gone when the game ends")
 
+# A run holding 1,414 Tongs froze for 27 s picking a game (the test bot, 10 Dec
+# 2026): every upgrade said the pack changed, and every listener worked the whole
+# pack out again. Inside the chain they say it once, at its end, with every
+# upgrade already made.
+func test_many_tongs_say_the_pack_changed_once() -> void:
+	var cleave: Dictionary = Fixtures.card(self, &"cleave", 0)
+	var bash: Dictionary = Fixtures.card(self, &"cleave", 1)
+	var tongs: ItemData = Data.get_item2(TONGS)
+	for i in 5:
+		GameState.add_item(tongs)
+	var upgraded_when_told: Array = []
+	var listen := func() -> void:
+		upgraded_when_told.append(LootUpgrade.game_bonus(cleave) + LootUpgrade.game_bonus(bash))
+	GameState.inventory_changed.connect(listen)
+	GameLoop2.grant_selection_shields(Data.all_games()[0])
+	GameState.inventory_changed.disconnect(listen)
+	assert_eq(LootUpgrade.game_bonus(cleave) + LootUpgrade.game_bonus(bash), 5,
+		"five Tongs, five upgrades")
+	assert_eq(upgraded_when_told, [5], "said once, after all five")
+
+func test_an_upgrade_outside_a_chain_says_so_at_once() -> void:
+	var cleave: Dictionary = Fixtures.card(self, &"cleave", 0)
+	watch_signals(GameState)
+	LootUpgrade.upgrade(cleave, 1)
+	assert_signal_emit_count(GameState, "inventory_changed", 1)
+	assert_false(GameState._pack_change_owed, "nothing left owed")
+
 func test_the_tongs_with_nothing_to_upgrade_do_nothing() -> void:
 	Fixtures.card(self, &"vi_the_lovers", 0)
 	Fixtures.give(self, TONGS)

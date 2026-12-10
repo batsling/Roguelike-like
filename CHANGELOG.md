@@ -11,6 +11,15 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Many Warped Tongs froze the game when you picked a game (10 Dec 2026).**
+  The test bot's session AF (Batsaac, Fracture 1, seed 385006) held 511 Ultra Duplicators and took the
+  Ominous Forge's Rummage three times. Each Rummage gives a Warped Tongs, so
+  that came to 1,414 of them. Every Tongs upgrades a piece when a game is picked,
+  and every upgrade told the whole game the pack had changed. Each of those
+  notices worked out the 3,199-relic pack again, so picking a game froze for
+  27 s. Upgrades made during a chain of item effects now send that notice once,
+  when the chain is over (`GameState.note_pack_upgraded`). The pick takes 1.1 s.
+  No rule changed: every Tongs still upgrades its piece.
 - **A pile of Steam Sales broke the shop's prices (9 Dec 2026).** The test
   bot's session V held 31 Ultra Duplicators when it bought a Steam Sale, so it
   ended up with 32 of them. The shop works a price out exactly, as a fraction:

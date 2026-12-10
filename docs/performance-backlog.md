@@ -776,10 +776,21 @@ whatever moved it, with the reason in the message.
     body shares once would take ~190 rows off. That changes what the list SHOWS,
     so it waits for the owner. Incremental rows (keep the rows whose body did
     not change) is the other fix, and the larger one.
-- **Still open, measured 9 Dec 2026: picking a game on a 1,404-item run takes
-  ~1.1 s.** The save is the test bot's session AB, seed 349002, run 3 (63 Ultra
-  Duplicators, 36 bodies, 18 pieces of loot). Measured headless with four bot
-  sessions loading the machine, so read the numbers as relative. Breakdown:
+- **Fixed 10 Dec 2026: Warped Tongs' upgrades each said the pack changed.** The
+  measurement below was left open on 9 Dec. The next day the bot's session AF
+  (Batsaac, Fracture 1, seed 385006) took Rummage, which gives a Warped Tongs,
+  three times while holding 511 Ultra Duplicators. With 1,414 Tongs and 3,199
+  relics, picking a game took 27.4 s: ~16 ms of `inventory_changed` listeners a
+  Tongs. An upgrade made inside a trigger chain now owes the signal, and the
+  outermost `fire_run_item_triggers` sends it once when it finishes
+  (`GameState.note_pack_upgraded`). On AF's save the pick takes 1.1 s; on AB's it
+  loses the 0.17 s worked out below. The check the note called for: no hook later
+  in the chain reads what the listeners work out. A Tongs rolls from the pieces
+  themselves, and `LootPassives.active()` is read fresh.
+- **Measured 9 Dec 2026: picking a game on a 1,404-item run takes ~1.1 s.** The
+  save is the test bot's session AB, seed 349002, run 3 (63 Ultra Duplicators,
+  36 bodies, 18 pieces of loot). Measured headless with four bot sessions
+  loading the machine, so read the numbers as relative. Breakdown:
   - `_begin_game` ~0.8 s:
     - `TriggerBus.game_selected` 0.4–0.54 s;
     - `_commit_board` 0.18 s.

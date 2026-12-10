@@ -872,6 +872,27 @@ func fire_run_item_triggers(trigger_name: String, ctx_extras: Dictionary = {}) -
 		for passive in LootPassives.active():
 			_fire_source_triggers(passive["item"], trigger_name, ctx_extras, passive)
 	_trigger_depth -= 1
+	if _trigger_depth == 0 and _pack_change_owed:
+		_pack_change_owed = false
+		inventory_changed.emit()
+
+# AN UPGRADE MADE INSIDE A TRIGGER CHAIN SAYS SO ONCE, when the chain is over
+# (the test bot, 10 Dec 2026). Warped Tongs upgrades a piece every time a game is
+# picked, and each upgrade sent its own `inventory_changed`, whose listeners
+# work the whole pack out again (bonuses, pack statuses, ready foods, the page's
+# chips): ~16 ms a send at 3,199 relics. A run holding 1,414 Tongs (Rummage
+# taken with 511 Ultra Duplicators) froze for 27 s picking a game. Nothing later
+# in the chain reads what those listeners work out (a Tongs rolls from the pieces
+# themselves, and the pack's passives are read fresh), so the pack says it changed
+# once, at the end of the outermost chain. An upgrade made outside any chain (the
+# Ominous Forge, the Camp) says so at once, as before.
+var _pack_change_owed: bool = false
+
+func note_pack_upgraded() -> void:
+	if _trigger_depth > 0:
+		_pack_change_owed = true
+		return
+	inventory_changed.emit()
 
 # One held thing's answer to one hook. `loot` is {} for a relic, or the
 # LootPassives.active() row for a piece of the pack (whose `item` is `item`).
