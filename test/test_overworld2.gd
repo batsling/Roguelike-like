@@ -12428,28 +12428,175 @@ func test_identical_bodies_share_one_checklist_row() -> void:
 		pending("the board did not take three bodies")
 		return
 	assert_eq(_ui._fulfil_checks.size(), 3, "one box per body")
-	var rows: Dictionary = {}
+	var holders: Dictionary = {}
 	var listed: Array = []
 	for f in _ui._fulfil_checks:
-		rows[(f["check"] as Control).get_parent().get_parent()] = true
+		holders[(f["check"] as Control).get_parent()] = true
 		listed.append(int(f["instance"]))
-	assert_eq(rows.size(), 1,
+	assert_eq(holders.size(), 1,
 		"three of the same body with the same goal are ONE row, not three")
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "…with one box a player ticks")
 	for inst in bodies:
-		assert_true(listed.has(int(inst)), "…and each body has its own box on it")
+		assert_true(listed.has(int(inst)), "…and each body keeps its own box behind it")
 
-# HOVERING ONE BOX LIGHTS ITS OWN BODY, so the player can see which of the
-# identical bodies a tick takes down.
-func test_hovering_a_group_box_lights_only_its_body() -> void:
+# THE GROUP'S ROW LIGHTS EVERY BODY IT STANDS FOR: it is one row for all of them.
+func test_a_group_row_lights_every_body_it_stands_for() -> void:
 	var bodies: Array = _stand_identical(3)
 	if bodies.size() < 3:
 		pending("the board did not take three bodies")
 		return
-	var f: Dictionary = _ui._fulfil_checks[1]
-	(f["check"] as Control).mouse_entered.emit()
-	assert_eq(_ui._board._highlighted.keys(), [int(f["instance"])],
-		"exactly that box's body is lit on the board")
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "one group row")
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.mouse_entered.emit()
+	var lit: Array = _ui._board._highlighted.keys()
+	lit.sort()
+	var want: Array = bodies.duplicate()
+	want.sort()
+	assert_eq(lit, want, "hovering the row lights all three on the board")
 	_ui._checklist.light_bodies([])
+
+# A TICK ON A GROUP ASKS WHICH BODY, ON THE BOARD (the owner, 11 Dec 2026): the
+# Old Beggar's pick, the group's bodies its candidates, and the one clicked is the
+# one whose goal resolves.
+func test_ticking_a_group_row_asks_which_body_on_the_board() -> void:
+	var bodies: Array = _stand_identical(3)
+	if bodies.size() < 3:
+		pending("the board did not take three bodies")
+		return
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick opens a pick")
+	if pick == null:
+		return
+	var cands: Array = pick.candidates.duplicate()
+	cands.sort()
+	var want: Array = bodies.duplicate()
+	want.sort()
+	assert_eq(cands, want, "…of the group's bodies")
+	assert_eq(_ui._board.aim_use(), &"pick", "…on the board")
+	assert_string_contains(Page.text_of(pick), "on the board", "and the banner says where")
+	var chosen: int = int(bodies[1])
+	pick.choose(chosen)
+	_say_yes(_ui)
+	await wait_frames(3)
+	for inst in bodies:
+		assert_eq(ReportChecklist.body_done(int(inst)), int(inst) == chosen,
+			"only the body clicked is cleared (%d)" % int(inst))
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "the other two are still one row")
+	assert_eq((_ui._checklist.goal_launchers[0]["group"] as Array).size(), 2)
+
+# BACKING OUT OF THE PICK TICKS NOTHING, and the row's box goes back.
+func test_backing_out_of_a_group_pick_ticks_nothing() -> void:
+	var bodies: Array = _stand_identical(2)
+	if bodies.size() < 2:
+		pending("the board did not take two bodies")
+		return
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick opens a pick")
+	if pick == null:
+		return
+	pick.cancel()
+	await wait_frames(2)
+	assert_null(_ui.owned_pick(), "the pick is gone")
+	assert_false(launcher.button_pressed, "the row's box is unticked again")
+	for inst in bodies:
+		assert_false(ReportChecklist.body_done(int(inst)), "and no body was cleared")
+
+# Stand three plain monkeys carrying `statuses`, and a fourth whose statuses
+# differ (`odd`), rebuilt into the checklist. Returns [the three, the fourth].
+func _stand_statused(statuses: Dictionary, odd: Dictionary) -> Array:
+	var bodies: Array = _stand_identical(4)
+	if bodies.size() < 4:
+		return []
+	for entry in GameLoop2.stack:
+		entry["statuses"] = (odd if int(entry["instance"]) == int(bodies[3]) else statuses).duplicate()
+	_ui._populate_play_panel()
+	return [bodies.slice(0, 3), int(bodies[3])]
+
+# BODIES WITH THE SAME STATUSES SHARE A ROW (the owner, 11 Dec 2026). They kept a
+# row each, which on the test bot's Batsaac run was 961 rows for 382 bodies. The
+# same statuses at the same stacks are the same rows word for word; a different
+# stack is not.
+func test_bodies_with_the_same_statuses_share_a_row_and_different_ones_do_not() -> void:
+	var got: Array = _stand_statused({&"burn": 1, &"bleed": 1}, {&"burn": 2, &"bleed": 1})
+	if got.is_empty():
+		pending("the board did not take four bodies")
+		return
+	var three: Array = got[0]
+	var odd: int = got[1]
+	var cl = _ui._checklist
+	assert_eq(cl.goal_launchers.size(), 1, "the three alike are one row")
+	var grouped: Array = (cl.goal_launchers[0]["group"] as Array).duplicate()
+	grouped.sort()
+	var want: Array = three.duplicate()
+	want.sort()
+	assert_eq(grouped, want, "…and the odd one is not in it")
+	var visible_goal: int = 0
+	for f in _ui._fulfil_checks:
+		if (f["check"] as Control).is_visible_in_tree():
+			visible_goal += 1
+			assert_eq(int(f["instance"]), odd, "the odd one has a row of its own")
+	assert_eq(visible_goal, 1)
+	# The group's way out (Burn) and bonus (Bleed) are drawn ONCE, as launchers.
+	assert_eq(cl.row_launchers.size(), 2, "one way-out row and one bonus row for the group")
+	assert_eq(cl.instead_checks.size(), 4, "every body still has its own way-out box")
+	assert_eq(cl.bonus_checks.size(), 4, "…and its own bonus box")
+	# THE BOARD SAYS WHICH ARE CHOICES: the group's goal row opens a pick of the
+	# three, which are ringed over their art, and the odd one is dimmed.
+	(cl.goal_launchers[0]["check"] as CheckBox).button_pressed = true
+	assert_not_null(_ui.owned_pick(), "the tick opens a pick")
+	var shown := func(inst: int, ring_name: String) -> bool:
+		var node: Control = _ui._board._enemy_nodes.get(inst)
+		if node == null:
+			return false
+		var badges: Control = node.get_meta("badges")
+		return badges.find_children(ring_name + "*", "", false, false).any(
+			func(r): return (r as Control).visible)
+	for inst in three:
+		if _ui._board._enemy_nodes.has(int(inst)):
+			assert_true(shown.call(int(inst), "CandidateRing"), "a choice is ringed (%d)" % int(inst))
+			assert_false(shown.call(int(inst), "PickVeil"), "…and not dimmed")
+	assert_true(_ui._board._enemy_nodes.has(odd), "the odd body is drawn on the board")
+	assert_true(shown.call(odd, "PickVeil"), "the body that is not a choice is dimmed")
+	assert_false(shown.call(odd, "CandidateRing"), "…and not ringed")
+	_ui.owned_pick().cancel()
+
+# A GROUP'S BONUS ROW ARMS THE BODY PICKED, and only it: that body's rows are not
+# its twins' any more, so it moves onto rows of its own, ticked, where it can be
+# seen and taken back.
+func test_a_groups_bonus_row_arms_the_body_picked_and_splits_it_off() -> void:
+	var got: Array = _stand_statused({&"bleed": 1}, {&"bleed": 1})
+	if got.is_empty():
+		pending("the board did not take four bodies")
+		return
+	var four: Array = (got[0] as Array) + [got[1]]
+	var cl = _ui._checklist
+	assert_eq(cl.row_launchers.size(), 1, "the four share one bonus row")
+	var launcher: CheckBox = cl.row_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick asks which body")
+	if pick == null:
+		return
+	var chosen: int = int(four[2])
+	pick.choose(chosen)
+	await wait_frames(3)
+	for inst in four:
+		assert_eq(GameLoop2.bonus_armed(int(inst), &"bleed"), int(inst) == chosen,
+			"the bonus is armed on the body clicked only (%d)" % int(inst))
+	cl = _ui._checklist
+	assert_eq(cl.goal_launchers.size(), 1, "the other three are still a group")
+	assert_eq((cl.goal_launchers[0]["group"] as Array).size(), 3)
+	var own: CheckBox = null
+	for b in cl.bonus_checks:
+		if int(b["instance"]) == chosen and (b["check"] as Control).is_visible_in_tree():
+			own = b["check"]
+	assert_not_null(own, "the armed body has a bonus row of its own")
+	if own != null:
+		assert_true(own.button_pressed, "…shown ticked")
 
 func test_one_tick_on_a_group_answers_exactly_one_body() -> void:
 	var bodies: Array = _stand_identical(3)
@@ -12474,9 +12621,16 @@ func test_a_standing_group_shows_its_count() -> void:
 	if bodies.size() < 2:
 		pending("the board did not take two bodies")
 		return
-	var boxes: Control = (_ui._fulfil_checks[0]["check"] as Control).get_parent()
-	assert_eq(String(boxes.name), "GroupBoxes", "the grouped row carries a strip of boxes")
-	assert_eq(boxes.get_child_count(), 2, "…one per body: the count IS the boxes")
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	var row: Control = launcher.get_parent()
+	assert_string_contains(Page.text_of(row), "×2", "the grouped row says how many")
+	var shown: Array = row.find_children("*", "CheckBox", true, false).filter(
+		func(c): return (c as Control).is_visible_in_tree())
+	assert_eq(shown, [launcher], "…with ONE box on it, not a box per body")
+	var held: Control = (_ui._fulfil_checks[0]["check"] as Control).get_parent()
+	assert_eq(String(held.name), "GroupBodies", "each body's own box is kept, hidden")
+	assert_eq(held.get_child_count(), 2)
+	assert_false(held.is_inside_tree(), "…off the scene tree, where it costs nothing to draw")
 
 func test_a_potion_offered_alone_is_quaffed_not_read() -> void:
 	var modal := LootDropModal.open(_ui, {"type": "potion", "id": &"block_potion"})

@@ -3434,6 +3434,17 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 	# …and the ring a body CHOSEN by a pick wears (Scare Monster, `body_pick`),
 	# over the art for the same reason: the frame's own border is under the sprite.
 	var pick_rings: Array = []
+	# …and the ring a body that COULD be chosen wears while a pick is open. The
+	# armed tint the frame takes (`_style_enemy_cell`) is under the art too, and a
+	# Monkey that fills its square looked exactly like the Monkey beside it that
+	# was not a choice (the owner's checklist groups, 11 Dec 2026: "click the enemy
+	# they want to defeat" is only a pick if the board says which ones).
+	var cand_rings: Array = []
+	# …and the VEIL over a body that is NOT a choice while a pick is open. Every
+	# body's frame is already red, orange or gold by its threat, so no ring colour
+	# alone stands out among them; darkening the rest is what makes the choices
+	# read as a set.
+	var veils: Array = []
 	var repaint := func() -> void:
 		_style_enemy_cell(frames, accent,
 			inst == push_target or (body_pick != null and body_pick.is_selected(inst)),
@@ -3444,6 +3455,13 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 		for r in pick_rings:
 			if is_instance_valid(r):
 				r.visible = body_pick != null and body_pick.is_selected(inst)
+		for r in cand_rings:
+			if is_instance_valid(r):
+				r.visible = body_pick != null and _armed.has(inst) \
+					and not body_pick.is_selected(inst)
+		for r in veils:
+			if is_instance_valid(r):
+				r.visible = body_pick != null and not _armed.has(inst)
 	_repaint_fns[inst] = repaint
 	repaint.call()
 
@@ -3589,8 +3607,54 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 			chosen.visible = body_pick.is_selected(inst)
 			badges.add_child(chosen)
 			pick_rings.append(chosen)
+	if body_pick != null:
+		cand_rings.append_array(_overlay_rings(badges, cells, node.size,
+			body_pick.accent.lerp(Color.WHITE, 0.45), 3.0, Color(0, 0, 0, 0),
+			"CandidateRing", _armed.has(inst) and not body_pick.is_selected(inst)))
+		veils.append_array(_overlay_rings(badges, cells, node.size, Color(0, 0, 0, 0), 0.0,
+			PICK_VEIL, "PickVeil", not _armed.has(inst)))
 	_add_enemy_badges(badges, entry, e, accent, selected)
 	return node
+
+# What a body that is not a pick's choice is dimmed under while the pick is open.
+const PICK_VEIL := Color(0.0, 0.0, 0.0, 0.6)
+
+# An outline (or a veil, with `fill`) over a body's art, one shape round the whole
+# footprint (see the lit ring above): a FootprintFrame for a body of several
+# cells, a Panel for one.
+func _overlay_rings(badges: Control, cells: Array, span: Vector2, border: Color,
+		width: float, fill: Color, ring_name: String, shown: bool) -> Array:
+	if cells.size() > 1:
+		var ring := FootprintFrame.new()
+		ring.name = ring_name
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.cell_size = float(_cell)
+		ring.step = float(_cell_step)
+		ring.size = span
+		ring.fill = fill
+		ring.border = border
+		ring.width = width
+		ring.set_cells(cells)
+		ring.visible = shown
+		badges.add_child(ring)
+		return [ring]
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(int(width))
+	box.set_corner_radius_all(6)
+	var out: Array = []
+	for off in cells:
+		var ring := Panel.new()
+		ring.name = ring_name
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.position = Vector2(off.x, off.y) * float(_cell_step)
+		ring.size = Vector2(_cell, _cell)
+		ring.add_theme_stylebox_override("panel", box)
+		ring.visible = shown
+		badges.add_child(ring)
+		out.append(ring)
+	return out
 
 # A body with no picture, drawn as the letter it would have been in the games
 # this one is played on top of: the first character of its name, in the accent

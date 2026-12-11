@@ -1175,15 +1175,28 @@ func _kill(count: int, row: Dictionary) -> void:
 				continue
 			if cb != null and is_instance_valid(cb) and cb.disabled:
 				continue
+			# A GROUPED body's own box is hidden: its row's box (below) is what a
+			# player ticks, then the body on the board.
+			if cb != null and is_instance_valid(cb) and not cb.is_visible_in_tree():
+				continue
 			open.append(entry)
+		for launch in _ui._checklist.goal_launchers:
+			if _tickable(launch.get("check")):
+				var group: Array = launch.get("group", [])
+				open.append({"check": launch["check"],
+					"instance": int(group[0]) if not group.is_empty() else 0, "group": group})
 		if open.is_empty():
 			return
 		var pick: Dictionary = open[_rng.randi_range(0, open.size() - 1)]
 		var inst: int = int(pick.get("instance", 0))
 		var enemy = GameLoop2.entry_for(inst).get("enemy")
-		await _act("tick the goal of %s" % (String(enemy.id) if enemy != null else str(inst)))
+		await _act("tick the goal of %s%s" % [String(enemy.id) if enemy != null else str(inst),
+			" (one of %d alike, picked on the board)" % (pick["group"] as Array).size()
+				if pick.has("group") else ""])
 		var target: int = GameLoop2.goal_target(inst)
-		if target > 1:
+		if pick.has("group"):
+			await _tick(pick["check"])
+		elif target > 1:
 			for _j in range(target - GameLoop2.goal_progress(inst)):
 				if _left():
 					return
@@ -1215,9 +1228,11 @@ func _tick_extras(odds: Dictionary) -> void:
 	await _tick_rows(["weapon_checks"], float(odds["weapon"]), "tick a weapon's goal")
 	# Statuses' rows (buff goals and demands, bonuses, "or instead", Poison's
 	# any-time rows, Freeze's every-game rows) and an event's goal.
+	# A group's rows tick through their own box and a body picked on the board
+	# (`row_launchers`); each body's hidden box in the lists before it is skipped.
 	await _tick_rows(["status_goal_checks", "bonus_checks", "instead_checks",
-		"trigger_checks", "every_game_checks", "event_goal_checks"], float(odds["rows"]),
-		"tick a status, bonus or event row")
+		"trigger_checks", "every_game_checks", "event_goal_checks", "row_launchers"],
+		float(odds["rows"]), "tick a status, bonus or event row")
 
 # Tick the rows of the checklist's lists `names`, each with chance `p`. The lists
 # are read again after every tick, because a tick that resolves on the spot (a
@@ -1259,14 +1274,21 @@ func _tick_rows(names: Array, p: float, what: String) -> void:
 		report.act(what)
 		await _tick(next)
 
+# What a player could tick: on screen, open, not ticked. A grouped body's own box
+# is hidden (ReportChecklist._group_boxes), so it is never one of these.
 static func _tickable(cb) -> bool:
 	return cb is CheckBox and is_instance_valid(cb) and not (cb as CheckBox).disabled \
-		and not (cb as CheckBox).button_pressed and (cb as CheckBox).is_inside_tree()
+		and not (cb as CheckBox).button_pressed and (cb as CheckBox).is_visible_in_tree()
 
 # A tick can rebuild the list, so a frame passes before the next one: the rows it
-# freed are gone by then, not ticked on their way out.
+# freed are gone by then, not ticked on their way out. A GROUP's row asks which
+# body on the board (ReportChecklist._arm_launcher), and the bot clicks one.
 func _tick(cb: CheckBox) -> void:
 	cb.button_pressed = true
+	var pick = _ui.owned_pick() if _ui != null else null
+	if pick != null and not pick.candidates.is_empty():
+		report.act("pick which of %d on the board to %s" % [pick.candidates.size(), pick.verb])
+		pick.choose(pick.candidates[_rng.randi_range(0, pick.candidates.size() - 1)])
 	_press_confirm()
 	await _frames(1)
 

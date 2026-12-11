@@ -452,6 +452,32 @@ func test_the_tier_list_opens_with_its_detail_pane_closed() -> void:
 		"and an unrated board is six empty lanes, not six empty lanes and an empty pane")
 	_assert_fits("the tier list with no game open", screen)
 
+# AN EMPTY TIER IS A SHORT LANE (the owner, 11 Dec 2026). Every row kept a whole
+# tile line, so two games on the board were seven full-height rows, and fitting
+# them to 720p drew the two covers at 56%. Empty rows are short lanes now and the
+# covers come out at 90%.
+func test_a_two_game_tier_list_draws_its_covers_near_full_size() -> void:
+	TierList._reset_defaults()
+	var games: Array = Data.all_games()
+	TierList.ensure_present(games[0].id)
+	TierList.place(games[0].id, 0)
+	TierList.ensure_present(games[1].id)
+	var screen := TierListScreen.new()
+	add_child_autofree(screen)
+	await wait_frames(6)
+	screen._refresh()
+	await wait_frames(3)
+	assert_gte(screen._scale, 0.85, "two games are drawn near full size, not at 56%%: %.2f" % screen._scale)
+	var rows: Array = screen._rows_box.get_children()
+	var full: float = (rows[0] as Control).size.y
+	var empty: float = (rows[1] as Control).size.y
+	assert_lt(empty, full * 0.7, "an empty tier is a short lane: %.0f beside %.0f" % [empty, full])
+	assert_lte(empty, screen._empty_row_h(screen._scale) + 0.5,
+		"and no taller than the fit counted it")
+	assert_lte(screen._rows_box.size.y, screen._scroll.size.y + 1.0, "the board still fits its space")
+	_assert_fits("the tier list with two games", screen)
+	TierList._reset_defaults()
+
 # THE XP CARD FOLLOWS THE CANVAS (10 Dec 2026). It slides up into the bottom-right
 # corner, and the canvas can change size while it is up: a game with a long name
 # widens the page, and when the game ends the page gives the width back. The card

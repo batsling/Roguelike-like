@@ -11,6 +11,52 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Enemies with the same statuses share a checklist row, and the board says
+  which one a tick is for (11 Dec 2026).** The owner's answer to the 961-row
+  checklist the bot's Batsaac run built (VK: 382 bodies, every one stunned and
+  strengthened, three enemies between them, 0.9 s to rebuild after every tick).
+  - **Grouped by everything the rows are read off.** `ReportChecklist.group_key`
+    was the enemy, its goal sentence and whether it came through a rift, and any
+    status at all kept a body out of a group. It now adds each status at its
+    stacks and on its clock, and whatever has been ticked against the body
+    (an armed bonus, Poison triggered, Freeze ticked, the goal answered or armed,
+    a way out taken), so two bodies with one key draw the same rows word for
+    word. Bosses and counted goals still keep a row each.
+  - **One box, and the board picks.** A group's row carried a box per body; a
+    tick on its one box now opens the board pick the Old Beggar uses (`begin_board_pick`),
+    with the banner "Click 1 Monkey on the board to defeat." and a Back that
+    ticks nothing. The body clicked gets what a lone body's tick gives it — the
+    confirm for a goal or a way out, the arm for the rest — because the row's box
+    only presses THAT body's own box (`_arm_launcher`). An armed tick moves the
+    body onto rows of its own, ticked, where it can be taken back.
+  - **The sub-rows are drawn once.** A group's clauses, ways out, bonuses and
+    Poison and Freeze rows hang off its goal once, each with the same pick; so
+    do the standing list's and the OBS overlay's (`ObsCompanion._add_addon_rows`,
+    which a group's row never needed while a group could carry no status).
+  - **Each body still has its box, off the scene tree.** The claim lists the
+    report reads, the Completed Game review and the bot all see per-body boxes,
+    as before; held in a holder that is never added to the tree (`_group_boxes`)
+    and freed with the next rebuild, since a CheckBox costs ~0.17 ms to enter the
+    tree and ~0.03 ms not to (95 ms of the first cut, for 569 nobody sees).
+  - **The board marks the choices.** A pick's candidates were tinted on their
+    frame, which a full-square sprite covers: the three Monkeys that could be
+    clicked looked like the fourth that could not. They now wear a ring over
+    their art and the bodies that are not choices are dimmed
+    (`BattlefieldView._overlay_rings`), for every board pick — the Old Beggar's
+    and Scare Monster's too.
+  - On VK's autosave: 961 rows → 202 (64 groups), a rebuild 887 → 325 ms, and
+    the frame after it 646 → 212 ms. The bot ticks a group's row and clicks a
+    body on the board, as a player does (`PlayBot._tick`); a grouped body's own
+    box is hidden, so it is never one the bot can press.
+  - Tests: `test_overworld2.gd` (the pick, Back, the bonus split, the statused
+    group and the board's marks), the old per-box tests rewritten;
+    `test_obs_companion.gd` (a statused group's way out, once).
+- **A nearly empty tier list draws its covers near full size (11 Dec 2026).**
+  An empty tier row was as tall as a row of covers, so a list with two games
+  ranked fitted six empty rows by shrinking everything to 56%. An empty row is
+  a short lane now (`TierListScreen.EMPTY_ROW_H`, 56px at full size, never
+  taller than a full row at the fitted scale), and the same two games draw at
+  90%. Tests: `test_screens_fit.gd`.
 - **An event carrying a table keeps its way out on screen (10 Dec 2026).**
   VI photographed A Note For Yourself after Take and Give — the prose, the
   result line, Iron Wave on a table beside the pack, and "Onward (leaving 1

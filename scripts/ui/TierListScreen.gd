@@ -86,6 +86,17 @@ const BADGE_INSET := 3.0
 # `_board_height` has to count it before the note exists.
 const EMPTY_NOTE_H := 52.0
 
+# AN EMPTY ROW IS A SHORT LANE, not a tile's height of nothing (the owner, 11 Dec
+# 2026). Every row used to keep a whole tile line even with nothing in it, so a
+# board of two games was seven full-height rows, and fitting those to a 720p
+# window drew the two covers at 56%. Short, it is still a lane with its tier's
+# name on it that a game can be dropped into; the fit only pays full height for a
+# row with covers in it. Never taller than a full row at the same scale
+# (`_empty_row_h`), so a crowded board's empty row is no bigger than its neighbours.
+# 56 is what the tier's name box needs at full size; any shorter and the row
+# outgrew the height the fit had counted for it.
+const EMPTY_ROW_H := 56.0
+
 var _rows_box: VBoxContainer
 var _detail_box: VBoxContainer
 var _scroll: ScrollContainer
@@ -401,6 +412,9 @@ func _board_height(width: float, s: float) -> float:
 		rows.append(TierList.tiers[i] if i < TierList.tiers.size() else [])
 	rows.append(TierList.unranked)
 	for row in rows:
+		if (row as Array).is_empty():
+			total += _empty_row_h(s)
+			continue
 		var lines: int = maxi(1, ceili(float((row as Array).size()) / float(per_line)))
 		var slab: float = lines * tile.y + (lines - 1) * TILE_SEP + ZONE_PAD * 2.0
 		total += maxf(slab, LABEL_CELL.y * s)
@@ -409,6 +423,11 @@ func _board_height(width: float, s: float) -> float:
 	# height the fit does not know about is a height the board overflows by.
 	var note: float = (EMPTY_NOTE_H + ROWS_SEP) if _board_is_empty() else 0.0
 	return total + ROWS_SEP * (rows.size() + 1) + 8.0 + note
+
+# How tall an EMPTY row is at scale `s` (see EMPTY_ROW_H): the short lane, or a
+# full row's height if that is shorter.
+func _empty_row_h(s: float) -> float:
+	return minf(EMPTY_ROW_H, maxf(LABEL_CELL.y * s, TILE_SIZE.y * s + ZONE_PAD * 2.0))
 
 # A scaled font size that never drops below what can be read at all.
 func _font(size: float, floor_px: int = 8) -> int:
@@ -420,7 +439,7 @@ func _build_tier_row(index: int, label_text: String, game_ids: Array) -> Control
 	row.add_theme_constant_override("separation", UITheme.GAP)
 
 	var label_cell := PanelContainer.new()
-	label_cell.custom_minimum_size = LABEL_CELL * _scale
+	label_cell.custom_minimum_size = _label_cell_size(game_ids)
 	label_cell.add_theme_stylebox_override("panel",
 		UITheme.flat(color, 6, maxi(2, _font(4, 2)), 2, color.lightened(0.25)))
 
@@ -456,7 +475,7 @@ func _build_unranked_row(game_ids: Array) -> Control:
 	row.add_theme_constant_override("separation", UITheme.GAP)
 
 	var label_cell := PanelContainer.new()
-	label_cell.custom_minimum_size = LABEL_CELL * _scale
+	label_cell.custom_minimum_size = _label_cell_size(game_ids)
 	label_cell.add_theme_stylebox_override("panel",
 		UITheme.flat(UNRANKED_COLOR, 6, maxi(2, _font(4, 2)), 1, UITheme.BORDER))
 	var lbl := Label.new()
@@ -472,6 +491,12 @@ func _build_unranked_row(game_ids: Array) -> Control:
 	row.add_child(_build_zone(-1, game_ids, UITheme.BORDER))
 	return row
 
+# A row's label cell: the full cell, or the short lane's height when the row is
+# empty (EMPTY_ROW_H).
+func _label_cell_size(game_ids: Array) -> Vector2:
+	return Vector2(LABEL_CELL.x * _scale,
+		LABEL_CELL.y * _scale if not game_ids.is_empty() else _empty_row_h(_scale))
+
 # The drop target for one row, on its own recessed slab so an empty tier still
 # looks like somewhere a game can be put down.
 func _build_zone(tier_index: int, game_ids: Array, accent: Color) -> Control:
@@ -479,7 +504,8 @@ func _build_zone(tier_index: int, game_ids: Array, accent: Color) -> Control:
 	slab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slab.add_theme_stylebox_override("panel",
 		UITheme.flat(UITheme.BG, 6, int(ZONE_PAD), 1, accent.lerp(UITheme.BG, 0.62)))
-	var zone := DropZone.new(self, tier_index, TILE_SIZE.y * _scale)
+	var zone := DropZone.new(self, tier_index, TILE_SIZE.y * _scale if not game_ids.is_empty()
+		else _empty_row_h(_scale) - ZONE_PAD * 2.0)
 	zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for id in game_ids:
 		zone.add_child(_build_tile(StringName(id), tier_index))
