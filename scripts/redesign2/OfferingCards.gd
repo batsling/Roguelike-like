@@ -705,5 +705,5 @@ func key_road_count(slot: StringName) -> int:
 	var amulet: StringName = GameState.goal_game_id()
 	if amulet == &"":
 		return 0
-	var data: Dictionary = RunGraph.shortest_path_dag(slot, amulet)
+	var data: Dictionary = RunGraph.open_path_dag(slot, amulet)
 	return GameChoiceModal.key_roads(data, int(_page.offer_count())).size()

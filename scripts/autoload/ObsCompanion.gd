@@ -441,7 +441,8 @@ func _vitals() -> Dictionary:
 	}
 
 func _run_line() -> Dictionary:
-	var hops: int = GameLoop2.hops_to_amulet()
+	# The ROUTE's count, as the page's badge reads it: never through a bashed game.
+	var hops: int = GameLoop2.route_steps()
 	var amulet: GameData = Data.get_game(GameState.amulet_game_id)
 	return {
 		"played": GameState.games_played,
@@ -970,7 +971,7 @@ func _road() -> Array:
 # draws, for `overlay.html#map`.
 #
 # IT IS NOT A LINE, AND THAT IS THE WHOLE REASON THIS SHIPS AS A LADDER. There
-# are usually SEVERAL equally short roads: `RunGraph.shortest_path_dag` answers
+# are usually SEVERAL equally short roads: `RunGraph.open_path_dag` answers
 # with layers two or three games wide, and the choice between them — this game or
 # that one, same distance, different goals and different loot — is the run's
 # core decision (§6). Collapsing it to one strip would draw a forced march and
@@ -991,7 +992,7 @@ func _route() -> Dictionary:
 	# say so rather than render an empty panel that reads as a broken source.
 	if here == amulet:
 		return empty
-	var dag: Dictionary = RunGraph.shortest_path_dag(here, amulet)
+	var dag: Dictionary = RunGraph.open_path_dag(here, amulet)
 	# In the in-game map's own column order (RouteLadder.order_layers), so the
 	# page draws the same arrangement — and the same few crossed arrows.
 	var layers: Array = RouteLadder.order_layers(dag.get("layers", []), dag.get("edges", []))

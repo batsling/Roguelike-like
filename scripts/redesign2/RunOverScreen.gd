@@ -96,15 +96,16 @@ func _snapshot() -> void:
 		"steps_left": _steps_left(),
 	}
 
-# How far the Amulet still was when the run ended. 0 on a win (you were standing
-# on it), -1 when nothing connected the two any more.
+# How far the Amulet still was when the run ended, over games still standing (the
+# route the run showed). 0 on a win (you were standing on it), -1 when nothing
+# connected the two any more.
 func _steps_left() -> int:
 	if won:
 		return 0
 	var current: StringName = GameState.current_game_id
 	if current == &"" or _amulet == &"":
 		return -1
-	var dist: Dictionary = RunGraph.bfs_distances(_amulet)
+	var dist: Dictionary = RunGraph.open_distances(_amulet, current)
 	return int(dist[current]) if dist.has(current) else -1
 
 # --- the public read of this screen, for tests and for anything downstream ---

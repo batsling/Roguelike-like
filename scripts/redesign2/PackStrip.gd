@@ -73,16 +73,25 @@ func rebuild(reporting: bool) -> void:
 #
 # Only copies with nothing of their own to show are identical. An item stays its
 # own tile when it has:
-#   * a Use button or a charge bar (USABLE, CHARGED) — each copy is fired and
-#     charged on its own, and a stack would hide all but one button;
+#   * a charge bar (CHARGED) — each copy charges on its own, and a stack would
+#     hide every bar but one;
 #   * a counter (incremental) — each copy counts on its own (ItemData.counter_value);
 #   * an upgrade or a downgrade (upgrade_level) — it is a different item now.
 # A Padding's "+3" worth is the same on every copy, so a stack of them wears one.
+#
+# A USABLE relic with NO charge stacks too (the owner, 11 Dec 2026: "yes we can
+# stack those" — IV Bag, War Paint, Whetstone). Its Use button is always ready,
+# so a stack's one button loses nothing: it fires the first copy, and a copy
+# that runs out of uses leaves the stack one smaller. The uses LEFT are part of
+# the key, so a War Paint with its use spent never shares a tile with a fresh one
+# (none can today — a spent one-use relic is gone — but a 3-use one could).
 static func stack_key(item: ItemData) -> String:
-	if item.kind == ItemData.ItemKind.USABLE or item.is_charged():
+	if item.is_charged():
 		return ""
 	if item.upgrade_level != 0 or item.is_incremental():
 		return ""
+	if item.kind == ItemData.ItemKind.USABLE:
+		return "%s|uses:%d" % [String(item.id), item.max_uses]
 	return String(item.id)
 
 # `items` as [[item, …], …]: each identical set together, in the order its first
@@ -108,8 +117,8 @@ static func stacks(items: Array) -> Array:
 # the same answer. "" for a thing that is never grouped. Here beside `stack_key`
 # because it is the same idea widened, and so "identical" means one thing on the
 # strip and in LootUseModal's lists:
-#   * a relic: `stack_key` — no Use button, charge bar, counter or upgrade, since
-#     each of those is a copy's own;
+#   * a relic: `stack_key` — no charge bar, counter or upgrade, since each of
+#     those is a copy's own (a usable relic with no charge counts by uses left);
 #   * a piece of pack loot: every field but WHERE it sits, and never a weapon (each
 #     carries its own uid, charges and roll). Two Injury cards share a key; a
 #     Cleave and a Cleave +1 do not;
@@ -189,7 +198,7 @@ func _item_token(item: ItemData, reporting: bool, held: int = 1, group: Array = 
 	# nothing fires until it is answered.
 	var pick = _page.owned_pick() if _page.has_method("owned_pick") else null
 	if active and pick == null:
-		col.add_child(_item_fire_control(item, ready, reporting))
+		col.add_child(_item_fire_control(item, ready, reporting, held))
 
 	var tile := HoverPanel.new()
 	var border: Color = UITheme.GOLD if ready else tint.lerp(UITheme.BG, 0.45)
@@ -447,7 +456,9 @@ static func fires_while_reporting(item: ItemData, reporting: bool) -> bool:
 # The control above an active item's tile. Full charge (or a Usable item, which
 # has none) reads "Use" and fires; a partial charge is the battery, showing how
 # many beats are left before it does.
-func _item_fire_control(item: ItemData, ready: bool, reporting: bool) -> Control:
+# `copies`: how many identical relics the tile stands for (a stack of usable
+# relics with no charge, `stack_key`) — the button fires ONE of them.
+func _item_fire_control(item: ItemData, ready: bool, reporting: bool, copies: int = 1) -> Control:
 	if ready:
 		var btn := Button.new()
 		# OVERCHARGED (the Battery, docs/loot-passives.md §23): a bar holding two
@@ -468,7 +479,8 @@ func _item_fire_control(item: ItemData, ready: bool, reporting: bool) -> Control
 		btn.add_theme_color_override("font_color", Color(0.6, 1.0, 0.8))
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.tooltip_text = "Use %s" % item.display_name + (
-			" — overcharged, %d uses held" % held if held > 1 else "")
+			" — overcharged, %d uses held" % held if held > 1 else "") + (
+			" — one of the %d held" % copies if copies > 1 else "")
 		var target_item: ItemData = item
 		btn.pressed.connect(func(): _page.use_item(target_item))
 		# Hovered, it lights what it would act on in the pack, or wears a red ✕

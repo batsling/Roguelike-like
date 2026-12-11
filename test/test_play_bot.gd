@@ -610,9 +610,10 @@ func test_the_bot_turns_a_run_round_for_home_when_asked() -> void:
 
 # Session BH (10 Dec 2026): five of Blood Dungeon's six doors bashed, the route
 # badge still reading 3 hops through one of them, and a bot that took the nearest
-# card walking in and out of the dead end for 27 games. The bot now counts only
-# the games still standing; the badge is left as the game draws it.
-func test_the_bot_does_not_count_a_route_through_a_bashed_game() -> void:
+# card walking in and out of the dead end for 27 games. The bot counted only the
+# games still standing for itself; since 11 Dec 2026 the badge does too (the
+# owner chose it), and the bot reads the badge.
+func test_the_bot_reads_the_route_badge_and_it_skips_a_bashed_game() -> void:
 	var Page = load("res://test/helpers/run_page.gd")
 	var ui = Page.build(self)
 	Page.open_at_first_offering(ui)
@@ -639,17 +640,16 @@ func test_the_bot_does_not_count_a_route_through_a_bashed_game() -> void:
 		pending("no card on this offering stands clear of the Amulet")
 		return
 	var slot: StringName = StringName(pick["slot"])
-	var badge: int = ui.steps_to_amulet(slot)
-	assert_eq(bot._card_steps(pick), badge, "with nothing bashed the bot reads the badge's count")
+	assert_eq(bot._card_steps(pick), ui.steps_to_amulet(slot), "the bot reads the badge's count")
 	# Every door out of it but the one the run would come back through.
 	for nb in RunGraph.neighbors(slot):
 		if nb != here and not GameLoop2.bashed.has(nb):
 			GameLoop2.bashed.append(nb)
-	var back: int = bot._open_steps(here)
-	assert_eq(ui.steps_to_amulet(slot), badge, "the badge still counts the bashed doors")
+	var back: int = ui.steps_to_amulet(here)
 	assert_eq(bot._card_steps(pick), back + 1 if back >= 0 else -1,
 		"the bot counts the dead end as the way back plus one")
-	var open: Dictionary = bot._open_distances(amulet, here)
+	assert_eq(bot._card_steps(pick), ui.steps_to_amulet(slot), "…as the badge does now")
+	var open: Dictionary = RunGraph.open_distances(amulet, here)
 	var through: Array = []
 	for g in GameLoop2.bashed:
 		if g != here and open.has(g):

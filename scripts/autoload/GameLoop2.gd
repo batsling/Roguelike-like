@@ -2751,10 +2751,16 @@ func effective_health(enemy: GoalEnemyData) -> int:
 
 # --- amulet pressure: how fast the stack moves (§7.4) ----------------------
 
-# Hops from where the player stands to the Amulet over the run's graph, or -1
-# when there is no route (or no amulet yet — every headless test starts there).
-# Same BFS the overworld's route badges read, so the number the board shows and
-# the number the loop resolves on are the same number.
+# Hops from where the player stands to the Amulet over the run's WHOLE graph, or
+# -1 when there is no route (or no amulet yet — every headless test starts
+# there). The AMULET PRESSURE is priced on this, and the board's difficulty strip
+# and each card's pace row (Overworld2.pressure_steps) read the same BFS, so the
+# number the board shows and the number the loop resolves on are one number.
+#
+# BASHED GAMES STILL COUNT HERE, on purpose (the owner, 11 Dec 2026): the ROUTE
+# the player is shown skips them (`route_steps`, RunGraph.open_distances), but
+# bashing the games near the Amulet must not slow the board down. So after a
+# bash the badge can read further than the pressure does.
 func hops_to_amulet() -> int:
 	# The GOAL: the start, once a Collapse has the Amulet being carried home.
 	var amulet: StringName = GameState.goal_game_id()
@@ -2764,6 +2770,20 @@ func hops_to_amulet() -> int:
 	if here == amulet:
 		return 0
 	var dist: Dictionary = RunGraph.bfs_distances(amulet)
+	return int(dist[here]) if dist.has(here) else -1
+
+# Hops to the Amulet over the map AS IT STANDS — never through a bashed game,
+# which the run can no longer walk. What the run SHOWS as its distance: the
+# route badge, the Optimal Path, the overlay's "N games to Amulet". -1 with no
+# such road.
+func route_steps() -> int:
+	var amulet: StringName = GameState.goal_game_id()
+	var here: StringName = GameState.current_game_id
+	if amulet == &"" or here == &"":
+		return -1
+	if here == amulet:
+		return 0
+	var dist: Dictionary = RunGraph.open_distances(amulet, here)
 	return int(dist[here]) if dist.has(here) else -1
 
 # The AMULET PRESSURE where the run is standing (§7.4): how many bodies the end

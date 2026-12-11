@@ -138,9 +138,11 @@ var _dealt_with_keys: bool = false
 # coming back to a game you've already stood on offers a DIFFERENT set of its
 # neighbours rather than replaying the same three cards (see _offer_seed).
 var _visits: Dictionary = {}
-# BFS distances from the Amulet over the current graph, rebuilt with the offering
-# (see _rebuild_amulet_distances). What every card's route badge is read off.
+# BFS distances from the Amulet over the map AS IT STANDS (no step through a
+# bashed game), rebuilt with the offering and after a bash (see
+# _rebuild_amulet_distances). What every card's route badge is read off.
 var _amulet_dist: Dictionary = {}
+var _amulet_dist_bashes: int = -1
 # True between a report and the end of the board's playback of it: the run has
 # already moved on, but the screen is still showing how (see _hold_for_resolve).
 # A lost run's enemy turn (§3) raises it too — it is the same playback — which is
@@ -2438,22 +2440,27 @@ func _hold_route_map(modal) -> void:
 
 # --- routing: how each offered card sits relative to the Amulet -------------
 #
-# Distances to the Amulet over the run's graph — the same BFS the "Map to the
-# Amulet" modal is layered from, so a card's badge and the map it opens can never
-# disagree. (Bashing removes a game from the OFFERING, not from the graph, so it
-# doesn't move these numbers; RunGraph memoizes the BFS, and this is re-read with
-# each offering so a change of amulet or game filter is picked up.)
+# Distances to the Amulet over the map AS IT STANDS — the same map the Optimal
+# Path is layered from (RunGraph.open_path_dag), so a card's badge and the map it
+# opens can never disagree. A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec
+# 2026): it is never offered again, so a road through it is one the run cannot
+# walk. The AMULET PRESSURE still counts the whole map (GameLoop2.hops_to_amulet,
+# and `pressure_steps` below for the card's pace row) — the owner kept it there.
+# Re-read with each offering, so a change of amulet or game filter is picked up,
+# and after any bash, so the cards still on the table re-count at once.
 func _rebuild_amulet_distances() -> void:
 	_amulet_dist = {}
+	_amulet_dist_bashes = GameLoop2.bashed.size()
 	if GameState.goal_game_id() == &"":
 		return
-	_amulet_dist = RunGraph.bfs_distances(GameState.goal_game_id())
+	_amulet_dist = RunGraph.open_distances(GameState.goal_game_id(), GameState.current_game_id)
 
-# Hops from `game_id` to the Amulet, or -1 when no route reaches it.
+# Hops from `game_id` to the Amulet over games still standing, or -1 when no
+# such route reaches it.
 func steps_to_amulet(game_id: StringName) -> int:
 	if game_id == &"":
 		return -1
-	if _amulet_dist.is_empty():
+	if _amulet_dist.is_empty() or _amulet_dist_bashes != GameLoop2.bashed.size():
 		_rebuild_amulet_distances()
 	if not _amulet_dist.has(game_id) and _key_cards.has(game_id):
 		# A Rift Key card's game is not on the map until it is opened: it is one hop
@@ -2461,6 +2468,20 @@ func steps_to_amulet(game_id: StringName) -> int:
 		var on: int = steps_to_amulet(StringName(_key_cards[game_id]))
 		return on + 1 if on >= 0 else -1
 	return int(_amulet_dist[game_id]) if _amulet_dist.has(game_id) else -1
+
+# Hops from `game_id` to the Amulet over the WHOLE map, bashed games included:
+# the distance the Amulet pressure is priced on (GameLoop2.hops_to_amulet), so a
+# card's pace row quotes what the board will really do there. Everything that
+# shows the player a ROUTE reads `steps_to_amulet` instead.
+func pressure_steps(game_id: StringName) -> int:
+	var amulet: StringName = GameState.goal_game_id()
+	if game_id == &"" or amulet == &"":
+		return -1
+	var dist: Dictionary = RunGraph.bfs_distances(amulet)
+	if not dist.has(game_id) and _key_cards.has(game_id):
+		var on: int = pressure_steps(StringName(_key_cards[game_id]))
+		return on + 1 if on >= 0 else -1
+	return int(dist[game_id]) if dist.has(game_id) else -1
 
 # What a card is, as a route: is it the Amulet, does it step toward it, or does
 # it cost you ground? Returned as {"text", "color", "tip"} so the card and its
@@ -2518,8 +2539,10 @@ func route_note(choice: Dictionary) -> Dictionary:
 # `bodies` is there so a caller (and a test) can ask the number without parsing
 # the sentence.
 func turn_note(choice: Dictionary) -> Dictionary:
-	var here: int = steps_to_amulet(GameState.current_game_id)
-	var there: int = steps_to_amulet(choice.get("slot", &""))
+	# The WHOLE map's distance, not the route badge's: the pressure is priced on
+	# it (see pressure_steps), so after a bash the two lines can differ.
+	var here: int = pressure_steps(GameState.current_game_id)
+	var there: int = pressure_steps(choice.get("slot", &""))
 	# The Amulet card ends the run on the spot: nothing walks on after it, and
 	# warning about bodies there would just be alarming.
 	if bool(choice.get("amulet", false)):
@@ -6892,7 +6915,7 @@ func _refresh_route_strip() -> void:
 	# stop the run has made — which is why it was once taken off the strip.
 	var amulet: StringName = GameState.goal_game_id()
 	if amulet != &"" and amulet != GameState.current_game_id:
-		var steps: int = int(RunGraph.bfs_distances(amulet).get(GameState.current_game_id, -1))
+		var steps: int = steps_to_amulet(GameState.current_game_id)
 		var gap := Label.new()
 		gap.name = "AmuletSteps"
 		gap.text = ("· · %s · ·" % Plural.count(steps, "step")) if steps > 0 else "· · ·"
@@ -8600,13 +8623,14 @@ func _walked_road() -> Array:
 	return out
 
 # THE WAY HOME (§7.2): an optimal path from where the run stands to the start,
-# start first. Read off the graph's distances to the start, stepping to a
+# start first. Read off the distances to the start over the map as it stands (no
+# step through a bashed game, like every route the run shows), stepping to a
 # neighbour one closer each time — ties broken by id, so it is the same path
 # every time it is drawn.
 func home_path() -> Array:
 	var home: StringName = GameState.start_game_id
 	var here: StringName = GameState.current_game_id
-	var dist: Dictionary = RunGraph.bfs_distances(home)
+	var dist: Dictionary = RunGraph.open_distances(home, here)
 	if home == &"" or not dist.has(here):
 		return [home] if home != &"" else []
 	var path: Array = [here]

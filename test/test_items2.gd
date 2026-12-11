@@ -1536,7 +1536,8 @@ func _entry_of(instance: int) -> Dictionary:
 #
 # The owner, 5 Dec 2026: "stack identical ones with a ×N count". Every copy is
 # still its own item; only the strip draws them as one. A copy with something of
-# its own to show — a Use button, a charge bar, a counter, an upgrade — stays alone.
+# its own to show — a charge bar, a counter, an upgrade — stays alone. A usable
+# relic with no charge stacks by its uses left (the owner, 11 Dec 2026).
 
 func _ids(groups: Array) -> Array:
 	return groups.map(func(g): return [String(g[0].id), g.size()])
@@ -1557,18 +1558,47 @@ func test_identical_relics_are_one_stack_in_the_order_first_taken() -> void:
 func test_copies_with_something_of_their_own_never_stack() -> void:
 	Fixtures.give(self, &"d6")                      # a charge bar each
 	Fixtures.give(self, &"d6")
-	Fixtures.give(self, &"iv_bag")                  # a Use button each
-	Fixtures.give(self, &"iv_bag")
 	Fixtures.give(self, &"charm_of_the_vampire")    # a counter each
 	Fixtures.give(self, &"charm_of_the_vampire")
 	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size(),
-		"six copies, six tiles")
+		"four copies, four tiles")
 	var plain: ItemData = Fixtures.give(self, &"hollow_heart")
 	var better: ItemData = Fixtures.give(self, &"hollow_heart")
 	better.upgrade_level = 1
 	assert_eq(PackStrip.stack_key(better), "", "an upgraded copy is a different item now")
 	assert_ne(PackStrip.stack_key(plain), "")
 	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size())
+
+# THE USABLE RELICS WITH NO CHARGE (IV Bag, War Paint, Whetstone) stack: their
+# Use is always ready, so one button on the stack loses nothing. Copies with
+# different uses left are different tiles.
+func test_a_usable_relic_with_no_charge_stacks_by_its_uses_left() -> void:
+	for id in [&"iv_bag", &"iv_bag", &"war_paint", &"war_paint", &"whetstone", &"whetstone"]:
+		Fixtures.give(self, id)
+	assert_eq(_ids(PackStrip.stacks(GameState.inventory)),
+		[["iv_bag", 2], ["war_paint", 2], ["whetstone", 2]])
+	var worn: ItemData = GameState.inventory[2]
+	worn.max_uses = 0
+	assert_ne(PackStrip.stack_key(worn), PackStrip.stack_key(GameState.inventory[3]),
+		"a copy with fewer uses left is not the same item")
+
+func test_the_stacks_one_use_button_spends_one_copy() -> void:
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	GameState.inventory.clear()
+	var first: ItemData = Fixtures.give(self, &"war_paint")
+	Fixtures.give(self, &"war_paint")
+	ui._refresh_items()
+	await wait_process_frames(2)
+	var uses: Array = ui._items_box.find_children("*", "Button", true, false).filter(
+		func(b): return b.text.begins_with("Use"))
+	assert_eq(uses.size(), 1, "two War Paints, one tile, one Use")
+	(uses[0] as Button).pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(GameState.inventory.filter(func(it): return it.id == &"war_paint").size(), 1,
+		"one press spends one copy")
+	assert_false(GameState.inventory.has(first), "the copy the tile is drawn as went first")
+	assert_eq(PackStrip.stacks(GameState.inventory).size(), 1)
 
 func test_a_stacked_tile_says_how_many_it_stands_for() -> void:
 	var pip: Control = PackStrip.count_badge(12)

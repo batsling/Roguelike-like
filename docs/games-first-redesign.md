@@ -504,7 +504,7 @@ thing that aims at the board is a new use, not a new field.
 ### Verbs (map manipulation)
 | Verb | Effect |
 |---|---|
-| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it. |
+| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it. **A bashed game is not a way through** (the owner, 11 Dec 2026): every route the run SHOWS — the route badge, the steps on each card, the Optimal Path, the map's road, the Amulet on the route strip, the way home, the overlay — counts only games still standing (`RunGraph.open_distances` / `open_path_dag`), so bashing a corridor shut can turn a card into a Detour or `⛔ No route`. The **Amulet pressure (§7.4) still counts the whole map**, bashed games included, so bashing the games around the Amulet does not slow the board. |
 | **Transmute** | **Turn a game into a random game, of *any* type, that is *not connected to the map*.** (New verb — this is the "replace with a fresh game" role bash used to have, now pulling from off-graph games.) It used to keep the game's type, with a setting that let Traditional out of its own; the owner dropped the type rule in October 2026 because the off-map pool is small and lopsided by type, and because Fracture 10's Collapse transmutes every game a run played at once (`docs/fracture-design.md` §7.4). |
 | **Dash** | **As in the current project: a total select, not a skip** — pick *any* connected game and move to it (bypassing the normal limited offering). Costs 1 dash charge. See `Overworld._try_dash`. **Earned by going back**: beat a game **this run has already played** — cleared, failed, or walked away from — and it pays **+1 Dash** (`Overworld2._grant_repeat_dash`). The trip back is what earns it; the goal still has to be met on the return. The offering flags such a card with `⚡ +1 DASH`. **The Dash panel is a LIST, and it has the controls a list wants** — see *Searching the Dash panel* below. |
 | **Scramble** | **Reroll the offering** — re-draw the games filling the (base three) choice slots, each with a freshly-rolled enemy/goal. At a node with no spare neighbours the slots hold and only the enemies change. Granted by the **D6** item. |
@@ -1799,6 +1799,15 @@ it where the run stands and `GameLoop2.end_of_game_price` adds the two
 surcharges; all three are pure, so the strip, the cards and the resolver cannot
 disagree about the number. A run with no Amulet picked, or standing somewhere
 with no route to it, reads as Distant.
+
+**The hops here are over the WHOLE map, bashed games included** (the owner,
+11 Dec 2026). The route badge counts only games still standing (§4's Bash row),
+because a road through a bashed game is one the run can never walk; the pressure
+was left on the whole map so that bashing the games near the Amulet cannot be
+used to slow the board. After a bash the two can disagree — a card can read
+`↩ Detour +2` and still quote Doorstep pressure — and that is the decision, not a
+bug. Each card's pace row reads `Overworld2.pressure_steps`, the same distance
+as `GameLoop2.hops_to_amulet`, so it quotes what the board will really do.
 
 **THIS REPLACED THE EXTRA TURNS.** The same ladder used to be read as *turns*:
 finish a game near the Amulet and every body on the board took one or two free
@@ -5146,11 +5155,13 @@ saying no for a reason the card cannot show, and re-laying the kinds to repair
 the promise would make a badge change under the player, which this section exists
 to prevent.
 
-One wrinkle worth knowing before drawing any of this: **`shortest_path_dag` is
-built from `neighbors()`, which does not filter bashed games** — only
-`open_degree` and the offering do. So a bashed node still draws on the route
-ladder while being unreachable. That is pre-existing, and §19 makes it visible
-rather than causing it, since the node it strands may now be a guaranteed one.
+One wrinkle that used to be worth knowing before drawing any of this:
+`shortest_path_dag` is built from `neighbors()`, which does not filter bashed
+games, so a bashed node drew on the route ladder while being unreachable. Since
+11 Dec 2026 nothing the player sees draws from it: the ladder, the map's road and
+the Optimal Path use `RunGraph.open_path_dag`, the same DAG over games still
+standing (§4's Bash row). `shortest_path_dag` is left for the run's own dealing
+(the start panel, the route floor), where nothing has been bashed yet.
 
 ### 19.3 What the road is guaranteed to hold
 

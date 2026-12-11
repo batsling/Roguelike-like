@@ -114,6 +114,7 @@ Clicking a card OPENS it rather than travelling to it. The card itself is only t
 
 - **★ OPTIMAL — N steps left** — This card is on a shortest path to the Amulet. Taking it spends a game and buys a step.
 - **↩ Detour +N** — This card is off the shortest path. It costs you N extra games to come back from.
+- **⛔ No route** — Bashing has cut every road from this card to the Amulet. A bashed game is never offered again, so it is never a way through: the badge, the steps on each card and the Optimal Path count only games still standing.
 - **🏆 THE AMULET** — This is the game the run is a search for. Beat the game and the run is won, whether or not its boss went down.
 
 ### Pressure: why the long way is a real option
@@ -125,6 +126,8 @@ Only one thing moves the board: a run you LOSE, one turn each. Handing a game in
 | 5 or more | 0 | Distant |
 | 3 – 4 | 1 | Closing |
 | 2 or fewer | 2 | Doorstep |
+
+> These hops count bashed games too, so bashing the games around the Amulet does not slow the board — after a bash, a card's pace can be nearer than its route badge.
 
 This is the whole reason routing is a decision. Route wide and the board fills slowly; run at the Amulet and every game you finish puts more on it, shoving the ones already there closer when the back is full. Neither is correct in general — what decides it is how full your board already is.
 

@@ -1355,7 +1355,7 @@ func _build_route_column() -> Control:
 func _ladder_cfg() -> Dictionary:
 	var slot: StringName = _choice.get("slot", &"")
 	var amulet: StringName = GameState.goal_game_id()
-	var data: Dictionary = RunGraph.shortest_path_dag(slot, amulet) if slot != &"" and amulet != &"" else {}
+	var data: Dictionary = RunGraph.open_path_dag(slot, amulet) if slot != &"" and amulet != &"" else {}
 	if _key_dest() != &"" and amulet != &"":
 		data = _key_route(slot, _key_dest(), amulet)
 	return {
@@ -1418,7 +1418,7 @@ static func key_roads(data: Dictionary, slots: int) -> Dictionary:
 # shortest route on. The rift is not laid yet, so the graph cannot answer it; the
 # rung on top is stitched onto the destination's ladder, one step down.
 static func _key_route(rift_id: StringName, dest: StringName, amulet: StringName) -> Dictionary:
-	var on: Dictionary = RunGraph.shortest_path_dag(dest, amulet)
+	var on: Dictionary = RunGraph.open_path_dag(dest, amulet)
 	var layers: Array = [[rift_id]]
 	for layer in on.get("layers", []):
 		layers.append(layer)

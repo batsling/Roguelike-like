@@ -183,6 +183,10 @@ static func _ch_choosing() -> Dictionary:
 				+ "the Amulet. Taking it spends a game and buys a step."),
 			_kv("↩ Detour +N", "This card is off the shortest path. It costs you N "
 				+ "extra games to come back from."),
+			_kv("⛔ No route", "Bashing has cut every road from this card to "
+				+ "the Amulet. A bashed game is never offered again, so it is never "
+				+ "a way through: the badge, the steps on each card and the Optimal "
+				+ "Path count only games still standing."),
 			_kv("🏆 THE AMULET", "This is the game the run is a search for. Beat "
 				+ "the game and the run is won, whether or not its boss went down."),
 			_h("Pressure: why the long way is a real option"),
@@ -197,6 +201,9 @@ static func _ch_choosing() -> Dictionary:
 				"%d" % RunDifficulty.SPAWN_MID, "Closing"]),
 			_row(["%d or fewer" % (RunDifficulty.MID_HOPS - 1),
 				"%d" % RunDifficulty.SPAWN_NEAR, "Doorstep"]),
+			_note("These hops count bashed games too, so bashing the games around "
+				+ "the Amulet does not slow the board — after a bash, a card's pace "
+				+ "can be nearer than its route badge."),
 			_p("This is the whole reason routing is a decision. Route wide and the "
 				+ "board fills slowly; run at the Amulet and every game you finish "
 				+ "puts more on it, shoving the ones already there closer when the "

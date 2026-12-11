@@ -5925,6 +5925,60 @@ func test_a_card_that_walks_away_reads_as_a_detour() -> void:
 		assert_true(String(_ui.route_note({"slot": level, "amulet": false})["text"]).contains("Sideways"),
 			"and standing still is labelled that")
 
+# A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec 2026, "fix the badge
+# only"). Session BH stood on Blood Dungeon with five of its six doors bashed and
+# the badge read 3 steps through one of them, so the nearest card was a dead end.
+# The route the run SHOWS counts only games still standing; the Amulet PRESSURE
+# still counts the whole map, so bashing near the Amulet cannot slow the board.
+func test_a_road_through_a_bashed_game_is_not_counted_but_the_pressure_still_is() -> void:
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	# A card clear of the Amulet with doors of its own to shut, other than the one
+	# back to where the run stands.
+	var slot: StringName = &""
+	for c in _ui._choices:
+		var gid: StringName = StringName(c.get("slot", &""))
+		if bool(c.get("amulet", false)) or _ui._key_cards.has(gid) \
+				or RunGraph.neighbors(gid).has(amulet) or _ui.steps_to_amulet(gid) < 1:
+			continue
+		if RunGraph.neighbors(gid).filter(func(n): return n != here).size() >= 1:
+			slot = gid
+			break
+	if slot == &"":
+		pending("no card on this offering has a door to shut")
+		return
+	var badge: int = _ui.steps_to_amulet(slot)
+	var hops: int = GameLoop2.hops_to_amulet()
+	assert_eq(_ui.pressure_steps(slot), badge,
+		"with nothing bashed the badge and the pace count the same map")
+	assert_eq(GameLoop2.route_steps(), hops, "…and so do the run's own two counts")
+	var shut: Array = []
+	for nb in RunGraph.neighbors(slot):
+		if nb != here and not GameLoop2.is_bashed(nb):
+			GameLoop2.bashed.append(nb)
+			shut.append(nb)
+	var back: int = _ui.steps_to_amulet(here)
+	var after: int = _ui.steps_to_amulet(slot)
+	assert_eq(after, back + 1 if back >= 0 else -1,
+		"the only way on from the dead end is back the way the run came")
+	var note: String = String(_ui.route_note({"slot": slot, "amulet": false})["text"])
+	if back >= 0:
+		assert_true(note.begins_with("↩ Detour +1"), "and the card says so: %s" % note)
+	else:
+		assert_true(note.begins_with("⛔ No route"), "and the card says so: %s" % note)
+	# The Optimal Path from that card never steps through a game it shut.
+	var dag: Dictionary = RunGraph.open_path_dag(slot, amulet)
+	for layer in dag.get("layers", []):
+		for gid in layer:
+			assert_false(shut.has(gid), "%s is bashed and drawn on the road" % gid)
+	if after >= 0:
+		assert_eq((dag.get("layers", []) as Array).size() - 1, after,
+			"the Optimal Path is as long as the badge says")
+	# THE PRESSURE KEPT THE WHOLE MAP.
+	assert_eq(_ui.pressure_steps(slot), badge, "the pace row still counts the bashed doors")
+	assert_eq(GameLoop2.hops_to_amulet(), hops, "and so does the pressure where the run stands")
+	assert_eq(GameLoop2.route_steps(), back, "while the run's route count is the badge's")
+
 # The popup opens UNDER the run's header bar, not behind it. The bar is opaque
 # and drawn over every modal the run raises; the popup grew past its nominal
 # 700px on a tall route, was centred on the whole viewport, and had its title —
