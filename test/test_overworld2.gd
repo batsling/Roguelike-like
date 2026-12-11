@@ -934,6 +934,30 @@ func test_the_click_fires_the_bomb_and_disarms_it() -> void:
 	assert_false(_ui._board.bomb_mode, "one press of Bomb spends at most one charge")
 	assert_null(_ui._info_popup, "and the click bombed rather than opening a card")
 
+# ONE REPAINT A BOMB (the test bot, 10 Dec 2026). The loop says `loop_changed`
+# as the bomb's last act and the page repaints on it; `bomb_follower` then
+# repainted again, and on the bot's 4,823-relic run (session AY) each repaint was
+# ~250 ms and a bomb a 2 s frame. Counted on the relic strip, which every repaint
+# builds afresh: one tile per stack of relics, per repaint.
+func test_a_bomb_repaints_the_page_once() -> void:
+	GameState.bombs = 1
+	_pick_enemies(0)
+	_ui.report(false)
+	GameState.add_item(Data.get_item2(&"lunch"))
+	_disarm_board()
+	await wait_frames(2)
+	var entry: Dictionary = GameLoop2.stack[0]
+	entry["health"] = 50
+	var tiles: int = _ui._items_box.get_child_count()
+	assert_gt(tiles, 0, "the strip has a relic to draw")
+	var built: Array = [0]
+	var count := func(_n: Node) -> void: built[0] += 1
+	_ui._items_box.child_entered_tree.connect(count)
+	_ui.bomb_follower(int(entry["instance"]))
+	_ui._items_box.child_entered_tree.disconnect(count)
+	assert_eq(GameState.bombs, 0, "the bomb went off")
+	assert_eq(built[0], tiles, "and the strip was built once for it, not twice")
+
 # Arming one verb puts the other away — two armed verbs would make a click
 # ambiguous, and the board can only light one set of targets.
 func test_arming_one_verb_disarms_the_other() -> void:
@@ -3041,6 +3065,34 @@ func test_a_bottle_that_leaves_the_pack_mid_aim_takes_the_aim_with_it() -> void:
 	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
 		"and the screen for it is gone, not waiting on a choice it can't offer")
 
+# A SCREEN OPENED ON A PIECE THAT HAS SINCE LEFT THE PACK, armed anyway (found by
+# the play bot, 10 Dec 2026: two use screens were open on one wand, the first zap
+# used it up, and the second then armed its aim). The board put the aim away as it
+# armed it, before the page had noted which screen was waiting, so the cancel
+# reached nobody, and the screen hid itself to wait for a click that could never
+# come. It has to say the piece is gone and close, with nothing left waiting.
+func test_a_throw_armed_for_a_piece_already_gone_leaves_nothing_waiting() -> void:
+	_pick_solo(0)
+	_disarm_board()
+	var bottle: Dictionary = _pack_for_a_throw()
+	if bottle.is_empty():
+		pending("no potion had a square to land on")
+		return
+	var toast_from: int = Notifications.history.size()
+	var modal = preload("res://scripts/redesign2/LootUseModal.gd").new()
+	modal.start(_ui, 1, _ui)
+	await wait_frames(2)
+	GameState.remove_loot_at(1)
+	modal._arm_throw()
+	await wait_frames(2)
+	assert_false(_ui._board.is_aiming(), "nothing is aimed")
+	assert_null(_ui._throw_modal, "and no screen is left waiting on a throw")
+	assert_eq(GameState.loot_items.size(), 2, "neither scroll was spent in its place")
+	assert_true(_toasts_since(toast_from).contains("no longer in your pack"),
+		"it says why: %s" % _toasts_since(toast_from))
+	assert_false(is_instance_valid(modal) and modal.is_inside_tree() and modal.visible,
+		"and the screen for it is gone")
+
 func test_a_teleport_says_where_it_put_you() -> void:
 	# THE PIECE THAT USED TO SAY NOTHING. A teleport is the one op on either
 	# consumable that resolves nowhere near the system that owns it — read_scroll and
@@ -3890,12 +3942,12 @@ func test_the_window_counts_unlearned_colours_rather_than_naming_them() -> void:
 # does this road go" arrived as a window on top of it. The chart is the Map and it
 # is the header's; the ladder is the Optimal Path and it is the offering's.
 func test_the_offering_opens_the_optimal_path_and_the_header_opens_the_map() -> void:
+	# Anywhere in the offering's box: since 10 Dec 2026 it shares a line with the
+	# title, laid over it (Overworld2._fit_select_head), rather than a row of its own.
 	var found: Button = null
-	for c in _ui._select_box.get_children():
-		if c is HBoxContainer:
-			for b in c.get_children():
-				if b is Button and String((b as Button).text).contains("Optimal Path"):
-					found = b
+	for b in _ui._select_box.find_children("*", "Button", true, false):
+		if String((b as Button).text).contains("Optimal Path"):
+			found = b
 	assert_not_null(found, "the offering's own button opens the road it is choosing a step of")
 	assert_false(String(found.text if found != null else "").contains("Map"),
 		"and it does not also call itself the Map")
@@ -5872,6 +5924,59 @@ func test_a_card_that_walks_away_reads_as_a_detour() -> void:
 	if level != &"":
 		assert_true(String(_ui.route_note({"slot": level, "amulet": false})["text"]).contains("Sideways"),
 			"and standing still is labelled that")
+
+# A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec 2026). Session BH stood
+# on Blood Dungeon with five of its six doors bashed and the badge read 3 steps
+# through one of them, so the nearest card was a dead end. Every distance to the
+# Amulet now counts only games still standing — the route badge, the Optimal
+# Path, and the AMULET PRESSURE too ("It's not on the map so why would it count").
+func test_a_road_through_a_bashed_game_is_counted_by_nothing() -> void:
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	# A card clear of the Amulet with doors of its own to shut, other than the one
+	# back to where the run stands.
+	var slot: StringName = &""
+	for c in _ui._choices:
+		var gid: StringName = StringName(c.get("slot", &""))
+		if bool(c.get("amulet", false)) or _ui._key_cards.has(gid) \
+				or RunGraph.neighbors(gid).has(amulet) or _ui.steps_to_amulet(gid) < 1:
+			continue
+		if RunGraph.neighbors(gid).filter(func(n): return n != here).size() >= 1:
+			slot = gid
+			break
+	if slot == &"":
+		pending("no card on this offering has a door to shut")
+		return
+	assert_eq(GameLoop2.hops_to_amulet(), _ui.steps_to_amulet(here),
+		"the pressure and the badge count one distance")
+	var shut: Array = []
+	for nb in RunGraph.neighbors(slot):
+		if nb != here and not GameLoop2.is_bashed(nb):
+			GameLoop2.bashed.append(nb)
+			shut.append(nb)
+	var back: int = _ui.steps_to_amulet(here)
+	var after: int = _ui.steps_to_amulet(slot)
+	assert_eq(after, back + 1 if back >= 0 else -1,
+		"the only way on from the dead end is back the way the run came")
+	var note: String = String(_ui.route_note({"slot": slot, "amulet": false})["text"])
+	if back >= 0:
+		assert_true(note.begins_with("↩ Detour +1"), "and the card says so: %s" % note)
+	else:
+		assert_true(note.begins_with("⛔ No route"), "and the card says so: %s" % note)
+	# The Optimal Path from that card never steps through a game it shut.
+	var dag: Dictionary = RunGraph.open_path_dag(slot, amulet)
+	for layer in dag.get("layers", []):
+		for gid in layer:
+			assert_false(shut.has(gid), "%s is bashed and drawn on the road" % gid)
+	if after >= 0:
+		assert_eq((dag.get("layers", []) as Array).size() - 1, after,
+			"the Optimal Path is as long as the badge says")
+	# THE PRESSURE COUNTS THE SAME ROAD: where the run stands, and on the card.
+	assert_eq(GameLoop2.hops_to_amulet(), back, "the pressure counts the open map")
+	assert_eq(GameLoop2.pressure(), RunDifficulty.pressure_for_hops(back))
+	var pace: Dictionary = _ui.turn_note({"slot": slot, "amulet": false})
+	assert_eq(int(pace["bodies"]), RunDifficulty.pressure_for_hops(after),
+		"the card's pace row quotes the dead end's real distance")
 
 # The popup opens UNDER the run's header bar, not behind it. The bar is opaque
 # and drawn over every modal the run raises; the popup grew past its nominal
@@ -8645,6 +8750,41 @@ func test_a_fatal_use_from_the_pack_waits_for_its_own_screen() -> void:
 	await get_tree().process_frame
 	assert_not_null(_ui._run_over_screen, "closing the use screen raises the verdict")
 
+# A USE SCREEN LEFT OPEN GOES WITH ITS RUN (the test bot, 9 Dec 2026: a Cleave
+# opened as the run died stayed on the page, and the next run started with it
+# asking to be played). It goes quietly: nothing spent, and no `finished`, which
+# on a lost run would raise the verdict a second time.
+func test_a_use_screen_opened_as_the_run_died_goes_with_the_verdict() -> void:
+	GameState.set_hp(1)
+	GameState.change_hp(-1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(GameLoop2.run_over, "the run is over")
+	var card = _ui._death_card
+	if card == null:
+		pending("the death raised no card to continue from")
+		return
+	var modal = load("res://scripts/redesign2/LootUseModal.gd").new()
+	add_child_autofree(modal)
+	_ui._throw_modal = modal
+	watch_signals(modal)
+	card.continue_button.pressed.emit()
+	# Asked before the frame ends: the screen is freed with it.
+	assert_not_null(_ui._run_over_screen, "the verdict is up")
+	assert_false(modal.is_in_group(&"loot_use_modal"), "and the use screen was put away")
+	assert_true(modal.is_queued_for_deletion(), "taken down")
+	assert_null(_ui._throw_modal, "with nothing waiting on a throw")
+	assert_signal_not_emitted(modal, "finished", "quietly")
+	await get_tree().process_frame
+
+func test_a_new_run_starts_with_no_use_screen_from_the_last() -> void:
+	var modal = load("res://scripts/redesign2/LootUseModal.gd").new()
+	add_child_autofree(modal)
+	_ui._throw_modal = modal
+	_ui.start_run()
+	assert_false(modal.is_in_group(&"loot_use_modal"), "the old run's use screen is gone")
+	assert_null(_ui._throw_modal)
+
 func test_a_health_cost_that_is_paid_back_in_the_same_breath_is_not_a_death() -> void:
 	# The death check is deferred for this: effects are applied as a BATCH, and a
 	# cell that spends Health and gives it back would otherwise read as fatal on
@@ -8924,6 +9064,12 @@ func test_a_checklist_that_fits_is_not_split_or_shrunk() -> void:
 	assert_eq(_ui._verify_box.columns, 1)
 	assert_almost_eq(_ui.checklist_scale(), 1.0, 0.001)
 
+# The checklist's scroll keeps the bar's lane, so the list's width never follows
+# its height. On AUTO, two columns at the scale floor went back and forth with the
+# bar (the test bot, 9 Dec 2026). test_checklist_flow.gd plays the loop itself.
+func test_the_checklist_scroll_keeps_the_bars_lane() -> void:
+	assert_eq(_ui._verify_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_RESERVE)
+
 func test_a_short_checklist_is_not_given_a_scrollbar() -> void:
 	_pick_enemies(0)
 	_ui._refresh()
@@ -9016,6 +9162,11 @@ func test_a_machine_is_a_row_on_the_page_and_a_card_when_you_open_it() -> void:
 	await get_tree().process_frame
 	var rows: Array = _machine_rows()
 	assert_eq(rows.size(), 1, "one machine, one row")
+	if not rows.is_empty():
+		# A name the row cuts short ends in "…" rather than mid-word: the shop's
+		# narrow column showed "Blood Donati" (test bot, 10 Dec 2026).
+		assert_eq((rows[0] as Button).text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS,
+			"a name cut short says so")
 	assert_eq(_ui._object_panel._row.find_children("*", "ObjectCard", true, false).size(), 0,
 		"the page carries no full card — that is the 341px that did not fit")
 
@@ -12042,6 +12193,36 @@ func test_minus_takes_a_press_back_while_the_goal_is_unfinished() -> void:
 	_ui._populate_play_panel()
 	assert_true(_count_buttons("−")[0].disabled, "and there is nothing left to undo")
 
+# ONE REBUILD A PRESS (the test bot, 10 Dec 2026). The page's repaint rebuilds
+# the list when the tally it shows is behind; the list then rebuilt itself again,
+# and with 100 bodies on the board each rebuild was ~200 ms. A press the page has
+# already repainted owes nothing more; one it could not repaint at once (a second
+# press in the same frame) still catches up.
+func test_a_press_of_plus_rebuilds_the_list_once() -> void:
+	_pick_solo(0)
+	var inst: int = _make_front_body(&"attack_fly")
+	if inst == 0:
+		pending("the board had no body to make a counted one of")
+		return
+	await get_tree().process_frame
+	_count_buttons("+")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 1)
+	assert_string_contains(Page.text_of(_ui._verify_box), "1 / 3",
+		"the page's repaint rebuilt the row at once")
+	assert_false(_ui._checklist._rebuild_owed, "so no second rebuild is owed")
+	_count_buttons("+")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 2, "a second press in the same frame")
+	assert_true(_ui._checklist._rebuild_owed or _ui._loop_refresh_owed,
+		"the page could not repaint it at once, so a rebuild is owed")
+	await get_tree().process_frame
+	assert_string_contains(Page.text_of(_ui._verify_box), "2 / 3", "and it caught up")
+	await get_tree().process_frame
+	_count_buttons("−")[0].pressed.emit()
+	assert_eq(GameLoop2.goal_progress(inst), 1)
+	assert_string_contains(Page.text_of(_ui._verify_box), "1 / 3",
+		"a press of − is one rebuild too")
+	assert_false(_ui._checklist._rebuild_owed)
+
 # A COUNTED TALLY SURVIVES THE WALK TO THE NEXT GAME. A goal can be answered in
 # any later game (§2), so three bugs need not all be in one — and a counter that
 # reset every time the player moved on would be a counter nobody could finish.
@@ -12300,28 +12481,175 @@ func test_identical_bodies_share_one_checklist_row() -> void:
 		pending("the board did not take three bodies")
 		return
 	assert_eq(_ui._fulfil_checks.size(), 3, "one box per body")
-	var rows: Dictionary = {}
+	var holders: Dictionary = {}
 	var listed: Array = []
 	for f in _ui._fulfil_checks:
-		rows[(f["check"] as Control).get_parent().get_parent()] = true
+		holders[(f["check"] as Control).get_parent()] = true
 		listed.append(int(f["instance"]))
-	assert_eq(rows.size(), 1,
+	assert_eq(holders.size(), 1,
 		"three of the same body with the same goal are ONE row, not three")
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "…with one box a player ticks")
 	for inst in bodies:
-		assert_true(listed.has(int(inst)), "…and each body has its own box on it")
+		assert_true(listed.has(int(inst)), "…and each body keeps its own box behind it")
 
-# HOVERING ONE BOX LIGHTS ITS OWN BODY, so the player can see which of the
-# identical bodies a tick takes down.
-func test_hovering_a_group_box_lights_only_its_body() -> void:
+# THE GROUP'S ROW LIGHTS EVERY BODY IT STANDS FOR: it is one row for all of them.
+func test_a_group_row_lights_every_body_it_stands_for() -> void:
 	var bodies: Array = _stand_identical(3)
 	if bodies.size() < 3:
 		pending("the board did not take three bodies")
 		return
-	var f: Dictionary = _ui._fulfil_checks[1]
-	(f["check"] as Control).mouse_entered.emit()
-	assert_eq(_ui._board._highlighted.keys(), [int(f["instance"])],
-		"exactly that box's body is lit on the board")
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "one group row")
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.mouse_entered.emit()
+	var lit: Array = _ui._board._highlighted.keys()
+	lit.sort()
+	var want: Array = bodies.duplicate()
+	want.sort()
+	assert_eq(lit, want, "hovering the row lights all three on the board")
 	_ui._checklist.light_bodies([])
+
+# A TICK ON A GROUP ASKS WHICH BODY, ON THE BOARD (the owner, 11 Dec 2026): the
+# Old Beggar's pick, the group's bodies its candidates, and the one clicked is the
+# one whose goal resolves.
+func test_ticking_a_group_row_asks_which_body_on_the_board() -> void:
+	var bodies: Array = _stand_identical(3)
+	if bodies.size() < 3:
+		pending("the board did not take three bodies")
+		return
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick opens a pick")
+	if pick == null:
+		return
+	var cands: Array = pick.candidates.duplicate()
+	cands.sort()
+	var want: Array = bodies.duplicate()
+	want.sort()
+	assert_eq(cands, want, "…of the group's bodies")
+	assert_eq(_ui._board.aim_use(), &"pick", "…on the board")
+	assert_string_contains(Page.text_of(pick), "on the board", "and the banner says where")
+	var chosen: int = int(bodies[1])
+	pick.choose(chosen)
+	_say_yes(_ui)
+	await wait_frames(3)
+	for inst in bodies:
+		assert_eq(ReportChecklist.body_done(int(inst)), int(inst) == chosen,
+			"only the body clicked is cleared (%d)" % int(inst))
+	assert_eq(_ui._checklist.goal_launchers.size(), 1, "the other two are still one row")
+	assert_eq((_ui._checklist.goal_launchers[0]["group"] as Array).size(), 2)
+
+# BACKING OUT OF THE PICK TICKS NOTHING, and the row's box goes back.
+func test_backing_out_of_a_group_pick_ticks_nothing() -> void:
+	var bodies: Array = _stand_identical(2)
+	if bodies.size() < 2:
+		pending("the board did not take two bodies")
+		return
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick opens a pick")
+	if pick == null:
+		return
+	pick.cancel()
+	await wait_frames(2)
+	assert_null(_ui.owned_pick(), "the pick is gone")
+	assert_false(launcher.button_pressed, "the row's box is unticked again")
+	for inst in bodies:
+		assert_false(ReportChecklist.body_done(int(inst)), "and no body was cleared")
+
+# Stand three plain monkeys carrying `statuses`, and a fourth whose statuses
+# differ (`odd`), rebuilt into the checklist. Returns [the three, the fourth].
+func _stand_statused(statuses: Dictionary, odd: Dictionary) -> Array:
+	var bodies: Array = _stand_identical(4)
+	if bodies.size() < 4:
+		return []
+	for entry in GameLoop2.stack:
+		entry["statuses"] = (odd if int(entry["instance"]) == int(bodies[3]) else statuses).duplicate()
+	_ui._populate_play_panel()
+	return [bodies.slice(0, 3), int(bodies[3])]
+
+# BODIES WITH THE SAME STATUSES SHARE A ROW (the owner, 11 Dec 2026). They kept a
+# row each, which on the test bot's Batsaac run was 961 rows for 382 bodies. The
+# same statuses at the same stacks are the same rows word for word; a different
+# stack is not.
+func test_bodies_with_the_same_statuses_share_a_row_and_different_ones_do_not() -> void:
+	var got: Array = _stand_statused({&"burn": 1, &"bleed": 1}, {&"burn": 2, &"bleed": 1})
+	if got.is_empty():
+		pending("the board did not take four bodies")
+		return
+	var three: Array = got[0]
+	var odd: int = got[1]
+	var cl = _ui._checklist
+	assert_eq(cl.goal_launchers.size(), 1, "the three alike are one row")
+	var grouped: Array = (cl.goal_launchers[0]["group"] as Array).duplicate()
+	grouped.sort()
+	var want: Array = three.duplicate()
+	want.sort()
+	assert_eq(grouped, want, "…and the odd one is not in it")
+	var visible_goal: int = 0
+	for f in _ui._fulfil_checks:
+		if (f["check"] as Control).is_visible_in_tree():
+			visible_goal += 1
+			assert_eq(int(f["instance"]), odd, "the odd one has a row of its own")
+	assert_eq(visible_goal, 1)
+	# The group's way out (Burn) and bonus (Bleed) are drawn ONCE, as launchers.
+	assert_eq(cl.row_launchers.size(), 2, "one way-out row and one bonus row for the group")
+	assert_eq(cl.instead_checks.size(), 4, "every body still has its own way-out box")
+	assert_eq(cl.bonus_checks.size(), 4, "…and its own bonus box")
+	# THE BOARD SAYS WHICH ARE CHOICES: the group's goal row opens a pick of the
+	# three, which are ringed over their art, and the odd one is dimmed.
+	(cl.goal_launchers[0]["check"] as CheckBox).button_pressed = true
+	assert_not_null(_ui.owned_pick(), "the tick opens a pick")
+	var shown := func(inst: int, ring_name: String) -> bool:
+		var node: Control = _ui._board._enemy_nodes.get(inst)
+		if node == null:
+			return false
+		var badges: Control = node.get_meta("badges")
+		return badges.find_children(ring_name + "*", "", false, false).any(
+			func(r): return (r as Control).visible)
+	for inst in three:
+		if _ui._board._enemy_nodes.has(int(inst)):
+			assert_true(shown.call(int(inst), "CandidateRing"), "a choice is ringed (%d)" % int(inst))
+			assert_false(shown.call(int(inst), "PickVeil"), "…and not dimmed")
+	assert_true(_ui._board._enemy_nodes.has(odd), "the odd body is drawn on the board")
+	assert_true(shown.call(odd, "PickVeil"), "the body that is not a choice is dimmed")
+	assert_false(shown.call(odd, "CandidateRing"), "…and not ringed")
+	_ui.owned_pick().cancel()
+
+# A GROUP'S BONUS ROW ARMS THE BODY PICKED, and only it: that body's rows are not
+# its twins' any more, so it moves onto rows of its own, ticked, where it can be
+# seen and taken back.
+func test_a_groups_bonus_row_arms_the_body_picked_and_splits_it_off() -> void:
+	var got: Array = _stand_statused({&"bleed": 1}, {&"bleed": 1})
+	if got.is_empty():
+		pending("the board did not take four bodies")
+		return
+	var four: Array = (got[0] as Array) + [got[1]]
+	var cl = _ui._checklist
+	assert_eq(cl.row_launchers.size(), 1, "the four share one bonus row")
+	var launcher: CheckBox = cl.row_launchers[0]["check"]
+	launcher.button_pressed = true
+	var pick = _ui.owned_pick()
+	assert_not_null(pick, "the tick asks which body")
+	if pick == null:
+		return
+	var chosen: int = int(four[2])
+	pick.choose(chosen)
+	await wait_frames(3)
+	for inst in four:
+		assert_eq(GameLoop2.bonus_armed(int(inst), &"bleed"), int(inst) == chosen,
+			"the bonus is armed on the body clicked only (%d)" % int(inst))
+	cl = _ui._checklist
+	assert_eq(cl.goal_launchers.size(), 1, "the other three are still a group")
+	assert_eq((cl.goal_launchers[0]["group"] as Array).size(), 3)
+	var own: CheckBox = null
+	for b in cl.bonus_checks:
+		if int(b["instance"]) == chosen and (b["check"] as Control).is_visible_in_tree():
+			own = b["check"]
+	assert_not_null(own, "the armed body has a bonus row of its own")
+	if own != null:
+		assert_true(own.button_pressed, "…shown ticked")
 
 func test_one_tick_on_a_group_answers_exactly_one_body() -> void:
 	var bodies: Array = _stand_identical(3)
@@ -12346,9 +12674,16 @@ func test_a_standing_group_shows_its_count() -> void:
 	if bodies.size() < 2:
 		pending("the board did not take two bodies")
 		return
-	var boxes: Control = (_ui._fulfil_checks[0]["check"] as Control).get_parent()
-	assert_eq(String(boxes.name), "GroupBoxes", "the grouped row carries a strip of boxes")
-	assert_eq(boxes.get_child_count(), 2, "…one per body: the count IS the boxes")
+	var launcher: CheckBox = _ui._checklist.goal_launchers[0]["check"]
+	var row: Control = launcher.get_parent()
+	assert_string_contains(Page.text_of(row), "×2", "the grouped row says how many")
+	var shown: Array = row.find_children("*", "CheckBox", true, false).filter(
+		func(c): return (c as Control).is_visible_in_tree())
+	assert_eq(shown, [launcher], "…with ONE box on it, not a box per body")
+	var held: Control = (_ui._fulfil_checks[0]["check"] as Control).get_parent()
+	assert_eq(String(held.name), "GroupBodies", "each body's own box is kept, hidden")
+	assert_eq(held.get_child_count(), 2)
+	assert_false(held.is_inside_tree(), "…off the scene tree, where it costs nothing to draw")
 
 func test_a_potion_offered_alone_is_quaffed_not_read() -> void:
 	var modal := LootDropModal.open(_ui, {"type": "potion", "id": &"block_potion"})

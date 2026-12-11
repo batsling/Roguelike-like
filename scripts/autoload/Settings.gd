@@ -216,10 +216,11 @@ func _ready() -> void:
 	# on; a control under no theme at all — a modal's layer that never dressed
 	# itself, a dropdown's popup window, an engine dialog — falls back to Godot's
 	# built-in sans. Pointed here, that fallback is VT323 too (UITheme.glyph_font),
-	# and the rogue rule above still sets headings and buttons in Px437.
-	var text_font: Font = UITheme.glyph_font()
-	if text_font != null:
-		ThemeDB.fallback_font = text_font
+	# and the rogue rule above still sets headings and buttons in Px437. It takes
+	# Godot's DEFAULT theme's font as well as fallback_font: the lookup stops at the
+	# default theme, which has a font of its own, so fallback_font alone was never
+	# reached (UITheme.floor_engine_font has the story).
+	UITheme.floor_engine_font(UITheme.glyph_font())
 	# Headings and buttons in Rogue's font (UITheme "Rogue's font"): every Label and
 	# Button is looked at once as it enters the tree.
 	get_tree().node_added.connect(UITheme._on_node_added)

@@ -1180,6 +1180,23 @@ func test_dragon_fruit_pays_once_per_payout_not_per_coin() -> void:
 	assert_eq(GameState.max_hp, 11, "one payout, one Max Health — not five")
 	assert_eq(GameState.hp, 11, "and the new point comes filled, like every gain_max_hp")
 
+# Which relics answer a hook is kept until what is held changes
+# (GameState._items_answering; the test bot, 10 Dec 2026: every hook asked all
+# 2,000 relics of a big pack). A relic taken after the hook was last asked answers
+# it the next time, and one that has gone no longer does.
+func test_a_relic_answers_a_hook_from_when_it_is_taken_until_it_goes() -> void:
+	GameState.max_hp = 10
+	GameState.hp = 10
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, 10, "no Fruit held, nothing answers")
+	var fruit: ItemData = Fixtures.give(self, &"dragon_fruit")
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, 11, "taken after the hook was asked, it answers")
+	GameState.remove_item(fruit)
+	var now: int = GameState.max_hp
+	GameState.change_gold(5)
+	assert_eq(GameState.max_hp, now, "and gone, it no longer does")
+
 func test_dragon_fruit_ignores_gold_going_the_other_way() -> void:
 	Fixtures.give(self, &"dragon_fruit")
 	GameState.max_hp = 10
@@ -1519,7 +1536,8 @@ func _entry_of(instance: int) -> Dictionary:
 #
 # The owner, 5 Dec 2026: "stack identical ones with a ×N count". Every copy is
 # still its own item; only the strip draws them as one. A copy with something of
-# its own to show — a Use button, a charge bar, a counter, an upgrade — stays alone.
+# its own to show — a charge bar, a counter, an upgrade — stays alone. A usable
+# relic with no charge stacks by its uses left (the owner, 11 Dec 2026).
 
 func _ids(groups: Array) -> Array:
 	return groups.map(func(g): return [String(g[0].id), g.size()])
@@ -1540,18 +1558,47 @@ func test_identical_relics_are_one_stack_in_the_order_first_taken() -> void:
 func test_copies_with_something_of_their_own_never_stack() -> void:
 	Fixtures.give(self, &"d6")                      # a charge bar each
 	Fixtures.give(self, &"d6")
-	Fixtures.give(self, &"iv_bag")                  # a Use button each
-	Fixtures.give(self, &"iv_bag")
 	Fixtures.give(self, &"charm_of_the_vampire")    # a counter each
 	Fixtures.give(self, &"charm_of_the_vampire")
 	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size(),
-		"six copies, six tiles")
+		"four copies, four tiles")
 	var plain: ItemData = Fixtures.give(self, &"hollow_heart")
 	var better: ItemData = Fixtures.give(self, &"hollow_heart")
 	better.upgrade_level = 1
 	assert_eq(PackStrip.stack_key(better), "", "an upgraded copy is a different item now")
 	assert_ne(PackStrip.stack_key(plain), "")
 	assert_eq(PackStrip.stacks(GameState.inventory).size(), GameState.inventory.size())
+
+# THE USABLE RELICS WITH NO CHARGE (IV Bag, War Paint, Whetstone) stack: their
+# Use is always ready, so one button on the stack loses nothing. Copies with
+# different uses left are different tiles.
+func test_a_usable_relic_with_no_charge_stacks_by_its_uses_left() -> void:
+	for id in [&"iv_bag", &"iv_bag", &"war_paint", &"war_paint", &"whetstone", &"whetstone"]:
+		Fixtures.give(self, id)
+	assert_eq(_ids(PackStrip.stacks(GameState.inventory)),
+		[["iv_bag", 2], ["war_paint", 2], ["whetstone", 2]])
+	var worn: ItemData = GameState.inventory[2]
+	worn.max_uses = 0
+	assert_ne(PackStrip.stack_key(worn), PackStrip.stack_key(GameState.inventory[3]),
+		"a copy with fewer uses left is not the same item")
+
+func test_the_stacks_one_use_button_spends_one_copy() -> void:
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	GameState.inventory.clear()
+	var first: ItemData = Fixtures.give(self, &"war_paint")
+	Fixtures.give(self, &"war_paint")
+	ui._refresh_items()
+	await wait_process_frames(2)
+	var uses: Array = ui._items_box.find_children("*", "Button", true, false).filter(
+		func(b): return b.text.begins_with("Use"))
+	assert_eq(uses.size(), 1, "two War Paints, one tile, one Use")
+	(uses[0] as Button).pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(GameState.inventory.filter(func(it): return it.id == &"war_paint").size(), 1,
+		"one press spends one copy")
+	assert_false(GameState.inventory.has(first), "the copy the tile is drawn as went first")
+	assert_eq(PackStrip.stacks(GameState.inventory).size(), 1)
 
 func test_a_stacked_tile_says_how_many_it_stands_for() -> void:
 	var pip: Control = PackStrip.count_badge(12)
@@ -1679,3 +1726,45 @@ func test_a_chest_announces_only_the_item_taken() -> void:
 	Notifications.notified.disconnect(catch)
 	GameStats.seen = saved_seen
 	GameStats.seen_bypass = saved_bypass
+
+# PAPER BAG, ROCK BOTTOM, CRICKET'S HEAD: what an owned relic turns on for the
+# stats (`stat_mirror`, `stat_floor`, `stat_multipliers`). No relic in the
+# catalogue carries one today, so they are made here. The recompute picks them out
+# in its one walk of the pack (the test bot, 10 Dec 2026: a second walk for them
+# was a third of every recompute in a 5,000-relic run), among relics that turn
+# nothing on, and copies multiply.
+func test_the_relics_that_turn_a_stat_rule_on_are_found_among_the_rest() -> void:
+	var plain: Array = Data.reward_item2_pool().slice(0, 3)
+	for it in plain:
+		GameState.inventory.append((it as ItemData).duplicate(true))
+	GameState._recompute_item_bonuses()
+	assert_false(GameState.stat_mirror_active or GameState.stat_floor_active
+		or GameState.stat_multiplier_active, "plain relics turn nothing on")
+	var floor_relic := ItemData.new()
+	floor_relic.id = &"__floor__"
+	floor_relic.stat_floor = PackedStringArray(["luck"])
+	var mirror := ItemData.new()
+	mirror.id = &"__mirror__"
+	mirror.stat_mirror = {"luck": ["gold"]}
+	var double := ItemData.new()
+	double.id = &"__double__"
+	double.stat_multipliers = {"luck": 2.0}
+	var half_again := ItemData.new()
+	half_again.id = &"__half_again__"
+	half_again.stat_multipliers = {"luck": 1.5}
+	var made: Array = [floor_relic, mirror, double, half_again]
+	for it in made:
+		GameState.inventory.insert(1, it)
+	GameState._recompute_item_bonuses()
+	assert_true(GameState.stat_floor_active, "Rock Bottom's floor is on")
+	assert_true(GameState.stat_floor_stats.has("luck"), "for the stat it names")
+	assert_true(GameState.stat_mirror_active, "Paper Bag's mirror is on")
+	assert_true(GameState.stat_multiplier_active, "Cricket's Head's multiplier is on")
+	assert_almost_eq(float(GameState.stat_multiplier.get("luck", 0.0)), 3.0, 0.0001,
+		"two of them multiply: x2 and x1.5")
+	for it in made:
+		GameState.inventory.erase(it)
+	GameState._recompute_item_bonuses()
+	assert_false(GameState.stat_mirror_active or GameState.stat_floor_active
+		or GameState.stat_multiplier_active, "and they go off with the relics")
+	assert_true(GameState.stat_floor_stats.is_empty() and GameState.stat_multiplier.is_empty())

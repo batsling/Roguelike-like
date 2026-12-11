@@ -67,6 +67,10 @@ var _newly_learned: bool = false
 var _echoed: Array = []
 var _panel: PanelContainer = null
 var _body: VBoxContainer = null
+var _scroll: ScrollContainer = null
+# The body's width, and the most of its height shown before it scrolls.
+const BODY_W := 404.0
+const BODY_MAX_H := 420.0
 var _layer: CanvasLayer = null
 var _overworld: Node = null
 var _rng := RandomNumberGenerator.new()
@@ -382,6 +386,12 @@ func _arm_throw() -> void:
 		# the picker would go on. NOTHING IS SPENT, because a throw that never
 		# left your hand is not a throw, and the player is put back in front of
 		# the same choice rather than being handed a broken button.
+		#
+		# Unless the piece has left the pack since this screen opened: then there
+		# is no choice to come back to, and it says so (as throw_cancelled does).
+		if _carried() and carried_index() < 0:
+			_gone()
+			return
 		Notifications.notify("There is nowhere to throw it from right now.",
 			UITheme.TEXT_DIM)
 		return
@@ -400,6 +410,9 @@ func _arm_throw() -> void:
 func _arm_aim() -> void:
 	if _overworld == null or not _overworld.has_method("begin_loot_throw") \
 			or not _overworld.begin_loot_throw(self, _entry, _piece):
+		if _carried() and carried_index() < 0:
+			_gone()
+			return
 		Notifications.notify("There is nowhere to point it right now.",
 			UITheme.TEXT_DIM)
 		return
@@ -420,6 +433,18 @@ func resolve_throw(cell: Vector2i) -> void:
 # on, so the screen goes rather than coming back.
 func put_away() -> void:
 	_finish()
+
+# The run this screen was opened in is over (Overworld2._dismiss_uses). Taken
+# down WITHOUT _finish, so nothing hears `finished`: on a lost run the answer to
+# it is the verdict opening again (_on_fatal_use_closed). Nothing is spent. Out
+# of the group at once, so a death check this frame cannot wait on it, and the
+# arrival a teleport owed is released by _exit_tree, as any teardown does.
+func dismiss() -> void:
+	remove_from_group(&"loot_use_modal")
+	if _layer != null and is_instance_valid(_layer):
+		_layer.queue_free()
+	else:
+		queue_free()
 
 func throw_cancelled() -> void:
 	_verb = "quaff"
@@ -1326,10 +1351,16 @@ func _finish() -> void:
 func _rebuild_panel() -> void:
 	for c in get_children():
 		c.queue_free()
-	_panel = ModalScaffold.build_panel(self, ACCENT, Callable(), Vector2(440, 460))
+	# AS TALL AS WHAT IT SAYS, up to the 420px it always scrolled at. It was a fixed
+	# 440x460 whatever it held, so "It smashes. Nothing happens." and its Done
+	# button sat in the top quarter of a panel that was three-quarters empty (the
+	# test bot's screen gallery, 10 Dec 2026). The panel is given a width only, and
+	# the scroll is fitted to its body once that has wrapped (_fit_scroll).
+	_panel = ModalScaffold.build_panel(self, ACCENT, Callable(), Vector2(440, 0))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(404, 420)
+	scroll.custom_minimum_size = Vector2(BODY_W, BODY_MAX_H)
+	_scroll = scroll
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 16)
 	margin.add_theme_constant_override("margin_right", 16)
@@ -1341,6 +1372,20 @@ func _rebuild_panel() -> void:
 	_body.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_body)
+	# Built, a wrapping label has no width and reports a line per word, so the
+	# first measure is too tall; the body settling is what says how tall it is.
+	_body.minimum_size_changed.connect(_fit_scroll, CONNECT_DEFERRED)
+	_fit_scroll.call_deferred()
+
+# The scroll at its body's height, never past BODY_MAX_H: a long list of pieces
+# to pick from still scrolls where it always did.
+func _fit_scroll() -> void:
+	if _scroll == null or not is_instance_valid(_scroll) or _body == null \
+			or not is_instance_valid(_body) or _body.get_parent() != _scroll:
+		return
+	var want: float = minf(_body.get_combined_minimum_size().y, BODY_MAX_H)
+	if not is_equal_approx(_scroll.custom_minimum_size.y, want):
+		_scroll.custom_minimum_size.y = want
 
 func _heading(text: String, color: Color, size: int) -> Label:
 	var l := Label.new()

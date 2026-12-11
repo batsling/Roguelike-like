@@ -177,15 +177,23 @@ func _cover(game: GameData) -> TextureRect:
 
 # The fracture, played from the Amulet backwards — the road the player is about
 # to walk, in the order they will meet it.
+#
+# Only games that changed have a face to turn. When none did, there is no tween at
+# all, because a tween with nothing in it is an engine error the first time it
+# runs. That is a Collapse called up at the start with nothing walked yet: the
+# dev panel's, or the test bot's `collapse=1` (9 Dec 2026). An Amulet win always
+# fractures at least the Amulet's own game.
 func _play() -> void:
 	var order: Array = _road.duplicate()
 	order.reverse()
+	order = order.filter(func(node) -> bool:
+		return not (_faces.get(StringName(node), {}) as Dictionary).is_empty())
+	if order.is_empty():
+		return
 	_tween = create_tween()
 	_tween.set_parallel(false)
 	for node in order:
 		var face: Dictionary = _faces.get(StringName(node), {})
-		if face.is_empty():
-			continue
 		_tween.tween_interval(STEP)
 		_tween.tween_property(face["swirl"], "modulate:a", 1.0, FADE * 0.5)
 		_tween.parallel().tween_property(face["old"], "modulate:a", 0.0, FADE)

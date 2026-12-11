@@ -418,6 +418,19 @@ func _apply_one(op: Dictionary, out: Dictionary, _rng: RandomNumberGenerator) ->
 			# consulted (§7.3, decision #7): the same stats and the same reward a
 			# level always pays, so a Rare potion invents no new payout content.
 			var levels: int = maxi(1, _scaled_value(op, "value", 1))
+			# Past a handful (Sacred Bark doubles it per Bark), the levels are paid in
+			# one step and said in one line: tens of thousands of them, a level at a
+			# time, froze the game for over 20 s (GameState.grant_level_ups).
+			if levels > GameState.MAX_LOOPED_LEVELS:
+				var from: int = GameState.player_level
+				var summed: Array = GameState.grant_level_ups(levels)
+				if GameState.player_level == from:
+					out["logs"].append("It fizzles — there is nothing to level up.")
+					return false
+				out["logs"].append("You gain %d levels and reach level %d%s." % [
+					GameState.player_level - from, GameState.player_level,
+					"" if summed.is_empty() else " — %s" % ", ".join(PackedStringArray(summed))])
+				return true
 			var took: bool = false
 			for _i in range(levels):
 				# grant_level_up needs a character to know what a level PAYS, and a

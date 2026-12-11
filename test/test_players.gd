@@ -578,7 +578,14 @@ func test_a_rolled_shield_card_lays_its_roll_and_identifies_it() -> void:
 	c["roll"] = 2
 	c["roll_known"] = false
 	GameState.shields = 0
+	# The card Shrug it Off deals is held back: an offer someone listens for is
+	# theirs to place. A dealt After Image would pay Shields on this play, and
+	# under Retro Bat its own hidden roll decides how many, so counting it out
+	# is not enough (docs/test-flakes.md).
+	var hold := func(_entries: Array) -> void: pass
+	GameState.loot_offered.connect(hold)
 	LootSystem.use_loot(GameState.loot_items.find(c), {})
+	GameState.loot_offered.disconnect(hold)
 	assert_true(WeaponSystem.roll_known(c), "played, it is known")
 	assert_eq(GameState.shields, 3, "Shrug it Off's 1 and the +2")
 

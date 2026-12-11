@@ -374,7 +374,7 @@ func _build_trail() -> void:
 	var amulet: StringName = GameState.goal_game_id()
 	if current == &"" or amulet == &"":
 		return
-	var dag: Dictionary = RunGraph.shortest_path_dag(current, amulet)
+	var dag: Dictionary = RunGraph.open_path_dag(current, amulet)
 	# The depth of that DAG is how far the run still has to go, and the markers
 	# quote it. Cached here rather than recomputed in _draw: it's a BFS over the
 	# whole graph, and the sky redraws on every pan.

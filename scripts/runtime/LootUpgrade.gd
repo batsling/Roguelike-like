@@ -202,7 +202,8 @@ static func upgrade(entry: Dictionary, amount: int = 1, lasts: String = LASTS_RU
 		return
 	var key: String = GAME_KEY if lasts == LASTS_GAME else RUN_KEY
 	entry[key] = maxi(0, int(entry.get(key, 0))) + amount
-	GameState.emit_signal("inventory_changed")
+	# Inside a trigger chain (Warped Tongs), once at the chain's end.
+	GameState.note_pack_upgraded()
 
 # What an upgrade says it did, for the log and the trigger's toast:
 # "Cleave +1" / "Hero Sword +2 (this game)". Read after `upgrade`, so the name

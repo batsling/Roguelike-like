@@ -283,7 +283,15 @@ func _source_tile(r: Dictionary) -> Control:
 		"status":
 			var st: StatusData = Data.get_status(key)
 			tex = Cosmetics.status_art(st)
-	var frame := PanelContainer.new()
+	# A goal's label is "Name — the goal" (ReportChecklist records it so): the tile
+	# says the NAME, and the goal is on the picture's hover, as the Collection's
+	# tile does it (GoalsBeatenView). The whole sentence under an 84 px tile was cut
+	# at two lines mid-phrase ("Lightning Ring — Defeat"), which the test bot's look
+	# at the screen (LayoutCheck) found on every summary with a weapon or a status.
+	var full: String = String(r.get("label", ""))
+	var shown: String = full.get_slice(" — ", 0) if full.contains(" — ") else full
+	var goal: String = full.get_slice(" — ", 1) if full.contains(" — ") else ""
+	var frame := HoverPanel.new()
 	frame.custom_minimum_size = Vector2(TILE_ART + 8, TILE_ART + 8)
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var gold: bool = kind == "perfect"
@@ -302,12 +310,17 @@ func _source_tile(r: Dictionary) -> Control:
 		g.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
 		g.add_theme_color_override("font_color", UITheme.GOLD)
 		frame.add_child(g)
+	if goal != "":
+		HoverCard.attach(frame, {"title": shown, "art": tex, "lines": [goal]})
 	col.add_child(frame)
 	var name := Label.new()
-	name.text = String(r.get("label", ""))
+	name.name = "SourceName"
+	name.text = shown
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name.max_lines_visible = 2
+	# A name longer than two lines says so, rather than stopping mid-word.
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.custom_minimum_size = Vector2(TILE_W, 0)
 	name.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	name.add_theme_color_override("font_color", UITheme.GOLD if gold else UITheme.TEXT)

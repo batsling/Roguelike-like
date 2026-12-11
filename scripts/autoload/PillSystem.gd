@@ -550,7 +550,13 @@ func _pretty(stat: String) -> String:
 # `random` picks from the whole authored set each time rather than once and
 # repeated, so a doubled Amnesia is two DIFFERENT curses where it can be.
 func _add_curses(op: Dictionary, out: Dictionary, rng: RandomNumberGenerator) -> bool:
-	var count: int = maxi(1, _scaled_value(op, "count", 1))
+	# NO MORE CURSES THAN THE PACK HAS CELLS. A curse never leaves the pack, so
+	# past one per cell none can land: each further one is a placement screen that
+	# closes with it unplaced. Sacred Bark multiplies its copies together, and a
+	# test bot run with 14 of them (x16,384) echoed an Amnesia into 16,384 of those
+	# screens, freezing the game for 145 s on "Take Pill" (9 Dec 2026).
+	var count: int = clampi(_scaled_value(op, "count", 1), 1,
+		maxi(1, GameState.loot_capacity()))
 	var named := StringName(String(op.get("curse", "random")))
 	var taken: Array = []
 	for _i in range(count):
@@ -655,11 +661,29 @@ func _charge(op: Dictionary, out: Dictionary, rng: RandomNumberGenerator) -> boo
 			if GameState.charge_thing(thing, maxi(1, room)) and not touched.has(nm):
 				touched.append(nm)
 	else:
+		# ONCE EVERYTHING HAS REFUSED A CHARGE, THE REST LAND NOWHERE (the test bot,
+		# 10 Dec 2026). 22 Sacred Barks made a 48 Hour Energy 12.6 million single
+		# charges, each one picking a thing, naming it and trying it: the pill never
+		# came back. A relic, a wand or a weapon that refuses is full, and nothing
+		# in a charge empties it again, so a refused thing is passed over (the pick
+		# is still rolled, so the draws are the ones they always were), and when
+		# every thing in the pool has refused the loop is done. A food never
+		# refuses (every charge counts toward its payout), so a pool with one in
+		# it runs every charge as before.
+		var refused: Dictionary = {}
 		for _i in range(count):
-			var thing = pool[rng.randi_range(0, pool.size() - 1)]
+			var idx: int = rng.randi_range(0, pool.size() - 1)
+			if refused.has(idx):
+				continue
+			var thing = pool[idx]
 			var nm: String = GameState.charge_thing_name(thing)
-			if GameState.charge_thing(thing, 1) and not touched.has(nm):
-				touched.append(nm)
+			if GameState.charge_thing(thing, 1):
+				if not touched.has(nm):
+					touched.append(nm)
+			else:
+				refused[idx] = true
+				if refused.size() == pool.size():
+					break
 	if touched.is_empty():
 		out["logs"].append("Everything in the pack is already charged.")
 		return false

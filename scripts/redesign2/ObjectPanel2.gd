@@ -189,6 +189,9 @@ func _machine_row(inst: Dictionary) -> Control:
 	# quietly pushed the row past ROW_WIDTH, and the flow — which is measured to
 	# the pixel — wrapped the shelf onto a second line.
 	btn.clip_text = true
+	# …with an ellipsis, so a name cut short says so ("Blood Donati" read as a
+	# typo in the shop, test bot 10 Dec 2026). The tooltip has it whole.
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.text = data.display_name if data != null else "Machine"
 	var state: String = _state_line(inst, data)
 	if state != "":

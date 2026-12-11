@@ -11,6 +11,829 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A bashed game is not a way through any more — for the route and for the
+  Amulet pressure (11 Dec 2026).** The owner's answer to the route badge
+  question from the bot's session BH, which stood on Blood Dungeon with five of
+  its six doors bashed while the badge read 3 steps through one of them.
+  - **Every distance to the Amulet counts only games still standing.** New in
+    `RunGraph`: `open_distances` (a BFS that never steps through a bashed game)
+    and `open_path_dag` (the shortest-path DAG over the same map), both cached by
+    the bashed list and identical to the whole-map answers while nothing is
+    bashed. The route badge, each card's steps and its pace row
+    (`Overworld2.steps_to_amulet`, which re-counts after any bash), the Optimal
+    Path window, the card popup's route, the map's road, the Amulet on the route
+    strip, the way home on the Collapse screen, the run-over screen's "steps
+    left", the Rift Key's "two hops nearer", the OBS overlay — and the AMULET
+    PRESSURE itself (`GameLoop2.hops_to_amulet`) — all read them. A shut
+    corridor turns a card into `↩ Detour` or `⛔ No route`, which the manual now
+    explains.
+  - **The pressure followed the badge the same day.** It first shipped with the
+    pressure left on the whole map (`cb92f8a`), so bashing near the Amulet could
+    not slow the board, and after a bash the badge and the pace row disagreed.
+    The owner: "It's not on the map so why would it count". Now a bash that
+    lengthens the road eases the pressure with it, and one that shuts every road
+    reads as no route, which has always been Distant.
+  - **The bot reads the badge again.** It had kept its own count of the open map
+    since BH; that copy is gone. Tests: a card turned into a dead end reads
+    `↩ Detour +1`, its Optimal Path skips what was shut and is as long as the
+    badge, and the pressure and the pace row count the same road
+    (`test_overworld2`, `test_play_bot`).
+- **Usable relics with no charge stack in the relic strip (11 Dec 2026).** IV
+  Bag, War Paint and Whetstone (Slay the Spire) now share one tile with a ×N, the
+  way passive relics have since 5 Dec. Their Use button is always ready, so one
+  button on the stack loses nothing: it fires the first copy, and a copy that
+  runs out of uses leaves the stack one smaller (its tooltip says "one of the N
+  held"). Copies with different uses left stay apart (`PackStrip.stack_key`
+  keys a usable relic by its id and uses left); charged relics, counters and
+  upgrades still keep a tile each. Tests in `test_items2`.
+- **Enemies with the same statuses share a checklist row, and the board says
+  which one a tick is for (11 Dec 2026).** The owner's answer to the 961-row
+  checklist the bot's Batsaac run built (VK: 382 bodies, every one stunned and
+  strengthened, three enemies between them, 0.9 s to rebuild after every tick).
+  - **Grouped by everything the rows are read off.** `ReportChecklist.group_key`
+    was the enemy, its goal sentence and whether it came through a rift, and any
+    status at all kept a body out of a group. It now adds each status at its
+    stacks and on its clock, and whatever has been ticked against the body
+    (an armed bonus, Poison triggered, Freeze ticked, the goal answered or armed,
+    a way out taken), so two bodies with one key draw the same rows word for
+    word. Bosses and counted goals still keep a row each.
+  - **One box, and the board picks.** A group's row carried a box per body; a
+    tick on its one box now opens the board pick the Old Beggar uses (`begin_board_pick`),
+    with the banner "Click 1 Monkey on the board to defeat." and a Back that
+    ticks nothing. The body clicked gets what a lone body's tick gives it — the
+    confirm for a goal or a way out, the arm for the rest — because the row's box
+    only presses THAT body's own box (`_arm_launcher`). An armed tick moves the
+    body onto rows of its own, ticked, where it can be taken back.
+  - **The sub-rows are drawn once.** A group's clauses, ways out, bonuses and
+    Poison and Freeze rows hang off its goal once, each with the same pick; so
+    do the standing list's and the OBS overlay's (`ObsCompanion._add_addon_rows`,
+    which a group's row never needed while a group could carry no status).
+  - **Each body still has its box, off the scene tree.** The claim lists the
+    report reads, the Completed Game review and the bot all see per-body boxes,
+    as before; held in a holder that is never added to the tree (`_group_boxes`)
+    and freed with the next rebuild, since a CheckBox costs ~0.17 ms to enter the
+    tree and ~0.03 ms not to (95 ms of the first cut, for 569 nobody sees).
+  - **The board marks the choices.** A pick's candidates were tinted on their
+    frame, which a full-square sprite covers: the three Monkeys that could be
+    clicked looked like the fourth that could not. They now wear a ring over
+    their art and the bodies that are not choices are dimmed
+    (`BattlefieldView._overlay_rings`), for every board pick — the Old Beggar's
+    and Scare Monster's too.
+  - On VK's autosave: 961 rows → 202 (64 groups), a rebuild 887 → 325 ms, and
+    the frame after it 646 → 212 ms. The bot ticks a group's row and clicks a
+    body on the board, as a player does (`PlayBot._tick`); a grouped body's own
+    box is hidden, so it is never one the bot can press.
+  - Tests: `test_overworld2.gd` (the pick, Back, the bonus split, the statused
+    group and the board's marks), the old per-box tests rewritten;
+    `test_obs_companion.gd` (a statused group's way out, once).
+- **A nearly empty tier list draws its covers near full size (11 Dec 2026).**
+  An empty tier row was as tall as a row of covers, so a list with two games
+  ranked fitted six empty rows by shrinking everything to 56%. An empty row is
+  a short lane now (`TierListScreen.EMPTY_ROW_H`, 56px at full size, never
+  taller than a full row at the fitted scale), and the same two games draw at
+  90%. Tests: `test_screens_fit.gd`.
+- **An event carrying a table keeps its way out on screen (10 Dec 2026).**
+  VI photographed A Note For Yourself after Take and Give — the prose, the
+  result line, Iron Wave on a table beside the pack, and "Onward (leaving 1
+  behind)" — as a panel 654px tall in the 657 under the header: touching the
+  header bar, 2px off the window's bottom, Onward cut in half by its scroll.
+  Four things, all in `EventModal2` and `LootDropModal`:
+  - **Sized against the room under the header.** `_panel_size` read the whole
+    window less 64; it reads `ModalScaffold.free_rect` less a gap at each end
+    now, and the chrome is MEASURED (panel minus body) rather than the 110px
+    constant that stood for 124. The panel is 640 with 8.5px either side.
+  - **Hide is on the title's line.** It had a row to itself above the title:
+    ~45px of nothing on a panel whose height is the first thing a table runs
+    out of. The title keeps a margin as wide as the button on both sides, so
+    it stays centred and never runs under it.
+  - **A single offer squeezed by its host goes compact.** The pack gives way
+    by drawing its cells smaller; the offer beside it could not, and was cut
+    off mid-sentence with its Play button under a fold whose scrollbar stood
+    at the far side of the pack. Shrunk below its own height it drops the
+    description (its hover card has it) and keeps picture, name, chips and
+    the button (`LootDropModal._compact_offer`). And the pack is now shrunk
+    by its OWN column's overflow, not the row's — the row's was the offer's.
+  - **Fitted again whenever the column's height moves, and pinned past the
+    table's floor.** A rewrap or a compact rebuild changed the column without
+    the table saying so, and nothing re-fitted. `_right.minimum_size_changed`
+    now does. And if the table is at its floor and the column still does not
+    fit — more prose than any event has, at 720p — the buttons move out of
+    the scroll to sit under it (`_pin_choices`), keeping Onward's focus, so
+    the prose scrolls and the way out cannot. One scroll for words and
+    buttons stays the rule everywhere else.
+  Tests in `test_screens_fit.gd`; the first fails on the old code with the
+  bot's own numbers (64 against the header, 718 at the bottom, Onward off
+  the panel).
+  And from VK (Batsaac, Fracture 1): the shop's narrow column cut its machines
+  to "Blood Donati" and "Donation Mac", clipped mid-word with nothing to say
+  so. A machine's row ends in "…" now (its tooltip has the whole name), as do
+  five more single-line texts that clipped the same way: Escape and the
+  report's button, the splits' names, the manual's chapter buttons and the
+  Stats tab's labels. Nothing changes until a text is too long. VK's other
+  finding, a slow frame on nearly every action over a board of 382 bodies, is
+  measured in `docs/performance-backlog.md` and left for the owner: 820ms of
+  it is a checklist of 961 rows, and that is the rule that a statused body
+  keeps its own row.
+
+- **The rating window keeps clear of the run's header (10 Dec 2026).** Three
+  more sessions (VI, VJ, VK) on the build below. VJ photographed "Rate this
+  game" with no top edge, its title pressed against the header bar: the
+  window was a fixed 668px, centred on the whole window, so on a 720 one it
+  started at 26px, under a ~62px bar that is drawn over every gameplay
+  window. It reads `ModalScaffold.free_rect` now, as the other windows do,
+  and is centred in the room under the bar; where that room is short, the
+  notes box gives way first and the cover after it, never under 96px
+  (`RateGameModal._fit_panel`). Off a run (the tier list's editor) nothing
+  is reserved and it is the size it was. Test in `test_screens_fit.gd`.
+
+- **The offering's title is never squeezed by its button (10 Dec 2026).**
+  Three sessions (VF, VG, VH) on the build above, and a read through their
+  pictures:
+  - **"Choose a Game" a letter a line.** Its line was a pad as wide as the
+    Optimal Path button, the title, then the button, so the title was
+    centred on the panel. A wide board leaves the left column at its
+    minimum, which that line set, and the pad and the button had all of it:
+    VF photographed the title 1px wide. The title and the button are laid
+    over each other across the whole line now, so the title is centred on
+    the panel with nothing to pad it; where the line is short of the title
+    and the button twice over, the title keeps clear of the button instead,
+    and its floor is its longest word (`Overworld2._fit_select_head`). Test
+    in `test_screens_fit.gd`, which stands the line at 1px and at 600px.
+  - **A board wider than the widest canvas ran off the window.** Every
+    relic that grows the ground adds a column and copies stack: VH carried
+    23 Mine-R Constructions (Ultra Duplicators), a board of ~37 columns that
+    needs 1,850px even at the smallest readable cell (44px), and the canvas
+    stops widening at 1,760. The page now measures what it is over by and the
+    board gives up exactly that much, its cells going under 44px then and
+    only then, never under 16 (`BattlefieldView`'s width cap, set by
+    `Overworld2._fit_board_across`, lifted when the board changes size, the
+    way the height cap already worked). The title's room on that page is
+    what showed it can still be short of the button: it is held in by a
+    margin box now, since a Label centres its text on its whole width
+    whatever its own right margin says. Test in `test_screens_fit.gd`.
+  - **The header ran off the window and took the Menu with it.** VG's
+    Retro Bat reached level 106 with 1,418/1,478 Health and 227 Shields;
+    the stat chips grew with the numbers, and with twelve stops on the road
+    strip the header wanted 1,859px against the canvas's 1,760, so Menu
+    sat past the right edge. The strip is the one part of the header that
+    can give way: it now drops its oldest stops, one cover at a time, until
+    the header fits the widest canvas, and takes them back when the numbers
+    shrink (`Overworld2._fit_strip_to_header`). On VG's save it shows nine
+    stops in a 1,706px header. Test in `test_screens_fit.gd`, which fails
+    at 1,830px without it.
+  - **"✓ Comple".** The left column had no floor: it was as narrow as its
+    contents allowed, and Completed Game clips its text (to keep the two
+    halves of its row equal), so on a board grown past the window the
+    board took the rest and VH photographed "✓ Comple" over a checklist a
+    word a line, in a 300px column. It is never under 420px now
+    (`Overworld2.LEFT_FLOOR`). A board fitted to its budget leaves it
+    ~595px at 1280, so the floor is only met past ~10 columns, and the
+    board's width cap above pays for it: on VH's save the column is 420px,
+    the button reads in full, and the board's cells are 22px.
+  - **A pick asked from the chests' screen went under it.** The page opens
+    two drop screens itself rather than through the queue: the chests'
+    screen (`_redeem_pending_chests`, chests an event or a shop handed over)
+    and the Camp's draft. Every "is a drop screen up?" asked the queue's
+    `_drop_modal` alone, so a Scroll of Identify read from the chests'
+    screen's pack started its pick in the page's pack, under the screen's
+    backdrop: VH photographed "Click up to 1 piece in your pack to identify"
+    dimmed at the bottom, its Done out of reach. It is the owner's report of
+    15 Nov ("didn't do the proper selection screen"), in the one place that
+    fix did not reach. `Overworld2._drop_screen()` answers for both kinds
+    now, and the pick, its cancel, the backpack key and a drag let go all
+    ask it; the pick lights the chests' screen's own pack, over it. Test in
+    `test_chest_loot.gd`.
+  - **The bot answers the Camp through the Camp**, as a click does. It
+    called the page's `camp_choose` straight, which skipped the Camp closing
+    itself, so a Tinker's "Click 1 relic…" came up under the Camp's window:
+    a screen no player can reach.
+  - **The bot answers what is on top first.** It answered the haul, a drop
+    and an event in that fixed order and through their own code, which
+    works under a window a player would have to close first: VG walked a
+    haul, its event and the next offering with a Bulwark's use window still
+    open over all three, and an item's info card over the next three. It
+    now answers the topmost of them, and a window over all of them before
+    any (`PlayBot._on_top`); the chests' screen and the Camp's draft count
+    as drop screens, where it used to press their buttons at random. Test
+    in `test_play_bot.gd`.
+
+- **No screen falls back to Godot's own look (10 Dec 2026).** Two more
+  sessions (VD, VE) on the new checks, and what they found:
+  - **The safety net under the fonts never held.** Settings pointed Godot's
+    fallback font at VT323, but a control under no theme stops at Godot's
+    DEFAULT theme, which has a font of its own (Open Sans), so the fallback
+    was never asked. Every screen on a layer nobody dressed drew its text in
+    Open Sans: the board's "⚔ Choose a target" bar (with no ⚔), every relic's
+    reading card, the "Click 1 card in your pack…" banner, and the body of
+    every ConfirmPanel raised on a bare layer ("Destroy it?", a deadly event
+    choice, a deadly deal) — whose Cancel was also the engine's grey. The
+    default theme's font is the game's now (`UITheme.floor_engine_font`), and
+    those screens are dressed (`ItemInfoCard`, `OwnedPick`, `ConfirmPanel`,
+    the peek bar). `test_screens_dressed.gd` opens every screen the run page
+    opens on demand and fails one with no theme above its text; LayoutCheck
+    reports Godot's stock look (its grey button, or its font by an override)
+    in place of the font check, which could no longer fire.
+  - **The haul screen ran off the right edge** when the canvas narrowed under
+    it: the page behind repopulates while it is up, and a narrower offering
+    gives a widened canvas back. The payout's width was worked out once, off
+    the canvas it opened on; it follows the screen's size now
+    (`PostCombatScreen._refit_payout`). And with four bags, the pack at its
+    smallest (half size) is wider than a 1280 window leaves it: it scrolls
+    sideways inside its own column instead of pushing the frame out
+    (`LootDropModal._pack_column`), and its fit width can now narrow the
+    default box as well as widen it (`LootGrid.fit_width`). Test in
+    `test_screens_fit.gd`.
+  - **The haul's way out was below the window on a game before a boss.** The
+    BOSS INCOMING notice sits over the inventory in the left column, which
+    had stopped scrolling when the inventory moved into it, so the frame grew
+    to 887px in a 720 window and took the Resources, the curses and the
+    Travel on button below the bottom edge. The column scrolls again
+    (`PostCombatScreen._left_column`), and the payout is budgeted for its
+    scrollbar. Test in `test_screens_fit.gd`.
+  - **The haul's inventory column held to its width.** Its Resources grid
+    stood two names abreast ("⚗ Transmute 0" beside "🎲 Scramble 3", 229px in
+    a 220px column) and now wraps a pair that does not fit; a long relic name
+    is trimmed with a "…" instead of being cut mid-letter, and a smelted
+    piece's name no longer widens the column (`FullInventory`). The
+    character's name wraps beside its portrait as well ("The Makeshift
+    Sisyphus" needs 248px of the 220); `test_screens_fit.gd` builds the column
+    for every character on the roster.
+  - **"Known this run", open, widened the haul's payout.** On the haul it sits
+    under the offer, one piece wide (232px), but it was built three pack cells
+    wide (312px) wherever it went, so the payout came out wider than the width
+    the screen had worked the pack's share out against, and the frame stood
+    40px past a 720p window. The fold stays however the player last
+    left it, so that was every haul after the first time they opened it. It
+    is built at the width of the column it opens into now
+    (`LootDiscoveries.build`'s `width`). The suite found it, in a shard where
+    an earlier test had left the fold open; the haul test opens it itself.
+  - **Two tests had leaned on Godot's own font.** A rank badge with no theme
+    above it measured "120" in Open Sans and shrank it; in the game's VT323 it
+    fits, so `test_game_ranks.gd` now draws the badge under the theme, as
+    every screen does, with a four-digit rank that does need shrinking. And
+    `test_screens_dressed.gd` puts the window back after pinning it to
+    1280x720, which `test_tier_list.gd` measured against later in the shard.
+  - **The bot no longer files what the haul's summary page hides**: a
+    full-window cover drawn later on the same layer hides what is under it,
+    as one on a higher layer already did. And it now presses the summary's
+    Continue, as a player does: it answered the haul through the screen's own
+    methods, which work under the summary too, so the haul itself had never
+    been on screen for it to look at. Its first look found the boss case
+    above.
+
+- **What the second look found (10 Dec 2026).** Two more sessions (VB, VC)
+  with the screen checks on, and a read through their 74 pictures:
+  - **The XP card was drawn in Godot's own font.** A CanvasLayer passes no
+    theme down, and the card and its RANK UP banners were never given one, so
+    every word on them was the engine's sans rather than VT323, and the "🛞
+    Reward waiting" line was missing its wheel. Both are dressed with the
+    game's theme now (`XpPopup`). LayoutCheck has a check for it, so any other
+    screen built the same way is found: text in the engine's default font,
+    reported once a screen. Tests in `test_screens_fit.gd` and
+    `test_layout_check.gd`.
+  - **The shop printed a coloured number's markup.** A sold "Shrug it Off"
+    read "Gain [color=#4dc76b]+2[/color] Temporary Shield": the shelf joins the
+    hover card's lines, which carry Dexterity's colour, into a plain Label.
+    The two-line tile now takes the colour out and keeps the number
+    (`LiveNumbers.plain`); the opened card draws the colour
+    (`LiveNumbers.body`). LayoutCheck reports markup printed by any plain
+    Label or Button. Tests in `test_live_numbers.gd` and
+    `test_layout_check.gd`.
+  - **A toast stood past the right edge** after a long game name had widened
+    the canvas and given the width back: each line's width was fixed to the
+    lane it was posted in. Standing toasts now follow the lane
+    (`NotificationToasts.set_lane`). Test in `test_screens_fit.gd`.
+  - **The bot no longer reports what nobody can see:** a problem must still be
+    there half a second later (a card sliding away, a panel's first frame),
+    and nothing under a full-window opaque cover (the haul screen's scrim) is
+    looked at. Its glyph check also gave one font's answer to another, which
+    filed the haul's "🛞 Rank-up rewards" button that draws its wheel fine.
+
+- **The test bot looks at the screen (10 Dec 2026).** The owner asked for the
+  bot's runs to catch what looks wrong as well as what breaks. At every step,
+  `scripts/dev/LayoutCheck.gd` walks the drawn screen and files a `visual`
+  finding, with a picture (`look_NN.png`), for any of five things: a piece
+  running off the window, text drawn over other text on the same layer (not
+  counting a drop shadow, a panel drawn over it, or the toasts, which float over
+  the board on purpose), wrapped text squeezed into a column a few letters wide,
+  text cut off with no "…" (a "…" is the screen choosing to trim, and is left
+  alone), and a character the font cannot draw. The report also keeps a picture
+  of every new combination of screens the bot reached (`screen_NN.png`, under
+  *Screens seen*), because most of what looks wrong is nothing a check can
+  name. Tests in `test_layout_check.gd`. The first session (VA, three runs) and a
+  read through its 40 pictures found these, all fixed:
+  - **The XP card was left off the window.** It slides into the bottom-right
+    corner, and a game with a long name widens the canvas (1386x779) while it
+    is up. When the game gave the width back, the card stayed where the wide
+    canvas had put it: 90 px past the right edge and 43 past the bottom. It is
+    now placed again whenever the canvas or the card changes size
+    (`XpPopup._place`). Test in `test_screens_fit.gd`.
+  - **The XP card covered the toasts and the haul's buttons.** The toast stack
+    now rises over the card while it is up (`XpPopup.foot_changed`, via the
+    stack's own `set_bottom_inset`, which nothing had called), and the card
+    slides away when the haul's summary opens, showing its RANK UP banners
+    first. Tests in `test_chest_loot.gd`.
+  - **The XP card and its RANK UP banner were drawn over every modal.** Its
+    layer was the header's plus one, so the banner sat across an event's text
+    and the item card's chips, and the card over an event's corner, though
+    its own comment said it belonged under them. It has a layer of its own now,
+    `UITheme.Layer.XP_CARD`, over the page and under every modal. Test in
+    `test_design_tokens.gd`.
+  - **The drop modal ran off the bottom with a band of nothing inside.** It
+    measured its body once, while building, when a wrapping label has no width
+    and reports a line per word, and it allowed a fixed 92 px for what sits
+    outside the scroll, which a curse (a bin over its button) outgrows. The
+    curse modal kept a 533 px body for 434 px of content and ended 6 px below a
+    720p window. It now measures again once laid out, and measures its chrome
+    (`LootDropModal._refit_body`). Test in `test_screens_fit.gd`.
+  - **The use modal was a fixed 440x460, whatever it said.** "It smashes.
+    Nothing happens." and its Done button sat in the top quarter of a panel
+    three-quarters empty. It is fitted to its content now, up to the 420 px it
+    always scrolled at (`LootUseModal._fit_scroll`).
+  - **The haul's summary cut a source's goal off mid-sentence.** A tile
+    labelled "Earthquake — Attack an enemy with a spherical rock" showed
+    "Earthquake — Attack an". The tile shows the name, with a "…" if it must,
+    and the goal is on its hover card (`ReportSummary._source_tile`).
+
+  What the check found and was judged right as it is: names trimmed with a "…"
+  on tiles and buttons, a rarity star on a chest badge, and toasts over the board.
+
+- **The test bot walks only routes that still exist (10 Dec 2026).** Session BH
+  (Fracture 8, uses everything, seed 721000) spent games 44 to 74 of one run
+  going back and forth between 20 Minutes Till Dawn and Blood Dungeon. Five of
+  Blood Dungeon's six neighbours had been bashed, but the route badge
+  (`Overworld2.steps_to_amulet`) measures the whole map, so it still read 3 hops
+  through the bashed Spelunky Classic, and the bot took the nearest card nine
+  times in ten. The badge is left as it is: it is the same distance the Amulet
+  pressure is priced on (`GameLoop2.hops_to_amulet`), and its comment says bashing
+  is meant not to move it. The bot now counts hops over the games still
+  standing (`PlayBot._open_distances`). Test in `test_play_bot.gd`. A pick in the
+  pack is now logged with its verb ("destroy", "copy its effect"), because
+  session BI's 20 s freeze was filed only as "a pick of 42" after a chain of uses
+  that could each have opened one.
+
+- **The test bot keeps a save for its first six slow frames (10 Dec 2026).** A
+  frame over 2 s was filed with no save, so one on the last run of a session
+  could not be stood on again: the run was over and its autosave gone by the
+  time anyone read the report (session BG, Retro Bat, seed 709024: The Book of
+  Belial at game 37). Slow frames now keep `slow_NN.json`, six a session, from a
+  budget of their own so they never take a crash's or a freeze's save
+  (`BotReport.MAX_SLOW_SAVES`). Tests in `test_play_bot.gd`.
+
+- **A press of a counted goal's `+` rebuilds the checklist once (10 Dec 2026).**
+  The test bot's session BF (Batsaac, Fracture 6, seed 697001: 100 bodies on the
+  board) filed ticks of Skeletal Bastion's "Defeat 3 skeletons with a ball" as
+  2.3 s frames. Each press of `+` or `−` repaints the page, which rebuilds the
+  checklist when the tally it shows is behind, and then the list rebuilt itself
+  a second time from the same state (~200 ms with 100 bodies). It now rebuilds
+  only when the page has not (`ReportChecklist._rebuild_if_behind`). A row
+  answered or a goal armed still rebuilds every time. Two presses on a 100-body
+  board: 1.7–1.9 s → 1.5–1.6 s; the rest is the page's own repaint, recorded in
+  `docs/performance-backlog.md`. Test in `test_overworld2.gd`.
+
+- **Losing Health on a run full of relics no longer freezes the game (10 Dec
+  2026).** The test bot's session BD (Retro Bat, seed 673019: 3,600 relics, 60
+  bodies on a 111x45 board) froze for 20 s playing a Question Mark Card. The
+  pack's Pain took 1 Health twice, and 343 relics answer a Health lost: 139
+  Piggy Banks pay Gold, which 108 Dragon Fruits answer, and 196 Fanny Packs drop
+  loot. Each drop rolled its kind by walking the whole pack sixteen times (28 ms
+  a drop) and scanned the board for a free square reading its height once a
+  column. The kind weights are kept until the relics held change
+  (`GameState._loot_kind_weights`), and every whole-board scan in `GameLoop2`
+  reads the height once. One Health lost on BD's save: 10.5 s → 4.8 s, ending
+  with the same Health, Max Health, Gold, pack and drops. Tests in
+  `test_peglin_isaac_loot.gd` and `test_gameloop2.gd`; what is left is in
+  `docs/performance-backlog.md`.
+
+- **A use screen is no longer left waiting on an aim that was never armed (10
+  Dec 2026).** The test bot's session BA (Batsaac, Fracture 2, seed 637014) had
+  two use screens open on one Wand of Haste Monster. The first zap used it up,
+  and the second then armed its aim on a wand that had left the pack. The board
+  put that aim away as it armed it, in the same redraw, and said so before the
+  page had noted which screen was waiting, so nobody heard. The screen hid itself
+  to wait for a click on the board that could never come. Now the board will not
+  arm an aim for a piece that is gone (`BattlefieldView.begin_loot_throw`), the
+  page notes a waiting screen only when the board is still aiming
+  (`Overworld2.begin_loot_throw`), and a screen whose piece is gone says "no
+  longer in your pack" and closes, as it already did when the piece left
+  mid-aim (`LootUseModal._arm_throw`, `_arm_aim`). Test in `test_overworld2.gd`.
+
+- **A mine chain on a crowded board no longer freezes a game pick (10 Dec
+  2026).** The test bot's session AY (Retro Bat, Fracture 5, seed 613003: 13,015
+  relics, 515 Landmines, 1,044 Brimstone Bombs, 33 bodies on an 81x9 board)
+  froze for 59–75 s picking a game. A body that found no room shoved another
+  onto a mine; its Brimstone blast laid fire down its row and column, and 217
+  mines went off in a chain. Every square of fire asked every body where it
+  stood, and each answer read the board's size from the pack (a hash of 13,015
+  relics) seven times. The deal chip, repainting on each of the chain's 1,889
+  board changes, summed every relic's deal chance three times a paint. Now the
+  board's width is one pack read (`GameState.grid_item_counts`), `entry_cells`
+  reads each size once, fire reads it once a square (again after an effect, the
+  only thing that can change it) and the shove planner once a plan; the deal
+  chance is kept in the pack memo (`GameState.held_stat_bonus`). No rule moved:
+  four spawns on AY's save end with the same board, tiles, Health, Gold and pack
+  as before, in 1.1 s instead of 15.9 s. The pick is 12.8 s; what is left is
+  recorded in `docs/performance-backlog.md`. Tests in `test_gameloop2.gd` (fire
+  across a 14x14 board past 30 bodies with a 50,000-piece pack: 4.6 s → 0.13 s)
+  and `test_deal_rooms.gd` (the share follows the pack; 1,000 asks 8.6 s →
+  0.14 s).
+
+- **A bomb or a push repaints the page once, not twice (10 Dec 2026).** The
+  loop ends Bomb, Push and the frozen push by saying `loop_changed`, and the
+  page repaints the moment it is said; the button's handler then repainted the
+  whole page again. On the test bot's session AY (Retro Bat, Fracture 5, seed
+  613003: 4,823 relics, 54 pieces of loot) a repaint is ~250 ms, and each bomb
+  was a frame of over 2 s drawn. The handlers repaint now only when the loop's
+  listener has not already done it this frame (`Overworld2._refresh_unless_painted`:
+  held, owed or never painted, they repaint as before). A bomb on AY's save:
+  550–670 ms → 240–480 ms headless. Test in `test_overworld2.gd` (the relic strip
+  is built once for a bomb).
+
+- **The reward table draws 48 pieces at most, and a crash with 4,095
+  Duplicators is gone (10 Dec 2026).** The test bot's session AU (Batsaac,
+  Fracture 6, seed 565019) held 4,095 Ultra Duplicators, so a Caffeine Pill
+  taken off the haul came with 4,096 pills, all of them offered to the haul's
+  table at once. The table drew a cell for every piece, twice (once for the
+  offer, once when the chest it came from closed): about 400,000 controls in one
+  frame. The engine's message queue ran out of room and the game crashed.
+  The table now draws the first `LootDropModal.MAX_OFFER_CELLS` (48, sixteen rows
+  of three) with a line under them, "+N more on the table: they move up as these
+  are taken". Nothing about the table's rules moved: every piece is still on it,
+  *Take* takes from all of them, and leaving counts them all. Test in
+  `test_chest_loot.gd` (192 pills: 587 nodes drawn rather than 2,170).
+
+- **A relic's pickup recomputes the pack in one walk, not two (10 Dec 2026).**
+  Session AS (Batsaac, Fracture 1, seed 541006) froze for 20 s on a Calling
+  Bell taken with 511 Ultra Duplicators held: 512 bells, each placing a curse and
+  handing over three relics, so 1,537 relics taken one at a time into a pack
+  growing from 1,521 to 5,102. Timing each step of those pickups put 29 s of the
+  38 in the two recomputes each one runs, and half of each recompute was a
+  second walk of the whole pack looking for the three relic kinds that switch a
+  stat rule on (Paper Bag, Rock Bottom, Cricket's Head), which no relic in the
+  catalogue is today. The first walk picks them out now, and a relic with no flat
+  stat is not asked to copy its empty bonus list. The state after a Calling Bell,
+  a Cauldron, a Padding and a Lucky Hat on AS's save was compared before and
+  after: identical. Calling Bell 38–39 s → 26–27 s, Cauldron 2.1–2.3 s →
+  1.4–1.5 s. The bell is still a freeze at that size: see
+  `docs/performance-backlog.md`. Test in `test_items2.gd` (the three switches,
+  which no test covered, are found among plain relics and multiply).
+
+- **Bot: the two buttons that write into the project are never pressed (10
+  Dec 2026).** The Radio's *Export song list* and Settings' tag *Export* write
+  into `tools/` when the game runs from the project, which is where the bot runs.
+  One pressed by a bot left a `tools/radio_import.json` in the checkout; a
+  `tools/tag_edits.json` would have read as the owner's own tagging and been
+  applied to the sheet. `PlayBot.NEVER_PRESS` names both buttons. Test in
+  `test_play_bot.gd`, which builds both screens for real so a renamed button
+  fails it.
+
+- **A test that compared where loot landed now counts what was offered (10 Dec
+  2026).** `test_potion_system.gd`'s check that six levels at once pay what six
+  single ones do compared Rodney's pack after each, and failed now and then in a
+  full run: which kinds the loot rolls are depends on what the profile has
+  unlocked, and that moved between the two halves. It now counts the pieces
+  offered (six), which is what a level pays.
+
+- **Bot: a run of curses to place is progress, not a stuck page (10 Dec
+  2026).** The bot answers what the page raises for at most 60 steps before it
+  files "the page never went quiet". Session AT (Retro Bat, Fracture 2, seed
+  553015) was handed more than 60 curses in a row, one modal each, and filed
+  that while every step had closed a modal. A curse answered now gives its step
+  back, up to `MAX_SETTLE_CURSES` (2,000), so a curse that came back forever is
+  still filed. The game is unchanged. Test in `test_play_bot.gd` (70 curses are
+  placed with no stuck finding).
+
+- **A Calling Bell taken with 127 Ultra Duplicators froze the game (10 Dec
+  2026).** The test bot's session AR (Rodney, Fracture 0, seed 529008) held 530
+  relics, 127 of them Ultra Duplicators, and 167 pieces of loot in 45 bags
+  joined by a Link Cable. It froze for 20 s taking from a chest. Taking each
+  relic in turn on its save found four slow ones:
+
+  | pickup | before | after |
+  |---|---|---|
+  | Calling Bell | 29–31 s | 4.8–5.8 s |
+  | Mine-r Construction | 2.6 s | 0.11 s |
+  | Philosopher's Stone, Runic Dome | ~0.46 s | ~0.06 s |
+
+  Nothing a pickup does changed: the state after each (relics, pack, statuses,
+  stats, Health, Gold, board, bodies) was compared field by field, before
+  against after. What changed is how often the same answers are worked out:
+  - *A relic taken no longer re-asks the pack.* The pack's statuses and the
+    "this food is ready" check run when the pack itself moved, and the list of
+    the pack's passives is kept until it does. A bell's 127 copies hand over
+    384 relics, and each one used to redo all three.
+  - *Each piece's food is worked out once a pack* (`LootPassives._pack_foods`).
+    Under Link Cable every piece is beside every other, so the ready-food check
+    asked every piece about every piece: 37 ms → 2.5 ms on AR's pack.
+  - *The board's size is read once a question, not once a cell.* 128 Mine-r
+    Constructions grew the board to 151x137, and seating the three bodies
+    waiting off it checked about 100,000 cells, each asking the relics how big
+    the board was: 2,987 → 98 ms.
+  - Smaller ones: Link Cable's flag is answered from the pack memo, a one-cell
+    piece's cells are its slot (laying out the pack 8.7 → 1.2 ms), and the
+    relic recompute walks its sources once instead of six times.
+
+  The bell's 5 s left is the rule as written: 640 relics, each recomputing a
+  pack of up to 1,400, and 120 curses that really do change the pack
+  (`docs/performance-backlog.md`). Tests in `test_loot_passives.gd` (a ready
+  food says so once and a relic is not news again; a new run's piece holds its
+  status up; a pack swapped for an equal one is answered with its own pieces; a
+  food moved away stops counting) and `test_gameloop2.gd` (a lane scored with
+  the stack worked out once scores as asked fresh; a body waiting off a board
+  grown by forty copies walks on).
+
+- **An Old Coin taken with 511 Ultra Duplicators froze the game (10 Dec 2026).**
+  The test bot's session AS (Batsaac, Fracture 1, seed 541006) held 1,521
+  relics, 511 of them Ultra Duplicators, and two Paddings. An Old Coin arrived
+  as 512 copies, each paying its +6 Gold. Each gain of Gold re-added the
+  whole pack's bonuses, because Padding's Max Health follows the purse, and
+  each gain fired `gold_gained`, which asked every relic held whether it
+  answers that hook. That froze for over 20 s while the process grew by 3 GB.
+  Two changes, no rule changed:
+  - A move of Gold reruns only the scaling pass (`_rescale_item_bonuses`).
+    What is owned didn't change, so the flat bonuses kept from the last full
+    pass still stand, and the answer is the one the full pass gives.
+  - A hook asks only the relics with a trigger on it, kept in the pack memo
+    until what is held changes (`_items_answering`). This speeds every hook in
+    a big pack, not only this one.
+
+  The same pickup on AS's save: 2,537 ms → 46 ms headless, and 5,293 ms →
+  646 ms with the page built, with the same Gold, Max Health and Health at
+  the end. Tests in `test_padding.gd` (a move of Gold lands where a full pass
+  would; every Old Coin copy pays) and `test_items2.gd` (a relic answers a
+  hook from when it is taken until it goes).
+
+- **Potion of Raise Level under many Sacred Barks froze the game (10 Dec
+  2026).** The test bot's session AP (Zagreus, Fracture 0, seed 505004) held 15
+  Sacred Barks, so one Raise Level paid 32,768 levels. One at a time, each with
+  its own achievement check, toast, chest toast and log line, the quaff froze
+  for over 20 s; the bot drank three, and the session ran out of memory. Past 16
+  levels the potion now pays them in one step (`GameState.grant_level_ups`):
+  the same level, stats, chests and loot as that many single levels, one
+  achievement check at the level reached, one toast, and one line on the potion
+  screen ("You gain 32768 levels and reach level 32776"). Gold is still paid a
+  level at a time, since Dragon Fruit counts every gain. The doubling itself is
+  unchanged. One quaff on AP's save: 8.5 s → 3 ms. Tests in
+  `test_potion_system.gd` hold the batch to what single levels pay, for each
+  kind of payout.
+
+- **The test bot no longer files a debt left standing (10 Dec 2026).** A Credit
+  Card can leave the pack while you owe: A Note For Yourself takes a card, and a
+  bin or a transmute can too. The debt stands until gold pays it down, as
+  `GameState.set_gold` says. The bot compared gold with the allowance alone, so
+  session AN (seed 481019, game 22) filed −6 Gold with no card left as a broken
+  rule. It now files gold that FALLS past what a card allows, which is still
+  never meant to happen. No change to the game.
+
+- **Escaping the Amulet game won the run (10 Dec 2026).** The spec says a run is
+  won by reaching and clearing the Amulet game, but `report()` treated ANY end of
+  the Amulet game as clearing it, including an escape. So three logged lost runs
+  and the Escape button won a run without beating the game. So did a Telepill or
+  a Scroll of Teleportation used mid-game, since both walk you out the same way.
+  Escaping the Amulet game is now an ordinary escape: the run goes on, the game
+  is still the Amulet game, and you come back to clear it. The test bot found it:
+  session AN (Basic, Fracture 0, seed 481000) "won" runs 2, 4, 10 and 12 by the
+  Escape button, and runs 13 and 15 by a Telepill and a Scroll of Teleportation,
+  which its row filed as "left" and "died". Half of the eight wins it counted were
+  escapes, so bot win rates before this fix run high. Tests in `test_fracture.gd`
+  (an escape and a teleport leave the run going; a completion still wins).
+  - **The bot** stops using things once a run is over (`PlayBot._run_ended`). In
+    run 13 it went on using its pack after the Telepill had ended the run. The
+    use screen's driver found the run-over screen on top, pressed
+    "⟳ Another run" and then Cancel, and the page left for the menu. In run 15
+    it pressed "Begin" instead and played on in a new run inside the old row.
+
+- **Millions of Luck, and a 48 Hour Energy under 22 Sacred Barks, froze the
+  game (10 Dec 2026).** The test bot's session AH (Basic, Fracture 0, seed
+  409003) held 22 Sacred Barks, which multiply a consumable's numbers by about
+  4.2 million, and 22 Echo Chambers. Each Echo Chamber use replayed the last
+  three pills, Luck Up among them. That left the run with 8.4 million Luck.
+  Luck gives one extra roll per two points and keeps the best result, so every
+  roll in the game looped about 4 million times: one rarity roll took 8.4 s, and
+  the next haul froze long enough that the session ran out of memory. Two fixes,
+  and neither changes the odds:
+  - Past 256 extra rolls (`Stats.MAX_LOOPED_REROLLS`, Luck above 512), the best
+    of the extra rolls is drawn in one step from its exact odds. This covers
+    every roll Luck touches: a chance, a range, the rarity ladder. Below that,
+    rolls loop as they always have, so an ordinary run rolls exactly as before,
+    seeds included. There is no cap: a million Luck is still a million Luck.
+  - The same replays sometimes rolled a 48 Hour Energy: 12.6 million single
+    charges, each picking something in the pack and naming it. A relic, wand or
+    weapon that refuses a charge is full, so once everything has refused, the
+    rest of the charges land nowhere and the pill stops there
+    (`PillSystem._charge`). With food in the pack, every charge still counts.
+  The pill now takes 2 ms; it took up to 45 s.
+- **Many Warped Tongs froze the game when you picked a game (10 Dec 2026).**
+  The test bot's session AF (Batsaac, Fracture 1, seed 385006) held 511 Ultra Duplicators and took the
+  Ominous Forge's Rummage three times. Each Rummage gives a Warped Tongs, so
+  that came to 1,414 of them. Every Tongs upgrades a piece when a game is picked,
+  and every upgrade told the whole game the pack had changed. Each of those
+  notices worked out the 3,199-relic pack again, so picking a game froze for
+  27 s. Upgrades made during a chain of item effects now send that notice once,
+  when the chain is over (`GameState.note_pack_upgraded`). The pick takes 1.1 s.
+  No rule changed: every Tongs still upgrades its piece.
+- **A pile of Steam Sales broke the shop's prices (9 Dec 2026).** The test
+  bot's session V held 31 Ultra Duplicators when it bought a Steam Sale, so it
+  ended up with 32 of them. The shop works a price out exactly, as a fraction:
+  every price cut multiplies the bottom of the fraction by 100. After 32 cuts
+  that number no longer fits in the game's integers and wraps round to exactly
+  0, so the shelf divided by zero. Before that point the top of the fraction had
+  already overflowed into nonsense prices. Now the first five cuts are worked
+  out exactly, as before, and any further cuts in floating point
+  (`ShopSystem.discounted`). A price above 0 still never drops below 1, and a
+  100% cut still makes it free. With 32 Steam Sales everything costs 1 gold.
+- **Taking an item with many Ultra Duplicators crashed the game (9 Dec
+  2026).** The test bot's session AB (Retro Bat, Fracture 3, seed 349002) had
+  63 Duplicators when it took a Cauldron (5 potions on pickup) from the haul
+  screen. All 64 Cauldrons offered their potions one at a time, and the haul
+  screen redrew its whole table for each offer. The game froze for 20 s and then
+  crashed: Godot's message queue overflowed. A Duplicator's copies now offer
+  their loot together, in one go (`GameState._add_copies`). The same 369 potions
+  land on the same table, and the pickup takes 0.8–1.3 s. The doubling is
+  unchanged, as the owner asked.
+- **A Dash from a big hub froze the page for a second and a half (9 Dec
+  2026).** Four test-bot sessions in a row filed a slow Dash (2.2–4.2 s under
+  the bot's load). A Dash lists every game connected to where you stand, and
+  Slay the Spire is connected to 176. Each card decoded its cover on the spot,
+  ~8 ms apiece, so opening that Dash took 1.5–1.8 s on an idle machine, and
+  again whenever other screens had pushed those covers out of the cache. A list
+  of more than 12 cards now loads its covers on a loader thread, the way the
+  Collection's Games tab does: a cover already decoded goes straight in, and the
+  rest show the loading tile until they arrive
+  (`OfferingCards.SYNC_COVERS`). Opening it now takes 0.2 s, with the covers
+  arriving over the next half-second to second and no frame over 145 ms. The
+  ordinary three-to-five-card offering is drawn exactly as it was.
+- **A pack with many bags slowed every screen to a crawl (9 Dec 2026).** The
+  test bot's session P (seed 205008) played a 28-game run whose pack grew to
+  103 pieces in 32 bags. By the end, picking a game took 27 s, the haul screen
+  9 s, and a dash or a purchase 5–16 s. It looked like something leaking within
+  the run, but replaying the save showed the slowness came with the pack. Laying
+  the pack out (which piece sits in which slot) took 6.5 ms. The pack grid asked
+  for it for every cell it drew, and each piece's hover card asked three more
+  times, so one redraw of the pack took 7.7 s. With the loot window open, every
+  refresh of the page redraws it. The layout is now worked out once and kept
+  until the pack changes (`GameState.loot_layout`, keyed on the pieces and the
+  bags). A piece's charge progress now reads only that piece's own passives,
+  not the whole pack's (`LootPassives.kill_progress`). On the same save, picking
+  a game went from 33 s to 0.9 s, the haul from 8.9 s to 0.84 s, and a dash from
+  7.7 s to 0.28 s. No rule changed.
+- **A use screen left open when the run died followed you into the next run
+  (9 Dec 2026).** The test bot's session T (seed 253019, run 20) played a card
+  that had to be aimed, and the card killed the run. The card's screen stayed
+  open, hidden behind the run-over screen, waiting for a throw. The next run
+  inherited it, and it still had no target. Now the run-over verdict closes any
+  use left open: a card or potion screen, an aimed throw, an owned pick, the
+  Smelter. A new run does the same, in case one got past the verdict
+  (`Overworld2._dismiss_uses`). The card's screen is closed without saying it
+  finished, since that would call the death a second time.
+- **12,289 chests at once froze the haul for 43 seconds (9 Dec 2026).** The
+  test bot's session S (seed 241006) stacked Sacred Barks until one report
+  banked 12,289 chests. The haul screen rolled every one of them as it opened:
+  43 s and 1.6 GB, and with three other sessions sharing the machine the bot
+  was killed for lack of memory.
+  The haul now rolls 20 at most (`Overworld2.CHEST_BATCH`). The rest stay
+  banked and open 20 at a time once the haul closes, each batch opening the
+  next. The same report now takes 1.1 s and 311 MB. No chest is lost and none
+  is rolled differently; the doubling is as it was.
+- **One Fruit Juice froze a very big run for 10 seconds (9 Dec 2026).** The
+  test bot's session L (seed 193000, Fracture 0) grew a pack of 3,321 relics
+  from 511 Ultra Duplicators, and one Fruit Juice froze the game for over 20 s
+  under the bot (8–13 s measured on its save). Two loops each walked the whole
+  pack once for every relic:
+  - *Every Max Health gain walked the pack four times* (is there a Salt Shaker,
+    a relic that scales off Max Health, a relic whose statuses wait on Health),
+    ~1.8 ms a walk. A gold payout fires all 258 Dragon Fruits, and Echo Chamber
+    replaying three loot paid out several times. The pack memo that answers
+    those questions (`GameState._pack_memo`, 5 Dec) was only switched on around
+    the Duplicator's copies. It is now always on, keyed on the inventory's hash:
+    one gain went from 7.25 ms to 0.04 ms.
+  - *A Charged Penny sized up every chargeable relic*, ~1,300 of them, and each
+    one's charge cap asked `overcharge_uses()`, a walk of the whole pack. The
+    Battery count is in the memo now, and so is Rejuvenation Rack's
+    `heal_multiplier()`, which every heal asks. One Penny went from 930 ms to
+    500 ms.
+  The whole quaff is now 2.6–3.2 s on that save. What is left grows with the
+  pack rather than with its square (`docs/performance-backlog.md`). No rule
+  changed: the doubling and the copying are as they were.
+  - *The memo holds the pack it answered from.* Godot hashes an object by its
+    address. When a relic was taken out, freed and replaced by a new one in the
+    same slot, the new one came back at the same address 200 times out of 200,
+    and the pack hashed exactly as before. So the board-size cache pushed earlier
+    today could have kept a grown board after its Mine-r Construction was
+    swapped for something else. The memo now keeps a shallow copy of the pack
+    (copy-on-write, 0.1 µs), so no relic in it can be freed while its answers
+    stand. The board-size counts moved into the same memo. Tests in
+    `test_mask_and_duplicator.gd` and `test_gameloop2.gd`, each failing every
+    round without the held copy.
+
+- **The test bot can walk the Collapse home (9 Dec 2026).** Across about 230
+  runs the bot won 34 times, at Fractures 0 to 8, and never at 9 or 10. A
+  session pinned to Fracture 10 died within five games every run. So Fracture
+  10's Collapse (carrying the Amulet back to the start over a fractured road,
+  `docs/fracture-design.md` §7) was never played end to end. `collapse=N` on
+  the command line (`PlayBot.collapse_after`) turns each run round for home after
+  N games, through the dev panel's way in (`Overworld2.begin_collapse_now`). It
+  checks the Amulet is in hand and the start is the goal, and then the bot's
+  steering, which aims at `GameState.goal_game_id()`, walks it home. A run that
+  was turned round reports `home` or `died going home`. Test in
+  `test_play_bot.gd`.
+  - *A Collapse with nothing to fracture raised an engine error.* Called up
+    at the start before anything was walked, the Collapse screen had no game to
+    turn over, and still started its animation with nothing in it. Godot calls
+    that an error the moment it runs. The screen now plays only the games that
+    changed, and nothing when none did (`CollapseScreen._play`). An Amulet win
+    always fractures at least the Amulet's own game, so only the dev panel (and
+    now the bot's `collapse=1`) could reach it. Test in `test_fracture.gd`.
+
+- **The checklist stops flickering between two widths (9 Dec 2026).** Found on
+  the next round of bot sessions (seeds 121000–157000, each Godot held to one
+  render thread). A crowded checklist is split into two columns and drawn at
+  the 0.75 scale floor. When it is still too tall, its scroll shows a
+  scrollbar, and that scrollbar takes 6 px of width. With less width the two
+  columns split at a different row and came out SHORTER (444 instead of 458),
+  short enough to fit. So the scrollbar went away, the width came back, and the
+  list was too tall again. `ChecklistFlow`'s cap (5 Dec) had already stopped this
+  from crashing the game, but it was still laying the list out 48 times a frame.
+  The checklist's scroll now always reserves the scrollbar's width
+  (`SCROLL_MODE_RESERVE`, the fix `ProofView`'s hosts already use), so the
+  list's width no longer depends on its height. A short list's rows stop 6 px
+  short of the panel's edge. `test_checklist_flow.gd` now plays the loop in a
+  real ScrollContainer: AUTO loops and RESERVE settles. `test_overworld2.gd`
+  pins the page's setting.
+  - *Slow frames from running four sessions at once.* Software rendering
+    (llvmpipe) spreads each frame over one thread per core. Four sessions on four
+    cores ran the load average to 10, and every session reported a 3–7 s "slow
+    frame" on its first goal. With `LP_NUM_THREADS=1` that went away. Timed
+    alone, nothing the slow frames named was slow:
+    - the first kill: under 0.5 s with its frames;
+    - a Dash: under 0.3 s;
+    - a Teleport: 0.7 s the first time (it escapes the game and arrives at
+      another), then about 0.2 s.
+
+- **Two freezes on very big runs, found by the test bot (9 Dec 2026).** Three
+  more sessions (seeds 85000, 97000 and 109000; 54 runs, about 300 games) found
+  two stalls. Both happened on the same run (97003, Fracture 1), 35 games deep with
+  252 relics, 14 of them Sacred Barks.
+  - *The Full Health pill froze the game for 145 seconds.* The run held 14
+    Sacred Barks. A Bark DOUBLES what a piece of loot does per copy
+    (`GameState.loot_multiplier`), so 14 of them multiply by 16,384. The pill's
+    echo replays the last pill, and the last pill was Amnesia, whose `add_curse`
+    then put 16,384 curse cards up, one placement screen each. A pill now adds no
+    more curses than the pack has cells (`PillSystem._add_curses`). That's 0.5
+    seconds on the saved run. The Barks still double everything else. Three
+    loops that run once per unit grow the same way and are left for the owner
+    to decide: a scroll's `spawn_enemy`, a potion's `gain_level` and a pill's
+    `charge` with food in the pack. Past 62 Barks the multiplier overflows.
+  - *Every enemy that walked on cost up to 430 ms.* Ranking the lanes for one
+    spawn checks thousands of cells. Each check asked the board's size, and each
+    ask walked the whole inventory three times, which is 252 relics on that run.
+    A report whose Candy Bags rolled a boss stood for over 5 seconds. The board's
+    two item counts are now kept under the inventory's own hash
+    (`GameState._grid_item_counts`), so a spawn costs about 15 ms and the report
+    about 1.2 s. Test in `test_gameloop2.gd`.
+  - *Bot fixes.*
+    - A curse that has nowhere to go (`LootDropModal.no_way_in`) closes its modal
+      unplaced by design, and the bot no longer files that as a finding.
+    - In the last 30 presses of a screen that will not settle, the bot prefers a
+      way out (Back, Close, Cancel) to a way on. That stops it wandering the
+      Tier List until it gives up.
+    - It stops playing a game the run has already left, for example after a
+      teleport (`PlayBot._moved_on`).
+
+- **The test bot charges and swings weapons, and stops pressing nothing (9 Dec
+  2026).** The owner asked for more bot runs to find issues. The first two
+  sessions (seeds 61000 and 73000) showed three gaps in the bot itself:
+  - *No weapon was ever swung.* A weapon charges only when its goal row on the
+    checklist is ticked (`docs/loot-passives.md` §12). The bot ticked body goals,
+    the level-up, and status, bonus and "or instead" rows, but never a weapon's
+    row. So every weapon it carried stayed empty. The checklist now lists those
+    rows (`ReportChecklist.weapon_checks`), and the bot ticks them. It also ticks
+    the other rows it skipped: Poison's any-time rows, Freeze's every-game rows,
+    event goals and a Mysterious Mask's level-ups (`PlayBot._tick_rows`). It
+    ticks before it spends things, so a weapon the tick fills is swung in the
+    same game. A tick that pays on the spot rebuilds the checklist, so the bot
+    reads the lists again after each one. Ticking from a list read beforehand
+    charged only the first of two weapons.
+  - *It pressed a button that does nothing, about 2,000 times.* Every
+    `ModalScaffold` modal puts a blank full-screen Button behind its panel to
+    catch clicks. When the modal has no dismiss, it is wired to nothing. The bot
+    counted it as a way forward, so on an empty weapon's screen (Cancel and a
+    disabled Swing) it pressed it about 47 times before trying Cancel. A button
+    nothing answers is now pressed only when it is all there is
+    (`PlayBot._does_nothing`). That way a screen with no way out is still filed
+    as one that would not close.
+  - *It opened empty weapons.* An empty weapon's screen offers only Cancel, so
+    each opening spent one of the eight uses a game allowed in the *use
+    everything* style. The bot now opens a weapon only once it is full or can
+    evolve.
+  - *It filed the rating modal as a screen that would not close.* A click on a
+    toggle button sends `toggled` and then `pressed`. The bot sent only
+    `toggled`, and the rating modal's 1–10 are toggles that answer `pressed`. So
+    no score was ever picked and Confirm stayed off. With "Maybe later" one
+    button in eleven, about one opening in seventy ran out of presses first. The
+    bot now clicks a toggle the way a mouse does.
+  Tests in `test_play_bot.gd`.
+
 - **Bag o' Glass, a weapon that lays Glass (6 Dec 2026).** Mewgenics' Bag o'
   Glass, the owner's request: "a weapon with the goal 'collect 10 shards'. It
   inflicts 1 stun and puts a glass tile to an adjacent square." In Mewgenics it

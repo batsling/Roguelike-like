@@ -441,6 +441,7 @@ func _vitals() -> Dictionary:
 	}
 
 func _run_line() -> Dictionary:
+	# Never through a bashed game, as the page's badge and the pressure count it.
 	var hops: int = GameLoop2.hops_to_amulet()
 	var amulet: GameData = Data.get_game(GameState.amulet_game_id)
 	return {
@@ -581,6 +582,10 @@ func _goals(threat: Dictionary) -> Array:
 	for group in ReportChecklist.group_bodies(GameLoop2.stack):
 		if (group as Array).size() > 1:
 			out.append(_group_goal(group, swing_of))
+			# A group can carry statuses now (the same ones on every body, see
+			# ReportChecklist.group_key), and its ways out and bonuses hang off it
+			# once, as they do on the checklist.
+			_add_addon_rows(out, group[0])
 			continue
 		var entry: Dictionary = group[0]
 		var enemy: GoalEnemyData = entry.get("enemy")
@@ -622,39 +627,7 @@ func _goals(threat: Dictionary) -> Array:
 			"blocked": bool(swing.get("blocked", false)),
 			"done": cleared,
 		})
-		for addon in GameLoop2.goal_addons_for(entry):
-			var kind: String = String(addon.get("kind", "clause"))
-			if kind == "clause":
-				# Already inside the sentence above — drawing it again as its own
-				# row would say the same thing twice, which is the mistake
-				# ReportChecklist calls out in its own comments.
-				continue
-			var sd: StatusData = addon.get("status")
-			var sid: String = String(sd.id) if sd != null else ""
-			# `instead` is keyed by the body alone and `bonus` by the body and the
-			# status — the two shapes ReportChecklist writes, quoted rather than
-			# invented, so a row the overlay calls done is one the checklist has
-			# actually locked.
-			var key: String = "instead:%d" % instance if kind == "instead" \
-				else "bonus:%d:%s" % [instance, sid]
-			out.append({
-				"kind": kind,
-				"text": String(addon.get("text", "")),
-				"who": GameLoop2.entry_name(entry),
-				# NO ART, AND `addon` INSTEAD. These hang off the body whose row is
-				# directly above, so repeating its face here would draw the same
-				# enemy two and three times running and read as two and three
-				# enemies. The page indents them under their parent instead, which
-				# is what "hangs off" looks like.
-				"icon": "",
-				"addon": true,
-				"boss": false,
-				"front": false,
-				# Freeze's every-game row is never "answered" — it arms until the
-				# report — so the overlay calls it done while it is ticked.
-				"done": GameLoop2.every_game_armed(instance, StringName(sid))
-					if kind == "every_game" else GameLoop2.row_answered(key),
-			})
+		_add_addon_rows(out, entry)
 	for row in GameState.status_objectives():
 		var sd2: StatusData = row.get("status")
 		if sd2 == null:
@@ -705,6 +678,44 @@ func _goals(threat: Dictionary) -> Array:
 # One row for a group of identical bodies. `damage` is what the WHOLE group
 # throws on a lost run (each swing is its own hit, and the shields stop them one
 # at a time), `blocked` only when every one of those swings is eaten.
+# The rows a body's goal grows (§13) — its ways out, bonuses, Poison and Freeze —
+# indented under it. Clauses are already inside the goal's sentence.
+func _add_addon_rows(out: Array, entry: Dictionary) -> void:
+	var instance: int = int(entry.get("instance", 0))
+	for addon in GameLoop2.goal_addons_for(entry):
+		var kind: String = String(addon.get("kind", "clause"))
+		if kind == "clause":
+			# Already inside the sentence above — drawing it again as its own
+			# row would say the same thing twice, which is the mistake
+			# ReportChecklist calls out in its own comments.
+			continue
+		var sd: StatusData = addon.get("status")
+		var sid: String = String(sd.id) if sd != null else ""
+		# `instead` is keyed by the body alone and `bonus` by the body and the
+		# status — the two shapes ReportChecklist writes, quoted rather than
+		# invented, so a row the overlay calls done is one the checklist has
+		# actually locked.
+		var key: String = "instead:%d" % instance if kind == "instead" \
+			else "bonus:%d:%s" % [instance, sid]
+		out.append({
+			"kind": kind,
+			"text": String(addon.get("text", "")),
+			"who": GameLoop2.entry_name(entry),
+			# NO ART, AND `addon` INSTEAD. These hang off the body whose row is
+			# directly above, so repeating its face here would draw the same
+			# enemy two and three times running and read as two and three
+			# enemies. The page indents them under their parent instead, which
+			# is what "hangs off" looks like.
+			"icon": "",
+			"addon": true,
+			"boss": false,
+			"front": false,
+			# Freeze's every-game row is never "answered" — it arms until the
+			# report — so the overlay calls it done while it is ticked.
+			"done": GameLoop2.every_game_armed(instance, StringName(sid))
+				if kind == "every_game" else GameLoop2.row_answered(key),
+		})
+
 func _group_goal(group: Array, swing_of: Dictionary) -> Dictionary:
 	var first: Dictionary = group[0]
 	var enemy: GoalEnemyData = first.get("enemy")
@@ -960,7 +971,7 @@ func _road() -> Array:
 # draws, for `overlay.html#map`.
 #
 # IT IS NOT A LINE, AND THAT IS THE WHOLE REASON THIS SHIPS AS A LADDER. There
-# are usually SEVERAL equally short roads: `RunGraph.shortest_path_dag` answers
+# are usually SEVERAL equally short roads: `RunGraph.open_path_dag` answers
 # with layers two or three games wide, and the choice between them — this game or
 # that one, same distance, different goals and different loot — is the run's
 # core decision (§6). Collapsing it to one strip would draw a forced march and
@@ -981,7 +992,7 @@ func _route() -> Dictionary:
 	# say so rather than render an empty panel that reads as a broken source.
 	if here == amulet:
 		return empty
-	var dag: Dictionary = RunGraph.shortest_path_dag(here, amulet)
+	var dag: Dictionary = RunGraph.open_path_dag(here, amulet)
 	# In the in-game map's own column order (RouteLadder.order_layers), so the
 	# page draws the same arrangement — and the same few crossed arrows.
 	var layers: Array = RouteLadder.order_layers(dag.get("layers", []), dag.get("edges", []))

@@ -29,7 +29,7 @@ var _launch: HBoxContainer = null    # the page's _launch_row
 
 # The per-game tick state, PUBLIC because it is this class's whole output and the
 # page publishes read-only views of it under the names the tests already use.
-# Five parallel arrays that must be cleared as one (reset_state).
+# The lists below must be cleared as one (reset_state).
 var fulfil_checks: Array = []        # [{check: CheckBox, instance: int}]
 # Statuses 2.0 (§13) on the report checklist. `status_goal_checks` are the
 # player's own BUFF goals — extra rows that pay when ticked, plus the `demand` rows
@@ -47,6 +47,14 @@ var bonus_checks: Array = []         # [{check: CheckBox, instance: int, status:
 var trigger_checks: Array = []       # the same, for Poison's tick-any-time rows
 var every_game_checks: Array = []    # the same, for Freeze's every-game rows
 var instead_checks: Array = []       # [{check: CheckBox, instance: int, status: StringName}]
+# Each carried weapon's goal row (_add_weapon_rows): [{check: CheckBox, key: String}].
+var weapon_checks: Array = []
+# A GROUP's row boxes (`_arm_launcher`), which answer nothing themselves: a tick
+# asks which body on the board and presses that body's own (hidden) box, which is
+# the one in the lists above. Kept apart so nothing reads a launcher as a claim;
+# the test bot ticks through these, as a player does. [{check, group: [instance]}]
+var goal_launchers: Array = []       # a group's goal row
+var row_launchers: Array = []        # a group's way out, bonus, Poison and Freeze rows
 # Bindings for the event-goal section, cleared with the rest in reset_state.
 # Each entry is {check, index into GameState's array}.
 var event_goal_checks: Array = []
@@ -320,6 +328,7 @@ func _add_weapon_rows() -> void:
 		_add_row(row["row"], GameLoop2.row_answered(key))
 		_arm_row(row["check"], key, "You completed %s's goal: %s." % [w.display_name, w.goal],
 			func() -> void: _resolve_weapon_goal(entry, key))
+		weapon_checks.append({"check": row["check"], "key": key})
 
 func _resolve_weapon_goal(entry: Dictionary, key: String) -> void:
 	var w: WeaponData = WeaponSystem.def(entry)
@@ -396,22 +405,57 @@ func _bodies_settled_now() -> Array:
 # game, or twice in this one) is a second tick. That is still the honour system,
 # but now the list's shape says one deed, one body.
 #
-# NOT GROUPED: a body with any status on it (its bonus, its way out and its buff
-# strip are its own, and they are rows that hang off THAT body), a boss, and a
-# counted goal (its tally is per body). Those keep a row each, as before.
+# NOT GROUPED: a boss, and a counted goal (its tally is per body). Those keep a
+# row each, as before.
+#
+# BODIES CARRYING STATUSES GROUP TOO, when they carry THE SAME ONES (the owner,
+# 11 Dec 2026). They used to keep a row each, on the reasoning that a body's
+# bonus, its way out and its buff strip are its own. True, and it cost the test
+# bot's Batsaac run a 961-row checklist: 382 bodies, every one stunned and
+# strengthened, three enemies between them, and the page took 0.8 s to rebuild it
+# after every tick. Two bodies with the same statuses at the same stacks on the
+# same clock have the same rows, word for word, so they are drawn once — and
+# which body a tick is FOR is answered on the board instead: ticking a group's
+# row opens the board pick (`_arm_launcher`), and the player clicks the one they
+# did it to.
 static func groupable(entry: Dictionary) -> bool:
 	var e: GoalEnemyData = entry.get("enemy")
-	if e == null or e.is_boss() or e.is_counted():
-		return false
-	return GameLoop2.enemy_statuses(entry).is_empty() \
-		and GameLoop2.goal_addons_for(entry).is_empty()
+	return e != null and not e.is_boss() and not e.is_counted()
 
+# Everything that makes one body's rows differ from another's, so two bodies with
+# the same key draw the same rows word for word and tick for tick.
 static func group_key(entry: Dictionary) -> String:
 	var e: GoalEnemyData = entry.get("enemy")
+	var inst: int = int(entry.get("instance", 0))
 	# A rift body hits twice as hard as its twin (docs/rifts-design.md §6), so the
 	# two are not "the same body twice" and never share a row.
-	return "%s|%s|%s" % [String(e.id) if e != null else "", GameLoop2.goal_text_for(entry),
-		"rift" if GameLoop2.is_rift_body(entry) else ""]
+	var parts: PackedStringArray = PackedStringArray([String(e.id) if e != null else "",
+		GameLoop2.goal_text_for(entry), "rift" if GameLoop2.is_rift_body(entry) else "",
+		GameLoop2.entry_name(entry)])
+	# THE STATUSES, each at its stacks and on its clock — the buff strip, the
+	# clauses, the ways out and the bonuses are all read off these…
+	for row in GameLoop2.enemy_statuses(entry):
+		var sid: StringName = (row["status"] as StatusData).id
+		parts.append("%s:%d:%d" % [sid, int(row["stacks"]), int(row.get("games", 0))])
+		# …and WHAT HAS BEEN TICKED AGAINST THIS BODY under each one. A body whose
+		# bonus is armed shows that row ticked, so it is not the same rows as its
+		# twin any more: the tick splits it off onto rows of its own, where the
+		# player can see it and take it back.
+		if GameLoop2.bonus_armed(inst, sid) \
+				or GameLoop2.row_answered("bonus:%d:%s" % [inst, sid]):
+			parts.append("b")
+		if GameLoop2.is_triggered(entry, sid):
+			parts.append("t")
+		if GameLoop2.every_game_armed(inst, sid):
+			parts.append("e")
+	# The body's own goal, answered or armed, and a way out taken.
+	if body_done(inst):
+		parts.append("done")
+	if GameLoop2.row_armed("goal:%d" % inst):
+		parts.append("armed")
+	if GameLoop2.row_answered("instead:%d" % inst):
+		parts.append("instead")
+	return "|".join(parts)
 
 # `entries` in the same order, with identical groupable bodies folded into the
 # first one's place: [[entry], [entry, entry, entry], …].
@@ -462,8 +506,8 @@ func _count_chip(n: int, done: int, color: Color) -> Control:
 		color, UITheme.FONT_LABEL)
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
-	chip.tooltip_text = ("%d of these, all with the same goal. Each tick clears ONE of "
-		+ "them — do it again for the next.") % n
+	chip.tooltip_text = ("%d of these, with the same goal and the same statuses. A tick "
+		+ "is for ONE of them: tick the row, then click the one on the board.") % n
 	return chip
 
 # All of a group's instances light with its row, and its row with any of them.
@@ -479,82 +523,172 @@ func _bind_group(row: Control, paint: Callable, group: Array) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_bind_hover(row, func(): light_bodies(all), func(): light_bodies([]))
 
-# ONE ROW FOR A GROUP ON THE REPORT STEP, WITH ONE BOX PER BODY. The row used to
-# carry a single box aimed at a "target" body plus a ×N chip, and nothing on screen
-# said WHICH of the identical bodies that box would hit. Now there are as many boxes
-# as bodies, in board order (front line first), and hovering a box lights exactly
-# its body on the board — so the player can see which one a tick takes down. The
-# rest of the row still lights the whole group.
+# ONE ROW FOR A GROUP ON THE REPORT STEP, WITH ONE BOX, AND THE BOARD SAYS WHICH
+# (the owner, 11 Dec 2026). The row carried a box per body for a while, in board
+# order, so hovering one showed which body it was for — workable at three, and a
+# strip of 127 boxes on a run with 127 of them. Now there is one box, and ticking
+# it opens the BOARD PICK the Old Beggar and Scare Monster use: the group's bodies
+# light up on the board and the player clicks the one they did it to. One deed,
+# one body, chosen where the bodies are.
+#
+# EACH BODY STILL HAS ITS OWN BOX, HIDDEN (`_group_boxes`), wired exactly as a
+# lone body's row is — the confirm, the arming, the claim lists the report reads,
+# the review's mirror. The row's box only asks which one and then presses that
+# body's box for it, so a grouped tick and a lone tick are the same tick.
+#
+# THE SUB-ROWS ARE DRAWN ONCE TOO, under the group's goal: the clauses, the ways
+# out, Poison's and Freeze's rows and the bonuses, each its own launcher. The
+# bodies have the same statuses (`group_key`), so these are the same rows word
+# for word; a tick on one picks the body the same way.
 func _add_group_row(group: Array) -> void:
-	var first: Dictionary = group[0]
+	var ordered: Array = _board_order(group)
+	var first: Dictionary = ordered[0]
 	var e: GoalEnemyData = first["enemy"]
 	var at_the_end: bool = _settles_at_the_end(first)
 	var tint: Color = UITheme.GOLD if at_the_end else UITheme.TEXT
-	# Instance 0: the row is the GROUP's, so it binds no single body. The portrait
-	# falls back to the sheet's art, which is the same picture — a groupable body
-	# carries no status and is never a boss (see `groupable`).
-	var row := verify_row(_goal_row_text(first), tint, false, e, null, 0,
-		_finish_mark() if at_the_end else null)
+	# The FIRST body's instance for the portrait and its buff strip (they are
+	# everyone's: same enemy, same statuses), bound to none of them — the whole
+	# group is bound below.
+	var row := verify_row(_goal_row_text(first), tint, false, e, null,
+		int(first["instance"]), _finish_mark() if at_the_end else null, {}, false)
 	var line: HBoxContainer = (row["row"] as Control).get_child(0)
-	var main_cb: CheckBox = row["check"]
-	# The row's own box stands down; its words move to a Label, the way a counted
-	# row's do, and the per-body boxes go where the box was.
-	main_cb.visible = false
-	var words := Label.new()
-	words.text = main_cb.text
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
-	words.add_theme_color_override("font_color", tint)
-	line.add_child(words)
-	var boxes := HFlowContainer.new()
-	boxes.name = "GroupBoxes"
-	boxes.add_theme_constant_override("h_separation", UITheme.GAP_HAIR)
-	boxes.add_theme_constant_override("v_separation", UITheme.GAP_HAIR)
-	boxes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	boxes.custom_minimum_size = Vector2(mini(group.size(), 4) * 28, 0)
-	line.add_child(boxes)
-	line.move_child(boxes, main_cb.get_index())
+	var launcher: CheckBox = row["check"]
+	launcher.name = "GroupLaunch"
+	var chip: Control = _count_chip(group.size(), 0, tint)
+	line.add_child(chip)
+	line.move_child(chip, launcher.get_index())
+	var frame: Control = row["row"]
+	_bind_group(frame, row["paint"], group)
+	_add_row(frame)
+	var boxes: Array = _group_boxes(frame, ordered, func(cb: CheckBox, inst: int) -> void:
+		fulfil_checks.append({"check": cb, "instance": inst})
+		if at_the_end:
+			_arm_goal_at_the_end(cb, inst, e)
+		else:
+			_arm_goal_row(cb, inst, e, true))
+	if at_the_end:
+		_round_box(launcher)
+	_arm_launcher(launcher, boxes, "tick its goal" if at_the_end else "defeat",
+		at_the_end, e)
+	goal_launchers.append({"check": launcher, "group": boxes.map(func(p): return p[1])})
+	_add_clause_rows(first, ordered)
+	_add_instead_rows(first, ordered)
+	_add_trigger_rows(first, ordered)
+	_add_every_game_rows(first, false, ordered)
+	_add_bonus_rows(first, false, ordered)
+
+# The bodies in BOARD ORDER, front line first: the order a pick that cannot be
+# made on the board (no board up) falls back to, since the front line hits next.
+static func _board_order(group: Array) -> Array:
 	var ordered: Array = group.duplicate()
 	ordered.sort_custom(func(a, b):
 		var ca: int = int(a.get("col", 0))
 		var cb_: int = int(b.get("col", 0))
 		return ca < cb_ if ca != cb_ else int(a.get("row", 0)) < int(b.get("row", 0)))
-	var all: Array = group.map(func(x): return int(x["instance"]))
-	var frame: Control = row["row"]
-	var per_box: Array = []
-	for i in range(ordered.size()):
-		var entry: Dictionary = ordered[i]
+	return ordered
+
+# ONE BOX PER BODY behind a group's row, each wired by `wire(cb, instance)`
+# exactly as that body's own row would wire it. Returned as [[box, instance], …].
+#
+# NEVER ON SCREEN, AND NOT IN THE SCENE TREE AT ALL: a CheckBox costs ~0.17 ms to
+# enter the tree (its theme, its notifications) and ~0.03 ms not to, and on the
+# test bot's 382-body board that was 95 ms of every rebuild for 569 boxes nobody
+# sees. They are held off the tree in one holder per row (the frame's
+# `group_bodies` meta), which this checklist frees with the next rebuild
+# (`_free_detached`) or when it goes itself.
+var _detached: Array = []
+
+func _group_boxes(frame: Control, ordered: Array, wire: Callable) -> Array:
+	var holder := Control.new()
+	holder.name = "GroupBodies"
+	_detached.append(holder)
+	frame.set_meta(&"group_bodies", holder)
+	var out: Array = []
+	for entry in ordered:
 		var inst: int = int(entry["instance"])
 		var cb := CheckBox.new()
 		cb.name = "Body%d" % inst
 		cb.set_meta(&"instance", inst)
-		var who: String = GameLoop2.entry_name(entry)
-		cb.tooltip_text = "%s #%d — hover to see which one on the board." % [
-			who if who != "" else "Enemy", i + 1]
-		boxes.add_child(cb)
-		fulfil_checks.append({"check": cb, "instance": inst})
-		per_box.append([cb, inst])
-		if at_the_end:
-			_arm_goal_at_the_end(cb, inst, e)
-		else:
-			_arm_goal_row(cb, inst, e, true)
-	_bind_group(frame, row["paint"], group)
-	_add_row(frame)
-	# Each box's own hover, connected AFTER the row's so it wins on enter: the row
-	# lights the whole group, the box narrows that to its body. Leaving a box for
-	# the rest of the row hands the highlight back to the group.
-	for pair in per_box:
-		var cb: CheckBox = pair[0]
-		var inst: int = pair[1]
-		cb.mouse_entered.connect(func(): light_bodies([inst]))
-		cb.mouse_exited.connect(func():
-			if is_instance_valid(frame) and frame.get_global_rect().has_point(
-					frame.get_global_mouse_position()):
-				light_bodies(all)
-			else:
-				light_bodies([]))
+		holder.add_child(cb)
+		wire.call(cb, inst)
+		out.append([cb, inst])
+	return out
+
+# THE GROUP ROW'S BOX: it answers nothing itself. It shows what its bodies' boxes
+# show — they are identical, which is what put them in one group — and a tick asks
+# WHICH body on the board, then presses that body's own box, which does what a
+# lone body's tick does (a confirm for a goal or a way out, an arm for the rest).
+#
+# `arms`: the row arms and disarms rather than resolving, so the list is rebuilt
+# straight after the press and the chosen body moves onto rows of its own (its
+# tick is part of `group_key`). A resolving row rebuilds from its own Yes.
+var _launch_revert: Callable = Callable()
+
+func _arm_launcher(launcher: CheckBox, boxes: Array, verb: String, arms: bool,
+		enemy: GoalEnemyData = null) -> void:
+	var any_open: bool = false
+	var all_on: bool = true
+	for p in boxes:
+		var cb: CheckBox = p[0]
+		any_open = any_open or not cb.disabled
+		all_on = all_on and cb.button_pressed
+	if not any_open:
+		_lock_row(launcher)
+		return
+	var quiet := {"on": false}
+	var set_quietly := func(on: bool) -> void:
+		if is_instance_valid(launcher):
+			quiet["on"] = true
+			launcher.button_pressed = on
+			quiet["on"] = false
+	if all_on:
+		set_quietly.call(true)
+	var who: String = enemy.display_name if enemy != null else "enemy"
+	launcher.tooltip_text = ("%d of these, alike in every way this list can see. Tick "
+		+ "it, then click the one on the board.") % boxes.size()
+	launcher.toggled.connect(func(on: bool) -> void:
+		if bool(quiet["on"]) or launcher.disabled:
+			return
+		var open: Array = []
+		for p in boxes:
+			var cb: CheckBox = p[0]
+			if is_instance_valid(cb) and not cb.disabled and cb.button_pressed != on:
+				open.append(p)
+		if open.is_empty():
+			set_quietly.call(not on)
+			return
+		# A pick still open on another group's row is put away first, and its box
+		# put back: the page has room for one pick at a time.
+		if _launch_revert.is_valid():
+			var prior: Callable = _launch_revert
+			_launch_revert = Callable()
+			prior.call()
+		var revert := func() -> void:
+			_launch_revert = Callable()
+			set_quietly.call(not on)
+		var press := func(inst: int) -> void:
+			revert.call()
+			for p in open:
+				if int(p[1]) == inst and is_instance_valid(p[0]):
+					(p[0] as CheckBox).button_pressed = on
+					break
+			if arms:
+				_rebuild_soon()
+		var insts: Array = open.map(func(p): return int(p[1]))
+		_launch_revert = revert
+		var on_pick := func(chosen: Array) -> void:
+			if not chosen.is_empty():
+				press.call(int(chosen[0]))
+		var cfg := {"candidates": insts, "count": 1, "exact": true,
+			"verb": verb if on else "untick it", "noun": who, "nouns": who,
+			"where": "on the board", "on_cancel": revert}
+		var picking: bool = insts.size() > 1 and _page != null \
+			and is_instance_valid(_page) and _page.has_method("begin_board_pick") \
+			and _page.begin_board_pick(cfg, on_pick)
+		# No board to pick on (or only one body left to pick): the front line's,
+		# the one that hits next.
+		if not picking:
+			press.call(insts[0]))
 
 # ONE BODY'S ROWS: its goal, then the add-ons hanging off it. Called from both
 # sections, because which section it lands in is the only thing that differs.
@@ -782,7 +916,7 @@ func _count_up(instance: int, enemy: GoalEnemyData) -> void:
 	# been spent, so there is nothing to ask about.
 	if GameLoop2.goal_progress(instance) + 1 < target:
 		GameLoop2.advance_goal(instance)
-		_rebuild_soon()
+		_rebuild_if_behind()
 		return
 	var name_of: String = enemy_name_of(instance)
 	var at_the_end: bool = enemy != null and enemy.settled_by_beating()
@@ -824,7 +958,23 @@ func _count_down(instance: int) -> void:
 	if GameLoop2.row_answered("goal:%d" % instance):
 		return
 	if GameLoop2.retreat_goal(instance):
-		_rebuild_soon()
+		_rebuild_if_behind()
+
+# A TALLY STEP REBUILDS THE LIST ONLY IF THE PAGE HAS NOT (the test bot, 10 Dec
+# 2026). `advance_goal` and `retreat_goal` say `loop_changed`, and the page's
+# repaint rebuilds this list straight away when the tally it shows is behind
+# (`play_panel_stale`: the signature carries every body's progress). The rebuild
+# owed after it was a second one of the same list: with 100 bodies on the board,
+# ~200 ms each (the bot's session BF filed a Skeletal Bastion's presses as 2.3 s
+# frames; two presses: 1.7-1.9 s -> 1.5-1.6 s). Only the tally moves here, so a
+# list the signature calls current is current. Anything else that rebuilds (a row
+# answered, a goal armed) still rebuilds every time: the signature does not see
+# those.
+func _rebuild_if_behind() -> void:
+	if _page != null and is_instance_valid(_page) and not _page._chosen.is_empty() \
+			and not play_panel_stale():
+		return
+	_rebuild_soon()
 
 # The (game, enemy) note the confirm writes, as the {read, write, placeholder}
 # _arm_row wants — or {} when there is no pair to write about. The same accessors
@@ -987,11 +1137,15 @@ func announce_status_penalties(res: Dictionary) -> void:
 # handed the enemy — since a note here would be a note about how you beat a goal you
 # didn't do. Same reason `ticked_status_claims` keeps these out of the fulfilments
 # the report records defeats from.
-func _add_instead_rows(entry: Dictionary) -> void:
+# `group` (board order) draws the rows ONCE for a group of alike bodies, each
+# with a launcher that asks which body (`_arm_launcher`); empty, for one body. The
+# four builders below take the same argument and mean the same by it.
+func _add_instead_rows(entry: Dictionary, group: Array = []) -> void:
 	if entry.is_empty():
 		return
 	var instance: int = int(entry.get("instance", 0))
 	var any_time: bool = GameLoop2.answered_any_time(entry)
+	var grouped: bool = not group.is_empty()
 	for row in GameLoop2.alternatives_for(entry):
 		var sd: StatusData = row["status"]
 		var stacks: int = int(row["stacks"])
@@ -1000,33 +1154,16 @@ func _add_instead_rows(entry: Dictionary) -> void:
 			_status_prefix(sd, stacks), sd.alternative_text(StatusData.ENEMY, stacks, any_time),
 			StatusData.clock_suffix(games)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), false, null, null, instance,
-			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time))
+			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time), {},
+			not grouped)
 		_add_row(irow["row"], false, true)
-		instead_checks.append({"check": irow["check"], "instance": instance,
-			"status": sd.id})
-		# CLEARS THE BODY, so it resolves like the goal row it stands in for — the
-		# hit, the drop, the lot. Keyed on the INSTANCE and not on the status:
-		# clearing a body is clearing a body, so a second `instead` on the same one
-		# has nothing left to do and locks with it.
-		var alt_name: String = enemy_name_of(instance)
-		_arm_row(irow["check"], "instead:%d" % instance,
-			"You cleared %s the other way." % alt_name,
-			func() -> void:
-				var standing: int = GameLoop2.stack.size()
-				GameLoop2.record_completed_goal("enemy", "Cleared the other way: %s — %s" % [
-					sd.alternative_text(StatusData.ENEMY, stacks, any_time), alt_name])
-				GameLoop2.fulfill_instead(instance, sd.id)
-				GameLoop2.mark_row_answered("instead:%d" % instance)
-				# CLEARING IT THE OTHER WAY IS STILL CLEARING IT, so the bonuses armed
-				# against this body cash here exactly as they do off its goal row.
-				_cash_armed(instance)
-				var gone: bool = GameLoop2.entry_for(instance).is_empty()
-				_announce(
-					("%s is down the other way — its loot is on the board." % alt_name
-						if gone else "%s took the hit, and is stunned for %d turns." % [alt_name, GameLoop2.GOAL_HIT_STUN]),
-					UITheme.SUCCESS if gone else UITheme.GOLD)
-				if gone and standing > GameLoop2.stack.size():
-					_rebuild_soon())
+		var wire := func(cb: CheckBox, inst: int) -> void:
+			instead_checks.append({"check": cb, "instance": inst, "status": sd.id})
+			_arm_instead_row(cb, inst, sd, stacks, any_time, grouped)
+		if grouped:
+			_launch_rows(irow, group, wire, "clear the other way", false)
+		else:
+			wire.call(irow["check"], instance)
 	# A BOSS CARRYING ONE SAYS SO (§7.1). The way out is void on a boss — its goal
 	# is the only thing that takes it off the board — and until now that was said
 	# by drawing nothing at all, which is indistinguishable from the burn having
@@ -1034,6 +1171,46 @@ func _add_instead_rows(entry: Dictionary) -> void:
 	# of the read-only lines use.
 	for row in GameLoop2.nullified_alternatives_for(entry):
 		_add_row(_nullified_row(row), false, true)
+
+# One way out's box. CLEARS THE BODY, so it resolves like the goal row it stands
+# in for — the hit, the drop, the lot. Keyed on the INSTANCE and not on the
+# status: clearing a body is clearing a body, so a second `instead` on the same
+# one has nothing left to do and locks with it. `grouped`: the box is a group's
+# (see `_arm_goal_row`), and the list is rebuilt after it whatever happened.
+func _arm_instead_row(cb: CheckBox, instance: int, sd: StatusData, stacks: int,
+		any_time: bool, grouped: bool = false) -> void:
+	var alt_name: String = enemy_name_of(instance)
+	_arm_row(cb, "instead:%d" % instance,
+		"You cleared %s the other way." % alt_name,
+		func() -> void:
+			var standing: int = GameLoop2.stack.size()
+			GameLoop2.record_completed_goal("enemy", "Cleared the other way: %s — %s" % [
+				sd.alternative_text(StatusData.ENEMY, stacks, any_time), alt_name])
+			GameLoop2.fulfill_instead(instance, sd.id)
+			GameLoop2.mark_row_answered("instead:%d" % instance)
+			# CLEARING IT THE OTHER WAY IS STILL CLEARING IT, so the bonuses armed
+			# against this body cash here exactly as they do off its goal row.
+			_cash_armed(instance)
+			var gone: bool = GameLoop2.entry_for(instance).is_empty()
+			_announce(
+				("%s is down the other way — its loot is on the board." % alt_name
+					if gone else "%s took the hit, and is stunned for %d turns." % [alt_name, GameLoop2.GOAL_HIT_STUN]),
+				UITheme.SUCCESS if gone else UITheme.GOLD)
+			if grouped or (gone and standing > GameLoop2.stack.size()):
+				_rebuild_soon())
+
+# A GROUP'S SUB-ROW: bound to every body, a hidden box per body wired by `wire`,
+# and its own box turned into the launcher that asks which. `arms` as for
+# `_arm_launcher`.
+func _launch_rows(xrow: Dictionary, group: Array, wire: Callable, verb: String,
+		arms: bool) -> void:
+	var frame: Control = xrow["row"]
+	_bind_group(frame, xrow["paint"], group)
+	var boxes: Array = _group_boxes(frame, group, wire)
+	var launcher: CheckBox = xrow["check"]
+	launcher.name = "GroupLaunch"
+	_arm_launcher(launcher, boxes, verb, arms, (group[0] as Dictionary).get("enemy"))
+	row_launchers.append({"check": launcher, "group": boxes.map(func(p): return p[1])})
 
 # THE REQUIRED CLAUSES, IN RED, UNDER THE GOAL THEY TIGHTEN (§13).
 #
@@ -1058,10 +1235,11 @@ func _add_instead_rows(entry: Dictionary) -> void:
 # READ-ONLY, with no tick box. A clause is not something you claim — it is part of
 # what has to be true before the goal row above it can be ticked — and a box that
 # could be ticked and did nothing would say the opposite.
-func _add_clause_rows(entry: Dictionary) -> void:
+func _add_clause_rows(entry: Dictionary, group: Array = []) -> void:
 	if entry.is_empty():
 		return
-	var instance: int = int(entry.get("instance", 0))
+	# A group's clause names every body in it, so it lights them all.
+	var instance: int = int(entry.get("instance", 0)) if group.is_empty() else 0
 	var any_time: bool = GameLoop2.answered_any_time(entry)
 	for addon in GameLoop2.goal_addons_for(entry):
 		if String(addon.get("kind", "")) != "clause":
@@ -1078,20 +1256,24 @@ func _add_clause_rows(entry: Dictionary) -> void:
 		# The joiner leads, exactly as it does in `UITheme.addon_row` and for the
 		# same reason: "and you must …" says how this row relates to the one above
 		# it, where a row opening on the condition reads as a second goal.
-		_add_row(_objective_row("%s %s" % [String(addon.get("joiner", "and")),
+		var crow: Control = _objective_row("%s %s" % [String(addon.get("joiner", "and")),
 			String(addon.get("text", ""))],
 			UITheme.addon_color(true), null, instance,
-			_status_mark(sd, stacks, which, false, games, any_time)), false, true)
+			_status_mark(sd, stacks, which, false, games, any_time))
+		if not group.is_empty():
+			_bind_group(crow, crow.get_meta(&"paint"), group)
+		_add_row(crow, false, true)
 
 # A TRIGGER ROW (Poison, the owner, 22 Nov 2026) is ticked ANY TIME, the body
 # still standing, and takes effect AT ONCE: it switches the status's combat side
 # on for that body ("it deals X less damage"). Unticking switches it off again —
 # it has handed nothing over, so it is free to take back, like an armed bonus.
-func _add_trigger_rows(entry: Dictionary) -> void:
+func _add_trigger_rows(entry: Dictionary, group: Array = []) -> void:
 	if entry.is_empty():
 		return
 	var instance: int = int(entry.get("instance", 0))
 	var any_time: bool = GameLoop2.answered_any_time(entry)
+	var grouped: bool = not group.is_empty()
 	for row in GameLoop2.trigger_objectives_for(entry):
 		var sd: StatusData = row["status"]
 		var stacks: int = int(row["stacks"])
@@ -1101,20 +1283,25 @@ func _add_trigger_rows(entry: Dictionary) -> void:
 				sd.objective_text(StatusData.ENEMY, stacks, any_time),
 				StatusData.clock_suffix(games)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), false, null, null, instance,
-			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time))
+			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time), {},
+			not grouped)
 		_add_row(trow["row"], false, true)
-		var cb: CheckBox = trow["check"]
-		if cb == null:
+		if trow["check"] == null:
 			continue
-		trigger_checks.append({"check": cb, "instance": instance, "status": sd.id})
-		if GameLoop2.is_triggered(entry, sd.id):
-			cb.set_pressed_no_signal(true)
-		cb.toggled.connect(func(on: bool) -> void:
-			if cb.disabled:
-				return
-			if GameLoop2.set_triggered(instance, sd.id, on) and on:
-				_announce("%s on %s: it deals %d less damage." % [sd.display_name,
-					enemy_name_of(instance), stacks], UITheme.GOLD))
+		var wire := func(cb: CheckBox, inst: int) -> void:
+			trigger_checks.append({"check": cb, "instance": inst, "status": sd.id})
+			if GameLoop2.is_triggered(GameLoop2.entry_for(inst), sd.id):
+				cb.set_pressed_no_signal(true)
+			cb.toggled.connect(func(on: bool) -> void:
+				if cb.disabled:
+					return
+				if GameLoop2.set_triggered(inst, sd.id, on) and on:
+					_announce("%s on %s: it deals %d less damage." % [sd.display_name,
+						enemy_name_of(inst), stacks], UITheme.GOLD))
+		if grouped:
+			_launch_rows(trow, group, wire, "trigger %s on" % sd.display_name, true)
+		else:
+			wire.call(trow["check"], instance)
 
 # FREEZE'S EVERY-GAME ROW (the owner, 29 Nov 2026): "Tick if you didn't freeze or
 # lock anything this game: it gains 1 Stun, and if it is beaten, it freezes".
@@ -1123,11 +1310,12 @@ func _add_trigger_rows(entry: Dictionary) -> void:
 # While it is ticked, beating the body's goal freezes it where it stood; ticked
 # after the body was beaten, it freezes it then; unticked, a body it froze this
 # game thaws.
-func _add_every_game_rows(entry: Dictionary, sunk: bool = false) -> void:
+func _add_every_game_rows(entry: Dictionary, sunk: bool = false, group: Array = []) -> void:
 	if entry.is_empty():
 		return
 	var instance: int = int(entry.get("instance", 0))
 	var any_time: bool = GameLoop2.answered_any_time(entry)
+	var grouped: bool = not group.is_empty()
 	for row in GameLoop2.every_game_objectives_for(entry):
 		var sd: StatusData = row["status"]
 		var stacks: int = int(row["stacks"])
@@ -1137,33 +1325,39 @@ func _add_every_game_rows(entry: Dictionary, sunk: bool = false) -> void:
 				sd.objective_text(StatusData.ENEMY, stacks, any_time),
 				StatusData.clock_suffix(games)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), false, null, null, instance,
-			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time))
+			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time), {},
+			not grouped)
 		_add_row(erow["row"], sunk, true)
-		var cb: CheckBox = erow["check"]
-		if cb == null:
+		if erow["check"] == null:
 			continue
-		every_game_checks.append({"check": cb, "instance": instance, "status": sd.id})
-		if GameLoop2.every_game_armed(instance, sd.id):
-			cb.set_pressed_no_signal(true)
-		cb.toggled.connect(func(on: bool) -> void:
-			if cb.disabled:
-				return
-			if not on:
-				GameLoop2.disarm_every_game(instance, sd.id)
-				return
-			GameLoop2.arm_every_game(instance, sd.id)
-			if GameLoop2.frozen_this_game.has(instance):
-				_announce("%s is frozen where it stood." % enemy_name_of(instance),
-					UITheme.ACCENT)
-			else:
-				_announce("%s is ticked — it pays when you complete the game." % [
-					sd.display_name], UITheme.TEXT_DIM))
+		var wire := func(cb: CheckBox, inst: int) -> void:
+			every_game_checks.append({"check": cb, "instance": inst, "status": sd.id})
+			if GameLoop2.every_game_armed(inst, sd.id):
+				cb.set_pressed_no_signal(true)
+			cb.toggled.connect(func(on: bool) -> void:
+				if cb.disabled:
+					return
+				if not on:
+					GameLoop2.disarm_every_game(inst, sd.id)
+					return
+				GameLoop2.arm_every_game(inst, sd.id)
+				if GameLoop2.frozen_this_game.has(inst):
+					_announce("%s is frozen where it stood." % enemy_name_of(inst),
+						UITheme.ACCENT)
+				else:
+					_announce("%s is ticked — it pays when you complete the game." % [
+						sd.display_name], UITheme.TEXT_DIM))
+		if grouped:
+			_launch_rows(erow, group, wire, "tick its %s row" % sd.display_name, true)
+		else:
+			wire.call(erow["check"], instance)
 
-func _add_bonus_rows(entry: Dictionary, sunk: bool = false) -> void:
+func _add_bonus_rows(entry: Dictionary, sunk: bool = false, group: Array = []) -> void:
 	if entry.is_empty():
 		return
 	var instance: int = int(entry.get("instance", 0))
 	var any_time: bool = GameLoop2.answered_any_time(entry)
+	var grouped: bool = not group.is_empty()
 	for row in GameLoop2.bonus_objectives_for(entry):
 		var sd: StatusData = row["status"]
 		var stacks: int = int(row["stacks"])
@@ -1173,10 +1367,16 @@ func _add_bonus_rows(entry: Dictionary, sunk: bool = false) -> void:
 				sd.objective_text(StatusData.ENEMY, stacks, any_time),
 				StatusData.clock_suffix(games)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), false, null, null, instance,
-			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time))
+			_status_mark(sd, stacks, StatusData.ENEMY, false, games, any_time), {},
+			not grouped)
 		_add_row(brow["row"], sunk, true)
-		bonus_checks.append({"check": brow["check"], "instance": instance, "status": sd.id})
-		_arm_bonus_row(brow["check"], instance, sd)
+		var wire := func(cb: CheckBox, inst: int) -> void:
+			bonus_checks.append({"check": cb, "instance": inst, "status": sd.id})
+			_arm_bonus_row(cb, inst, sd)
+		if grouped:
+			_launch_rows(brow, group, wire, "tick its %s bonus" % sd.display_name, true)
+		else:
+			wire.call(brow["check"], instance)
 
 # A BONUS ROW ARMS; IT DOES NOT PAY. Ticking it says "I did that" and nothing
 # happens yet; the reward lands when the ENEMY the bonus hangs off is cleared,
@@ -1312,7 +1512,7 @@ func _status_mark(status: StatusData, stacks: int, which: StringName,
 	HoverCard.attach(frame, _status_card(status, which, stacks, nullified, games, any_time))
 	return frame
 
-# Every per-game checklist binding, dropped together. Five parallel arrays that
+# Every per-game checklist binding, dropped together. The lists that
 # must be cleared as one — a stale CheckBox left in any of them is a claim read
 # off a freed node on the next report.
 # --- a tick is a confirm, and a confirm resolves NOW (§2.1) ------------------
@@ -1821,7 +2021,23 @@ func _announce(line: String, color: Color) -> void:
 	_page.refresh_board()
 	_page._refresh_stats()
 
+func _free_detached() -> void:
+	for holder in _detached:
+		if is_instance_valid(holder):
+			(holder as Node).queue_free()
+	_detached.clear()
+
+# Inline rather than `_free_detached()`: a method called from an object's own
+# PREDELETE finds `self` already null.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for holder in _detached:
+			if is_instance_valid(holder):
+				(holder as Node).queue_free()
+
 func reset_state() -> void:
+	# A group's off-tree boxes go with the rows they stood behind (_group_boxes).
+	_free_detached()
 	# The rows are about to be freed, and with them every paint bound to a body.
 	# Nothing is lit on a list that no longer exists, so the board is told too.
 	row_paints.clear()
@@ -1836,7 +2052,16 @@ func reset_state() -> void:
 	trigger_checks.clear()
 	every_game_checks.clear()
 	instead_checks.clear()
+	weapon_checks.clear()
 	event_goal_checks.clear()
+	goal_launchers.clear()
+	row_launchers.clear()
+	# A GROUP'S PICK STILL OPEN ON THE BOARD is about boxes this rebuild frees, so
+	# a click on it would press nothing: it goes with them.
+	if _launch_revert.is_valid():
+		_launch_revert = Callable()
+		if _page != null and is_instance_valid(_page) and _page.has_method("cancel_owned_pick"):
+			_page.cancel_owned_pick()
 	# Rows held back for the bottom belong to ONE build. A build that never reached
 	# its flush must not hand its leftovers to the next one.
 	_sunk.clear()
@@ -2008,6 +2233,16 @@ func _add_standing_body_row(entry: Dictionary, at_the_end: bool = false) -> void
 			GameLoop2.enemy_damage(entry)],
 		tint, _enemy_icon_rect(e, tint, GameLoop2.entry_image(entry)), inst,
 		_finish_mark() if at_the_end else null))
+	_add_standing_addons(entry)
+
+# A follower's ways out and bonuses on the standing list, read-only, under its
+# row. `group`: drawn once for a group of alike followers, lighting them all.
+func _add_standing_addons(entry: Dictionary, group: Array = []) -> void:
+	var inst: int = int(entry.get("instance", 0)) if group.is_empty() else 0
+	var bind := func(row: Control) -> Control:
+		if not group.is_empty():
+			_bind_group(row, row.get_meta(&"paint"), group)
+		return row
 	# The way out of that goal, if something burned this body (§13) — read here
 	# rather than only on the report step, because it is a reason to play the
 	# next game differently and this list is what is read before choosing one.
@@ -2016,27 +2251,27 @@ func _add_standing_body_row(entry: Dictionary, at_the_end: bool = false) -> void
 		var asd: StatusData = alt["status"]
 		var astacks: int = int(alt["stacks"])
 		var agames: int = int(alt.get("games", 0))
-		_add_row(_objective_row("%s or instead: %s%s" % [
+		_add_row(bind.call(_objective_row("%s or instead: %s%s" % [
 			_status_prefix(asd, astacks),
 			asd.alternative_text(StatusData.ENEMY, astacks, any_time),
 			StatusData.clock_suffix(agames)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), null, inst,
-			_status_mark(asd, astacks, StatusData.ENEMY, false, agames, any_time)),
+			_status_mark(asd, astacks, StatusData.ENEMY, false, agames, any_time))),
 			false, true)
 	# …and the ones a boss is ignoring, said rather than left out (see
 	# _add_instead_rows, which draws the same line on the report step).
 	for dead in GameLoop2.nullified_alternatives_for(entry):
-		_add_row(_nullified_row(dead, inst), false, true)
+		_add_row(bind.call(_nullified_row(dead, inst)), false, true)
 	for bonus in GameLoop2.bonus_objectives_for(entry):
 		var sd: StatusData = bonus["status"]
 		var stacks: int = int(bonus["stacks"])
 		var bgames: int = int(bonus.get("games", 0))
-		_add_row(_objective_row(
+		_add_row(bind.call(_objective_row(
 			"%s %s%s" % [_status_prefix(sd, stacks),
 				sd.objective_text(StatusData.ENEMY, stacks, any_time),
 				StatusData.clock_suffix(bgames)],
 			UITheme.GOLD.lerp(UITheme.TEXT, 0.3), null, inst,
-			_status_mark(sd, stacks, StatusData.ENEMY, false, bgames, any_time)),
+			_status_mark(sd, stacks, StatusData.ENEMY, false, bgames, any_time))),
 			false, true)
 
 # A GROUP OF IDENTICAL FOLLOWERS on the standing list: one row, ×N, tinted urgent
@@ -2063,6 +2298,7 @@ func _add_standing_group_row(group: Array, at_the_end: bool = false) -> void:
 		line.get_child_count() - 2)
 	_bind_group(row, row.get_meta(&"paint"), group)
 	_box.add_child(row)
+	_add_standing_addons(first, group)
 
 # Everything the standing checklist draws, as one string — the guard for the
 # rebuild above (see the repaint-guard block near the top of the file).
@@ -2606,7 +2842,7 @@ func _count_button(glyph: String, tint: Color, tip: String, on_press: Callable) 
 func verify_row(text: String, color: Color, emphasise: bool,
 		enemy: GoalEnemyData = null, character: CharacterData = null,
 		instance: int = 0, mark: Control = null,
-		counter: Dictionary = {}) -> Dictionary:
+		counter: Dictionary = {}, bind: bool = true) -> Dictionary:
 	text = text.strip_edges()
 	var wrap := PanelContainer.new()
 	# QUIET AT REST, LOUD WHEN IT MATTERS (the owner, 18 Nov 2026). Every row used
@@ -2752,7 +2988,10 @@ func verify_row(text: String, color: Color, emphasise: bool,
 	# CONFIRM now (_arm_goal_row): one press, both answers, and the row keeps the
 	# width the button was taking.
 	# Bound last: the hover covers what is IN the row, so the row has to be in it.
-	bind_row_to_body(wrap, instance, paint)
+	# Not for a GROUP's row (`bind` false), which `instance` only lends its picture
+	# and buff strip: the caller binds it to every body it stands for (_bind_group).
+	if bind:
+		bind_row_to_body(wrap, instance, paint)
 	return {"row": wrap, "check": cb, "paint": paint}
 
 func _verify_head(text: String) -> Label:

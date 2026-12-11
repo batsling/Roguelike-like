@@ -638,6 +638,58 @@ func test_beating_the_amulet_on_ten_turns_the_run_round() -> void:
 		screen.finish_animation()
 		screen.close()
 
+# ESCAPING THE AMULET GAME IS NOT CLEARING IT (the test bot, 10 Dec 2026): a
+# Telepill taken while playing the Amulet game walked out of it, and the walk out
+# won the run.
+func _standing_on_the_amulet() -> Node:
+	var ui = _walked_run(1)
+	GameState.max_hp = 999
+	GameState.hp = 999
+	ui.arrive_at_game(GameState.amulet_game_id)
+	assert_true(bool(ui._chosen.get("amulet", false)), "standing on the Amulet")
+	return ui
+
+func test_escaping_the_amulet_does_not_win_the_run() -> void:
+	var ui = _standing_on_the_amulet()
+	var amulet: StringName = GameState.amulet_game_id
+	ui.escape_game(true)
+	ui._end_resolve()
+	assert_false(GameLoop2.run_over, "the run goes on")
+	assert_eq(GameStats.amulet_wins(amulet), 0, "no Amulet win")
+	assert_false(GameState.carrying_amulet, "and nothing picked up")
+	assert_eq(GameState.amulet_game_id, amulet, "the Amulet is still there")
+
+func test_a_teleport_off_the_amulet_is_an_escape_not_a_win() -> void:
+	var ui = _standing_on_the_amulet()
+	var amulet: StringName = GameState.amulet_game_id
+	var said: String = ui.loot_teleport({"kind": "teleport", "dir": "same", "spread": 2})
+	assert_string_contains(said, "You walk out of the game")
+	assert_false(GameLoop2.run_over, "the run goes on")
+	assert_ne(GameState.current_game_id, amulet, "somewhere else")
+	assert_eq(GameStats.amulet_wins(amulet), 0)
+
+func test_completing_the_amulet_still_wins_the_run() -> void:
+	var ui = _standing_on_the_amulet()
+	var amulet: StringName = GameState.amulet_game_id
+	ui.report(true)
+	ui._end_resolve()
+	assert_true(GameLoop2.run_over and GameLoop2.won, "clearing it is the win")
+	assert_eq(GameStats.amulet_wins(amulet), 1)
+
+# A Collapse called up at the start, with nothing walked yet (the dev panel's, or
+# the test bot's `collapse=1`): nothing fractures, so the screen has nothing to
+# play. It used to start an empty tween, which is an engine error the moment it
+# runs or is skipped.
+func test_a_collapse_with_nothing_to_fracture_opens_quietly() -> void:
+	var ui = OVERWORLD.instantiate()
+	add_child_autofree(ui)
+	var screen: CollapseScreen = CollapseScreen.open(ui, [], [&"hades"], [&"hades"])
+	screen.finish_animation()
+	await get_tree().process_frame
+	assert_eq(screen.changed_count(), 0, "nothing changed")
+	assert_null(screen._tween, "so nothing is played")
+	screen.close()
+
 func test_arriving_home_with_the_amulet_wins_the_run() -> void:
 	var ui = _walked_run(2)
 	GameState.fracture = 10

@@ -468,3 +468,33 @@ func test_a_piece_that_acts_on_a_neighbour_wears_an_arrow_pointing_at_it() -> vo
 	grid.rebuild()
 	var turned: Array = grid.get_child(0).get_children().filter(func(c): return c is LootGrid.DirArrow)
 	assert_true(turned.size() == 1 and turned[0].dir == "down", "and it turns with the piece")
+
+# THE LAYOUT IS KEPT UNTIL THE PACK CHANGES (the test bot, 9 Dec 2026: 103 pieces
+# in 32 bags, a haul screen drawn in 8 s, a pick in 33 s). Kept against the
+# pack's CONTENTS, so a piece edited where it lies is seen as surely as one that
+# was moved through `move_loot`, and each caller gets an array of its own.
+func test_the_layout_follows_a_piece_edited_where_it_lies() -> void:
+	var piece: Dictionary = _put({"type": "scroll", "id": &"scroll_of_fire"}, 0)
+	var i: int = Fixtures.index_of(piece)
+	assert_eq(GameState.loot_slot_of(i), 0)
+	piece["pack_slot"] = 4
+	assert_eq(GameState.loot_slot_of(i), 4, "a slot written straight onto the piece moves it")
+	GameState.loot_items[i] = {"type": "scroll", "id": &"scroll_of_fire", "pack_slot": 7}
+	assert_eq(GameState.loot_slot_of(i), 7, "and so does a piece replaced in its place")
+
+func test_the_layout_grows_with_a_bag_and_shrinks_without_it() -> void:
+	var before: int = GameState.loot_layout().size()
+	var b: BagData = Data.all_bags()[0]
+	_place(b.id, Vector2i(3, 0))
+	var grown: Array = GameState.loot_layout()
+	assert_eq(grown.size(), before + b.size.x * b.size.y, "the bag's cells are slots")
+	assert_eq(grown.count(-1), grown.size(), "and they are empty")
+	GameState.pack_bags.clear()
+	assert_eq(GameState.loot_layout().size(), before, "a bag taken off takes its slots")
+
+func test_each_caller_gets_a_layout_of_its_own() -> void:
+	_put({"type": "scroll", "id": &"scroll_of_fire"}, 2)
+	var mine: Array = GameState.loot_layout()
+	mine.fill(-1)
+	assert_eq(int(GameState.loot_layout()[2]), 0, "a caller trying a placement leaves the pack alone")
+	assert_eq(GameState.loot_space(), GameState.loot_capacity() - 1)

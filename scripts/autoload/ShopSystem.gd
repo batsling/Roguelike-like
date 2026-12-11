@@ -244,12 +244,38 @@ func price_of(entry: Dictionary) -> int:
 
 # `price` after the run's cuts. Integer arithmetic, so 5 at -20% is 4 and not a
 # float a hair over it rounded up to 5.
+#
+# THE FIRST FIVE CUTS ARE EXACT, the rest are a float (the test bot, 9 Dec 2026).
+# Every cut multiplies the denominator by 100, and 100^32 is 0 in 64 bits: a run
+# holding 31 Ultra Duplicators bought a Steam Sale, held 32 of them, and the shelf
+# divided by zero (the numerator had already overflowed into nonsense before
+# that). Five cuts keep the denominator at 10^10, so a price under ~900 million
+# stays exact; past them a cut takes off so little of what is left that a float
+# rounds the same, with a hair taken off so an exact whole number is not rounded
+# up. A price that is above 0 never falls below 1, as before, and a 100% cut is
+# still free.
+const EXACT_CUTS := 5
+
 func discounted(price: int) -> int:
+	if price <= 0:
+		return price
 	var num: int = price
 	var den: int = 1
+	var rest: float = 1.0
+	var exact: int = 0
 	for pct in GameState.shop_price_cuts():
-		num *= 100 - clampi(int(pct), 0, 100)
-		den *= 100
+		var keep: int = 100 - clampi(int(pct), 0, 100)
+		if keep == 0:
+			return 0
+		if exact < EXACT_CUTS:
+			num *= keep
+			den *= 100
+			exact += 1
+		else:
+			rest *= keep / 100.0
+	if rest < 1.0:
+		var left: float = float(num) / float(den) * rest
+		return maxi(1, ceili(left * (1.0 - 1e-12)))
 	@warning_ignore("integer_division")
 	return (num + den - 1) / den
 

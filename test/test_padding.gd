@@ -66,6 +66,37 @@ func test_losing_padding_takes_its_max_health_away() -> void:
 	GameState.remove_item(pad)
 	assert_eq(GameState.max_hp, 7)
 
+# A MOVE OF GOLD RERUNS THE SCALING ALONE (GameState._rescale_item_bonuses; the
+# test bot, 10 Dec 2026: an Old Coin taken with 511 Ultra Duplicators re-added a
+# 2,000-relic pack 512 times). It has to land exactly where re-adding the whole
+# pack would, up and down and into the purse's empty bottom.
+func test_a_move_of_gold_lands_where_a_full_recompute_would() -> void:
+	_start(25, 7, 7)
+	Fixtures.give(self, &"padding")
+	Fixtures.give(self, &"padding")
+	for delta in [6, 6, -13, 40, -100, 3]:
+		GameState.change_gold(delta)
+		var seen: Array = [GameState.max_hp, GameState.hp, GameState.item_stat_bonus.duplicate()]
+		GameState._recompute_item_bonuses()
+		assert_eq([GameState.max_hp, GameState.hp, GameState.item_stat_bonus], seen,
+			"after %+d Gold" % delta)
+
+func test_every_copy_of_an_old_coin_pays_and_padding_follows_the_purse() -> void:
+	_start(0, 7, 7)
+	Fixtures.give(self, &"padding")
+	for _i in range(3):
+		Fixtures.give(self, &"ultra_duplicator")   # 1, then 3, then 7 held
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	Fixtures.give(self, &"old_coin")
+	var coins: int = GameState._count_items(&"old_coin")
+	assert_eq(coins, held + 1, "the coin and a copy for every Duplicator")
+	assert_eq(GameState.gold, 6 * coins, "and every one of them paid its 6 Gold")
+	var seen: Array = [GameState.max_hp, GameState.hp]
+	GameState._recompute_item_bonuses()
+	assert_eq([GameState.max_hp, GameState.hp], seen,
+		"Padding's Max Health is what the whole purse gives")
+	assert_eq(GameState.max_hp, 7 + 1 + (6 * coins) / 10)
+
 func test_without_padding_gold_leaves_max_health_alone() -> void:
 	_start(0, 7, 7)
 	GameState.change_gold(50)

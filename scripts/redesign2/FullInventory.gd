@@ -163,9 +163,15 @@ func _character_column(width: float = 250.0) -> Control:
 		row.add_child(UITheme.crisp_tex(ch.shown_portrait(), 64))
 		var who := VBoxContainer.new()
 		who.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+		# THE NAME WRAPS beside the portrait rather than widening the column:
+		# "The Makeshift Sisyphus" needs 248px of the haul's 220 and stood the
+		# haul's frame 40px past a 720p window (the suite, 10 Dec 2026, a shard in
+		# which an earlier test had left that character chosen).
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name := Label.new()
 		name.text = ch.display_name
 		name.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		who.add_child(name)
 		who.add_child(_line("Level %d" % maxi(1, GameState.player_level), UITheme.GOLD))
 		if Fracture.level() > 0:
@@ -188,14 +194,21 @@ func _character_column(width: float = 250.0) -> Control:
 	col.add_child(_line("🍀  Luck  %d" % luck, Color(0.5, 0.85, 0.5), Stats.luck_summary(luck)))
 
 	col.add_child(_section("Resources"))
-	var grid := GridContainer.new()
-	grid.columns = 2
+	# TWO ACROSS WHILE THEY FIT, one where a pair does not. A two-column grid is
+	# as wide as its two widest names: "⚗  Transmute  0" beside "🎲  Scramble  3"
+	# made the haul screen's 220px column 229 and pushed its frame off the window
+	# (test bot, LayoutCheck, 10 Dec 2026), and a four-figure purse widens it more.
+	# Each cell is half the column, so a row of two still lines up as a grid.
+	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", UITheme.GAP_SECTION)
 	grid.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
+	var cell_w: float = floorf((width - UITheme.GAP_SECTION) * 0.5)
 	col.add_child(grid)
 	for r in resources():
-		grid.add_child(_line("%s  %s  %d" % [r["glyph"], r["name"], int(r["count"])],
-			r["tint"] if int(r["count"]) > 0 else UITheme.TEXT_FAINT, String(r["tip"])))
+		var cell := _line("%s  %s  %d" % [r["glyph"], r["name"], int(r["count"])],
+			r["tint"] if int(r["count"]) > 0 else UITheme.TEXT_FAINT, String(r["tip"]))
+		cell.custom_minimum_size.x = cell_w
+		grid.add_child(cell)
 
 	col.add_child(_section("Statuses"))
 	var held: Array = GameState.status_list()
@@ -314,6 +327,10 @@ func _item_row(item: ItemData) -> Control:
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true
+	# Trimmed with a "…", not cut mid-letter: the haul screen draws this column at
+	# 220px, where "Mom's Bottle of Pills" stopped at "Mom's Bottle of Pi" (test
+	# bot, 10 Dec 2026). The hover card carries the whole name.
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inner.add_child(name)
 	if item.is_charged():
 		var c := _line("%d / %d" % [clampi(item.current_charge, 0, item.max_charge()), item.max_charge()], UITheme.GOLD)
@@ -345,7 +362,13 @@ func _smelted_row(entry: Dictionary) -> Control:
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(inner)
 	inner.add_child(LootSystem.art_tex(entry, ITEM_ART))
-	inner.add_child(_line("%s  (smelted)" % LootSystem.display_name(entry)))
+	# Held to the column, as an item's row is: unclipped, a long name widened the
+	# whole column past the width it was given (the haul's 220px).
+	var name := _line("%s  (smelted)" % LootSystem.display_name(entry))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	inner.add_child(name)
 	return row
 
 # THE PACK, at full size and live: drag to move, R to turn, and each piece

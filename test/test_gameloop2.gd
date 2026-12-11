@@ -1403,6 +1403,106 @@ func test_losing_mine_r_construction_takes_the_column_back() -> void:
 	assert_eq(GameLoop2.grid_cols(), 4)
 	assert_eq(GameLoop2.grid_rows(), 4)
 
+# The board's size is asked per cell, so its item counts are kept under the
+# inventory's hash (GameState._grid_item_counts). Whatever changes the inventory,
+# through GameState or straight onto the array, has to still move the board.
+func test_the_board_follows_every_change_to_the_inventory() -> void:
+	assert_eq(GameLoop2.grid_cols(), 4, "asked once, so the counts are kept")
+	GameState.inventory.append(_minor())
+	assert_eq(GameLoop2.grid_cols(), 5, "an append straight onto the array")
+	var stretch := ItemData.new()
+	stretch.grid_length_grow = true
+	GameState.inventory.clear()
+	GameState.inventory.append(stretch)
+	assert_eq(GameLoop2.grid_cols(), 5, "the same count of a different item: a length, not a square")
+	assert_eq(GameLoop2.grid_rows(), 4, "so no lane")
+	GameState.inventory = [_minor(), _minor()]
+	assert_eq(GameLoop2.grid_rows(), 6, "a reassigned inventory")
+	GameState.inventory.remove_at(0)
+	assert_eq(GameLoop2.grid_rows(), 5, "a removal")
+	GameState.inventory.clear()
+	assert_eq(GameLoop2.grid_cols(), 4)
+	assert_eq(GameLoop2.grid_rows(), 4, "and back to the base board")
+
+# A grower taken out, freed, and replaced in its slot by a plain piece: the new
+# piece can come back at the freed one's address, which is all an array's hash
+# sees of an object. The counts are kept with the pack they came from held, so
+# the old piece is not freed while they stand (GameState._pack_memo).
+func test_the_board_shrinks_when_a_grower_is_replaced_in_its_slot() -> void:
+	for i in 10:
+		GameState.inventory.append(_minor().duplicate())
+		assert_eq(GameLoop2.grid_cols(), 5, "round %d: grown" % i)
+		GameState.inventory.remove_at(GameState.inventory.size() - 1)
+		GameState.inventory.append(ItemData.new())
+		assert_eq(GameLoop2.grid_cols(), 4, "round %d: the plain piece in its place" % i)
+		GameState.inventory.clear()
+
+# FIRE LAID ACROSS A CROWDED BOARD READS THE BOARD'S SIZE ONCE A SQUARE, not once
+# per body per square (the test bot, 10 Dec 2026). One body shoved onto a mine
+# froze a run of 13,015 relics and 33 bodies for 15 s: the mine's Brimstone blast
+# laid fire down its whole row and column, every mine that fire caught laid more,
+# and each square asked all 33 bodies where they stood. The size comes from the
+# pack, and reading it hashes the whole inventory, so here the pack is padded to
+# 50,000 entries of one plain piece. A read per body per square made this 4.6 s;
+# once a square it is about a tenth of a second.
+func test_fire_laid_across_a_crowded_board_reads_its_size_once_a_square() -> void:
+	for i in 10:
+		GameState.inventory.append(_minor())
+	var plain := ItemData.new()
+	for i in 50000:
+		GameState.inventory.append(plain)
+	assert_eq(GameLoop2.grid_cols(), 14, "ten growers: a 14x14 board")
+	for i in 30:
+		GameLoop2.summon(_enemy(0), Vector2i(1 + i % 14, int(i / 14.0)))
+	assert_eq(GameLoop2.stack.size(), 30)
+	var open: Array = []
+	for row in range(3, GameLoop2.grid_rows()):
+		for c in range(1, GameLoop2.grid_cols() + 1):
+			open.append(Vector2i(c, row))
+	var t0 := Time.get_ticks_msec()
+	for cell in open:
+		GameLoop2.apply_tile(cell, &"fire")
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_eq(GameLoop2.tiles.size(), open.size(), "every open square burns")
+	assert_lt(ms, 1500, "154 squares of fire past 30 bodies took %d ms" % ms)
+
+# Loot dropped "anywhere" scans the whole board for a free square, and the scan
+# read the board's height once a COLUMN, each a walk of the relics held (the test
+# bot, 10 Dec 2026: one Pain dropped 196 pieces on a 111-column board). Read once a
+# scan, and every piece still lands on a free square. A 104x104 board: 273 ms, and
+# 2,352 ms reading it once a column.
+func test_loot_dropped_anywhere_reads_the_board_size_once_a_scan() -> void:
+	for i in 100:
+		GameState.inventory.append(_minor())
+	var plain := ItemData.new()
+	for i in 50000:
+		GameState.inventory.append(plain)
+	for i in 30:
+		GameLoop2.summon(_enemy(0), Vector2i(1 + i % 14, int(i / 14.0)))
+	var taken: Dictionary = GameLoop2.occupancy()
+	var t0 := Time.get_ticks_msec()
+	for i in 100:
+		var at: Vector2i = GameLoop2.drop_loot_anywhere({"type": "scroll", "rarity": "Common"})
+		assert_ne(at, GameLoop2.OFF_FIELD, "there is room for piece %d" % i)
+		assert_false(taken.has(at), "no piece lands under a body")
+	var ms: int = Time.get_ticks_msec() - t0
+	assert_eq(GameLoop2.drops.size(), 100, "a hundred pieces, a hundred squares")
+	assert_true(GameLoop2.floor_has_room(), "the board still has room")
+	assert_lt(ms, 1500, "100 drops on a crowded board took %d ms" % ms)
+
+# Fire laid UNDER a body still burns it, with the size read once a square: the
+# shortcut above must not stop a body being found where it stands.
+func test_fire_laid_under_bodies_still_burns_each_one() -> void:
+	GameState.add_item(_minor())
+	var a: int = GameLoop2.summon(_enemy(0), Vector2i(1, 0))
+	var b: int = GameLoop2.summon(_enemy(0), Vector2i(5, 4))
+	GameLoop2.apply_tile(Vector2i(1, 0), &"fire")
+	GameLoop2.apply_tile(Vector2i(5, 4), &"fire")
+	GameLoop2.apply_tile(Vector2i(3, 2), &"fire")
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(a), &"burn"), 1)
+	assert_eq(GameLoop2.entry_status_stacks(GameLoop2.entry_for(b), &"burn"), 1,
+		"the back corner of a grown board is still on it")
+
 func test_a_grown_board_spawns_enemies_a_column_further_out() -> void:
 	GameState.add_item(_minor())
 	var a: int = Fixtures.choose_solo(_enemy(1))
@@ -2061,6 +2161,46 @@ func test_growing_the_board_walks_the_overflow_queue_on() -> void:
 	GameLoop2.sync_grid_bounds()
 	assert_lt(GameLoop2.offgrid_count(), waiting,
 		"the tier's new column takes some of the queue")
+
+# THE BOARD'S SIZE AND WHO STANDS WHERE, WORKED OUT ONCE A QUESTION (10 Dec 2026).
+# 128 Mine-r Constructions grew a board to 151x137 and scoring the lanes for three
+# waiting bodies took 3 s, because every cell asked the relics how big the board
+# was. `_spawn_rows` and `_queue_lane` now hand one occupancy to every lane they
+# score; a lane scored that way scores exactly as one asked fresh.
+func test_a_lane_scored_with_the_stack_worked_out_once_scores_as_asked_fresh() -> void:
+	GameState.add_item(_minor())
+	GameState.add_item(_minor())                    # a 6x6 board
+	GameLoop2.stack = [_body(901, _bastion(), 2, 1), _body(902, _shaped(1, 1, 1), 4, 4),
+		_body(903, _shaped(1, 2, 2), 5, 0)]
+	var probe: GoalEnemyData = _bastion()
+	var differ: Array = []
+	for exclude in [0, 901, 903]:
+		var taken: Dictionary = GameLoop2.occupancy(exclude)
+		for row in range(GameLoop2.grid_rows()):
+			for col in range(1, GameLoop2.grid_cols() + 1):
+				if GameLoop2.fits_at(probe, row, col, exclude, taken) \
+						!= GameLoop2.fits_at(probe, row, col, exclude):
+					differ.append(["fits", exclude, row, col])
+				if GameLoop2.path_blockers(probe, row, col, exclude, taken) \
+						!= GameLoop2.path_blockers(probe, row, col, exclude):
+					differ.append(["path", exclude, row, col])
+	assert_eq(differ, [], "every spot answers the same either way")
+	assert_eq(GameLoop2.occupancy(0).size(), 4 + 1 + 4, "the L's four cells, the one, the 2x2")
+	assert_eq(GameLoop2.footprint_at(probe, 5, 4), [], "a footprint off the bottom edge is no footprint")
+	assert_eq(GameLoop2.footprint_at(null, 0, 1), [Vector2i(1, 0)], "no enemy is one cell")
+	assert_eq(GameLoop2.footprint_at(null, 0, 7), [], "…and off the board, none")
+
+func test_a_body_waiting_off_a_board_grown_by_many_copies_walks_on() -> void:
+	GameLoop2.stack = [_body(901, _enemy(0), GameLoop2.offgrid_col(), 0)]
+	GameState._duplicating = true                   # forty copies at once, as a Duplicator hands them over
+	for _i in range(40):
+		GameState._mint_item(_minor())
+	GameState._duplicating = false
+	GameState._recompute_item_bonuses()
+	GameState.emit_signal("inventory_changed")
+	assert_eq(GameLoop2.grid_cols(), 44)
+	assert_eq(int(_entry(901).get("col", -1)), GameLoop2.grid_cols(),
+		"it walked onto the new back column")
 
 # --- the current enemy is a body on the board, not a body beside it -------
 #

@@ -373,6 +373,26 @@ static func set_height_cap(px: int) -> bool:
 static func height_cap() -> int:
 	return _height_cap
 
+# …AND ACROSS, for a board the widest canvas cannot hold even at CELL_MIN. Every
+# relic that grows the ground adds a column, and copies stack: the test bot's
+# session VH carried 23 Mine-R Constructions (Ultra Duplicators), a board of ~37
+# columns, 1,850px at the smallest readable cell, and the page ran off the right
+# of a canvas already at Settings.CANVAS_MAX_WIDTH (10 Dec 2026). The page
+# measures what it is over by (Overworld2._fit_board_across) and the grid gives
+# up exactly that much, its cells going under CELL_MIN only then, and never under
+# CELL_FLOOR. -1 for none, which is every board an ordinary run builds.
+static var _width_cap: int = -1
+const CELL_FLOOR: int = 16
+
+static func set_width_cap(px: int) -> bool:
+	if px == _width_cap:
+		return false
+	_width_cap = px
+	return true
+
+static func width_cap() -> int:
+	return _width_cap
+
 static func is_sharing_column() -> bool:
 	return _height_budget == FIELD_HEIGHT_BUDGET_SHARED
 
@@ -403,7 +423,11 @@ static func fitted_cell(cols: int, rows: int = -1) -> int:
 	var per_w: float = float(FIELD_WIDTH_BUDGET - (cols - 1) * CELL_SEP) / float(cols)
 	var budget: int = _height_budget if _height_cap < 0 else mini(_height_budget, _height_cap)
 	var per_h: float = float(budget - (r - 1) * CELL_SEP) / float(r)
-	return clampi(int(floor(minf(per_w, per_h))), CELL_MIN, CELL_MAX)
+	var cell: int = clampi(int(floor(minf(per_w, per_h))), CELL_MIN, CELL_MAX)
+	if _width_cap >= 0:
+		var per_cap: float = float(_width_cap - (cols - 1) * CELL_SEP) / float(cols)
+		cell = mini(cell, maxi(CELL_FLOOR, int(floor(per_cap))))
+	return cell
 # Shields (§3) share the overworld's steel blue.
 const SHIELD_BLUE := Color(0.62, 0.78, 0.95)
 # Everything on the board layers by TREE ORDER, never z_index: z_index is relative
@@ -646,6 +670,15 @@ func _field_size() -> Vector2:
 func grid_height() -> int:
 	var rows: int = maxi(1, _cells_drawn.y)
 	return rows * _cell + (rows - 1) * CELL_SEP
+
+# …and its drawn width.
+func grid_width() -> int:
+	var cols: int = maxi(1, _cells_drawn.x)
+	return cols * _cell + (cols - 1) * CELL_SEP
+
+# The cell edge it is fitted to now.
+func cell_edge() -> int:
+	return _cell
 
 func refit() -> void:
 	_cells_drawn = Vector2i(-1, -1)
@@ -1291,8 +1324,16 @@ func cancel_item_aim() -> void:
 # NO CONFIRMATION FOLLOWS THE CLICK (decision #27): arming and clicking are two
 # deliberate acts, and a dialog between them would sit in front of the fastest
 # board verb in the game.
+#
+# NOR FOR A PIECE ALREADY GONE (the play bot, 10 Dec 2026). A use screen can be
+# open on a piece that has since left the pack (two screens on one wand, the first
+# zap using it up). Armed anyway, the redraw below would put the aim away at once
+# (`_check_aim`), before the page had noted which screen waits on it, and that
+# screen would hide itself to wait for a click that never comes.
 func begin_loot_throw(entry: Dictionary, piece: Dictionary = {}) -> bool:
 	if entry.is_empty() or aim_cells(throw_request(entry)).is_empty():
+		return false
+	if not piece.is_empty() and GameState.loot_index_of(piece) < 0:
 		return false
 	return arm({"use": &"loot", "entry": entry.duplicate(true), "piece": piece})
 
@@ -3393,6 +3434,17 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 	# …and the ring a body CHOSEN by a pick wears (Scare Monster, `body_pick`),
 	# over the art for the same reason: the frame's own border is under the sprite.
 	var pick_rings: Array = []
+	# …and the ring a body that COULD be chosen wears while a pick is open. The
+	# armed tint the frame takes (`_style_enemy_cell`) is under the art too, and a
+	# Monkey that fills its square looked exactly like the Monkey beside it that
+	# was not a choice (the owner's checklist groups, 11 Dec 2026: "click the enemy
+	# they want to defeat" is only a pick if the board says which ones).
+	var cand_rings: Array = []
+	# …and the VEIL over a body that is NOT a choice while a pick is open. Every
+	# body's frame is already red, orange or gold by its threat, so no ring colour
+	# alone stands out among them; darkening the rest is what makes the choices
+	# read as a set.
+	var veils: Array = []
 	var repaint := func() -> void:
 		_style_enemy_cell(frames, accent,
 			inst == push_target or (body_pick != null and body_pick.is_selected(inst)),
@@ -3403,6 +3455,13 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 		for r in pick_rings:
 			if is_instance_valid(r):
 				r.visible = body_pick != null and body_pick.is_selected(inst)
+		for r in cand_rings:
+			if is_instance_valid(r):
+				r.visible = body_pick != null and _armed.has(inst) \
+					and not body_pick.is_selected(inst)
+		for r in veils:
+			if is_instance_valid(r):
+				r.visible = body_pick != null and not _armed.has(inst)
 	_repaint_fns[inst] = repaint
 	repaint.call()
 
@@ -3548,8 +3607,54 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 			chosen.visible = body_pick.is_selected(inst)
 			badges.add_child(chosen)
 			pick_rings.append(chosen)
+	if body_pick != null:
+		cand_rings.append_array(_overlay_rings(badges, cells, node.size,
+			body_pick.accent.lerp(Color.WHITE, 0.45), 3.0, Color(0, 0, 0, 0),
+			"CandidateRing", _armed.has(inst) and not body_pick.is_selected(inst)))
+		veils.append_array(_overlay_rings(badges, cells, node.size, Color(0, 0, 0, 0), 0.0,
+			PICK_VEIL, "PickVeil", not _armed.has(inst)))
 	_add_enemy_badges(badges, entry, e, accent, selected)
 	return node
+
+# What a body that is not a pick's choice is dimmed under while the pick is open.
+const PICK_VEIL := Color(0.0, 0.0, 0.0, 0.6)
+
+# An outline (or a veil, with `fill`) over a body's art, one shape round the whole
+# footprint (see the lit ring above): a FootprintFrame for a body of several
+# cells, a Panel for one.
+func _overlay_rings(badges: Control, cells: Array, span: Vector2, border: Color,
+		width: float, fill: Color, ring_name: String, shown: bool) -> Array:
+	if cells.size() > 1:
+		var ring := FootprintFrame.new()
+		ring.name = ring_name
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.cell_size = float(_cell)
+		ring.step = float(_cell_step)
+		ring.size = span
+		ring.fill = fill
+		ring.border = border
+		ring.width = width
+		ring.set_cells(cells)
+		ring.visible = shown
+		badges.add_child(ring)
+		return [ring]
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(int(width))
+	box.set_corner_radius_all(6)
+	var out: Array = []
+	for off in cells:
+		var ring := Panel.new()
+		ring.name = ring_name
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.position = Vector2(off.x, off.y) * float(_cell_step)
+		ring.size = Vector2(_cell, _cell)
+		ring.add_theme_stylebox_override("panel", box)
+		ring.visible = shown
+		badges.add_child(ring)
+		out.append(ring)
+	return out
 
 # A body with no picture, drawn as the letter it would have been in the games
 # this one is played on top of: the first character of its name, in the accent

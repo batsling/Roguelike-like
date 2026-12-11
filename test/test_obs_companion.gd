@@ -1211,3 +1211,30 @@ func test_identical_bodies_are_one_overlay_row_with_a_count() -> void:
 		assert_eq(int(rows[0].get("count", 0)), 3, "…that says there are three")
 		assert_eq(int(rows[0].get("cleared", -1)), 0, "…none of them cleared yet")
 		assert_false(bool(rows[0].get("done", true)), "…so the row is still live")
+
+# …AND A GROUP CARRYING STATUSES (the same on each, ReportChecklist.group_key)
+# hangs its way out off the row once, as the checklist does.
+func test_a_statused_group_hangs_its_way_out_off_the_row_once() -> void:
+	for entry in GameLoop2.stack.duplicate():
+		GameLoop2.despawn(int(entry.get("instance", 0)))
+	var monkey: GoalEnemyData = Data.get_goal_enemy_any(&"monkey")
+	for i in range(3):
+		GameLoop2.spawn_to_stack(monkey)
+	for entry in GameLoop2.stack:
+		entry["abilities"] = []
+		entry["statuses"] = {&"burn": 1}
+	if GameLoop2.stack.size() < 3:
+		pending("the board did not take three bodies")
+		return
+	var goals: Array = []
+	var ways_out: Array = []
+	for row in ObsCompanion.payload()["goals"]:
+		match String(row.get("kind", "")):
+			"goal":
+				goals.append(row)
+			"instead":
+				ways_out.append(row)
+	assert_eq(goals.size(), 1, "three alike, burned alike, are one row")
+	if goals.size() == 1:
+		assert_eq(int(goals[0].get("count", 0)), 3)
+	assert_eq(ways_out.size(), 1, "with Burn's way out under it once, not three times")

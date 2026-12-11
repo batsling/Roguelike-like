@@ -287,6 +287,375 @@ func test_the_bot_presses_only_what_a_modal_leaves_clickable() -> void:
 	await bot._press_random_button(layer, true)
 	assert_eq(pressed.back(), "under", "with the modal gone, the screen is clickable again")
 
+# Every ModalScaffold modal puts a blank full-screen Button behind its panel to
+# catch clicks, wired to nothing when the modal has no dismiss. The bot took it for
+# a forward button and pressed it 47 times on an empty weapon's screen before it
+# tried Cancel (9 Dec 2026). Pressed now only when it is all there is, so a screen
+# with no way out is still filed as one that would not close.
+func test_a_button_nothing_answers_is_pressed_only_when_it_is_all_there_is() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var blocker := Button.new()
+	layer.add_child(blocker)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	layer.add_child(cancel)
+	var pressed: Array = []
+	cancel.pressed.connect(func(): pressed.append("cancel"))
+	assert_true(bot._does_nothing(blocker), "a blank button wired to nothing does nothing")
+	assert_false(bot._does_nothing(cancel), "a wired one does something")
+	var toggle := Button.new()
+	toggle.toggle_mode = true
+	autofree(toggle)
+	assert_false(bot._does_nothing(toggle), "a toggle answers by being toggled")
+	for _i in range(8):
+		await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 8, "the way out was pressed every time, not the blank")
+	cancel.hide()
+	await bot._press_random_button(layer, true)
+	assert_string_contains(str(bot.report.trail.back()), String(blocker.name),
+		"with nothing else there, the blank one is pressed")
+
+# The Radio's song-list export and Settings' tag export write into `tools/` when
+# the game runs from the project, and the bot runs from the project. One pressed
+# by a bot left a `tools/radio_import.json` in the checkout (10 Dec 2026); a
+# `tools/tag_edits.json` would read as the owner's own tagging. Both screens are
+# built for real here, so a rename of either button fails this test.
+func test_the_buttons_that_write_into_the_project_are_never_pressed() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var radio := RadioScreen.open(self)
+	var settings := SettingsModal.new()
+	add_child_autofree(settings)
+	await get_tree().process_frame
+	for screen in [radio, settings]:
+		var names: Array = []
+		var out: Array = []
+		bot._buttons(screen, out)
+		for b in out:
+			names.append(String(b.name))
+		assert_gt(out.size(), 0, "%s has buttons the bot may press" % screen.get_class())
+		for never in bot.NEVER_PRESS:
+			assert_false(names.has(String(never)), "%s is never pressed" % never)
+	assert_not_null(radio.find_child("ExportSongsBtn", true, false), "the Radio still has its export")
+	assert_not_null(settings.find_child("ExportTagsBtn", true, false), "and Settings its own")
+	radio.close()
+	await get_tree().process_frame
+
+# A click on a toggle sends `toggled` and then `pressed`. The rating modal's 1-10
+# answer only `pressed`, and the bot, sending only `toggled`, never picked a score
+# and filed the modal as one that would not close (9 Dec 2026).
+func test_a_toggle_is_clicked_the_way_a_mouse_clicks_it() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var score := Button.new()
+	score.text = "7"
+	score.toggle_mode = true
+	layer.add_child(score)
+	var heard: Array = []
+	score.toggled.connect(func(on: bool): heard.append("toggled %s" % on))
+	score.pressed.connect(func(): heard.append("pressed"))
+	await bot._press_random_button(layer, true)
+	assert_eq(heard, ["toggled true", "pressed"], "both, in the order a click sends them")
+	assert_true(score.button_pressed, "and it is down")
+
+# Each button gets its turn before any gets a second. On the rating modal the
+# bot drew from ten scores and a Confirm at random, pressed scores 40 times and
+# filed the modal as one that would not close (9 Dec 2026, session U).
+func test_the_bot_tries_every_button_before_pressing_one_again() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	for t in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Confirm"]:
+		var b := Button.new()
+		b.text = t
+		b.toggle_mode = t != "Confirm"
+		layer.add_child(b)
+		b.pressed.connect(func(): pressed.append(t))
+	for _i in range(11):
+		await bot._press_random_button(layer, true)
+	assert_true(pressed.has("Confirm"), "Confirm comes up within eleven presses")
+	var once: Dictionary = {}
+	for t in pressed:
+		once[t] = true
+	assert_eq(once.size(), 11, "no button twice before every button once")
+	await bot._press_random_button(layer, true)
+	assert_eq(pressed.size(), 12, "and once each has had a turn, any may go again")
+
+# Late in a settle the bot looks for the way out. With forward-or-random only, it
+# spent a whole settle in a tier list full of row buttons and filed the screen
+# under it as one that would not close (9 Dec 2026).
+func test_late_in_a_settle_the_bot_takes_the_way_out() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	for t in ["S", "A", "B", "C", "D", "F", "Unranked", "✕  Close"]:
+		var b := Button.new()
+		b.text = t
+		layer.add_child(b)
+		b.pressed.connect(func(): pressed.append(t))
+	for _i in range(6):
+		await bot._press_random_button(layer, false, true)
+	assert_eq(pressed, ["✕  Close", "✕  Close", "✕  Close", "✕  Close", "✕  Close", "✕  Close"],
+		"only the way out")
+
+# An empty weapon's screen offers a disabled Swing and Cancel, so the bot opens a
+# weapon only when it can swing or evolve.
+func test_an_empty_weapon_is_not_opened() -> void:
+	# One nothing evolves, so only its charge decides.
+	var entry: Dictionary = {}
+	for w in Data.all_weapons():
+		var e: Dictionary = WeaponSystem.new_entry(w, false)
+		if (w as WeaponData).max_charges > 0 and WeaponSystem.evolutions_of(e).is_empty():
+			entry = e
+			break
+	assert_false(entry.is_empty(), "a weapon nothing evolves")
+	var bot = load(BOT_SCRIPT)
+	assert_false(bot._usable(entry), "empty, it is not used")
+	entry["charges"] = WeaponSystem.max_charges(entry)
+	assert_true(bot._usable(entry), "full, it is")
+
+# A weapon charges only off its goal row, and the bot ticked none until 9 Dec 2026,
+# so in twenty runs no weapon it carried was ever swung.
+func test_the_bot_charges_a_carried_weapon_off_its_goal_row() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	Page.pick_enemies(ui, 0)
+	if ui._phase != ui.Phase.PLAYING:
+		pending("the first card did not put a game on")
+		return
+	GameState.add_weapon_loot(Data.all_weapons()[0].id)
+	GameState.add_weapon_loot(Data.all_weapons()[1].id)
+	ui._refresh()
+	await get_tree().process_frame
+	# The run may already carry one (an opening haul), which has its own row.
+	var rows: int = WeaponSystem.carried().size()
+	assert_gt(rows, 0, "a weapon is carried")
+	assert_eq(ui._checklist.weapon_checks.size(), rows, "each weapon's goal has a row")
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self      # the page is mounted under the test, not the scene
+	await bot._tick_extras({"levelup": 0.0, "rows": 0.0, "weapon": 1.0})
+	for c in WeaponSystem.carried():
+		assert_eq(WeaponSystem.charges_of(c["entry"]), 1,
+			"ticking %s's row put a charge in, though the row before it rebuilt the list"
+			% c["entry"]["id"])
+
+# A Calling Bell copied by many Ultra Duplicators hands over one curse modal each,
+# and the bot's session AT placed curses until its 60-step settle ran out, then
+# filed a page that "never went quiet" (10 Dec 2026). A curse placed is progress.
+func test_more_curses_than_a_settle_has_steps_are_placed_without_a_stuck_finding() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	bot._mark_baseline()    # the page's own layers, as a run's start marks them
+	var n: int = bot.MAX_SETTLE + 10
+	for _i in range(n):
+		GameState.add_curse_card(&"curse_of_the_bell")
+	await get_tree().process_frame
+	await bot._settle({"loot_used": 0, "items_used": 0, "bombs_used": 0})
+	assert_eq(GameState.pending_curses.size(), 0, "every curse was answered")
+	var stuck: Array = bot.report.findings.values().filter(
+		func(f): return String(f.get("kind", "")) == "stuck")
+	assert_eq(stuck, [], "and none of it was filed as a stuck page")
+
+# A window opened OVER the haul (a piece's use window off its pack, an info card off
+# one of its tiles) is answered before the haul, as a player's click has to be. The
+# haul's own code works under it, so the bot walked VG's haul, its event and the
+# next offering with a Bulwark's use window open over all three (10 Dec 2026).
+func test_a_window_over_the_haul_is_answered_before_the_haul() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	Page.pick_enemies(ui)
+	await get_tree().process_frame
+	Page.report_beat(ui)
+	# Landing the resolve is what opens the haul; it does not always land by itself
+	# within a few frames (test_overworld2 lands it the same way).
+	if ui._resolving:
+		ui._end_resolve()
+	for _i in range(5):
+		await get_tree().process_frame
+	if ui._post_screen == null or not is_instance_valid(ui._post_screen):
+		pending("the report raised no haul")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	bot._mark_baseline()
+	assert_eq(bot._on_top().get("kind", ""), "haul", "the haul alone is the haul")
+	# On the page, where the page's own windows are mounted and the bot looks.
+	var below := CanvasLayer.new()
+	below.layer = UITheme.Layer.DROP
+	ui.add_child(below)
+	below.add_child(Button.new())
+	assert_eq(bot._on_top().get("kind", ""), "haul", "a layer under it changes nothing")
+	below.queue_free()
+	var over := CanvasLayer.new()
+	over.layer = UITheme.Layer.POST_COMBAT_CARD
+	ui.add_child(over)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	over.add_child(cancel)
+	var closed: Array = []
+	cancel.pressed.connect(func():
+		closed.append(true)
+		over.queue_free())
+	await get_tree().process_frame
+	var top: Dictionary = bot._on_top()
+	assert_eq(top.get("kind", ""), "over", "a window over it is answered first")
+	assert_eq(top.get("node"), over, "and it is that window")
+	var row: Dictionary = {"events_seen": 0, "shops_used": 0, "items_used": 0,
+		"loot_used": 0, "bombs_used": 0}
+	await bot._settle(row)
+	assert_eq(closed, [true], "the settle pressed the window's own button first")
+
+# A run can end in the middle of a game (a teleport out of the Amulet game won one
+# until 10 Dec 2026). The bot went on using its loot, its use-screen driver found
+# the run-over screen on top and pressed "⟳ Another run", then Cancel on the picker,
+# and filed the page leaving for the menu. Once the run is over it presses nothing.
+func test_once_the_run_is_over_the_bot_uses_and_presses_nothing() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	assert_false(bot._run_ended(), "a run in play has not ended")
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child_autofree(layer)
+	var pressed: Array = []
+	var again := Button.new()
+	again.text = "⟳  Another run"
+	layer.add_child(again)
+	again.pressed.connect(func(): pressed.append(again.text))
+	var was = ui._phase
+	ui._phase = ui.Phase.OVER
+	assert_true(bot._run_ended(), "the run-over phase is the end")
+	await bot._drive_generic(layer, 6)
+	assert_eq(pressed, [], "the run-over screen's buttons are left alone")
+	GameState.add_weapon_loot(Data.all_weapons()[0].id)
+	var held: int = GameState.loot_items.size()
+	var row: Dictionary = {"loot_used": 0, "items_used": 0, "bombs_used": 0}
+	await bot._use_loot_at(held - 1, row)
+	assert_eq(int(row["loot_used"]), 0, "and nothing more is used")
+	assert_eq(GameState.loot_items.size(), held, "the pack is as it was")
+	ui._phase = was
+
+# `collapse` = N turns a run round for home after N games, once, between games:
+# the Amulet in hand, the start the goal, and the offering pointing there.
+func test_the_bot_turns_a_run_round_for_home_when_asked() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	if ui._phase != ui.Phase.SELECT:
+		pending("the opening did not leave an offering up")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	var row: Dictionary = {"collapsed": false}
+	bot._game_i = 2
+	assert_false(bot._collapse_due(row), "not asked, not done")
+	bot.collapse_after = 3
+	assert_false(bot._collapse_due(row), "not before the games asked for")
+	bot._game_i = 3
+	assert_true(bot._collapse_due(row), "due once they are played")
+	await bot._turn_round(row)
+	assert_true(GameState.carrying_amulet, "the Amulet is in hand")
+	assert_eq(GameState.goal_game_id(), GameState.start_game_id, "and home is the goal")
+	assert_eq(bot.report.serious(), 0, "which the bot checked")
+	assert_false(bot._collapse_due(row), "and once is all")
+	if not ui._choices.is_empty():
+		var near: int = bot._nearest_card()
+		assert_gte(near, 0, "the bot finds the card nearest home")
+	for c in ui.get_children():
+		if c is CanvasLayer:
+			for cc in c.get_children():
+				if cc is CollapseScreen:
+					cc.finish_animation()
+					cc.close()
+
+# Session BH (10 Dec 2026): five of Blood Dungeon's six doors bashed, the route
+# badge still reading 3 hops through one of them, and a bot that took the nearest
+# card walking in and out of the dead end for 27 games. The bot counted only the
+# games still standing for itself; since 11 Dec 2026 the badge does too (the
+# owner chose it), and the bot reads the badge.
+func test_the_bot_reads_the_route_badge_and_it_skips_a_bashed_game() -> void:
+	var Page = load("res://test/helpers/run_page.gd")
+	var ui = Page.build(self)
+	Page.open_at_first_offering(ui)
+	if ui._phase != ui.Phase.SELECT:
+		pending("the opening did not leave an offering up")
+		return
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	bot._ui = ui
+	bot._host = self
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	# A card on the map, not the Amulet's and not next to it, to turn into a dead end.
+	var pick: Dictionary = {}
+	for c in ui._choices:
+		var slot: StringName = StringName(c.get("slot", &""))
+		if bool(c.get("amulet", false)) or ui._key_cards.has(slot) \
+				or RunGraph.neighbors(slot).has(amulet) or ui.steps_to_amulet(slot) < 1:
+			continue
+		pick = c
+		break
+	if pick.is_empty():
+		pending("no card on this offering stands clear of the Amulet")
+		return
+	var slot: StringName = StringName(pick["slot"])
+	assert_eq(bot._card_steps(pick), ui.steps_to_amulet(slot), "the bot reads the badge's count")
+	# Every door out of it but the one the run would come back through.
+	for nb in RunGraph.neighbors(slot):
+		if nb != here and not GameLoop2.bashed.has(nb):
+			GameLoop2.bashed.append(nb)
+	var back: int = ui.steps_to_amulet(here)
+	assert_eq(bot._card_steps(pick), back + 1 if back >= 0 else -1,
+		"the bot counts the dead end as the way back plus one")
+	assert_eq(bot._card_steps(pick), ui.steps_to_amulet(slot), "…as the badge does now")
+	var open: Dictionary = RunGraph.open_distances(amulet, here)
+	var through: Array = []
+	for g in GameLoop2.bashed:
+		if g != here and open.has(g):
+			through.append(g)
+	assert_eq(through, [], "and never steps through a bashed game")
+
 func test_an_error_in_the_bot_itself_is_not_counted_against_the_game() -> void:
 	var r = _report()
 	r.engine_error("_settle", "res://scripts/dev/PlayBot.gd", 10, "", "bot fault", 0, [])
@@ -320,6 +689,27 @@ func test_the_rules_of_the_run_are_checked() -> void:
 	assert_has(titles, "Health is above Max Health")
 	assert_eq(titles.size(), 2, "and a sound run breaks none")
 
+# A Credit Card can leave the pack while you owe, and the debt stands until gold
+# pays it down. Session AN filed that as a broken rule (10 Dec 2026). Gold FALLING
+# past what a card allows is still one.
+func test_a_debt_left_standing_is_not_filed_but_one_that_falls_is() -> void:
+	var bot: Node = load(BOT_SCRIPT).new()
+	add_child_autofree(bot)
+	bot.report = _report()
+	var saved: int = GameState.gold
+	GameState.set_gold(-6, true)
+	bot._last_gold = -6           # owed under a card, at the last check
+	bot._check_invariants()       # the card has gone: none allows a debt now
+	assert_eq(bot.report.findings.size(), 0, "a debt left standing is no broken rule")
+	GameState.set_gold(-9, true)
+	bot._check_invariants()
+	var titles: Array = []
+	for sig in bot.report.order:
+		titles.append(bot.report.findings[sig]["title"])
+	assert_eq(titles, ["Gold went below what a Credit Card allows"],
+		"gold falling deeper with nothing to allow it is")
+	GameState.set_gold(saved, true)
+
 # A save to keep: the run's autosave as a file the report can copy.
 func _fake_save(r) -> void:
 	r.save_path = r.dir + "autosave_under_test.json"
@@ -337,11 +727,28 @@ func test_a_serious_finding_keeps_the_run_as_it_was_last_saved() -> void:
 	var stuck: Dictionary = r.findings[r.order[0]]
 	assert_eq(stuck["save"], "save_01.json", "the first time it happened, the save is kept")
 	assert_true(FileAccess.file_exists(r.dir + "save_01.json"))
-	assert_eq(r.findings[r.order[1]]["save"], "", "a slow frame is not worth one")
 	assert_eq(r.saves_kept, 1, "and a finding seen again keeps no second copy")
+	var slow: Dictionary = r.findings[r.order[1]]
+	assert_eq(slow["save"], "slow_01.json", "a slow frame keeps one from its own budget")
+	assert_eq(r.slow_saves_kept, 1)
 	var listed: Array = load(REPORT_SCRIPT).saves_of(r.dir)
-	assert_eq(listed.size(), 1, "the Bot tab lists it to play again")
+	assert_eq(listed.size(), 2, "the Bot tab lists both to play again")
 	assert_string_contains(FileAccess.get_file_as_string(r.dir + "report.md"), "save_01.json")
+
+# Slow frames are common and serious findings are not, so the slow ones have a
+# budget of their own: a session of slow frames cannot spend the saves a crash
+# needs.
+func test_slow_frames_keep_saves_without_spending_the_serious_ones() -> void:
+	var r = _report()
+	_fake_save(r)
+	for i in r.MAX_SLOW_SAVES + 3:
+		r.record("slow", "a frame took over 2 s, while: step %s" % char(97 + i))
+	assert_eq(r.slow_saves_kept, r.MAX_SLOW_SAVES, "no more than the budget")
+	assert_eq(r.saves_kept, 0, "and none of the serious budget")
+	r.record("hang", "no frame for 20 s")
+	assert_eq(r.saves_kept, 1, "a freeze still keeps its save")
+	var last: Dictionary = r.findings[r.order[r.order.size() - 2]]
+	assert_eq(last["save"], "", "a slow frame past the budget keeps none")
 
 func test_a_frame_that_never_ends_is_filed_by_the_watchdog() -> void:
 	var bot: Node = load(BOT_SCRIPT).new()

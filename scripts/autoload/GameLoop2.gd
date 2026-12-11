@@ -156,8 +156,14 @@ func grid_growth() -> int:
 # back. Columns get the LENGTH-only growth on top of the square growth above:
 # Philosophers Stone and Runic Dome buy distance without buying a lane, so the
 # board gets deeper without the front line getting wider (§7.3).
+#
+# Both item counts come from ONE pack read (`GameState.grid_item_counts`), not one
+# each through grid_growth() and grid_length_growth(): a read checks whether the
+# pack moved, which hashes the whole inventory (38 µs at 13,015 relics), and the
+# board asks its size for every cell it looks at (the test bot, 10 Dec 2026).
 func grid_cols() -> int:
-	return BASE_GRID_COLS + grid_growth() + GameState.grid_length_growth()
+	var items: Vector2i = GameState.grid_item_counts()
+	return BASE_GRID_COLS + RunDifficulty.current_grid_growth() + items.x + items.y
 
 # Lanes on the board right now, 0-based rows 0..grid_rows() - 1. A Fracture adds
 # a lane and no depth (docs/fracture-design.md §3): more bodies abreast at the
@@ -2745,10 +2751,18 @@ func effective_health(enemy: GoalEnemyData) -> int:
 
 # --- amulet pressure: how fast the stack moves (§7.4) ----------------------
 
-# Hops from where the player stands to the Amulet over the run's graph, or -1
-# when there is no route (or no amulet yet — every headless test starts there).
-# Same BFS the overworld's route badges read, so the number the board shows and
-# the number the loop resolves on are the same number.
+# Hops from where the player stands to the Amulet over the map AS IT STANDS, or
+# -1 when there is no route (or no amulet yet — every headless test starts
+# there). The AMULET PRESSURE is priced on this, and the board's difficulty
+# strip, each card's route badge and pace row (Overworld2.steps_to_amulet) and
+# the overlay read the same BFS, so the number the board shows and the number
+# the loop resolves on are one number.
+#
+# A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec 2026: "It's not on the
+# map so why would it count"). It is never offered again, so a road through it
+# is one the run cannot walk, and the pressure measures how far the run really
+# is. Bashing a game on the shortest road makes the road longer and eases the
+# pressure with it; bashing every road shut reads as no route, and so Distant.
 func hops_to_amulet() -> int:
 	# The GOAL: the start, once a Collapse has the Amulet being carried home.
 	var amulet: StringName = GameState.goal_game_id()
@@ -2757,7 +2771,7 @@ func hops_to_amulet() -> int:
 		return -1
 	if here == amulet:
 		return 0
-	var dist: Dictionary = RunGraph.bfs_distances(amulet)
+	var dist: Dictionary = RunGraph.open_distances(amulet, here)
 	return int(dist[here]) if dist.has(here) else -1
 
 # The AMULET PRESSURE where the run is standing (§7.4): how many bodies the end
@@ -3621,8 +3635,9 @@ func _blast_cells(origin: Array) -> Array:
 		cols[cell.x] = true
 		rows[cell.y] = true
 	var out: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if rows.has(row) or cols.has(col):
 				out.append(Vector2i(col, row))
 	return out
@@ -3834,8 +3849,9 @@ func _free_drop_cell(from: Vector2i, avoid: Vector2i = OFF_FIELD) -> Vector2i:
 	var taken: Dictionary = occupancy()
 	var best: Vector2i = OFF_FIELD
 	var best_key: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if cell == avoid or taken.has(cell) or drops.has(cell) or units.has(cell):
 				continue
@@ -3870,11 +3886,16 @@ func drop_loot_anywhere(loot: Dictionary) -> Vector2i:
 
 # A random square nothing stands or lies on, or OFF_FIELD when there is none.
 # Public for the screens that put a piece down "somewhere" (FullInventory's floor).
+#
+# THE BOARD'S HEIGHT IS READ ONCE, NOT ONCE A COLUMN (the test bot, 10 Dec 2026),
+# here and in every scan of the whole board: `grid_rows()` asks the relics held,
+# and a 111-column board asked it 111 times a scan. Nothing a scan does moves it.
 func random_free_cell() -> Vector2i:
 	var free: Array = []
 	var taken: Dictionary = occupancy()
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if taken.has(cell) or drops.has(cell) or units.has(cell):
 				continue
@@ -3886,8 +3907,9 @@ func random_free_cell() -> Vector2i:
 # Whether `drop_loot_anywhere` has a square to put a piece on.
 func floor_has_room() -> bool:
 	var taken: Dictionary = occupancy()
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if not (taken.has(cell) or drops.has(cell) or units.has(cell)):
 				return true
@@ -4058,21 +4080,33 @@ func apply_tile(cell: Vector2i, tile_id: StringName) -> bool:
 # lit up across two of its squares takes two stacks. `top`: the tile just laid is
 # the one on top (Glass), and only it bites — the ground under it was already
 # there.
+#
+# THE BOARD'S SIZE IS READ ONCE, AND AGAIN ONLY AFTER SOMETHING HAS BURNED. Asking
+# every body where it stands asked the size for each (see grid_cols); a Brimstone
+# blast lays fire on its whole row and column, and each mine it catches lays
+# another. On the test bot's run of 13,015 relics and 33 bodies (10 Dec 2026), one
+# body shoved onto a mine froze the game for 15 s. Between two bodies nothing
+# runs but these reads, so the size cannot move; only an effect can change the
+# pack (a kill's payout) and with it the board, so the size is read again after one.
 func _fire_tile_on_standing(cell: Vector2i, top: bool = false) -> void:
 	var layer: Dictionary = _tile_layer(top)
 	var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
 	if tile == null or not tile.has_trigger(ON_ENTER):
 		return
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
 	for entry in stack.duplicate():
 		if run_over or not layer.has(cell):
 			return
 		var instance: int = int(entry.get("instance", 0))
-		if _index_of(instance) < 0 or not entry_cells(entry).has(cell):
+		if _index_of(instance) < 0 or not _entry_cells_in(entry, cols, rows).has(cell):
 			continue
 		for effect in tile.effects_for(ON_ENTER):
 			if _index_of(instance) < 0:
 				break
 			_run_cell_effect(effect, cell, instance, top)
+		cols = grid_cols()
+		rows = grid_rows()
 
 # Stand a unit on `cell`. Same rules as apply_tile, and the same return: false
 # when what was already there consumed it on arrival.
@@ -4170,8 +4204,9 @@ func area_cells(cell: Vector2i, area: String = "cell") -> Array:
 			return column_cells(cell.x)
 		"cross":
 			var cross: Array = []
+			var board_rows: int = grid_rows()
 			for col in range(1, grid_cols() + 1):
-				for row in range(grid_rows()):
+				for row in range(board_rows):
 					if row == cell.y or col == cell.x:
 						cross.append(Vector2i(col, row))
 			return cross
@@ -4266,8 +4301,9 @@ func area_instances(cells: Array) -> Array:
 func empty_cells() -> Array:
 	var taken: Dictionary = occupancy()
 	var out: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			var cell := Vector2i(col, row)
 			if taken.has(cell) or units.has(cell) or tiles.has(cell) \
 					or tiles_top.has(cell):
@@ -5430,8 +5466,9 @@ func teleport_unit(instance: int, rng: RandomNumberGenerator = null) -> bool:
 		return false
 	var was := Vector2i(int(entry.get("col", spawn_col())), int(entry.get("row", 0)))
 	var spots: Array = []
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if Vector2i(col, row) != was and fits_at(enemy, row, col, instance):
 				spots.append(Vector2i(col, row))
 	if spots.is_empty():
@@ -5454,8 +5491,9 @@ func teleport_unit(instance: int, rng: RandomNumberGenerator = null) -> bool:
 func nearest_open_cell(enemy: GoalEnemyData, to: Vector2i, exclude: int = 0) -> Vector2i:
 	var best: Vector2i = OFF_FIELD
 	var best_score := Vector2i(1 << 30, 1 << 30)
+	var board_rows: int = grid_rows()
 	for col in range(1, grid_cols() + 1):
-		for row in range(grid_rows()):
+		for row in range(board_rows):
 			if not fits_at(enemy, row, col, exclude):
 				continue
 			var score := Vector2i(absi(col - to.x) + absi(row - to.y), -col)
@@ -7552,13 +7590,30 @@ func _tick_player_clauses(any_goal_completed: bool) -> Array:
 # The solid cells `enemy` would fill standing at (`row`, `col`), as
 # Vector2i(column, row) with 1-based columns and 0-based rows. Empty when the
 # placement runs off the board, so callers can treat "no cells" as "won't fit".
+#
+# THE BOARD'S SIZE IS READ ONCE A QUESTION, NOT ONCE A CELL (the test bot, 10 Dec
+# 2026). grid_cols() and grid_rows() each ask the relics how far the board has
+# grown, and that hashes the whole pack every time: ~4 µs at 900 relics, and this
+# used to ask four of them for every cell. 128 Mine-r Constructions taken at once
+# grew a board to 151x137, and the three bodies waiting off it scored every lane
+# by walking every column of it: ~100,000 cells and 3 s of a frozen game. So the
+# questions asked over the whole board (`occupancy`, `_open_rows`, `path_blockers`)
+# read the size once and lay footprints out with `_cells_at`, which asks nothing,
+# and a caller asking about every lane works out who stands where once
+# (`taken`), not once a lane.
 func footprint_at(enemy: GoalEnemyData, row: int, col: int) -> Array:
+	return _cells_at(_footprint_offsets(enemy), row, col, grid_cols(), grid_rows())
+
+# An enemy's solid cells as offsets from its top-left; a missing enemy is one cell.
+static func _footprint_offsets(enemy: GoalEnemyData) -> Array:
+	return enemy.footprint_cells() if enemy != null else [Vector2i.ZERO]
+
+# footprint_at's rule on a board `cols` x `rows`: the cells, or [] off the board.
+static func _cells_at(offsets: Array, row: int, col: int, cols: int, rows: int) -> Array:
 	var out: Array = []
-	if enemy == null:
-		return [Vector2i(col, row)] if _on_board(col, row) else []
-	for off in enemy.footprint_cells():
+	for off in offsets:
 		var cell := Vector2i(col + off.x, row + off.y)
-		if not _on_board(cell.x, cell.y):
+		if cell.x < 1 or cell.x > cols or cell.y < 0 or cell.y >= rows:
 			return []
 		out.append(cell)
 	return out
@@ -7567,33 +7622,52 @@ func _on_board(col: int, row: int) -> bool:
 	return col >= 1 and col <= grid_cols() and row >= 0 and row < grid_rows()
 
 # The cells an on-grid stack entry currently fills. Off-grid entries fill none.
+#
+# The board's size is read once each, not four times: `entry.get("col",
+# offgrid_col())` works its default out even when the key is there, and
+# footprint_at reads both sizes again. At 13,015 relics that was 266 µs a body
+# (see grid_cols), and a fire laid on a cell asks it of every body.
 func entry_cells(entry: Dictionary) -> Array:
-	var col: int = int(entry.get("col", offgrid_col()))
-	if col > grid_cols():
+	return _entry_cells_in(entry, grid_cols(), grid_rows())
+
+# entry_cells on a board `cols` x `rows` the caller has already read.
+static func _entry_cells_in(entry: Dictionary, cols: int, rows: int) -> Array:
+	var col: int = int(entry.get("col", cols + 1))
+	if col > cols:
 		return []
-	return footprint_at(entry.get("enemy"), int(entry.get("row", 0)), col)
+	return _cells_at(_footprint_offsets(entry.get("enemy")), int(entry.get("row", 0)),
+		col, cols, rows)
 
 # Which instance holds each occupied cell: Vector2i(column, row) -> instance.
 # `exclude` skips one instance, so a move can be tested against everyone else.
 func occupancy(exclude: int = 0) -> Dictionary:
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
 	var out: Dictionary = {}
 	for entry in stack:
 		var inst: int = int(entry.get("instance", 0))
 		if inst == exclude:
 			continue
-		for cell in entry_cells(entry):
+		# entry_cells, with the board's size read once for the whole stack.
+		var col: int = int(entry.get("col", cols + 1))
+		if col > cols:
+			continue
+		for cell in _cells_at(_footprint_offsets(entry.get("enemy")),
+				int(entry.get("row", 0)), col, cols, rows):
 			out[cell] = inst
 	return out
 
 # Can `enemy` stand at (`row`, `col`) — fully on the board, with every solid cell
-# clear of every other enemy?
-func fits_at(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) -> bool:
+# clear of every other enemy? `taken` is occupancy(exclude), handed in by a caller
+# asking about many spots at once (`_open_rows`); null means "work it out".
+func fits_at(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0,
+		taken = null) -> bool:
 	var cells: Array = footprint_at(enemy, row, col)
 	if cells.is_empty():
 		return false
-	var taken: Dictionary = occupancy(exclude)
+	var held: Dictionary = taken if taken is Dictionary else occupancy(exclude)
 	for cell in cells:
-		if taken.has(cell) or blocks_at(cell):
+		if held.has(cell) or blocks_at(cell):
 			return false
 	return true
 
@@ -7607,8 +7681,9 @@ func blocks_at(cell: Vector2i) -> bool:
 # Every row `enemy` could stand in at column `col` right now.
 func _open_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 	var rows: Array = []
+	var taken: Dictionary = occupancy(exclude)
 	for row in range(grid_rows()):
-		if fits_at(enemy, row, col, exclude):
+		if fits_at(enemy, row, col, exclude, taken):
 			rows.append(row)
 	return rows
 
@@ -7624,15 +7699,22 @@ func _open_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 # lane is a wall that may never move, while a mine is a toll — it costs a point of
 # Health and then it is gone. Which of those matters more is the caller's to
 # decide, and `_spawn_rows` decides it by ranking a wall above a toll.
-func path_blockers(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) -> Dictionary:
-	var taken: Dictionary = occupancy(exclude)
+#
+# `taken` is occupancy(exclude), handed in by a caller scoring every lane
+# (`_spawn_rows`, `_queue_lane`); null means "work it out".
+func path_blockers(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0,
+		taken = null) -> Dictionary:
+	var held: Dictionary = taken if taken is Dictionary else occupancy(exclude)
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
+	var offsets: Array = _footprint_offsets(enemy)
 	var who: Dictionary = {}
 	var cells: int = 0
 	var mines: int = 0
 	for c in range(col, 0, -1):
-		for cell in footprint_at(enemy, row, c):
-			if taken.has(cell):
-				who[int(taken[cell])] = true
+		for cell in _cells_at(offsets, row, c, cols, rows):
+			if held.has(cell):
+				who[int(held[cell])] = true
 				cells += 1
 			if units.has(cell):
 				mines += 1
@@ -7664,8 +7746,9 @@ func has_clear_path(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0) 
 func _spawn_rows(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Array:
 	var best: Array = []
 	var best_score := Vector3i(1 << 30, 1 << 30, 1 << 30)
+	var taken: Dictionary = occupancy(exclude)
 	for row in _open_rows(enemy, col, exclude):
-		var blockers: Dictionary = path_blockers(enemy, int(row), col, exclude)
+		var blockers: Dictionary = path_blockers(enemy, int(row), col, exclude, taken)
 		var score := Vector3i(int(blockers["enemies"]), int(blockers["mines"]),
 			int(blockers["cells"]))
 		if _better_lane(score, best_score):
@@ -7830,10 +7913,11 @@ func _place_on_spawn(entry: Dictionary, shove: bool = false, waiting: bool = fal
 func _queue_lane(enemy: GoalEnemyData, col: int, exclude: int = 0) -> int:
 	var best: Array = []
 	var best_score := Vector3i(1 << 30, 1 << 30, 1 << 30)
+	var taken: Dictionary = occupancy(exclude)
 	for row in range(grid_rows()):
 		if footprint_at(enemy, row, col).is_empty():
 			continue
-		var blockers: Dictionary = path_blockers(enemy, row, col, exclude)
+		var blockers: Dictionary = path_blockers(enemy, row, col, exclude, taken)
 		var score := Vector3i(int(blockers["enemies"]), int(blockers["mines"]),
 			int(blockers["cells"]))
 		if _better_lane(score, best_score):
@@ -7874,10 +7958,16 @@ func queue_target_cells(entry: Dictionary) -> Array:
 func _shove_plan(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Dictionary:
 	var best: Array = []
 	var best_cost: int = 1 << 30
-	for row in range(grid_rows()):
-		if footprint_at(enemy, row, col).is_empty():
+	# The board's size read once for the whole plan: planning moves nothing, so it
+	# cannot change, and reading it per cell was most of the plan's cost on a big
+	# pack (see grid_cols; 60–77 ms a plan at 13,015 relics, 2–4 ms read once).
+	var cols: int = grid_cols()
+	var rows: int = grid_rows()
+	var offsets: Array = _footprint_offsets(enemy)
+	for row in range(rows):
+		if _cells_at(offsets, row, col, cols, rows).is_empty():
 			continue          # the newcomer does not fit on the board in this lane
-		var plan: Dictionary = _shove_lane(enemy, row, col, exclude)
+		var plan: Dictionary = _shove_lane(enemy, row, col, exclude, cols, rows)
 		if plan.is_empty():
 			continue
 		var cost: int = int(plan["cost"])
@@ -7894,22 +7984,27 @@ func _shove_plan(enemy: GoalEnemyData, col: int, exclude: int = 0) -> Dictionary
 # done. Each pass shoves everything the newcomer's footprint (or a body already
 # shoved this pass) overlaps by ONE column; passes repeat until the footprint is
 # clear, which is what a 3-wide newcomer needing three columns of room takes.
-func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dictionary:
+func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int,
+		cols: int = -1, rows: int = -1) -> Dictionary:
+	if cols < 0:
+		cols = grid_cols()
+	if rows < 0:
+		rows = grid_rows()
 	var pos: Dictionary = {}        # instance -> front column in the plan
 	var lane: Dictionary = {}       # instance -> its row
-	var who: Dictionary = {}        # instance -> its enemy
+	var shape: Dictionary = {}      # instance -> its footprint's offsets
 	var anchored: Dictionary = {}   # instance -> true for the unshovable spawners
 	for e in stack:
 		var inst: int = int(e.get("instance", 0))
-		var c: int = int(e.get("col", offgrid_col()))
-		if inst == exclude or c > grid_cols():
+		var c: int = int(e.get("col", cols + 1))
+		if inst == exclude or c > cols:
 			continue
 		pos[inst] = c
 		lane[inst] = int(e.get("row", 0))
-		who[inst] = e.get("enemy")
+		shape[inst] = _footprint_offsets(e.get("enemy"))
 		if _is_anchored(e):
 			anchored[inst] = true
-	var newcomer: Array = footprint_at(enemy, row, col)
+	var newcomer: Array = _cells_at(_footprint_offsets(enemy), row, col, cols, rows)
 	# A blocking unit is a wall a shove cannot move: a lane with one where the
 	# newcomer would stand, or where a shoved body would go, cannot be shoved.
 	for cell in newcomer:
@@ -7917,10 +8012,10 @@ func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dict
 			return {}
 	var steps: Dictionary = {}
 	var cost: int = 0
-	for _pass in range(grid_cols()):
+	for _pass in range(cols):
 		var taken: Dictionary = {}
 		for inst in pos:
-			for cell in footprint_at(who[inst], lane[inst], pos[inst]):
+			for cell in _cells_at(shape[inst], lane[inst], pos[inst], cols, rows):
 				taken[cell] = inst
 		var moved: Dictionary = {}
 		var frontier: Array = newcomer.duplicate()
@@ -7934,7 +8029,7 @@ func _shove_lane(enemy: GoalEnemyData, row: int, col: int, exclude: int) -> Dict
 			if anchored.has(inst):
 				return {}     # a spawner that never attacks holds its ground
 			moved[inst] = true
-			var cells: Array = footprint_at(who[inst], lane[inst], pos[inst] - 1)
+			var cells: Array = _cells_at(shape[inst], lane[inst], pos[inst] - 1, cols, rows)
 			if cells.is_empty():
 				return {}     # it would be shoved off the front edge: lane is full
 			for c in cells:

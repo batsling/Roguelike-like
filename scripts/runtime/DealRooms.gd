@@ -220,12 +220,10 @@ static func chance(games_before: int = -1) -> float:
 
 # Relics that raise it: `deal_chance` in an item's stat bonuses (Book of
 # Revelations' +17.5%, and whatever Pentagram-likes the sheet adds later).
+# Kept in the pack memo (GameState.held_stat_bonus): the chip beside the stats
+# asks it on every board change.
 static func item_bonus() -> float:
-	var total: float = 0.0
-	for it in GameState.inventory:
-		if it is ItemData and not (it as ItemData).stat_bonuses.is_empty():
-			total += float((it as ItemData).stat_bonuses.get("deal_chance", 0.0))
-	return total
+	return GameState.held_stat_bonus("deal_chance")
 
 # ×0.25 when a door opened on this floor or the last one, ×0.5 when one opened two
 # floors ago — the worse of the two when both did.

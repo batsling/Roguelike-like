@@ -44,6 +44,9 @@ var _min_h: float = 0.0
 # rest waits for the next frame, which a loop that would have crashed the game
 # turns into one that costs a frame's work, and the first time it happens it is
 # reported with what the list was doing, so the case can be found and fixed.
+# It was found (9 Dec 2026): the page's scroll grew and dropped its bar, and the
+# two widths split the columns differently. That scroll now keeps the bar's lane
+# (Overworld2's `_verify_scroll`), and this cap stays as the backstop.
 const LAYOUTS_PER_FRAME := 48
 var _frame: int = -1
 var _layouts: int = 0

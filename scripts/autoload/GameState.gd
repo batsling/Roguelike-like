@@ -861,17 +861,60 @@ var _loot_hook_callables: Dictionary = {}
 func fire_run_item_triggers(trigger_name: String, ctx_extras: Dictionary = {}) -> void:
 	var nested: bool = _trigger_depth > 0
 	_trigger_depth += 1
-	var sources: Array = []
-	sources.append_array(inventory)
-	if equipped_weapon != null:
-		sources.append(equipped_weapon)
-	for item in sources:
-		if item is ItemData:
-			_fire_source_triggers(item, trigger_name, ctx_extras, {})
+	# Only the relics that answer this hook, in pack order: the rest have no
+	# trigger to fire (_items_answering).
+	for item in _items_answering(trigger_name):
+		_fire_source_triggers(item, trigger_name, ctx_extras, {})
+	if equipped_weapon is ItemData:
+		_fire_source_triggers(equipped_weapon, trigger_name, ctx_extras, {})
 	if not (nested and trigger_name == "gold_gained"):
 		for passive in LootPassives.active():
 			_fire_source_triggers(passive["item"], trigger_name, ctx_extras, passive)
 	_trigger_depth -= 1
+	if _trigger_depth == 0 and _pack_change_owed:
+		_pack_change_owed = false
+		inventory_changed.emit()
+
+# THE HELD RELICS WITH A TRIGGER ON `trigger_name`, in pack order (the test bot,
+# 10 Dec 2026). A hook used to walk every relic held and ask each one; at 2,000
+# relics an Old Coin taken with 511 Ultra Duplicators fired gold_gained 512 times,
+# a million relics asked to answer a hook a handful of them have. Which relics
+# answer which hook is content, fixed before a relic is taken, so it is kept in
+# the pack memo until what is held changes. The list is the memo's own: walk it,
+# never change it. A relic taken mid-hook is not in it, as it was not in the copy
+# of the pack the walk used to take.
+func _items_answering(trigger_name: String) -> Array:
+	var key: String = "on:" + trigger_name
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var out: Array = []
+	for it in inventory:
+		if not (it is ItemData):
+			continue
+		for trig in (it as ItemData).triggers:
+			if String(trig.get("on", "")) == trigger_name:
+				out.append(it)
+				break
+	_pack_memo_keep(key, out)
+	return out
+
+# AN UPGRADE MADE INSIDE A TRIGGER CHAIN SAYS SO ONCE, when the chain is over
+# (the test bot, 10 Dec 2026). Warped Tongs upgrades a piece every time a game is
+# picked, and each upgrade sent its own `inventory_changed`, whose listeners
+# work the whole pack out again (bonuses, pack statuses, ready foods, the page's
+# chips): ~16 ms a send at 3,199 relics. A run holding 1,414 Tongs (Rummage
+# taken with 511 Ultra Duplicators) froze for 27 s picking a game. Nothing later
+# in the chain reads what those listeners work out (a Tongs rolls from the pieces
+# themselves, and the pack's passives are read fresh), so the pack says it changed
+# once, at the end of the outermost chain. An upgrade made outside any chain (the
+# Ominous Forge, the Camp) says so at once, as before.
+var _pack_change_owed: bool = false
+
+func note_pack_upgraded() -> void:
+	if _trigger_depth > 0:
+		_pack_change_owed = true
+		return
+	inventory_changed.emit()
 
 # One held thing's answer to one hook. `loot` is {} for a relic, or the
 # LootPassives.active() row for a piece of the pack (whose `item` is `item`).
@@ -1476,6 +1519,20 @@ func grant_chest(count: int = 1, choices: int = 0, pool: String = "") -> void:
 		Color(1.0, 0.85, 0.4))
 	TriggerBus.emit_signal("chest_granted", {"count": count})
 
+# Banks chests whose choice counts were already rolled, one entry a chest, as one
+# grant: one toast, one chest_granted (grant_level_ups' rolled sizes).
+func _bank_chest_choices(choices: Array) -> void:
+	if choices.is_empty():
+		return
+	_align_chest_pools()
+	pending_chests += choices.size()
+	for c in choices:
+		pending_chest_choices.append(int(c))
+		pending_chest_pools.append("")
+	Notifications.notify("Gained %d %s!" % [choices.size(),
+		Plural.word(choices.size(), "Chest")], Color(1.0, 0.85, 0.4))
+	TriggerBus.emit_signal("chest_granted", {"count": choices.size()})
+
 # Banks several chests of DIFFERENT sizes as one grant — what a `[chest reward]`
 # pays out (§8.2), where "1 Huge and 1 Small" is one reward rather than two.
 # grant_chest takes a single size for the whole batch, so calling it per chest
@@ -1914,6 +1971,8 @@ func _reset_item_tracking() -> void:
 	_applied_item_max_energy = 0
 	_applied_item_verbs = {}
 	_applied_scaling_max_hp = 0
+	_flat_item_totals = {}
+	_scaling_sources = []
 	_applied_pack_statuses = {}
 	_applied_conditional_statuses = {}
 	max_hp_cap = -1
@@ -2145,9 +2204,10 @@ func set_gold(new_gold: int, debt_ok: bool = false) -> void:
 	var before: int = gold
 	gold = new_gold if debt_ok else max(mini(0, gold), new_gold)
 	# A relic that SCALES off Gold (Padding: +1 Max Health per 10 Gold) moves with
-	# the purse, both ways, as Brotato's does. Only recomputed when one is owned.
+	# the purse, both ways, as Brotato's does. Only rescaled when one is owned, and
+	# only the scaling: Gold changes nothing else a relic gives.
 	if gold != before and scales_with("gold"):
-		_recompute_item_bonuses()
+		_rescale_item_bonuses()
 	emit_signal("gold_changed", gold)
 
 # Does any owned relic have a `scaling` rule read off run stat `stat`?
@@ -2319,25 +2379,33 @@ const _LEVEL_UP_RANDOM_POOL := ["strength", "dexterity", "intelligence", "charis
 # list of human-readable "+N Stat" strings for logging / notifications. Stat
 # changes emit stats_changed; max_hp routes through set_max_hp and heals the
 # new pool so a level-up always feels like a full top-up of the gained HP.
-func apply_level_up_stats(stats: Dictionary) -> Array:
+#
+# `times` pays the block that many times over in one go (grant_level_ups). Every
+# stat but Gold is a plain sum, so it is added once, `times` over. GOLD is paid a
+# level at a time, because a gain of gold is an EVENT (Dragon Fruit: +1 Max Health
+# whenever you obtain gold), and N levels are N gains. The random picks are rolled
+# one by one as before and their lines summed per stat. `times` 1 is the block
+# exactly as it always was.
+func apply_level_up_stats(stats: Dictionary, times: int = 1) -> Array:
 	var applied: Array = []
 	var touched: bool = false
+	times = maxi(1, times)
 	for stat in _LEVEL_UP_DIRECT_STATS:
 		var v: int = int(stats.get(stat, 0))
 		if v != 0:
 			if v > 0:
 				v += stat_gain_bonus_for(stat)  # Snowball amplifies positive gains
-			set(stat, int(get(stat)) + v)
-			applied.append("+%d %s" % [v, _pretty_stat(stat)])
+			set(stat, int(get(stat)) + v * times)
+			applied.append("+%d %s" % [v * times, _pretty_stat(stat)])
 			touched = true
 	for key in _LEVEL_UP_ABILITY_FIELDS.keys():
 		var av: int = int(stats.get(key, 0))
 		if av != 0:
 			var field: String = _LEVEL_UP_ABILITY_FIELDS[key]
-			set(field, int(get(field)) + av)
-			applied.append("+%d %s" % [av, _pretty_stat(key)])
+			set(field, int(get(field)) + av * times)
+			applied.append("+%d %s" % [av * times, _pretty_stat(key)])
 			touched = true
-	var hp_gain: int = max_hp_gain(int(stats.get("max_hp", 0)))
+	var hp_gain: int = max_hp_gain(int(stats.get("max_hp", 0))) * times
 	if hp_gain != 0:
 		change_max_hp(hp_gain)
 		change_hp(hp_gain, HEALTH_SOURCE_MAX_HP_FILL)
@@ -2347,15 +2415,22 @@ func apply_level_up_stats(stats: Dictionary) -> Array:
 	# gold_changed fires and the purse on screen keeps up.
 	var gold_gain: int = int(stats.get("gold", 0))
 	if gold_gain != 0:
-		change_gold(gold_gain)
-		applied.append("+%d Gold" % gold_gain)
+		for _i in range(times):
+			change_gold(gold_gain)
+		applied.append("+%d Gold" % (gold_gain * times))
 	var random_n: int = int(stats.get("random", 0))
-	for _i in range(maxi(0, random_n)):
+	var picked: Dictionary = {}     # stat -> total, for `times` over 1
+	for _i in range(maxi(0, random_n) * times):
 		var pick: String = _LEVEL_UP_RANDOM_POOL[randi() % _LEVEL_UP_RANDOM_POOL.size()]
 		var amt: int = 1 + stat_gain_bonus_for(pick)  # Snowball amplifies the pick
 		set(pick, int(get(pick)) + amt)
-		applied.append("+%d %s (random)" % [amt, _pretty_stat(pick)])
+		if times == 1:
+			applied.append("+%d %s (random)" % [amt, _pretty_stat(pick)])
+		else:
+			picked[pick] = int(picked.get(pick, 0)) + amt
 		touched = true
+	for pick in picked:
+		applied.append("+%d %s (random)" % [int(picked[pick]), _pretty_stat(pick)])
 	if touched:
 		emit_signal("stats_changed")
 	return applied
@@ -2389,12 +2464,49 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 	Notifications.notify("▲  %s reached level %d" % [ch.display_name, player_level],
 		Color(1.0, 0.80, 0.40), ch.shown_icon() if ch.has_method("shown_icon") else null)
 	var applied: Array = apply_level_up_stats(ch.level_up_stats)
+	_pay_level_rewards(ch, 1, rng)
+	return applied
+
+# MANY LEVELS AT ONCE, paid exactly as that many grant_level_up calls would pay
+# them: the same level, the same stats, the same chests and loot. Potion of Raise
+# Level under Sacred Bark (×2 per Bark, which the owner keeps: 9 Dec 2026) asks
+# for tens of thousands, and the test bot's session AP (seed 505004, Zagreus,
+# ×32,768) froze for over 20 s and grew by 5 GB doing them one at a time: an
+# achievement check, two toasts, a chest_granted signal and a log line PER LEVEL.
+# Here the counter moves once, the achievements are checked once against the
+# level reached (every one of them reads the run as it stands, so the last check
+# is the one that counts), the toast and the stats_changed signal are said once,
+# and the rewards are banked or offered in one go. Returns the stats' lines,
+# summed (apply_level_up_stats' `times`).
+#
+# The potion calls this only past MAX_LOOPED_LEVELS. Below it, each level is its
+# own grant_level_up, so an ordinary run's levels read as they always have.
+const MAX_LOOPED_LEVELS := 16
+
+func grant_level_ups(levels: int, rng: RandomNumberGenerator = null,
+		ch: CharacterData = null) -> Array:
+	if ch == null:
+		ch = Data.get_character2(character_id)
+	if ch == null or levels <= 0:
+		return []
+	player_level += levels
+	Achievements.check()
+	Notifications.notify("▲  %s reached level %d" % [ch.display_name, player_level],
+		Color(1.0, 0.80, 0.40), ch.shown_icon() if ch.has_method("shown_icon") else null)
+	var applied: Array = apply_level_up_stats(ch.level_up_stats, levels)
+	_pay_level_rewards(ch, levels, rng)
+	return applied
+
+# The character's own level-up reward, `levels` times over: what one level pays,
+# by its reward type, banked or offered as one grant rather than `levels` of them.
+func _pay_level_rewards(ch: CharacterData, levels: int,
+		rng: RandomNumberGenerator = null) -> void:
+	var amount: int = maxi(1, ch.level_up_reward_amount)
 	match String(ch.level_up_reward_type):
 		"item", "chest":
 			# A sized chest (Zagreus' Large -> 3) carries its own choice count; an
 			# unsized one passes 0 and takes the screen's default.
-			grant_chest(maxi(1, ch.level_up_reward_amount),
-				maxi(0, ch.level_up_reward_chest_choices))
+			grant_chest(amount * levels, maxi(0, ch.level_up_reward_chest_choices))
 		# OFFERED, NOT SHOVELLED IN. Both loot arms above go through `offer_loot`
 		# rather than `add_loot`, which puts them on the haul screen's own table
 		# beside the chest and the game's drop (§4.3) instead of appearing silently
@@ -2403,14 +2515,23 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 		# still asks; it simply asks there and then.
 		"random_sized_chest":
 			# Vampire Survivors characters: the chest's SIZE is rolled instead of
-			# fixed — Small..Huge on the same odds as every other rarity draw.
+			# fixed — Small..Huge on the same odds as every other rarity draw. One
+			# size a level, so many levels bank a list of sizes in one grant.
 			var r: RandomNumberGenerator = rng
 			if r == null:
 				r = RandomNumberGenerator.new()
 				r.randomize()
-			grant_chest(maxi(1, ch.level_up_reward_amount), Data.roll_chest_size_choices(r))
+			if levels == 1:
+				grant_chest(amount, Data.roll_chest_size_choices(r))
+			else:
+				var choices: Array = []
+				for _i in range(levels):
+					var c: int = Data.roll_chest_size_choices(r)
+					for _j in range(amount):
+						choices.append(c)
+				_bank_chest_choices(choices)
 		"scroll":
-			offer_loot("scroll", maxi(1, ch.level_up_reward_amount))
+			offer_loot("scroll", amount * levels)
 		"card":
 			# A CARD OFF THE REWARD POOL — `roll_loot_entry("card")` goes to
 			# CardSystem.roll_card_loot, the same draw a card reward takes
@@ -2418,17 +2539,16 @@ func grant_level_up(rng: RandomNumberGenerator = null, ch: CharacterData = null)
 			# the type was written and this arm was never here, so the Erratic
 			# Deck's "+1 Random Card" fell through to `_: pass` and her level-up
 			# paid nothing at all.
-			offer_loot("card", maxi(1, ch.level_up_reward_amount))
+			offer_loot("card", amount * levels)
 		"loot":
 			# The KIND-BLIND payout: a piece of loot, and which kind it is comes off
 			# the same roll a defeated body's drop takes (roll_loot_kind) — scroll,
 			# pill or potion. Rodney's level used to name a SCROLL specifically,
 			# which is a narrower reward than the sheet ever meant: "1 Loot" is one
 			# of the three, not one of the one.
-			offer_loot("loot", maxi(1, ch.level_up_reward_amount))
+			offer_loot("loot", amount * levels)
 		_:
 			pass
-	return applied
 
 # A run verb's value WITHOUT the contribution owned items currently make to it.
 # This is what a save stores, exactly like max_hp: the load restores the base and
@@ -2465,6 +2585,24 @@ func enemy_health_bonus() -> int:
 	if equipped_weapon is ItemData and not equipped_weapon.stat_bonuses.is_empty():
 		bonus += int(equipped_weapon.stat_bonuses.get("enemy_health", 0))
 	return bonus
+
+# The held relics' `stat`, summed from their stat_bonuses as authored — what
+# DealRooms.item_bonus reads for Book of Revelations' deal_chance. Kept in the
+# pack memo like the questions round it: which relics are held is all it depends
+# on. The deal chip beside the stats asked it three times a paint and repainted on
+# every `loop_changed`; on the test bot's run of 13,015 relics (10 Dec 2026) that
+# was 19 ms a paint, and a chain of mines that changed the board 1,889 times in
+# one shove froze a game pick for 33 s.
+func held_stat_bonus(stat: String) -> float:
+	var key: String = "bonus:" + stat
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var total: float = 0.0
+	for it in inventory:
+		if it is ItemData and not (it as ItemData).stat_bonuses.is_empty():
+			total += float((it as ItemData).stat_bonuses.get(stat, 0.0))
+	_pack_memo_keep(key, total)
+	return total
 
 # Snowball: total flat bonus owned items add whenever the player gains a
 # permanent point of `stat`. Summed across the inventory so duplicate Snowballs
@@ -3185,11 +3323,20 @@ func has_low_rarity_reroll() -> bool:
 # True while any owned item sets the named ItemData bool. The games-first run-loop
 # flags (keep_shields / bomb_cardinal) change a RULE rather than move
 # a number, so GameLoop2 reads them off the inventory instead of firing effects.
+# A pack question like the others (`_pack_memo_has`): the four flags it is asked
+# for are content. Link Cable's is asked once a piece by every neighbour rule, and
+# walking 530 relics with `get` for it was 20 µs a time (10 Dec 2026).
 func _any_item_flag(field: String) -> bool:
+	var key: String = "flag:" + field
+	if _pack_memo_has(key):
+		return _pack_memo[key]
+	var found: bool = false
 	for it in inventory:
 		if it is ItemData and bool(it.get(field)):
-			return true
-	return false
+			found = true
+			break
+	_pack_memo_keep(key, found)
+	return found
 
 # Barricade: the Temporary Shields a resolved game left standing become ordinary
 # Shields (§4.3) — the pool that stays — instead of expiring with the game that
@@ -3251,10 +3398,26 @@ func death_tile() -> StringName:
 # so a second copy is a second column and a second lane. GameLoop2.grid_cols /
 # grid_rows add it to their base.
 func grid_growth() -> int:
-	var n: int = 0
+	return _grid_item_counts().x
+
+# THE BOARD'S SIZE IS ASKED ONCE PER CELL, so its two item counts are kept in the
+# pack memo (below), not recounted (the test bot, 9 Dec 2026). GameLoop2._on_board
+# asks grid_cols() and grid_rows() for every cell it checks, and ranking the lanes
+# for ONE spawn (_spawn_rows, _shove_plan, _queue_lane) checks thousands of cells.
+# Each ask was three walks of the inventory. On a run holding 252 relics with a
+# 7×50 board, every body that walked on cost 100–430 ms, and a report that stood
+# up a few bodies froze for seconds.
+func _grid_item_counts() -> Vector2i:
+	if _pack_memo_has("grid"):
+		return _pack_memo["grid"]
+	var n := Vector2i.ZERO   # (grid_grow copies, grid_length_grow copies)
 	for it in inventory:
-		if it is ItemData and it.grid_grow:
-			n += 1
+		if it is ItemData:
+			if it.grid_grow:
+				n.x += 1
+			if it.grid_length_grow:
+				n.y += 1
+	_pack_memo_keep("grid", n)
 	return n
 
 # Censer: how many columns, counted from the front, whose bodies sit out every
@@ -3291,11 +3454,20 @@ func censes_extra_turns() -> bool:
 # A BATTERY THAT LEAVES TAKES WHAT IT WAS HOLDING (`_trim_overcharge`, from
 # `remove_item_at`): every bar comes down to its new ceiling then and there, so
 # charge past full is never something the pack holds without a Battery.
+#
+# KEPT IN THE PACK MEMO, because it is asked once per RELIC: relic_charge_cap
+# reads it, and a random charge (Charged Penny, Habit) sizes up every chargeable
+# relic in the pack to find the ones with room. On the test bot's pack of 3,321
+# relics that was ~1,300 walks of the whole pack, 930 ms for one Penny (9 Dec
+# 2026).
 func overcharge_uses() -> int:
+	if _pack_memo_has("overcharge"):
+		return _pack_memo["overcharge"]
 	var n: int = 0
 	for it in inventory:
 		if it is ItemData:
 			n += maxi(0, int(it.overcharge))
+	_pack_memo_keep("overcharge", n)
 	return n
 
 # How much charge one relic's bar can hold: full, plus a use's worth per Battery.
@@ -3307,11 +3479,13 @@ func relic_charge_cap(it: ItemData) -> int:
 # ground to cross, and no extra lane — so the front line still holds grid_rows()
 # attackers and the column is bought purely as time.
 func grid_length_growth() -> int:
-	var n: int = 0
-	for it in inventory:
-		if it is ItemData and it.grid_length_grow:
-			n += 1
-	return n
+	return _grid_item_counts().y
+
+# Both counts at once — (grid_grow copies, grid_length_grow copies) — for
+# GameLoop2.grid_cols, which needs both and asks for every cell it checks: one
+# pack read instead of two.
+func grid_item_counts() -> Vector2i:
+	return _grid_item_counts()
 
 # Runic Dome: whether the enemy behind an OFFERED game is hidden until the game
 # is committed to (§7.1). One copy is enough — you cannot be more blind than
@@ -3346,11 +3520,16 @@ func loot_multiplier() -> int:
 # the same reason loot_multiplier does, and returns 1 when nothing owned changes
 # it. Read by change_hp below, which is the only caller — nothing else should
 # multiply a heal itself, or the doubling would land twice on the same points.
+# Kept in the pack memo: every heal asks it, and a pack of copies heals hundreds
+# of times in one act.
 func heal_multiplier() -> int:
+	if _pack_memo_has("heal"):
+		return _pack_memo["heal"]
 	var mult: int = 1
 	for it in inventory:
 		if it is ItemData and it.heal_multiplier > 1:
 			mult *= it.heal_multiplier
+	_pack_memo_keep("heal", mult)
 	return mult
 
 # Golden Idol: the extra Gold every defeated enemy pays on top of its drop (§14).
@@ -3857,12 +4036,21 @@ func _add_copies(template: ItemData, copies: int) -> void:
 	_recompute_item_bonuses()
 	for c in made:
 		_apply_status_bonuses(c, 1)
-	_pack_memo_size = inventory.size()
+	# THE COPIES' LOOT IS OFFERED ONCE, all of it together (the test bot, 9 Dec
+	# 2026). A Cauldron taken off the haul screen with 63 Duplicators held made 64
+	# copies, each offering its potions to the table there, and the table redrew
+	# itself whole for every offer: 369 potions, 64 rebuilds of a growing table,
+	# 23 s headless. Drawn, the engine's message queue ran out of room and the game
+	# crashed. The potions are rolled as they always were and land on the same
+	# table, in one offer.
+	_holding_offers = true
 	for c in made:
 		_fire_item_acquired(c)
-	_check_pack_memo()
-	_pack_memo_size = -1
-	_pack_memo.clear()
+	_holding_offers = false
+	var held: Array = _offers_held
+	_offers_held = []
+	if not held.is_empty():
+		loot_offered.emit(held)
 	var shown: String = template.display_name
 	var gained: String = describe_resource_gains(before)
 	var line: String = "Ultra Duplicator: an extra %s%s!" % [shown,
@@ -3877,63 +4065,55 @@ func _add_copies(template: ItemData, copies: int) -> void:
 
 # True while add_item is minting Ultra Duplicator copies, so a copy is not copied.
 var _duplicating: bool = false
+# While the copies' pickups fire, the loot they offer is gathered here and sent
+# on as one offer when they are done (see _add_copies).
+var _holding_offers: bool = false
+var _offers_held: Array = []
 
-# THE PACK'S STANDING ANSWERS, KEPT FOR ONE BATCH OF COPIES. Every Lunch a
-# Duplicator copies asks the whole pack the same four questions while its +2 Max
-# Health lands — is there a Salt Shaker (stat_gain_bonus_for), a relic that scales
-# off Max Health (scales_with), a relic whose statuses wait on Health (twice) —
-# and at 3,500 items that was 5.5 ms a copy, 1.4 s for 255 of them. The answers
-# depend only on WHICH items are held, and nothing a pickup effect does changes
-# that except adding or taking an item, so `_add_copies` turns this on around
-# the copies' pickups (`_pack_memo_size` = the pack's size; -1 = off), and a pack
-# that changes size mid-batch starts the memo over. Off everywhere else.
+# THE PACK'S STANDING ANSWERS, KEPT UNTIL THE PACK CHANGES. A Max Health gain asks
+# the whole pack the same four questions: is there a Salt Shaker
+# (stat_gain_bonus_for), a relic that scales off Max Health (scales_with), and a
+# relic whose statuses wait on Health (twice, once for the cap and once for the
+# fill). The board's size asks two more for every cell (_grid_item_counts). The
+# answers depend only on WHICH items are held, so they are kept until that changes.
+#
+# This used to be switched on only around Ultra Duplicator's copies (5 Dec 2026),
+# and that was the one batch it covered. The test bot's next freeze (9 Dec 2026)
+# came from outside it: a pack of 3,321 relics held 258 Dragon Fruits, one gold
+# payout fired all 258, and each one's +1 Max Health walked the pack four times
+# (~1.8 ms a walk, 7 ms a Fruit). That is 1.8 s for one payout, and Echo Chamber
+# replaying three loot paid out several times: one Fruit Juice froze the game
+# for 10 s.
+#
+# THE KEY IS THE INVENTORY'S HASH, HELD ALIVE. The engine hashes the array natively
+# (12 µs for 3,321 relics, against ~1.8 ms for one walk in GDScript), and the hash
+# changes on any append, erase, swap, clear or reassignment. So a test or an
+# effect that edits `inventory` directly is still answered right. But an object
+# hashes by its ADDRESS: a relic that is taken out and freed, then replaced by a
+# new one in the same slot, can come back at the same address, and the pack
+# hashes the same. Measured, that happened 200 times out of 200. So the memo
+# keeps a shallow copy of the pack it worked its answers out from
+# (`_pack_memo_held`, copy-on-write, 0.1 µs). Every relic in it stays alive, and
+# no new relic can take an old one's address while the answers stand.
+#
+# What it does NOT see is a field changed on an item already held. Nothing does
+# that: an ItemData's stat_gain_bonus, scaling, status condition and grid flags are
+# content, set before the item is ever taken.
 var _pack_memo: Dictionary = {}
-var _pack_memo_size: int = -1
+var _pack_memo_key: int = 0
+var _pack_memo_held: Array = []
 
 func _pack_memo_has(key: String) -> bool:
-	if _pack_memo_size < 0:
-		return false
-	if inventory.size() != _pack_memo_size:
+	var now: int = inventory.hash()
+	if now != _pack_memo_key or _pack_memo_held.size() != inventory.size():
 		_pack_memo.clear()
-		_pack_memo_size = inventory.size()
+		_pack_memo_key = now
+		_pack_memo_held = inventory.duplicate()
 		return false
 	return _pack_memo.has(key)
 
 func _pack_memo_keep(key: String, value: Variant) -> void:
-	if _pack_memo_size >= 0:
-		_pack_memo[key] = value
-
-# THE MEMO IS CHECKED AS ITS BATCH ENDS, in a debug build: every answer it kept is
-# worked out again from the pack as it is now, and one that differs is reported.
-# The size test above catches an item added or taken; this catches the change it
-# cannot see — an item SWAPPED for another inside the batch (a pickup effect that
-# transforms a relic, say), which leaves the size alone and every kept answer
-# stale. Once per batch, not once per read, so the memo keeps its speed.
-func _check_pack_memo() -> void:
-	if not OS.is_debug_build() or _pack_memo_size < 0 or _pack_memo.is_empty():
-		return
-	var kept: Dictionary = _pack_memo.duplicate()
-	var was: int = _pack_memo_size
-	_pack_memo_size = -1       # off, so each answer below is worked out fresh
-	for key in kept.keys():
-		var fresh: Variant = _pack_memo_fresh(String(key))
-		if fresh != kept[key]:
-			push_error(("[GameState] the pack memo kept '%s' as %s, but the pack now says %s: "
-				+ "something changed WHICH items are held without changing how many, inside "
-				+ "a batch that assumes only a pickup or a loss can (_add_copies).") % [
-				key, kept[key], fresh])
-	_pack_memo_size = was
-
-# One kept answer, asked again. Each key is the question its reader asked.
-func _pack_memo_fresh(key: String) -> Variant:
-	if key.begins_with("scales:"):
-		return scales_with(key.trim_prefix("scales:"))
-	if key.begins_with("gain:"):
-		return stat_gain_bonus_for(key.trim_prefix("gain:"))
-	if key == "conditional":
-		return _conditional_status_items()
-	push_error("[GameState] the pack memo has a key '%s' that _pack_memo_fresh cannot ask again." % key)
-	return null
+	_pack_memo[key] = value
 
 # How many extra copies of `obtained` the held Ultra Duplicators owe: one per
 # Duplicator in the pack, not counting `obtained` itself.
@@ -4133,10 +4313,41 @@ func _sync_conditional_statuses() -> void:
 func adopt_conditional_statuses() -> void:
 	_applied_conditional_statuses = _conditional_statuses_wanted()
 
+# THE PACK'S SHARE IS ASKED AGAIN ONLY WHEN THE PACK HAS MOVED (the test bot, 10 Dec
+# 2026). `inventory_changed` is said for a relic as much as for loot, and a relic
+# moves neither the statuses the pack's pieces hold up nor which food is ready:
+# both are a function of the pieces (their counts included), the bags, the smelted
+# pieces and whether a Link Cable joins them, and nothing else. On a pack of 167
+# pieces in 45 bags the two asked 42 ms between them, and a Calling Bell taken with
+# 127 Ultra Duplicators hands out 384 relics one by one: 5 s of a frozen game for
+# a pack that never moved. So the pair is skipped when that state hashes as it did
+# the last time they ran.
+#
+# …AND WHEN WHAT THEY KEPT IS STILL WHAT THEY LEFT. A new run or a load hands both
+# a fresh record (`_applied_pack_statuses`, `_ready_foods`) for a pack that can hash
+# exactly as the last one did — the same starting piece in two tests — and a
+# skipped sync would then never apply that piece's status. They are compared by
+# identity, so any reassignment at all is a reason to ask again.
+var _pack_synced_key: int = 0
+var _pack_synced_statuses: Dictionary = {}
+var _pack_synced_ready: Array = []
+
+func _pack_share_key() -> int:
+	return [loot_items, pack_bags, smelted_loot, links_loot()].hash()
+
 func _on_pack_changed() -> void:
 	_recompute_item_bonuses()
+	if _pack_share_key() == _pack_synced_key \
+			and is_same(_pack_synced_statuses, _applied_pack_statuses) \
+			and is_same(_pack_synced_ready, _ready_foods):
+		return
 	_sync_pack_statuses()
 	_note_ready_foods()
+	# Read AFTER the pair: a status they applied can itself have moved the pack (and
+	# answered it in a nested call), and the state to compare with next is this one.
+	_pack_synced_key = _pack_share_key()
+	_pack_synced_statuses = _applied_pack_statuses
+	_pack_synced_ready = _ready_foods
 
 # THE FOOD A MOVE HAS MADE READY (docs/loot-passives.md §11), said out loud.
 #
@@ -4155,8 +4366,14 @@ func _note_ready_foods() -> void:
 	# once for all of them (see LootPassives.kill_progress).
 	var rows: Array = LootPassives.active()
 	var layout: Array = loot_layout()
+	# Each piece's own rows, in their order, found in one pass: kill_progress reads
+	# only the rows anchored on the piece it is asked about, and handing it the
+	# whole pack made this pieces x rows (25,000 checks on a pack of 167).
+	var mine: Dictionary = _rows_by_piece(rows, layout)
 	for i in range(loot_items.size()):
-		var p: Dictionary = LootPassives.kill_progress(i, rows, layout)
+		if not mine.has(i):
+			continue
+		var p: Dictionary = LootPassives.kill_progress(i, mine[i], layout)
 		if not p.is_empty() and bool(p.get("ready", false)):
 			now.append(loot_items[i])
 			if not _ready_foods.any(func(e): return is_same(e, loot_items[i])):
@@ -4165,6 +4382,23 @@ func _note_ready_foods() -> void:
 						LootSystem.display_name(loot_items[i]), int(p["need"])],
 					UITheme.ACCENT)
 	_ready_foods = now
+
+# active() rows grouped by the piece (index into loot_items) each is anchored on,
+# each piece's rows in the order active() gave them. A bag's or a smelted piece's
+# row (slot -1) belongs to no piece.
+static func _rows_by_piece(rows: Array, layout: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for row in rows:
+		var slot: int = int(row.get("slot", -1))
+		if slot < 0 or slot >= layout.size():
+			continue
+		var index: int = int(layout[slot])
+		if index < 0:
+			continue
+		if not out.has(index):
+			out[index] = []
+		(out[index] as Array).append(row)
+	return out
 
 func _sync_pack_statuses() -> void:
 	var want: Dictionary = LootPassives.desired_statuses()
@@ -4187,8 +4421,9 @@ func adopt_pack_statuses() -> void:
 	_ready_foods = []
 	var rows: Array = LootPassives.active()
 	var layout: Array = loot_layout()
+	var mine: Dictionary = _rows_by_piece(rows, layout)
 	for i in range(loot_items.size()):
-		if bool(LootPassives.kill_progress(i, rows, layout).get("ready", false)):
+		if mine.has(i) and bool(LootPassives.kill_progress(i, mine[i], layout).get("ready", false)):
 			_ready_foods.append(loot_items[i])
 
 # BIN a carried piece — the one place that says a piece was thrown away rather
@@ -4258,6 +4493,9 @@ func offer_loot_entries(entries: Array) -> void:
 	if entries.is_empty():
 		return
 	if has_connections("loot_offered"):
+		if _holding_offers:
+			_offers_held.append_array(entries)
+			return
 		loot_offered.emit(entries)
 		return
 	for e in entries:
@@ -4328,27 +4566,39 @@ func _recompute_item_bonuses() -> void:
 	for passive in LootPassives.active():
 		sources.append(passive["item"])
 
-	# Handcuffs: (re)establish the max_hp ceiling. Snapshotting here (rather
-	# than only on acquisition) means a fresh pickup locks in the value it
-	# owned at the moment it's added, AND a save load — which restores
-	# inventory before this runs — locks in the restored base value the same
-	# way. Clearing the moment no capping item remains lets max_hp grow again.
+	# ONE PASS over the sources (the test bot, 10 Dec 2026): a Calling Bell taken
+	# with 127 Ultra Duplicators adds 384 relics one at a time, each one recomputes
+	# a pack of up to 900, and the cap check and the scaling filter were a walk
+	# each on top of this one. Nothing in the walk has a side effect, so the cap is
+	# settled after it exactly as it was before it.
+	#
+	# …and a relic that grants no flat stat costs no more than a look (the test
+	# bot, 10 Dec 2026): most relics carry no stat_bonuses at all, and asking each
+	# for `effective_stat_bonuses()` made a fresh copy of an empty Dictionary per
+	# relic per recompute. A Calling Bell with 511 Ultra Duplicators held is 1,537
+	# pickups over a pack growing to 5,100 (session AS, seed 541006), and the
+	# recomputes were 29 s of its 38. The sum is the same one: an unupgraded relic's
+	# effective bonuses ARE its stat_bonuses, read here without the copy.
 	var has_cap_item: bool = false
+	var scaling_sources: Array = []
+	var switch_sources: Array = []
 	for it in sources:
-		if it is ItemData and it.caps_max_hp:
-			has_cap_item = true
-			break
-	if has_cap_item:
-		if max_hp_cap < 0:
-			max_hp_cap = max_hp
-	else:
-		max_hp_cap = -1
-
-	for it in sources:
-		if not (it is ItemData):
+		var item := it as ItemData
+		if item == null:
 			continue
-		var eff: Dictionary = it.effective_stat_bonuses()
-		for stat in eff.keys():
+		if item.caps_max_hp:
+			has_cap_item = true
+		if not item.scaling.is_empty():
+			scaling_sources.append(item)
+		if not (item.stat_mirror.is_empty() and item.stat_floor.is_empty()
+				and item.stat_multipliers.is_empty()):
+			switch_sources.append(item)
+		var eff: Dictionary = item.stat_bonuses
+		if eff.is_empty():
+			continue
+		if item.upgrade_level != 0:
+			eff = item.effective_stat_bonuses()
+		for stat in eff:
 			var v: int = int(eff[stat])
 			if v == 0:
 				continue
@@ -4358,6 +4608,17 @@ func _recompute_item_bonuses() -> void:
 				max_energy_total += v
 			else:
 				totals[stat] = int(totals.get(stat, 0) + v)
+
+	# Handcuffs: (re)establish the max_hp ceiling. Snapshotting here (rather
+	# than only on acquisition) means a fresh pickup locks in the value it
+	# owned at the moment it's added, AND a save load — which restores
+	# inventory before this runs — locks in the restored base value the same
+	# way. Clearing the moment no capping item remains lets max_hp grow again.
+	if has_cap_item:
+		if max_hp_cap < 0:
+			max_hp_cap = max_hp
+	else:
+		max_hp_cap = -1
 
 	# Vitals are applied as direct deltas (NOT through set_max_hp) so we
 	# don't trigger Constitution auto-gain on every inventory mutation
@@ -4369,13 +4630,47 @@ func _recompute_item_bonuses() -> void:
 		max_energy = maxi(0, max_energy + en_delta)
 		_applied_item_max_energy = max_energy_total
 
+	# The flat pass is kept, with the relics that scale, for _rescale_item_bonuses:
+	# a move of Gold changes the scaling alone, not what is owned.
+	_flat_item_totals = totals.duplicate()
+	_scaling_sources = scaling_sources
+	_apply_item_scaling(totals)
+	# Paper Bag, Rock Bottom, Cricket's Head: what owned relics turn on. Picked
+	# out in the walk above, so a pack of 5,000 relics that turn nothing on is not
+	# walked a second time for them (it was half of every recompute).
+	_note_item_switches(switch_sources)
+	emit_signal("stats_changed")
+
+# THE SCALING PASS AGAIN, AND NOTHING ELSE (the test bot, 10 Dec 2026). Gold moved
+# and a relic scales off it (Padding: +1 Max Health per 10 Gold); what is owned did
+# not move, so the flat pass the last full recompute kept still stands. set_gold
+# used to re-add the whole pack's bonuses, and an Old Coin taken with 511 Ultra
+# Duplicators held is 512 pickups of +6 Gold each: 512 passes over 2,000 relics,
+# a 20 s freeze on the test bot's session AS (Batsaac, seed 541006). The answer is
+# the one the full pass gives, since everything it would redo is what was kept.
+# Says stats_changed only when the scaling moved something.
+func _rescale_item_bonuses() -> void:
+	var before: Array = [item_stat_bonus.duplicate(), _applied_scaling_max_hp,
+		_applied_item_verbs.duplicate()]
+	_apply_item_scaling(_flat_item_totals.duplicate())
+	if before != [item_stat_bonus, _applied_scaling_max_hp, _applied_item_verbs]:
+		emit_signal("stats_changed")
+
+# The flat pass as the last full recompute left it (stat -> total, vitals apart),
+# and the owned relics that scale. Set only by _recompute_item_bonuses.
+var _flat_item_totals: Dictionary = {}
+var _scaling_sources: Array = []
+
+# Second pass: SCALING items, on top of `totals` (the flat pass), then the result
+# is the run's item_stat_bonus and the verbs it carries are folded in.
+func _apply_item_scaling(totals: Dictionary) -> void:
 	# Second pass: SCALING items. Resolved against the post-vitals state so
 	# a Beefy Ring + Alien Baby combo sees the bumped max_hp. Non-vital output
 	# goes into item_stat_bonus alongside flat bonuses; reads through Stats see
 	# both transparently. max_hp output (Jelly) is tracked separately below,
 	# through the same capped-delta path as the flat pass above.
 	var scaling_max_hp_total: int = 0
-	for it in sources:
+	for it in _scaling_sources:
 		if not (it is ItemData) or it.scaling.is_empty():
 			continue
 		for rule in it.scaling:
@@ -4409,36 +4704,38 @@ func _recompute_item_bonuses() -> void:
 			set(field, maxi(0, int(get(field)) + (desired - applied)))
 			_applied_item_verbs[verb] = desired
 		item_stat_bonus.erase(verb)
+
+func _note_item_switches(sources: Array) -> void:
 	# Cache whether any owned item mirrors a stat onto a pool (Paper Bag), so
 	# Stats.get_value can skip the per-read inventory scan in the common case.
 	stat_mirror_active = false
-	for it in sources:
-		if it is ItemData and not it.stat_mirror.is_empty():
-			stat_mirror_active = true
-			break
 	# Rock Bottom: rebuild the union of floored stats so Stats.get_value can
 	# gate its high-water clamp on a single bool + dict lookup. high-water
 	# marks are NOT cleared here — they persist for the run even if the item
 	# is briefly removed and re-added.
 	stat_floor_active = false
 	stat_floor_stats = {}
-	for it in sources:
-		if it is ItemData and not it.stat_floor.is_empty():
-			stat_floor_active = true
-			for s in it.stat_floor:
-				stat_floor_stats[String(s)] = true
 	# Cricket's Head: rebuild the product of stat multipliers across owned items
 	# (copies stack multiplicatively). Stats.get_value applies these last.
 	stat_multiplier_active = false
 	stat_multiplier = {}
+	# One walk for all three (the test bot, 10 Dec 2026): this runs on every relic
+	# taken, and three walks of a pack of 900 were a third of the recompute. It is
+	# handed only the relics that carry one of the three, in pack order.
 	for it in sources:
-		if not (it is ItemData) or it.stat_multipliers.is_empty():
+		if not (it is ItemData):
 			continue
-		stat_multiplier_active = true
-		for s in it.stat_multipliers.keys():
-			var m: float = float(it.stat_multipliers[s])
-			stat_multiplier[String(s)] = float(stat_multiplier.get(String(s), 1.0)) * m
-	emit_signal("stats_changed")
+		if not it.stat_mirror.is_empty():
+			stat_mirror_active = true
+		if not it.stat_floor.is_empty():
+			stat_floor_active = true
+			for s in it.stat_floor:
+				stat_floor_stats[String(s)] = true
+		if not it.stat_multipliers.is_empty():
+			stat_multiplier_active = true
+			for s in it.stat_multipliers.keys():
+				var m: float = float(it.stat_multipliers[s])
+				stat_multiplier[String(s)] = float(stat_multiplier.get(String(s), 1.0)) * m
 
 # ---------------------------------------------------------------------------
 # Loot (scrolls / pills / keys)
@@ -4691,12 +4988,27 @@ func roll_loot_kind() -> String:
 
 # A kind's weight in that roll as the run stands: LOOT_WEIGHTS, times every held
 # relic's `loot_kind_weights` for it (Smelter doubles the trinkets found).
+#
+# KEPT IN THE PACK MEMO, all eight at once (the test bot, 10 Dec 2026). A roll asks
+# for every kind twice, and each ask walked the whole pack: sixteen walks a drop. At
+# 3,600 relics that was 28 ms a drop, and one Pain on that run lost 1 Health to 139
+# Piggy Banks, 196 Fanny Packs and the loot they drop — 4.8 s of the 20 s the game
+# froze for. The weights are content, fixed while the relics held stand still.
 func loot_kind_weight(kind: String) -> int:
-	var w: int = int(LOOT_WEIGHTS.get(kind, 0))
+	return int(_loot_kind_weights().get(kind, 0))
+
+func _loot_kind_weights() -> Dictionary:
+	if _pack_memo_has("kind_weights"):
+		return _pack_memo["kind_weights"]
+	var out: Dictionary = {}
+	for kind in LOOT_KINDS:
+		out[kind] = int(LOOT_WEIGHTS.get(kind, 0))
 	for it in inventory:
 		if it is ItemData and not it.loot_kind_weights.is_empty():
-			w *= maxi(1, int(it.loot_kind_weights.get(kind, 1)))
-	return w
+			for kind in LOOT_KINDS:
+				out[kind] *= maxi(1, int(it.loot_kind_weights.get(kind, 1)))
+	_pack_memo_keep("kind_weights", out)
+	return out
 
 # IDENTIFY IS A FLAT TENTH OF EVERY DROP, and is not in the scroll pool at all.
 #
@@ -4819,6 +5131,9 @@ func offer_loot(kind: String, n: int) -> void:
 		if not entry.is_empty():
 			entries.append(entry)
 	if entries.is_empty():
+		return
+	if _holding_offers:
+		_offers_held.append_array(entries)
 		return
 	loot_offered.emit(entries)
 
@@ -4998,7 +5313,30 @@ func add_bag_loot(id: StringName) -> bool:
 # A PIECE CAN COVER MORE THAN ONE CELL (docs/loot-passives.md §10). Every cell it
 # covers maps to its index here, so "is this slot free" is still `layout[slot] ==
 # -1` wherever it is asked; its `pack_slot` is the lowest of them, its ANCHOR.
+#
+# KEPT UNTIL THE PACK CHANGES (the test bot, 9 Dec 2026). Laying the pack out
+# walks every piece's footprint through its bag's frame, 6.5 ms for 103 pieces in
+# 32 bags. And it is asked from INSIDE the questions a screen asks once per piece
+# (a hover card finds its own slot three times, `loot_space` counts the free cells
+# for every empty one), so a haul screen drawing that pack took 8 s and every
+# piece of loot used froze the run. The layout is a function of the pieces' contents
+# and the bags alone: indices, not references. So it is kept against the hash of
+# both (a deep hash, ~0.1 ms here), and a piece moved, turned, taken, dropped or
+# replaced changes the hash. Each caller gets its own copy, since some of them
+# try a placement on the array they were handed.
+var _layout_memo: Array = []
+var _layout_memo_key: int = 0
+var _layout_memo_n: int = -1
+
 func loot_layout() -> Array:
+	var key: int = [loot_items, pack_bags].hash()
+	if key != _layout_memo_key or _layout_memo_n != loot_items.size():
+		_layout_memo = _lay_out_loot()
+		_layout_memo_key = key
+		_layout_memo_n = loot_items.size()
+	return _layout_memo.duplicate()
+
+func _lay_out_loot() -> Array:
 	var layout: Array = []
 	layout.resize(loot_capacity())
 	layout.fill(-1)
@@ -5169,13 +5507,21 @@ func _slot_frame(slot: int) -> Dictionary:
 
 # THE SLOTS A PIECE COVERS with its anchor on `anchor`, turned `rot` — [] when the
 # rectangle runs off its owner. Lowest first, so [0] is the anchor again.
+#
+# A ONE-CELL PIECE IS ITS ANCHOR, asked before the frame (the test bot, 10 Dec 2026):
+# the frame finds the anchor's bag with a walk over the bags, and laying out a
+# pack of 167 pieces in 45 bags did that walk for every piece — 8.7 ms, on every
+# change to the pack. Every slot below the capacity has a frame (the 3x3 or a
+# bag), so the answer is the one the frame gave.
 func piece_slots(entry, anchor: int, rot: int) -> Array:
-	var f: Dictionary = _slot_frame(anchor)
-	if f.is_empty():
+	if anchor < 0 or anchor >= loot_capacity():
 		return []
 	var size: Vector2i = piece_size(entry)
 	if size == Vector2i.ONE:
 		return [anchor]
+	var f: Dictionary = _slot_frame(anchor)
+	if f.is_empty():
+		return []
 	var w: int = int(f["w"])
 	var h: int = int(f["h"])
 	var ext: Vector2i = bag_extent(size, rot - int(f["rot"]))

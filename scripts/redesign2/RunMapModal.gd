@@ -153,11 +153,12 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 # edges: [{from, to, from_depth, to_depth}]}. Empty layers mean no route (amulet
 # unreachable / not set).
 #
-# The shortest-path DAG from the current game to the Amulet.
+# The shortest-path DAG from the current game to the Amulet, over games still
+# standing: a bashed game is not a way through (RunGraph.open_path_dag).
 func map_data() -> Dictionary:
 	if _current == &"" or _amulet == &"":
 		return {"layers": [], "edges": []}
-	return RunGraph.shortest_path_dag(_current, _amulet)
+	return RunGraph.open_path_dag(_current, _amulet)
 
 func shortest_distance() -> int:
 	var layers: Array = map_data().get("layers", [])

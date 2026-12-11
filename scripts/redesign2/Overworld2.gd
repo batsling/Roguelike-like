@@ -138,9 +138,11 @@ var _dealt_with_keys: bool = false
 # coming back to a game you've already stood on offers a DIFFERENT set of its
 # neighbours rather than replaying the same three cards (see _offer_seed).
 var _visits: Dictionary = {}
-# BFS distances from the Amulet over the current graph, rebuilt with the offering
-# (see _rebuild_amulet_distances). What every card's route badge is read off.
+# BFS distances from the Amulet over the map AS IT STANDS (no step through a
+# bashed game), rebuilt with the offering and after a bash (see
+# _rebuild_amulet_distances). What every card's route badge is read off.
 var _amulet_dist: Dictionary = {}
+var _amulet_dist_bashes: int = -1
 # True between a report and the end of the board's playback of it: the run has
 # already moved on, but the screen is still showing how (see _hold_for_resolve).
 # A lost run's enemy turn (§3) raises it too — it is the same playback — which is
@@ -495,6 +497,10 @@ var _select_box: VBoxContainer
 # Its heading, which says which question the cards below are asking: where to
 # start the run (START_SELECT) or where to travel next (SELECT).
 var _select_head: Label
+# The Optimal Path button at the other end of its line (_fit_select_head).
+var _select_head_btn: Button
+# What holds the title in from the button's side when the line is short.
+var _select_head_box: MarginContainer
 # The STAGE, two columns wide: the report checklist on the left, and on the right
 # the board with the pack strip (the carried items) above it.
 var _left_col: VBoxContainer
@@ -589,6 +595,23 @@ var _drop_modal: Node:
 var _drag_pack: DragPackPanel:
 	get: return _drops.drag_pack if _drops != null else null
 var _reward_open: bool = false      # a RewardScreen is currently showing
+# A drop screen the PAGE opened, outside the queue: the chests' screen
+# (`_redeem_pending_chests`) and the Camp's draft. Asked for through
+# `_drop_screen()`, with the queue's own, wherever "is a drop screen up?" matters.
+var _side_drop: Node = null
+
+# The drop screen in front of the page, whoever opened it. Every check of
+# "is a drop screen up?" asked `_drop_modal` alone, which only the queue sets: a
+# Scroll of Identify read from the chests' screen's pack started its pick in the
+# page's pack, under that screen's backdrop, where it could be neither seen nor
+# clicked (the test bot, session VH, 10 Dec 2026) — what the owner met on the
+# "You are cursed" screen on 15 Nov, in the one place that fix did not reach.
+func _drop_screen() -> Node:
+	if _drop_modal != null and is_instance_valid(_drop_modal):
+		return _drop_modal
+	if _side_drop != null and is_instance_valid(_side_drop):
+		return _side_drop
+	return null
 # The game most recently reported on. Rating is OPT-IN and never pops itself up
 # (see _prompt_rating); the ★ Rate buttons live on the haul screen and on the
 # card a game opens (GameChoiceModal).
@@ -757,8 +780,9 @@ func _warm_screens() -> void:
 # first authored 2.0 character.
 func start_run(character_id: StringName = &"", player_id: StringName = Data.BASIC_PLAYER) -> void:
 	# Whatever the last run left on the page goes with it: a verdict screen, a
-	# resolve still being played back, an offering.
+	# resolve still being played back, an offering, a piece's use left open.
 	_dismiss_run_over()
+	_dismiss_uses()
 	_dismiss_post_game()
 	# …and the three screens that describe a run rather than sitting over it: an
 	# offered game's card, the route map, and a start screen that never got
@@ -1660,13 +1684,21 @@ func show_xp_gain(gfrom: int, gto: int, cfrom: int, cto: int) -> Control:
 	if _xp_layer == null or not is_instance_valid(_xp_layer):
 		_xp_layer = CanvasLayer.new()
 		_xp_layer.name = "XpLayer"
-		# Over the page and its pinned header, under every modal that asks something.
-		_xp_layer.layer = UITheme.Layer.HEADER + 1
+		# Over the page, under every modal (an event, a drop, the haul): a card
+		# that only reports must not sit across one that asks something.
+		_xp_layer.layer = UITheme.Layer.XP_CARD
 		add_child(_xp_layer)
 	_xp_popup = load(XP_POPUP_SCRIPT).open(self, _xp_layer,
 		Data.get_game(GameState.current_game_id), gfrom, gto,
 		Data.get_character2(GameState.character_id), cfrom, cto)
+	# The card and the toast stack share the foot of the right column: the stack
+	# rises over the card while it is up (XpPopup.foot_changed).
+	_xp_popup.foot_changed.connect(_on_xp_foot)
 	return _xp_popup
+
+func _on_xp_foot(px: float) -> void:
+	if _toasts != null and is_instance_valid(_toasts):
+		_toasts.set_bottom_inset(px)
 
 # WHILE A RANK-UP'S REWARD IS HELD FOR THE WHEEL (RankRewardQueue): a game in
 # play, the report resolving, the haul not opened yet, and the haul's summary page
@@ -2408,22 +2440,27 @@ func _hold_route_map(modal) -> void:
 
 # --- routing: how each offered card sits relative to the Amulet -------------
 #
-# Distances to the Amulet over the run's graph — the same BFS the "Map to the
-# Amulet" modal is layered from, so a card's badge and the map it opens can never
-# disagree. (Bashing removes a game from the OFFERING, not from the graph, so it
-# doesn't move these numbers; RunGraph memoizes the BFS, and this is re-read with
-# each offering so a change of amulet or game filter is picked up.)
+# Distances to the Amulet over the map AS IT STANDS — the same map the Optimal
+# Path is layered from (RunGraph.open_path_dag), so a card's badge and the map it
+# opens can never disagree. A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec
+# 2026): it is never offered again, so a road through it is one the run cannot
+# walk — and the AMULET PRESSURE counts the same map (GameLoop2.hops_to_amulet),
+# so a card's badge and its pace row are read off one distance.
+# Re-read with each offering, so a change of amulet or game filter is picked up,
+# and after any bash, so the cards still on the table re-count at once.
 func _rebuild_amulet_distances() -> void:
 	_amulet_dist = {}
+	_amulet_dist_bashes = GameLoop2.bashed.size()
 	if GameState.goal_game_id() == &"":
 		return
-	_amulet_dist = RunGraph.bfs_distances(GameState.goal_game_id())
+	_amulet_dist = RunGraph.open_distances(GameState.goal_game_id(), GameState.current_game_id)
 
-# Hops from `game_id` to the Amulet, or -1 when no route reaches it.
+# Hops from `game_id` to the Amulet over games still standing, or -1 when no
+# such route reaches it.
 func steps_to_amulet(game_id: StringName) -> int:
 	if game_id == &"":
 		return -1
-	if _amulet_dist.is_empty():
+	if _amulet_dist.is_empty() or _amulet_dist_bashes != GameLoop2.bashed.size():
 		_rebuild_amulet_distances()
 	if not _amulet_dist.has(game_id) and _key_cards.has(game_id):
 		# A Rift Key card's game is not on the map until it is opened: it is one hop
@@ -2777,7 +2814,16 @@ func report(beaten: bool, fulfilled: Variant = null, escaped: bool = false,
 	# something different from what it says.
 	var fulfilled_instances: Array = fulfilled if fulfilled is Array \
 		else _honoured_fulfilments(beaten and not escaped)
-	var was_amulet: bool = bool(_chosen.get("amulet", false))
+	# AN ESCAPE OFF THE AMULET GAME IS AN ESCAPE (the test bot, 10 Dec 2026). The
+	# run is won by CLEARING the Amulet game (docs/games-first-redesign.md: "Reach
+	# and clear the Amulet game to win"), and an escape is walking away from a game
+	# you could not beat, with no beat on the record. This read only "standing on
+	# it", so three lost runs and the Escape button, or a Telepill taken mid-game,
+	# won the run, and the record already disagreed: the Amulet win was never
+	# written for an escape, but the run went down as won. Escaped, it is an
+	# ordinary escape: the board follows you and the Amulet is still there to come
+	# back to.
+	var was_amulet: bool = bool(_chosen.get("amulet", false)) and not escaped
 	# On Fracture 10 the Amulet game does not end the run: it starts the walk home
 	# (docs/fracture-design.md §7). It is still a game beaten, recorded like any
 	# other; the Amulet's own win waits for the start (GameStats.record_collapse_win).
@@ -3360,6 +3406,11 @@ func _open_post_game() -> void:
 	# layer above this screen — it would otherwise sit on top of the haul with the
 	# chests and the payout hidden behind it.
 	_dismiss_route_map()
+	# …and so does the XP card. Its climb is the summary's first page, drawn there
+	# in full; left up, the corner card sat over the summary's own buttons (the
+	# test bot's look at the screen, 10 Dec 2026: "Rank-up reward" half hidden).
+	if _xp_popup != null and is_instance_valid(_xp_popup):
+		_xp_popup.retreat()
 	_post_screen = PostCombatScreen.open(self, snap, drops,
 		_pending_event != null or _pending_deal, shop_id, boss_tier, bosses)
 	# The screen is up, so it is the one holding the offering back now (see above).
@@ -3392,8 +3443,9 @@ func _on_post_game_finished(haul: PostCombatScreen) -> void:
 		screen.finished.connect(_open_pending_event)
 		return
 	_open_pending_event()
-	# A Mysterious Mask taken off the haul waited for it to close (§3.1).
-	if GameState.pending_masks > 0:
+	# A Mysterious Mask taken off the haul waited for it to close (§3.1), and so
+	# did any chests past the haul's batch (CHEST_BATCH).
+	if GameState.pending_masks > 0 or GameState.pending_chests > 0:
 		call_deferred("_redeem_pending_chests")
 
 # `_adopt_shop` lived here: it took the shelf the haul screen had borrowed and
@@ -4207,6 +4259,7 @@ func _split_row(text: String, time: String, current: bool) -> Control:
 	name_lbl.text = text
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lbl.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	name_lbl.add_theme_color_override("font_color",
 		UITheme.ACCENT if current else UITheme.TEXT_DIM)
@@ -4344,6 +4397,16 @@ func _exit_tree() -> void:
 
 # --- reward chests (§8) ---------------------------------------------------
 
+# THE MOST CHESTS ROLLED AT ONCE (the test bot, 9 Dec 2026). Every banked chest
+# used to be rolled the moment the page handed chests out, and a run under 12
+# Sacred Barks banked 12,289 of them in one report (a grant of 3 at ×4,096): 42 s
+# and 1.6 GB before the haul could open, and the session was killed for memory.
+# They are rolled a batch at a time now. The rest stay banked (`pending_chests`
+# is run state, so a save keeps them) and each answer opens the next batch, so
+# every chest is still paid, in the order it was banked. A run without a Bark
+# never has this many: a haul is a few chests.
+const CHEST_BATCH := 20
+
 # A chest was banked (an enemy drop, a level-up reward, Unstable Genome, …).
 # Redeem on the next idle frame so it runs after the current resolve finishes.
 func _on_chest_granted(_ctx: Dictionary) -> void:
@@ -4406,10 +4469,13 @@ func _redeem_pending_chests() -> void:
 	# Every banked chest is rolled now, as a chest on the reward screen's table is,
 	# and offered like any other loot: the same drop screen, where it can be
 	# opened on the spot or put in the pack for later. Its gold is paid when it
-	# opens (ChestLoot). All at once, one question.
+	# opens (ChestLoot). All at once, one question, CHEST_BATCH chests at most; the
+	# answer opens this again for the rest.
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
 	var entries: Array = []
-	while GameState.pending_chests > 0:
+	var taken: int = 0
+	while GameState.pending_chests > 0 and taken < CHEST_BATCH:
+		taken += 1
 		var choices: int = GameState.take_pending_chest()  # -1 none / 0 default / N
 		if choices < 0:
 			break
@@ -4424,12 +4490,15 @@ func _redeem_pending_chests() -> void:
 		return
 	_reward_open = true
 	var modal := LootDropModal.open(self, entries, true)
+	_side_drop = modal
 	# Above the location's popup when that is where it was bought.
 	if over_location and modal._layer != null:
 		modal._layer.layer = UITheme.Layer.CHOICE + 1
 		modal._layer.name = "LocationChestLayer"
 	modal.answered.connect(func(taken: Array):
 		_reward_open = false
+		if _side_drop == modal:
+			_side_drop = null
 		_drops.note_taken(taken)
 		_refresh()
 		autosave()
@@ -4492,10 +4561,15 @@ func _redeem_pending_masks(now: bool = false) -> void:
 # ten times over in one frame, each build bigger than the last — the play bot saw
 # 25,000 objects made and dropped in a single frame from it (4 Dec 2026). They are
 # rolled first, in the same order off the same stream, and placed together.
+#
+# …UP TO CHEST_BATCH OF THEM. The rest stay banked and open once the haul
+# closes (_on_post_game_finished), a batch at a time.
 func _hand_chests_to_post_game() -> void:
 	var discovery: int = maxi(0, Stats.get_value(&"discovery"))
 	var rolled: Array = []   # [{offer, gold, pool}], in the order they were banked
-	while GameState.pending_chests > 0:
+	var taken: int = 0
+	while GameState.pending_chests > 0 and taken < CHEST_BATCH:
+		taken += 1
 		var choices: int = GameState.take_pending_chest()
 		if choices < 0:
 			break
@@ -5209,6 +5283,8 @@ func peek_board(for_aim: bool = false) -> void:
 	_ensure_peek_layer()
 	_peek_bar = PanelContainer.new()
 	_peek_bar.name = "BoardPeekBar"
+	# Its layer is its own, and a theme does not cross a CanvasLayer.
+	UITheme.dress(_peek_bar)
 	_peek_layer.add_child(_peek_bar)
 	_paint_peek_bar()
 
@@ -5317,6 +5393,11 @@ func begin_loot_throw(modal: Node, entry: Dictionary, piece: Dictionary = {}) ->
 	# board off the board, above): the picker goes up, the drop screen is hidden
 	# with every other covering screen, and it comes back when the throw lands.
 	if not _board.begin_loot_throw(entry, piece):
+		return false
+	# Still armed once the board has redrawn: an aim put away as it was armed sent
+	# its cancel before `_throw_modal` named this screen, so nothing would ever
+	# bring the screen back (the play bot, 10 Dec 2026).
+	if not _board.is_aiming():
 		return false
 	_throw_modal = modal
 	# THE FULL INVENTORY STEPS ASIDE for an aim (the owner, 20 Nov 2026: using
@@ -5431,10 +5512,11 @@ func begin_owned_pick(cfg: Dictionary, on_done: Callable) -> bool:
 	# owner, 15 Nov 2026, read a Scroll of Identify on the "You are cursed" screen
 	# and got a picker of the use modal's own instead of the pack.
 	var host = null
-	if _drop_modal != null and is_instance_valid(_drop_modal):
-		if not _drop_modal.has_method("can_host_pick") or not _drop_modal.can_host_pick():
+	var drop: Node = _drop_screen()
+	if drop != null:
+		if not drop.has_method("can_host_pick") or not drop.can_host_pick():
 			return false
-		host = _drop_modal
+		host = drop
 	# Nor under the post-game screen: it covers the page, so a pick in the page's
 	# pack was invisible there — a Scroll of Identify read on the rewards screen
 	# showed nothing until the player was back on the run (owner, 5 Nov 2026). The
@@ -5637,7 +5719,10 @@ func _camp_draft(n: int) -> void:
 		_camp_made("There was no card to draft.")
 		return
 	var modal := LootDropModal.open(self, entries, true)
+	_side_drop = modal
 	modal.answered.connect(func(taken: Array):
+		if _side_drop == modal:
+			_side_drop = null
 		_drops.note_taken(taken)
 		_camp_made("You draft a card." if not taken.is_empty() else "You let the card go."))
 
@@ -5658,12 +5743,32 @@ func _camp_made(line: String) -> void:
 	else:
 		get_tree().change_scene_to_file("res://scenes/menu/MainMenu.tscn")
 
+# A USE THE RUN LEFT OPEN GOES WITH IT (the test bot, 9 Dec 2026). A piece's use
+# screen opened as the run died (a death checked a frame later, after a pill)
+# stayed on the page under the verdict and into the next run, which started
+# with the old run's Cleave asking to be played. Everything a use can leave
+# waiting is put away, with nothing spent and no callbacks: the aim on the
+# board, the use screens, a pick in the pack, the Smelter's popup. Called as the
+# verdict opens and again as a run starts.
+func _dismiss_uses() -> void:
+	_throw_modal = null
+	if _board != null and is_instance_valid(_board) and _board.is_aiming():
+		_board.disarm()
+	for m in get_tree().get_nodes_in_group(LOOT_USE_MODAL_GROUP):
+		if is_instance_valid(m) and m.has_method("dismiss"):
+			m.dismiss()
+	cancel_owned_pick()
+	if _smelt_modal != null and is_instance_valid(_smelt_modal):
+		_smelt_modal.close()
+	_smelt_modal = null
+
 func cancel_owned_pick() -> void:
 	if _owned_pick != null and is_instance_valid(_owned_pick):
 		_owned_pick.queue_free()
 	_owned_pick = null
-	if _drop_modal != null and is_instance_valid(_drop_modal) and _drop_modal.has_method("end_pick"):
-		_drop_modal.end_pick()
+	var drop: Node = _drop_screen()
+	if drop != null and drop.has_method("end_pick"):
+		drop.end_pick()
 	if _board != null and is_instance_valid(_board):
 		_board.end_body_pick()
 
@@ -5804,7 +5909,7 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 	# it left them rather than repainting them there (BattlefieldView.animate_push).
 	var before: Dictionary = _board.capture_positions() if _board != null else {}
 	if GameLoop2.push(instance, dir):
-		_refresh()
+		_refresh_unless_painted()
 		if _board != null:
 			_board.animate_push(before)
 
@@ -5812,14 +5917,14 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 # to GameLoop2.FROZEN_PUSH_TILES cells.
 func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
 	if GameLoop2.push_frozen(cell, dir) > 0:
-		_refresh()
+		_refresh_unless_painted()
 
 # Bomb a following enemy (§4): spend a Bomb charge to deal it 1 damage (no drop
 # when that kills it). A boss can be bombed but takes none of the damage, so the
 # charge only buys Sticky Bombs' stun there. GameLoop2.bomb guards the charge.
 func bomb_follower(instance: int) -> void:
 	if GameLoop2.bomb(instance):
-		_refresh()
+		_refresh_unless_painted()
 
 # A bomb spent on GROUND rather than on a body (§17). The board hands back the
 # square; the loop spends the charge and sets the blast off there, which is worth
@@ -5830,7 +5935,7 @@ func bomb_cell(cell: Vector2i) -> void:
 		return
 	GameLog.add("A bomb goes off at column %d, row %d." % [cell.x, cell.y + 1],
 		BASH_ORANGE)
-	_refresh()
+	_refresh_unless_painted()
 
 # --- enemy info card ------------------------------------------------------
 
@@ -6478,6 +6583,19 @@ func _on_loop_changed() -> void:
 	_loop_painted_frame = frame
 	_refresh()
 
+# A VERB'S OWN REPAINT, when the loop has not already made it (the test bot, 10
+# Dec 2026). Push, Bomb and the frozen push all end in `loop_changed`, and the
+# listener above repaints the page the moment it is said; the verb then repainted
+# it again, so every bomb was two full repaints. On the bot's session AY (Retro
+# Bat, Fracture 5, seed 613003: 4,823 relics) a repaint is ~250 ms and a bomb was
+# a 2 s frame. Skipped only when that listener painted in THIS frame and nothing
+# has been owed since; held, owed or never painted, the verb repaints as it did.
+func _refresh_unless_painted() -> void:
+	if _loop_painted_frame == Engine.get_process_frames() and not _loop_refresh_owed \
+			and not _hold_loop_refresh:
+		return
+	_refresh()
+
 func _release_loop_refresh() -> void:
 	_hold_loop_refresh = false
 	if _loop_refresh_owed:
@@ -6532,6 +6650,7 @@ func _repaint() -> void:
 	elif _phase == Phase.SELECT:
 		_select_head.text = ("Stay here, or head back?"
 			if _asking_return() else "Choose a Game")
+		_fit_select_head()
 		_render_controls()
 		# A KEY GAINED OR SPENT WITH THE OFFERING UP (a loot pickup, an item) changes
 		# whether its empty slots carry rift cards, so the table is dealt again — on
@@ -6614,10 +6733,79 @@ func _fit_canvas_to_page() -> void:
 	# layer of its own (_mount_header). Left out, a long road-walked strip would
 	# push the title and the menu off the right edge of a canvas that had been
 	# fitted to the columns underneath and nothing else.
-	var needed: float = root.get_combined_minimum_size().x
+	var page_w: float = root.get_combined_minimum_size().x
+	var needed: float = page_w
 	if _header_bar != null and is_instance_valid(_header_bar):
 		needed = maxf(needed, _header_bar.get_combined_minimum_size().x)
 	Settings.request_canvas_width(int(ceil(needed + 32.0)))
+	# The page's own overflow only: a header too long for the widest canvas is
+	# not the board's to make room for, since it is on a layer of its own. The
+	# header makes its own room, out of the road strip.
+	_fit_board_across(page_w + 32.0 - float(Settings.CANVAS_MAX_WIDTH))
+	_fit_strip_to_header()
+
+# THE ROAD STRIP GIVES THE HEADER ITS ROOM BACK (see _strip_stops). Over the
+# widest canvas, it drops as many of its oldest stops as the overflow is wide;
+# with a whole stop's room to spare, it takes one back, up to STRIP_MAX_STOPS.
+# Each move is a whole stop and a stop only comes back when it still fits after,
+# so the two can never chase each other.
+func _fit_strip_to_header() -> void:
+	if _header_bar == null or not is_instance_valid(_header_bar) or _route_strip == null:
+		return
+	var header_w: float = _header_bar.get_combined_minimum_size().x + 32.0
+	var over: float = header_w - float(Settings.CANVAS_MAX_WIDTH)
+	var stop_w: float = STRIP_COVER.x + STRIP_ARROW
+	var want: int = _strip_stops
+	if over > 0.0:
+		want = maxi(1, _strip_stops - int(ceil(over / stop_w)))
+	elif over + stop_w <= 0.0:
+		want = mini(STRIP_MAX_STOPS, _strip_stops + 1)
+	if want == _strip_stops:
+		return
+	_strip_stops = want
+	_refresh_route_strip()
+	_fit_canvas_to_page.call_deferred()
+
+# THE BOARD GIVES UP WHAT THE WIDEST CANVAS CANNOT HOLD (BattlefieldView's width
+# cap). The canvas widens for the page up to Settings.CANVAS_MAX_WIDTH, and past
+# that the page ran off the right of the window: only a board grown by a pile of
+# copied Mine-R Constructions gets there. The cap is lifted whenever the grid
+# changes size and measured again, and otherwise only tightens, the way the
+# height cap does (_fit_board_to_room).
+var _board_across_sig: String = ""
+
+# THE LEFT COLUMN'S FLOOR. It had none: it was as narrow as its contents allowed,
+# and "✓ Completed Game" clips its text (so the two halves of its row stay equal),
+# which left the column's minimum to the covers. On a board grown past the window
+# the board took everything else: VH photographed "✓ Comple" and a checklist a
+# word a line in a 300px column (10 Dec 2026). A board fitted to its budget
+# (BattlefieldView.FIELD_WIDTH_BUDGET) leaves the column ~595px at 1280, so the
+# floor is only met once relics have grown the board past ~10 columns, and the
+# board's width cap pays for it there.
+const LEFT_FLOOR := 420
+
+func _fit_board_across(over: float) -> void:
+	if _board == null or not is_instance_valid(_board):
+		return
+	var sig: String = "%d|%d" % [GameLoop2.grid_cols(), GameLoop2.grid_rows()]
+	if sig != _board_across_sig:
+		_board_across_sig = sig
+		if BattlefieldView.set_width_cap(-1):
+			_board.refit()
+			_fit_canvas_to_page.call_deferred()
+			return
+	# Nothing to give, or nothing left to give it with: at CELL_FLOOR the cells
+	# have stopped shrinking, and tightening the cap again would only refit the
+	# same board every frame.
+	if over <= 0.0 or _board.cell_edge() <= BattlefieldView.CELL_FLOOR:
+		return
+	var cap: int = int(floor(_board.grid_width() - over))
+	var current: int = BattlefieldView.width_cap()
+	if current >= 0:
+		cap = mini(cap, current)
+	if BattlefieldView.set_width_cap(maxi(cap, 0)):
+		_board.refit()
+		_fit_canvas_to_page.call_deferred()
 
 # --- the road walked, across the top of the page ---------------------------
 #
@@ -6639,6 +6827,13 @@ const STRIP_ARROW := 15.0
 # hub a dozen times does not, and the recent end of the road is the half worth
 # keeping.
 const STRIP_MAX_STOPS := 12
+# …and FEWER when the header cannot hold twelve even on the widest canvas: the
+# stat chips grow with their numbers, and the test bot's session VG (level 106,
+# 1418/1478 Health, 227 Shields) had a header 1,859px wide on a canvas that stops
+# at 1,760, with the Menu button pushed off the right edge (10 Dec 2026). The
+# strip clips what it draws, but an HBox still asks for every cover's width, so
+# clipping alone never gave the room back. `_fit_strip_to_header` sets this.
+var _strip_stops: int = STRIP_MAX_STOPS
 
 func _refresh_route_strip() -> void:
 	if _route_strip == null:
@@ -6668,9 +6863,9 @@ func _refresh_route_strip() -> void:
 	# none, because it makes a claim.
 	var won: Array = GameState.walked_outcomes()
 
-	var trimmed: bool = stops.size() > STRIP_MAX_STOPS
+	var trimmed: bool = stops.size() > _strip_stops
 	if trimmed:
-		var cut: int = stops.size() - STRIP_MAX_STOPS
+		var cut: int = stops.size() - _strip_stops
 		stops = stops.slice(cut)
 		won = won.slice(cut) if won.size() > cut else []
 	if trimmed:
@@ -6704,7 +6899,7 @@ func _refresh_route_strip() -> void:
 	# stop the run has made — which is why it was once taken off the strip.
 	var amulet: StringName = GameState.goal_game_id()
 	if amulet != &"" and amulet != GameState.current_game_id:
-		var steps: int = int(RunGraph.bfs_distances(amulet).get(GameState.current_game_id, -1))
+		var steps: int = steps_to_amulet(GameState.current_game_id)
 		var gap := Label.new()
 		gap.name = "AmuletSteps"
 		gap.text = ("· · %s · ·" % Plural.count(steps, "step")) if steps > 0 else "· · ·"
@@ -7975,7 +8170,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _loot_window == null or _phase == Phase.OVER:
 		return
-	if _drop_modal != null and is_instance_valid(_drop_modal):
+	if _drop_screen() != null:
 		return
 	if _item_card != null and is_instance_valid(_item_card):
 		return
@@ -8262,7 +8457,7 @@ func release_pack_drag(data: Dictionary, at: Vector2) -> void:
 	var index: int = int(data.get("index", -1))
 	if index < 0 or _board == null or not is_instance_valid(_board) or GameLoop2.run_over:
 		return
-	if (_drop_modal != null and is_instance_valid(_drop_modal)) \
+	if _drop_screen() != null \
 			or (_post_screen != null and is_instance_valid(_post_screen)) or _board.is_aiming() \
 			or full_inventory_open():
 		return
@@ -8412,13 +8607,14 @@ func _walked_road() -> Array:
 	return out
 
 # THE WAY HOME (§7.2): an optimal path from where the run stands to the start,
-# start first. Read off the graph's distances to the start, stepping to a
+# start first. Read off the distances to the start over the map as it stands (no
+# step through a bashed game, like every route the run shows), stepping to a
 # neighbour one closer each time — ties broken by id, so it is the same path
 # every time it is drawn.
 func home_path() -> Array:
 	var home: StringName = GameState.start_game_id
 	var here: StringName = GameState.current_game_id
-	var dist: Dictionary = RunGraph.bfs_distances(home)
+	var dist: Dictionary = RunGraph.open_distances(home, here)
 	if home == &"" or not dist.has(here):
 		return [home] if home != &"" else []
 	var path: Array = [here]
@@ -8551,6 +8747,9 @@ func _show_run_over() -> void:
 	# of Health), and abandoning it rather than dismissing it stops the way out of
 	# a finished run resuming its event chain from under the verdict.
 	_dismiss_post_game()
+	# And a piece's use screen opened as the run died: the verdict has waited for
+	# the one that killed it (_hold_death), and any other belongs to no run now.
+	_dismiss_uses()
 	if not is_inside_tree():
 		return
 	if _run_over_screen != null and is_instance_valid(_run_over_screen):
@@ -8779,6 +8978,7 @@ func _build_ui() -> void:
 	_left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_left_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_left_col.add_theme_constant_override("separation", UITheme.GAP)
+	_left_col.custom_minimum_size.x = LEFT_FLOOR
 	main_row.add_child(_left_col)
 
 	# Everything that belongs to CHOOSING a game, in one box the phase toggles: the
@@ -8797,36 +8997,52 @@ func _build_ui() -> void:
 	# whole road this panel is choosing the next step of, so it belongs to the
 	# panel rather than to the page's title bar — and a button here is one the
 	# mouse is already near when the question comes up.
-	var select_head_row := HBoxContainer.new()
-	select_head_row.add_theme_constant_override("separation", UITheme.GAP)
-	# CENTRED ON THE PANEL, not on what the button leaves of it: a pad on the left
-	# as wide as the Optimal Path button on the right, so the title sits over the
-	# middle of the cards it is the question for.
-	# (The shop's button stood in this pad until 12 Nov 2026; it is at the foot of
+	# CENTRED ON THE PANEL, not on what the button leaves of it — and never
+	# squeezed by the button. The title and the button are laid OVER each other
+	# across the whole line (a MarginContainer stacks its children), so the title
+	# is centred on the panel with nothing to pad it out; where the line is too
+	# short for that, the title steps left of the button instead (_fit_select_head).
+	# It used to be a pad as wide as the button, the title, then the button, in a
+	# row: a wide board leaves this column at its minimum, which that row set, and
+	# the test bot photographed "Choose a Game" squeezed to 1px, a letter a line
+	# (session VF, 10 Dec 2026).
+	# (The shop's button stood in the pad until 12 Nov 2026; it is at the foot of
 	# the panel now, see `SelectFoot`.)
-	var head_pad := HBoxContainer.new()
-	head_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	select_head_row.add_child(head_pad)
+	var select_head_row := MarginContainer.new()
+	select_head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_select_head = _section("Choose a Game")
 	_select_head.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
 	_select_head.add_theme_color_override("font_color", UITheme.GOLD)
 	_select_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_select_head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_select_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_select_head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# WRAPPED, and it matters more than a heading usually does. A Label that does
 	# not wrap reports its whole text as its MINIMUM width, and the detour's
 	# stay-or-return question is a whole sentence: one of those once set the left
 	# column's minimum at ~900px by itself and pushed the board off the canvas.
+	# Its floor is its longest word instead (_fit_select_head).
 	_select_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	select_head_row.add_child(_select_head)
+	_select_head_box = MarginContainer.new()
+	_select_head_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_select_head_box.add_child(_select_head)
+	select_head_row.add_child(_select_head_box)
+	var btn_line := HBoxContainer.new()
+	btn_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lead := Control.new()
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_line.add_child(lead)
 	var map_btn := HoverButton.new()
 	map_btn.text = "→  Optimal Path"
 	map_btn.tooltip_text = "The shortest road from here to the Amulet, rung by rung."
 	map_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	map_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	map_btn.pressed.connect(open_optimal_path)
-	map_btn.resized.connect(func(): head_pad.custom_minimum_size.x = map_btn.size.x)
-	select_head_row.add_child(map_btn)
+	btn_line.add_child(map_btn)
+	select_head_row.add_child(btn_line)
+	_select_head_btn = map_btn
+	select_head_row.resized.connect(_fit_select_head)
+	map_btn.resized.connect(_fit_select_head)
 	_select_box.add_child(select_head_row)
 	# Controls row (Dash) — populated per refresh.
 	_controls_row = HBoxContainer.new()
@@ -9118,9 +9334,18 @@ func _build_ui() -> void:
 	# laid out at its minimum width, every autowrapped goal wraps a word a line,
 	# and the height the cap is computed from is nonsense — an earlier attempt at
 	# exactly this took an EMPTY board's page to 1928px that way.
+	#
+	# THE BAR'S LANE IS ALWAYS KEPT (SCROLL_MODE_RESERVE), so the box's width
+	# never depends on whether the bar is showing. Split into two columns, a
+	# narrower list can come out SHORTER, because the break falls somewhere else.
+	# Under AUTO, a list at the scale floor grew the bar, narrowed, got short
+	# enough to lose it, widened, and so on. The test bot found it twice: on 5 Dec
+	# 2026 it crashed the game, and ChecklistFlow's per-frame cap turned that into
+	# a held frame; on 9 Dec, at 634.7 and 642.7 px, it was still looping a frame at
+	# a time. This is the same fix ProofView's hosts carry for the same loop.
 	_verify_scroll = ScrollContainer.new()
 	_verify_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_verify_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_verify_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_verify_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The box rides a plain frame so it can be SCALED to fit (_fit_checklist).
 	_verify_fit = Control.new()
@@ -9166,6 +9391,7 @@ func _build_ui() -> void:
 	_play_panel.add_child(_report_row)
 	done.size_flags_stretch_ratio = 1.0
 	done.clip_text = true
+	done.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_report_row.add_child(done)
 	_wire_push_hover(done, func() -> int: return -1)
 	_attempt_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -9190,6 +9416,7 @@ func _build_ui() -> void:
 	_escape_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_escape_btn.size_flags_stretch_ratio = 1.0
 	_escape_btn.clip_text = true
+	_escape_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_escape_btn.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 	_escape_btn.add_theme_stylebox_override("normal",
 		UITheme.flat(UITheme.ACCENT.lerp(UITheme.BG, 0.78), 6, 8, 1, UITheme.ACCENT.lerp(UITheme.BG, 0.45)))
@@ -9245,6 +9472,42 @@ func _build_ui() -> void:
 	# the toasts' layer: its own 56px inset was written against a page with no bar
 	# pinned across the top of it.
 	_fit_page_under_header()
+
+# THE OFFERING'S TITLE AGAINST ITS BUTTON (see the heading in _build_ui). The two
+# share one line, laid over each other. With room for the title, one line long,
+# centred on the panel and clear of the button on both sides, it is centred on the
+# panel; short of that, it keeps out from under the button and is centred on what
+# the button leaves. Either way its floor is its longest word (beside the button,
+# when it keeps clear of it), so it wraps between words and is never one letter a
+# line.
+#
+# Decided by the line's width alone, never by anything this sets: the floor is at
+# most the longest word and the button, well under the width that picks the
+# centred layout (the whole title and the button twice), so the choice cannot
+# hold itself in place.
+var _select_head_clear: float = -1.0
+
+func _fit_select_head() -> void:
+	if _select_head == null or not is_instance_valid(_select_head) \
+			or _select_head_btn == null or not is_instance_valid(_select_head_btn) \
+			or _select_head_box == null:
+		return
+	var font: Font = _select_head.get_theme_font("font")
+	var fs: int = _select_head.get_theme_font_size("font_size")
+	var line: float = font.get_string_size(_select_head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var word: float = 0.0
+	for w in _select_head.text.split(" ", false):
+		word = maxf(word, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var beside: float = _select_head_btn.size.x + UITheme.GAP
+	var width: float = (_select_head_box.get_parent() as Control).size.x
+	var clear: float = 0.0 if width >= line + beside * 2.0 else beside
+	# A margin on a box around the title, not on the title's own stylebox: a
+	# Label centres its text on its whole width whatever its right content
+	# margin says, so the text stood under the button all the same.
+	if clear != _select_head_clear:
+		_select_head_clear = clear
+		_select_head_box.add_theme_constant_override("margin_right", int(clear))
+	_select_head.custom_minimum_size.x = ceilf(word)
 
 func _fit_toast_lane() -> void:
 	if _toasts == null or not is_instance_valid(_toasts) or _right_col == null \

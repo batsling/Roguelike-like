@@ -683,6 +683,18 @@ whatever moved it, with the reason in the message.
     took 2.4–5 s. Now `GameState._add_copies` mints them in one pass, and the
     copies' pickups share one look at the pack (`_pack_memo`). Lunch 5,085 ms →
     57 ms; a plain item 2,396 → ~45 ms.
+  - *9 Dec 2026, the memo left on.* It only covered the Duplicator's batch, and
+    the next freeze came from outside it. One Fruit Juice on a pack of 3,321
+    relics took 8–13 s: 258 Dragon Fruits each walked the pack four times for
+    their +1 Max Health, and a Charged Penny sized up ~1,300 relics, each asking
+    `overcharge_uses()` for its own walk of the pack. `_pack_memo` is now keyed
+    on the inventory's hash (12 µs at 3,321) and always on, and it holds the pack
+    it answered from, because an object hashes by its address and a replaced
+    piece came back at the freed one's address 200 times out of 200. One Max
+    Health gain went from 7.25 ms to 0.04 ms, a Penny from 930 to 500 ms, and the
+    quaff to 2.6–3.2 s. What is left grows with the pack rather than with its
+    square: `GameState._on_pack_changed` (30 ms at 3,321) for every relic a
+    charge lands on, and the page's repaint (470 ms, once a frame).
   - *A change to the pack asked every piece whether its food was ready*, and each
     question laid the whole pack out once per passive row
     (`LootPassives.kill_progress` → `loot_index_at_slot`): 18 ms a piece, 0.9 s a
@@ -696,6 +708,51 @@ whatever moved it, with the reason in the message.
     (`hold_auras` / `release_auras`); the turn and every test still derive them
     fresh. A repaint at 92 bodies 269 ms → 129 ms; the 48 Hour Energy as a whole
     18 s → ~0.65 s.
+- **Fixed 9 Dec 2026: the pack's layout was worked out from scratch every time
+  anything asked.** `GameState.loot_layout()` walks every piece's footprint
+  through its bag's frame: 6.5 ms for 103 pieces in 32 bags (the test bot's
+  session P, seed 205008, run 9). The 5 Dec fix above handed it in for one
+  caller. But the pack grid asks per cell (`loot_space` for each empty one,
+  `kill_progress` and the hover card for each piece), and the hover card asks
+  three more times inside (`_carried_slot`, `loot_index_at_slot`). One
+  `LootGrid.rebuild()` took 7.7 s, and the page rebuilds it on every `_refresh`
+  while the loot window is open. Measured on the save: the haul screen 8.9 s,
+  `pick(0)` 33 s, a dash or a scramble 7.7 s. The bot's run got slower game by
+  game as its pack grew, and it looked like a leak until it was timed. Now the
+  layout is kept against `[loot_items, pack_bags].hash()` (~10 µs here), each
+  caller gets a copy, and `kill_progress` without the rows reads only the
+  piece's own anchor (`LootPassives._rows_at`) instead of `active()`, the whole
+  pack's passives at ~4 ms. After: a rebuild 197 ms, the haul 0.84 s, `pick(0)`
+  0.9 s, a dash 0.28 s. The rows of `active()` are NOT cached: they hold live
+  references to the pieces, and a content hash cannot tell two equal pieces
+  apart.
+- **Fixed 9 Dec 2026: a Dash decoded every connected game's cover at once.**
+  Slay the Spire has 176 connections, and the Dash panel lists them all. Each
+  card read `cover_image`, ~8 ms of PNG decode on the main thread, so it took
+  1.5–1.8 s (measured under Xvfb), Vampire Survivors (104) ~1 s and Isaac (89)
+  0.6–0.9 s. Building the 176 cards themselves is 19 ms, and putting them in the
+  tree 146 ms. The decode was the rest, and the 256-cover LRU doesn't hold a hub's
+  list once other screens have walked the catalog. Above
+  `OfferingCards.SYNC_COVERS` (12) cards, covers come off a loader thread, as
+  in the Collection: opening it takes 0.2 s, and covers land in 0.5–1 s with no
+  frame over ~145 ms.
+- **Fixed 9 Dec 2026: every Ultra Duplicator copy offered its loot on its own,
+  and the drawn game crashed.** The test bot's session AB (seed 349002, run 3)
+  took a Cauldron off the haul screen with 63 Duplicators held. The Cauldron and
+  its 63 copies each offered 5 potions on `loot_offered`, and the haul screen,
+  which is listening while it is open, rebuilt its whole growing table for each of
+  the 64 offers. The pickup took 23.1 s headless. Drawn, it took 20.3 s with a
+  5 s frame, then the engine's message queue ran out of room (Godot prints its
+  `CALL` statistics) and the process died. `GameState._add_copies` now holds the
+  copies' offers (`_holding_offers` / `_offers_held`) and sends them in one
+  `loot_offered`, so the Cauldron makes 2 offers instead of 64. The same 369
+  potions reach the table. The pickup now takes 0.83 s headless, or 1.3 s drawn
+  with no frame over 1.5 s and no overflow.
+  - *The same crash at 4,095 Duplicators, 10 Dec 2026* (session AU, seed
+    565019): one offer now, but of 4,096 pills, and the table drew a cell for
+    each, twice. The overflow dump was ~400,000 controls waiting on their first
+    size and draw. The table draws `LootDropModal.MAX_OFFER_CELLS` (48) and says
+    how many more wait; 192 pills on it are 587 nodes rather than 2,170.
 - **Still open at 92 bodies** (the save from that run): the report checklist's
   rebuild — 301 rows built again whenever the play panel's signature moves (a
   weapon charged is enough). The board's paint is ~86 ms. Both are well under
@@ -724,6 +781,282 @@ whatever moved it, with the reason in the message.
     body shares once would take ~190 rows off. That changes what the list SHOWS,
     so it waits for the owner. Incremental rows (keep the rows whose body did
     not change) is the other fix, and the larger one.
+- **Fixed 10 Dec 2026: a loop per unit of something Sacred Bark multiplies.**
+  The owner keeps Bark's doubling (9 Dec 2026: "once I add more items, getting
+  the same item multiple times will be more rare"). So a rule that does one thing
+  per unit has to stop when the units stop mattering, or do them in one step;
+  it can't be capped. The test bot's session AH (seed 409003, 22 Barks, so
+  ×4,194,304) found two:
+  - *Luck*: 8.4 million of it looped every roll ~4 million times (8.4 s for one
+    rarity roll). Past `Stats.MAX_LOOPED_REROLLS` (256) the best of the rerolls
+    is drawn from its closed form.
+  - *48 Hour Energy*: 12.6 million single charges. `PillSystem._charge` stops
+    once every thing in the pool has refused one.
+
+  **Still open, by the owner's choice (9 Dec 2026):**
+  - a Create Monster (or a Wand of Create Monster) spawns `count` bodies one by
+    one (`ScrollSystem._spawn_enemy`, `WandSystem._zap_spawn`).
+
+  A food in a 48 Hour Energy's pool is the second: it counts every charge and
+  pays every N, so millions of charges are millions of payouts. Each of these
+  freezes in proportion to the multiplier, and the bot will find them when a run
+  multiplies one.
+- **Fixed 10 Dec 2026 (in part): a counted goal's `+` on a 100-body board.** The
+  bot's session BF (Batsaac, Fracture 6, seed 697001, run 2: an ordinary pack,
+  100 bodies on a 12x12 board) filed Skeletal Bastion's presses as 2.3 s frames.
+  Rebuilt in a test with 100 bodies and timed:
+
+  | one press of `+` | before | after |
+  |---|---|---|
+  | the page's repaint, at once (`_refresh`: board 93 ms, checklist 206 ms) | ~320 ms | ~320 ms |
+  | the checklist rebuilt again, deferred (`_rebuild_soon`) | ~206 ms | **0** |
+  | the frame after (freeing and laying out ~200 rows) | ~250 ms | ~250 ms |
+
+  The second rebuild is gone (`ReportChecklist._rebuild_if_behind`). STILL OPEN:
+  a tally step moves one number and the page repaints the whole board and
+  rebuilds every row for it. Repainting the one row and the one body would make
+  a press cheap; the checklist is built as a whole today, so that is a change to
+  how it is built rather than a guard.
+
+- **Fixed 10 Dec 2026: one Pain on a 3,600-relic run took 10.5 s a Health.**
+  The bot's session BD (Retro Bat, seed 673019, run 20: 139 Piggy Banks, 196
+  Fanny Packs, 108 Dragon Fruits, 8 Habits, 60 bodies on a 111x45 board) froze
+  for 20 s playing a Question Mark Card. Using it was an action, the pack's Pain
+  (and a Blueprint's copy of it) took 1 Health each, and 343 relics answer
+  `health_lost`. Profiled with every function on the chain timed:
+
+  | where one Health went | calls | before | after |
+  |---|---|---|---|
+  | Fanny Packs' drops: the kind roll (`roll_loot_kind`) | 173 | 4.8 s | ~0 |
+  | …finding a free square (`random_free_cell`, `grid_rows` once a column) | 196 | 0.7 s | 0.3 s |
+  | Piggy Banks' Gold → Dragon Fruits' +1 Max Health | 15,228 | 2.1 s | 2.1 s |
+  | the page repainting, once a frame | — | ~1.8 s | ~1.8 s |
+  | one Health lost, all of it | 1 | 10.5–10.7 s | **4.7–4.9 s** |
+
+  The kind roll asked each of the eight kinds' weight twice, and each ask walked
+  the pack for Smelters: sixteen walks a drop. The eight weights are kept in the
+  pack memo now (`GameState._loot_kind_weights`). The board's height was re-read
+  on every column of every whole-board scan, and is read once a scan in all
+  eight of them. Health, Max Health, Gold, the pack and the drops' squares come
+  out the same; which kinds dropped varies from run to run in both versions,
+  from a roll this probe does not seed.
+
+  STILL OPEN: the Dragon Fruits are the rule (139 Gold payouts, each answered by
+  108 Fruits), at ~0.12 ms a Fruit. About half of that is the pack memo's check
+  that the pack has not moved: an `inventory.hash()` (12.5 µs at 4,485 relics)
+  four times a Fruit (`stat_gain_bonus_for`, `scales_with`,
+  `_sync_conditional_statuses` twice). A counter bumped on every change to
+  `inventory` would make the check free, but the code and the tests write
+  `GameState.inventory` directly, and a write that skipped the counter would
+  serve a stale answer, so it was not done here. On the same run a Full Health
+  pill (with its echoes) still took 17–21 s and the frame after it 6–8 s, after
+  this fix: 715 Gold payouts, so 77,220 Fruits.
+
+- **Fixed 10 Dec 2026: a game pick on a 13,015-relic run took 59–75 s.** The
+  bot's session AY (Retro Bat, Fracture 5, seed 613003: 1,044 Brimstone Bombs,
+  515 Landmines, 523 Books of Revelations, 33 bodies on an 81x9 board) froze
+  picking Balatro. Timed step by step with the page up:
+
+  | step of the pick | before | after |
+  |---|---|---|
+  | the second bodies walking on (`_spawn_second_body` x2) | 33.8–56 s | **1.5 s** |
+  | `game_selected` (four Fortune Necklaces) | 5.6–6.4 s | 6.0 s |
+  | the whole pick | 59–75 s | **12.8 s** |
+
+  One body found no room and shoved another onto a mine. The mine's Brimstone
+  blast laid fire down its whole row and column, every mine that fire caught
+  went off in turn (217 of them), and the board said `loop_changed` 1,889 times.
+  Two things ran per square or per notice, and each read the whole pack:
+  - *The board's size* is read from the pack (`GameState._grid_item_counts`), and
+    a read hashes the inventory (38 µs at 13,015 relics). Fire laid on a square
+    asked every body where it stood (`_fire_tile_on_standing` → `entry_cells`),
+    seven size reads a body. Now `grid_cols` makes one pack read, not two;
+    `entry_cells` reads each size once; the fire reads the size once a square,
+    and again only after something burned (an effect is the only thing that can
+    change the pack). The shove planner reads it once a plan (60–77 → 2–4 ms).
+    Without the page, four spawns on AY's save: 15.9 s → 1.1 s, with the board,
+    tiles, Health, Gold and pack identical after.
+  - *The deal chip* repaints on every `loop_changed`, and each paint summed the
+    relics' `deal_chance` three times over the whole pack (19 ms a paint). The
+    sum is a pack-memo question now (`GameState.held_stat_bonus`): 0.3 ms.
+
+  STILL OPEN: the 6 s of `game_selected` is the rule. Each Fortune Necklace's
+  +1 Gold fires 614 Dragon Fruits (+1 Max Health each, 0.24 ms a Fruit), and the
+  first Gold of the pick also repaints the page. And a repaint is 2.3 s on this
+  save (`_refresh_items`: 2,262 tiles in the relic strip, a tile per usable
+  relic), so the pick has two of those and the frame after it four more seconds.
+  Rebuilding the strip only when the pack moves would be the next step.
+
+  Also measured and left open, session AX (Fracture 7, seed 601013, run 14:
+  1,303 relics): *take the payout* froze for 20 s. Taking a payout of 44 pieces
+  took 3.2 s and 88 took 5.3 s on its save, about 70 ms a take with no single
+  listener large (`_on_pack_changed` 3.4 ms, the deal chip 1.2 ms, the page's
+  repaint once a frame). The payout that froze must have been several hundred
+  pieces; the save does not hold it.
+- **Fixed 10 Dec 2026: a Calling Bell and 128 Mine-r Constructions in a
+  900-relic run.** The bot's session AR (Fracture 0, seed 529008: 530 relics,
+  127 of them Ultra Duplicators, 167 pieces of loot in 45 bags, a Link Cable)
+  froze for 20 s taking from a chest. Every relic on AR's save, taken one at a
+  time, found four slow pickups. With the run's hooks connected, as in a game:
+  Calling Bell 29–31 s, Mine-r Construction 2.6 s, Philosopher's Stone and
+  Runic Dome ~0.46 s. A bell's 127 copies each place a curse and hand over three
+  relics (510 more), and growing the board by 128 seated three waiting bodies.
+  Seven fixes, all the same answer computed less often:
+  - *The pack's share* (`GameState._on_pack_changed`): the pack's statuses and
+    the ready-food check are skipped when the pieces, bags, smelted pieces and
+    Link Cable hash as they did last time, and the records they keep are the
+    same objects. A relic moves neither. 42 ms a relic on AR's pack.
+  - *`LootPassives.active()`* is kept against the same hash and the pieces'
+    identity (a load swaps every piece for an equal one). The stat recompute,
+    the statuses and the food check each asked it; 1.3 ms a time.
+  - *Each piece's food* (`LootPassives._pack_foods`): under Link Cable every
+    piece is beside every other, so each food asked each piece what food it was.
+    37 ms → 2.5 ms for the ready-food check, with its rows found per piece in one
+    pass (`GameState._rows_by_piece`).
+  - *Link Cable's flag* (`_any_item_flag`) is a pack-memo question: 20 µs a time
+    walking 530 relics with `get`, asked once a piece by every neighbour rule.
+  - *A one-cell piece's cells* (`piece_slots`) are its anchor, answered before
+    the walk that finds its bag: laying out the pack 8.7 ms → 1.2 ms.
+  - *The recompute* walks its sources once (cap, bonuses, scaling) and its
+    switches once, not six times.
+  - *The board's size* is read once a question (`GameLoop2.footprint_at`,
+    `occupancy`, `path_blockers`), not four times a cell (each a hash of the
+    pack), and lane scoring works out who stands where once
+    (`_spawn_rows`, `_queue_lane`). Seating three bodies on a 151x137 board:
+    2,987 → 98 ms.
+
+  | AR's save, hooks connected | before | after |
+  |---|---|---|
+  | Calling Bell | 29–31 s | **4.8–5.8 s** |
+  | Mine-r Construction | 2.6 s | **0.11 s** |
+  | Philosopher's Stone, Runic Dome | ~0.46 s | **~0.06 s** |
+
+  The game's state after each of the four (and a Lucky Hat) was compared field
+  by field, before against after: the same relics, pack, bags, statuses, stats,
+  Max Health, Health, Gold, board and bodies. STILL OPEN: the bell's 5 s is 640
+  relics each recomputing a pack of up to 1,400 (2–3 ms a time, twice a relic:
+  `add_item` and `inventory_changed`) plus 250 real changes of the pack. Both
+  are the rule as written; batching them needs a hook-by-hook check that no
+  effect in the chain reads the stats in between.
+
+  **Measured again at 511 Duplicators (session AS, seed 541006).** A bell there
+  is 1,537 single pickups into a pack growing from 1,521 relics to 5,102, and it
+  froze for 38 s. Each step of `add_item`, timed over those pickups:
+
+  | step | time |
+  |---|---|
+  | `_recompute_item_bonuses` in `add_item` | 13.0 s |
+  | `inventory_changed` (its listener recomputes again) | 15.9 s |
+  | the relics' own pickup effects | 2.7 s |
+  | minting the copies | 0.45 s |
+  | everything else in `add_item` | < 0.1 s |
+  | outside `add_item` (512 curses placed, the rolls) | ~5.5 s |
+
+  Half of each recompute was `_note_item_switches` walking the whole pack a
+  second time; the first walk now picks out the few relics it needs (a
+  recompute of 5,102 relics: 9.0 → 5.4 ms). The bell is 26–27 s after it, and
+  still a freeze. The rest is the shape of the rule, and two ways on:
+  - *Skip the listener's recompute while the copies are made* (`_on_pack_changed`
+    when `_duplicating`): measured at 39 → 24.5 s on its own, before the walk was
+    halved. Exact only if nothing between a pickup's own recompute and the next
+    pickup's reads what the second recompute would have changed, which is the
+    hook-by-hook check above.
+  - *Batch the relics the copies hand over*, as the copies themselves were on 5
+    Dec (mint all, recompute once, then each one's statuses and pickup effects in
+    order). This is the asymptotic answer, but it moves each granted relic's
+    pickup effects after every copy's rather than between them, which reorders
+    the dice and lets Max Health land before healing. The owner agreed to that
+    for the copies themselves. **For the grants they said no (11 Dec 2026)**:
+    the relics a Calling Bell or a shop purchase hands out stay one at a time,
+    in order, and this way is closed. Only the first way above is still open.
+- **Fixed 10 Dec 2026: Gold and the hooks in a 2,000-relic pack.** The bot's
+  session AS (Batsaac, Fracture 1, seed 541006: 1,521 relics, 511 Ultra
+  Duplicators, 2 Paddings) took an Old Coin: 512 copies, each +6 Gold. Each
+  `set_gold` re-added the whole pack (`_recompute_item_bonuses`, 6 ms headless,
+  16 ms with the page's listeners), and each `gold_gained` walked all 2,000
+  relics for the few with that trigger. Now a move of Gold reruns the scaling
+  pass alone (`_rescale_item_bonuses`, off the flat pass the last full
+  recompute kept), and a hook walks only the relics that answer it
+  (`_items_answering`, in the pack memo). 2,537 → 46 ms headless; 5,293 →
+  646 ms with the page; under Xvfb 3,168 → 1,205 ms before the hook index.
+  What was left with the page was `LootPassives.active()`, rebuilt for every
+  hook (`fire_run_item_triggers`), and the triggers' own effects; `active()` is
+  kept until the pack changes since the entry below.
+- **Fixed 10 Dec 2026: Potion of Raise Level under Sacred Bark** (the third of
+  the list above). The bot's session AP (Zagreus, seed 505004, 15 Barks, so
+  ×32,768) drank three, and the first froze for over 20 s while the process
+  grew from 2.4 to 7.8 GB. Each level ran `Achievements.check()` (0.24 ms, most
+  of a level's 0.27 ms), two toasts, a `chest_granted` signal and a log line.
+  Past `GameState.MAX_LOOPED_LEVELS` (16) the levels are now paid in one step
+  (`GameState.grant_level_ups`): the counter moves once, achievements are
+  checked once at the level reached, one toast, one `stats_changed`, the chests
+  banked in one grant, the loot offered in one go. Gold is still paid a level at
+  a time, because each gain is an event (Dragon Fruit). One quaff on AP's save:
+  8,545 ms → 3 ms headless; rendered under Xvfb, quaff plus 30 frames 12.0 s →
+  3.4 s, and the 1.3 s left is the potion screen's first frame, the same as at
+  ×1. The 5 GB the bot saw did not reproduce outside it (peak ~1 GB either
+  way). STILL OPEN: a character whose level pays LOOT (Rodney, the Erratic Deck)
+  still rolls one piece a level onto the haul table, so 32,768 levels are
+  32,768 pieces to lay out. That is the rule, and it is the haul table's size
+  that would need work.
+- **Fixed 10 Dec 2026: Warped Tongs' upgrades each said the pack changed.** The
+  measurement below was left open on 9 Dec. The next day the bot's session AF
+  (Batsaac, Fracture 1, seed 385006) took Rummage, which gives a Warped Tongs,
+  three times while holding 511 Ultra Duplicators. With 1,414 Tongs and 3,199
+  relics, picking a game took 27.4 s: ~16 ms of `inventory_changed` listeners a
+  Tongs. An upgrade made inside a trigger chain now owes the signal, and the
+  outermost `fire_run_item_triggers` sends it once when it finishes
+  (`GameState.note_pack_upgraded`). On AF's save the pick takes 1.1 s; on AB's it
+  loses the 0.17 s worked out below. The check the note called for: no hook later
+  in the chain reads what the listeners work out. A Tongs rolls from the pieces
+  themselves, and `LootPassives.active()` is read fresh.
+- **Measured 9 Dec 2026: picking a game on a 1,404-item run takes ~1.1 s.** The
+  save is the test bot's session AB, seed 349002, run 3 (63 Ultra Duplicators,
+  36 bodies, 18 pieces of loot). Measured headless with four bot sessions
+  loading the machine, so read the numbers as relative. Breakdown:
+  - `_begin_game` ~0.8 s:
+    - `TriggerBus.game_selected` 0.4–0.54 s;
+    - `_commit_board` 0.18 s.
+  - `_populate_play_panel` 0.14 s.
+  - `_refresh` 0.17 s.
+
+  Most of `game_selected` is 32 Warped Tongs. Each one upgrades a piece and sends
+  its own `inventory_changed`, and the listeners on that signal take ~5 ms a
+  send at this size: `_on_pack_changed` 3 ms, the hunger chip 1.5 ms, the deal
+  chip 0.7 ms. Walking the 1,404 items for triggers is nearly free. Holding
+  `inventory_changed` until the outermost `fire_run_item_triggers` finishes
+  would save ~0.17 s. It is not done yet: a later trigger in the same chain could
+  read what `_on_pack_changed` sets (the foods that have become ready), so it
+  needs checking hook by hook first. The bot's 2–3 s frames on this run were
+  these numbers inflated by the machine's load.
+- **Fixed 11 Dec 2026: a board of 382 bodies built 961 checklist rows.** The
+  bot's session VK (Batsaac, Fracture 1, everything, seed 997000, run 2) reached
+  game 29 with 382 bodies on an 18×11 board (127 Cosmivores, 117 Gatekeepers,
+  112 Stem Cats) and 303 relics, and filed a slow frame on nearly every action
+  that touches the board. Every one of the 382 carried statuses (Strength 1 and
+  Stun 74 on all of them, Burn on 119), and `ReportChecklist.groupable` kept a
+  statused body on a row of its own, so the list was 961 rows at ~0.9 ms each.
+  The owner chose the first of the two ways on: **bodies with identical
+  statuses share a row too, and a tick on a group's row asks which body on the
+  board** (the Old Beggar's pick). `group_key` now holds everything a body's
+  rows are read off — each status at its stacks and on its clock, and whatever
+  has been ticked against it — so two bodies with the same key draw the same
+  rows word for word; a tick splits the body it was for off onto rows of its
+  own. Each body keeps its own box, hidden and OFF the scene tree
+  (`_group_boxes`: a CheckBox costs ~0.17 ms to enter the tree and ~0.03 ms not
+  to, which was 95 ms of the first cut for 569 boxes nobody sees). On VK's
+  autosave, the same probe before and after:
+
+  | | before | after |
+  |---|---|---|
+  | checklist rows | 961 | **202** (64 groups) |
+  | `_populate_play_panel` | 887 ms | **325 ms** |
+  | the frame after it (layout) | 646 ms | **212 ms** |
+
+  What is left is 202 real rows and `group_key` itself (~45 ms for 382 bodies,
+  most of it `goal_text_for`). `_repaint_for_pack` (333 ms), `_refresh`
+  (273 ms) and `_board.refresh()` (201 ms) were not touched by this and stay
+  as measured.
 
 ---
 

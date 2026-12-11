@@ -342,6 +342,22 @@ func test_48_hour_energy_charges_relics_and_says_so_when_there_are_none() -> voi
 	assert_eq(d6.current_charge, d6.max_charge(),
 		"three separate charges all land somewhere — here, on the only relic there is")
 
+# 22 Sacred Barks made one 48 Hour Energy 12.6 million single charges, and the
+# pill never came back (the test bot, 10 Dec 2026). Once every thing in the pool
+# has refused a charge, the rest land nowhere, so the loop stops there.
+func test_millions_of_charges_stop_once_everything_is_full() -> void:
+	GameState.add_item(Data.get_item2(&"d6"))
+	var d6: ItemData = GameState.inventory[GameState.inventory.size() - 1]
+	d6.current_charge = 0
+	var out := {"logs": [], "requests": []}
+	var t0 := Time.get_ticks_msec()
+	var took: bool = PillSystem._charge({"op": "charge", "mode": "random",
+		"count": 12_582_912, "full": false}, out, Fixtures.rng())
+	assert_lt(Time.get_ticks_msec() - t0, 500, "stops once the D6 is full")
+	assert_true(took)
+	assert_eq(d6.current_charge, d6.max_charge(), "and it is full")
+	assert_eq(str(out["logs"]).count("D6"), 1, "named once")
+
 func test_the_horse_48_hour_energy_fills_the_relics_it_picks() -> void:
 	GameState.add_item(Data.get_item2(&"d6"))
 	var d6: ItemData = GameState.inventory[GameState.inventory.size() - 1]
@@ -509,6 +525,24 @@ func test_sacred_bark_doubles_the_negative_rows_too() -> void:
 	GameState.hp = 20
 	_take(&"bad_trip")
 	assert_eq(GameState.hp, 16, "a relic that only doubled the upside would break the gamble")
+
+# Copies multiply: 14 Barks are x16,384, and a test bot run echoed an Amnesia
+# into that many curses, one placement screen each, freezing the game for 145 s
+# (9 Dec 2026). A curse never leaves the pack, so no more can land than it has
+# cells, and none are handed out past that.
+func test_stacked_sacred_barks_curse_no_more_than_the_pack_holds() -> void:
+	for _i in range(14):
+		GameState.add_item(Data.get_item2(&"sacred_bark"))
+	assert_eq(GameState.loot_multiplier(), 16384, "fourteen doublings")
+	# Listened to, as the run page does: each curse is OFFERED, a screen apiece.
+	var offers: Array = []
+	var listen := func(entry: Dictionary) -> void: offers.append(entry)
+	GameState.curse_offered.connect(listen)
+	_take(&"amnesia")
+	GameState.curse_offered.disconnect(listen)
+	GameState.pending_curses.clear()
+	assert_between(offers.size(), 1, GameState.loot_capacity(),
+		"some curses offered, and never more than the pack has cells")
 
 func test_sacred_bark_does_not_double_a_teleports_spread() -> void:
 	GameState.add_item(Data.get_item2(&"sacred_bark"))

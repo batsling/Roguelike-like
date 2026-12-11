@@ -712,7 +712,10 @@ argument for the kind (§2), stated as loudly as the roster can state it.
 `GameState.apply_level_up_stats` with the character's `level_up_stats`, plus its
 `level_up_reward_type` — with the condition simply not consulted. A Rare potion
 paying the run's biggest single reward is the right size for the rung it sits on,
-and it invents no new payout content.
+and it invents no new payout content. Under Sacred Bark the levels double with the
+rest of the potion; past `GameState.MAX_LOOPED_LEVELS` (16) they are paid in one
+step by `GameState.grant_level_ups`, the same stats, chests and loot as that many
+single levels, and the potion says so in one line.
 
 ---
 

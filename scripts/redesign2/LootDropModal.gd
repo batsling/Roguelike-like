@@ -85,6 +85,19 @@ var _answered: bool = false
 var _grid: LootGrid = null
 var _panel: PanelContainer = null
 var _body_scroll: ScrollContainer = null
+# What the scroll holds, kept to measure it again once laid out (_refit_body).
+var _fit_box: Control = null
+var _refit_queued: bool = false
+# The two halves of the row, held so shrink_body can measure each on its own.
+var _offer_col: Control = null
+var _pack_col: Control = null
+# A SINGLE OFFER DRAWN WITHOUT ITS DESCRIPTION, because the host shrank the body
+# below the column's own height (shrink_body). The pack gives way by drawing its
+# cells smaller; the offer cannot, and it was being cut off mid-sentence with its
+# Play button under the fold of a scroll whose bar stood at the far side of the
+# pack (A Note For Yourself, test bot, 10 Dec 2026). The piece's hover card says
+# everything the line did. Kept across rebuilds, like _pack_fit_h.
+var _compact_offer: bool = false
 # Whether loot can be spent from this screen at all. True in every real drop — by
 # the time the modal opens the report has resolved and the phase is SELECT (see
 # Overworld2._open_next_drop, which is deferred for exactly that reason) — but the
@@ -113,6 +126,16 @@ const MARGIN := 18
 const SINGLE_W := 232
 # How many rows of offers stand beside the pack before the rest scroll.
 const OFFER_ROWS := 3
+# THE MOST CELLS THE TABLE DRAWS (the test bot, 10 Dec 2026). Every offer on it
+# was a cell of its own, and a Caffeine Pill taken with 4,095 Ultra Duplicators
+# put 4,096 pills on the haul's table at once: two rebuilds of about 200,000
+# controls each in one frame, and the engine's message queue ran out of room and
+# the game crashed (session AU, Fracture 6, seed 565019). The table still holds
+# every piece, takes them all, and counts them all on the way out; it draws the
+# first MAX_OFFER_CELLS and says how many more are waiting, and those move up as
+# the drawn ones are taken. Sixteen rows of three is more than any table shows
+# without a pile of Duplicators or Sacred Barks behind it.
+const MAX_OFFER_CELLS := 48
 # The "Known this run" fold gets a shorter slice here than in the loot window: this
 # panel carries the offer beside the pack as well, and an unfolded record must not
 # push the answer buttons off a 720p screen.
@@ -268,6 +291,15 @@ func end_pick() -> void:
 func pick_layer() -> int:
 	return (_layer.layer if is_instance_valid(_layer) else LAYER) + 2
 
+# A new width for an embedded payout (the haul screen's _payout_budget), when the
+# canvas under it changes. Redrawn only on a real change: the pack's scale and
+# the table's columns both come out of it.
+func set_width_budget(width: float) -> void:
+	if _width_budget <= 0.0 or absf(width - _width_budget) < 1.0:
+		return
+	_width_budget = width
+	_rebuild()
+
 func _rebuild() -> void:
 	if _answered:
 		return
@@ -403,6 +435,8 @@ func _build() -> void:
 	row.add_child(offer_col)
 	var pack_col: Control = _pack_column()
 	row.add_child(pack_col)
+	_offer_col = offer_col
+	_pack_col = pack_col
 	# THE FOLD CHANGES SIDES WHEN EMBEDDED. "Known this run" is not a fact about the
 	# pack — it is what the RUN has learned — and under the pack it was the row that
 	# pushed the bin off the bottom of the post-combat screen's column. The offer
@@ -410,8 +444,10 @@ func _build() -> void:
 	# where the space already is. As a modal it stays under the pack, which is where
 	# it has always been and where there is room for it.
 	if _slot != null and offer_col is VBoxContainer:
+		# At the offer's width, which the pack's share of the budget was worked
+		# out against (offer_w above): not the three cells it takes under a pack.
 		(offer_col as VBoxContainer).add_child(
-			LootDiscoveries.build(_rebuild, DISCOVERIES_H))
+			LootDiscoveries.build(_rebuild, DISCOVERIES_H, float(offer_w)))
 
 	# NO "YOUR PACK IS FULL" SENTENCE. It used to sit under the two columns, and
 	# the owner (28 Oct 2026) did not want it: the nine full slots beside the
@@ -476,6 +512,10 @@ func _offer_column(multi: bool) -> Control:
 		var offers := _offer_grid()
 		offers.tooltip_text = "Drag each one into a slot, or use it where it stands."
 		col.add_child(offers)
+		var waiting: int = _offers.size() - MAX_OFFER_CELLS
+		if waiting > 0:
+			col.add_child(_line("+%d more on the table: they move up as these are taken" % waiting,
+				UITheme.TEXT_DIM, 12))
 		return col
 	_build_single(col)
 	return col
@@ -489,7 +529,7 @@ func _offer_grid() -> Control:
 	grid.columns = _offer_columns()
 	grid.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
 	grid.add_theme_constant_override("v_separation", UITheme.GAP_SNUG)
-	for i in range(_offers.size()):
+	for i in range(mini(_offers.size(), MAX_OFFER_CELLS)):
 		var idx: int = i
 		var bag: bool = GameState.is_bag_entry(_offers[i])
 		grid.add_child(LootGrid.loose_piece(_offers[i], _can_take(_offers[i]),
@@ -553,10 +593,11 @@ func _build_single(col: VBoxContainer) -> void:
 		chips.add_child(UITheme.chip("Passive", UITheme.TEXT_DIM))
 	col.add_child(chips)
 
-	var desc: Control = LiveNumbers.body(LootSystem.description(entry, true, true),
-		UITheme.TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
-	desc.custom_minimum_size = Vector2(SINGLE_W - 16, 0)
-	col.add_child(desc)
+	if not _compact_offer:
+		var desc: Control = LiveNumbers.body(LootSystem.description(entry, true, true),
+			UITheme.TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
+		desc.custom_minimum_size = Vector2(SINGLE_W - 16, 0)
+		col.add_child(desc)
 
 	# USE IT WHERE YOU STAND. The offer is not in the pack and does not need to be.
 	# Offered whether the pack is full or not — spending a piece you were not going
@@ -593,7 +634,21 @@ func _pack_column() -> Control:
 	col.custom_minimum_size = Vector2(PACK_W, 0)
 	col.add_child(_line("Pack  %d/%d" % [
 		GameState.loot_items.size(), GameState.loot_capacity()], UITheme.TEXT_DIM, 12))
-	col.add_child(_grid)
+	# A PACK STILL WIDER THAN ITS ROOM AT ITS SMALLEST SCROLLS ACROSS, inside the
+	# width the host gave it (the haul screen's _payout_budget). Every cell shrinks
+	# alike down to LootGrid.MIN_SCALE and no further, so past that a pack of bags
+	# could only grow the section — and the haul's frame went off the right edge
+	# with the pack and the way out (test bot, 10 Dec 2026). Only then: a pack that
+	# fits is drawn exactly as before, with nothing round it.
+	if _grid.fit_width > 0.0 and _grid.get_combined_minimum_size().x > _grid.fit_width + 1.0:
+		var across := ScrollContainer.new()
+		across.name = "PackAcross"
+		across.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		across.custom_minimum_size = Vector2(_grid.fit_width, 0)
+		across.add_child(_grid)
+		col.add_child(across)
+	else:
+		col.add_child(_grid)
 	# The instruction line goes when the panel is embedded, and the bin it was
 	# explaining is what it goes FOR: on the post-combat screen this column shares
 	# a 720p page with four other sections, and a caption under a labelled bin was
@@ -911,13 +966,48 @@ func _fit_body(box: Control) -> void:
 		_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_body_scroll.custom_minimum_size.y = _body_min_h
 		return
-	var content: float = box.get_combined_minimum_size().y
+	_fit_box = box
+	_refit_body()
+	# MEASURED AGAIN ONCE IT IS LAID OUT, and whenever what it holds changes height.
+	# Built, a wrapping label has no width yet and reports a line per word, so the
+	# first measure is far too tall: the bot's curse modal (10 Dec 2026) kept a
+	# 533px body for 434px of content, a band of nothing above the bin, and ended
+	# 6px below the window. The label settling fires minimum_size_changed, which
+	# is when the real height is known.
+	if not box.minimum_size_changed.is_connected(_queue_refit):
+		box.minimum_size_changed.connect(_queue_refit)
+	_queue_refit()
+
+func _queue_refit() -> void:
+	if _refit_queued:
+		return
+	_refit_queued = true
+	_refit_deferred.call_deferred()
+
+func _refit_deferred() -> void:
+	_refit_queued = false
+	if _fit_box != null and is_instance_valid(_fit_box) and _fit_box.is_inside_tree():
+		_refit_body()
+
+func _refit_body() -> void:
+	if _body_scroll == null or not is_instance_valid(_body_scroll):
+		return
+	var content: float = _fit_box.get_combined_minimum_size().y
+	# WHAT THE PANEL SPENDS OUTSIDE THE SCROLL, measured rather than assumed: the
+	# curse modal pins a bin over its button, which the fixed CHROME_H never
+	# counted. The panel's own height less the scroll's is exactly that.
+	var chrome: float = CHROME_H
+	if _panel != null and is_instance_valid(_panel):
+		chrome = maxf(CHROME_H,
+			_panel.get_combined_minimum_size().y - _body_scroll.custom_minimum_size.y)
 	# Against the room a modal is actually ALLOWED (ModalScaffold.free_rect), not
 	# against the screen: the run's header bar is opaque and drawn over every modal,
 	# so the top of the screen is not this panel's to use. Measuring against the
 	# whole 720 left the panel ending 19px below the window.
-	var room: float = ModalScaffold.free_rect(self).size.y - SCREEN_MARGIN * 2.0 - CHROME_H
-	_body_scroll.custom_minimum_size.y = minf(content, maxf(240.0, room))
+	var room: float = ModalScaffold.free_rect(self).size.y - SCREEN_MARGIN * 2.0 - chrome
+	var want: float = minf(content, maxf(240.0, room))
+	if not is_equal_approx(_body_scroll.custom_minimum_size.y, want):
+		_body_scroll.custom_minimum_size.y = want
 
 # The overworld: what the use modal, the info card and the pack-strip refresh are
 # mounted on and asked of. Handed in when embedded, and reached through the layer
@@ -979,14 +1069,24 @@ func shrink_body(by: float) -> bool:
 	_body_min_h = want
 	_body_scroll.custom_minimum_size.y = want
 	# …and the pack shrinks into it, so what was cut off under the scroll is drawn
-	# smaller instead. How far: everything the body holds over what it now shows.
-	var content: Control = _body_scroll.get_child(0) as Control \
-		if _body_scroll.get_child_count() > 0 else null
-	if content != null and _grid != null and is_instance_valid(_grid):
-		var over: float = content.get_combined_minimum_size().y - want
+	# smaller instead. How far: everything the PACK'S column holds over what the
+	# body now shows. The pack's own column, not the row: when the offer beside it
+	# is the taller of the two, the row's overflow is the offer's, and the pack was
+	# shrunk by height it never had.
+	var pack: Control = _pack_col if _pack_col != null and is_instance_valid(_pack_col) else null
+	if pack != null and _grid != null and is_instance_valid(_grid):
+		var over: float = pack.get_combined_minimum_size().y - want
 		if over > 0.0:
 			_pack_fit_h = maxf(1.0, _grid.get_combined_minimum_size().y - over)
 			_apply_pack_fit()
+	# …and a single offer taller than the body goes compact (_compact_offer). A
+	# rebuild, since the description is a node of its own; the body's height and the
+	# pack's cap are kept across it.
+	if not _compact_offer and _offers.size() == 1 and _offer_col != null \
+			and is_instance_valid(_offer_col) \
+			and _offer_col.get_combined_minimum_size().y > want:
+		_compact_offer = true
+		_rebuild()
 	return true
 
 # Hand the pack its height cap (see _pack_fit_h). The width stays the grid's own

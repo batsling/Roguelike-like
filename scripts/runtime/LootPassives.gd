@@ -179,30 +179,53 @@ static func carried() -> Array:
 # whose right neighbour is another Blueprint copies whatever THAT one copies. The
 # walk stops at the first piece with a passive of its own, at the edge, at a piece
 # with no passive (nothing to copy — the copier does nothing), or on a cycle.
+#
+# KEPT UNTIL THE PACK CHANGES (the test bot, 10 Dec 2026). The stat recompute, the
+# pack's statuses and the ready-food check each ask this on every change to the
+# pack, and the recompute asks it on every relic taken too: ~1.3 ms on a pack of
+# 167 pieces in 45 bags, and a Calling Bell taken with 127 Ultra Duplicators asked
+# it about 1,300 times (10 s of a frozen game, with the rest). The answer is a
+# function of the pieces (contents and order), the bags, the smelted pieces and
+# the Link Cable, so it is kept against their hash — AND against the pieces
+# themselves, by identity: a row points at its live pack entry, and a load swaps
+# every entry for an equal one that hashes the same. The array handed out is a
+# copy; the rows in it are shared, and nothing writes to a row (a write goes to
+# its `entry`, which is the live piece).
+static var _active_rows: Array = []
+static var _active_key: int = 0
+static var _active_held: Array = []
+
 static func active() -> Array:
+	var key: int = [GameState.loot_items, GameState.pack_bags, GameState.smelted_loot,
+		linked()].hash()
+	if key != _active_key or not _same_pieces(_active_held):
+		_active_rows = _build_active()
+		_active_key = key
+		_active_held = [GameState.loot_items.duplicate(), GameState.pack_bags.duplicate(),
+			GameState.smelted_loot.duplicate()]
+	return _active_rows.duplicate()
+
+# Whether `held` ([loot_items, pack_bags, smelted_loot], shallow copies) still holds
+# exactly the pack's pieces, in order and by identity.
+static func _same_pieces(held: Array) -> bool:
+	if held.size() != 3:
+		return false
+	var now: Array = [GameState.loot_items, GameState.pack_bags, GameState.smelted_loot]
+	for k in range(3):
+		var a: Array = held[k]
+		var b: Array = now[k]
+		if a.size() != b.size():
+			return false
+		for i in range(a.size()):
+			if not is_same(a[i], b[i]):
+				return false
+	return true
+
+static func _build_active() -> Array:
 	var out: Array = []
 	var layout: Array = GameState.loot_layout()
 	for slot in range(layout.size()):
-		var index: int = int(layout[slot])
-		if index < 0 or index >= GameState.loot_items.size():
-			continue
-		if layout.find(index) != slot:
-			continue
-		var entry = GameState.loot_items[index]
-		var def: Resource = def_for(entry)
-		if def == null:
-			continue
-		# A copier under Link Cable runs EVERY passive in the pack, one row each,
-		# and each row is `linked` so its counts and once-a-game claims are kept
-		# apart (`count_key`): two copied foods are two counts, not one.
-		var is_linked: bool = copies(def) != "" and linked()
-		for src in copied(slot, layout):
-			out.append({"item": proxy(src["def"]), "def": src["def"],
-				"entry": entry, "source": src["entry"],
-				# is_same, not ==: Dictionaries compare by VALUE, and two Goat Hoofs picked
-				# up the same way are equal rows that are still two pieces.
-				"copy": not is_same(src["entry"], entry), "slot": slot, "copier": def,
-				"linked": is_linked})
+		out.append_array(_rows_at(slot, layout))
 	# THE BAGS THAT DO SOMETHING (docs/loot-passives.md §6), after the pieces. A
 	# bag is not in a slot — it is slots — so `slot` is -1 and `bag` is its index in
 	# `pack_bags`, which is what the `if_in_bag` gate compares a spent piece's slot
@@ -224,6 +247,33 @@ static func active() -> Array:
 			continue
 		out.append({"item": proxy(sdef), "def": sdef, "entry": e, "source": e,
 			"copy": false, "slot": -1, "copier": sdef, "smelted": true})
+	return out
+
+# The rows `active()` has for the piece anchored on `slot` (none for a slot that
+# is empty or is not a piece's anchor). One piece's share of the whole pack's
+# answer, for a question about that piece alone (`kill_progress`).
+static func _rows_at(slot: int, layout: Array) -> Array:
+	var out: Array = []
+	var index: int = int(layout[slot]) if slot >= 0 and slot < layout.size() else -1
+	if index < 0 or index >= GameState.loot_items.size():
+		return out
+	if layout.find(index) != slot:
+		return out
+	var entry = GameState.loot_items[index]
+	var def: Resource = def_for(entry)
+	if def == null:
+		return out
+	# A copier under Link Cable runs EVERY passive in the pack, one row each,
+	# and each row is `linked` so its counts and once-a-game claims are kept
+	# apart (`count_key`): two copied foods are two counts, not one.
+	var is_linked: bool = copies(def) != "" and linked()
+	for src in copied(slot, layout):
+		out.append({"item": proxy(src["def"]), "def": src["def"],
+			"entry": entry, "source": src["entry"],
+			# is_same, not ==: Dictionaries compare by VALUE, and two Goat Hoofs picked
+			# up the same way are equal rows that are still two pieces.
+			"copy": not is_same(src["entry"], entry), "slot": slot, "copier": def,
+			"linked": is_linked})
 	return out
 
 # What the piece in `slot` actually does: {def, entry} of the passive it runs, or
@@ -475,12 +525,15 @@ static func food_id_at(index: int) -> StringName:
 
 # Every food a piece is: one for a food or a Blueprint copying one, several for a
 # Blueprint under Link Cable copying several, none for anything else.
-static func food_ids_at(index: int) -> Array:
-	var slot: int = GameState.loot_slot_of(index)
+# `layout` is GameState.loot_layout(), handed in by a caller asking about many
+# pieces (`adjacent_foods`) so the pack is laid out once for all of them.
+static func food_ids_at(index: int, layout: Array = []) -> Array:
+	var lay: Array = layout if not layout.is_empty() else GameState.loot_layout()
+	var slot: int = lay.find(index)
 	if slot < 0:
 		return []
 	var out: Array = []
-	for c in copied(slot):
+	for c in copied(slot, lay):
 		var def = c["def"]
 		if def is TrinketData and (def as TrinketData).is_food() and not out.has(def.id):
 			out.append((def as TrinketData).id)
@@ -512,15 +565,40 @@ static func adjacent_pieces(index: int) -> Array:
 # The different foods beside the piece at `index`, as ids — each once, its own
 # kind never. `mine` is the food asking, when the piece is several (a Blueprint
 # under Link Cable copying a Garlic and a Carrot asks once as each).
+#
+# EVERY PIECE'S FOODS ARE WORKED OUT ONCE A PACK (the test bot, 10 Dec 2026). Under
+# Link Cable every piece is beside every other, so this asked each of them what
+# food it is — a copier walk apiece, ~1 ms on a pack of 167 — and the pack asks
+# this twice for every food each time it changes (`_note_ready_foods`). The
+# answer is a function of the pieces, the bags and the Link Cable, so it is kept
+# against their hash: food ids by index, which no reassigned entry can leave stale.
+static var _foods_key: int = 0
+static var _foods_known: bool = false
+static var _foods_of: Dictionary = {}
+
 static func adjacent_foods(index: int, mine: StringName = &"") -> Array:
+	var foods: Dictionary = _pack_foods()
 	if mine == &"":
-		mine = food_id_at(index)
+		var own: Array = foods.get(index, [])
+		mine = own[0] if not own.is_empty() else &""
 	var out: Array = []
 	for other in adjacent_pieces(index):
-		for f in food_ids_at(other):
+		for f in foods.get(other, []):
 			if f != mine and not out.has(f):
 				out.append(f)
 	return out
+
+# index -> food_ids_at(index), for every piece in the pack (see above).
+static func _pack_foods() -> Dictionary:
+	var key: int = [GameState.loot_items, GameState.pack_bags, linked()].hash()
+	if not _foods_known or key != _foods_key:
+		var layout: Array = GameState.loot_layout()
+		_foods_of = {}
+		for i in range(GameState.loot_items.size()):
+			_foods_of[i] = food_ids_at(i, layout)
+		_foods_key = key
+		_foods_known = true
+	return _foods_of
 
 # THE N A TRIGGER ACTUALLY COUNTS TO, for the active() row `row` firing it: the
 # authored `every`, less one per different adjacent food when the passive is a
@@ -551,11 +629,17 @@ const COUNTED_HOOKS := {"enemy_killed": "charge", "game_beaten": "game", "game_w
 # that changed it 18 times froze the game for 17 s. A caller asking about every
 # piece hands in `rows` (active()) and `layout` (GameState.loot_layout()) so they
 # are worked out once for the lot; empty means "work them out".
+#
+# ASKED ABOUT ONE PIECE, IT READS THAT PIECE'S ROWS ONLY (9 Dec 2026). `active()`
+# is every passive in the pack, ~4 ms for 103 pieces in 32 bags, and the pack
+# grid asks this for every cell it draws and the hover card for every piece it
+# describes: 1.7 s of an 8 s haul screen. Only the rows on the piece's own anchor
+# can match it, so those are the ones worked out.
 static func kill_progress(index: int, rows: Array = [], layout: Array = []) -> Dictionary:
-	if rows.is_empty():
-		rows = active()
 	if layout.is_empty():
 		layout = GameState.loot_layout()
+	if rows.is_empty():
+		rows = _rows_at(layout.find(index), layout)
 	for row in rows:
 		var slot: int = int(row.get("slot", -1))
 		if slot < 0 or slot >= layout.size() or int(layout[slot]) != index:

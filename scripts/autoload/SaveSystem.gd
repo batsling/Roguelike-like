@@ -547,6 +547,8 @@ func _apply_save_data(data: Dictionary) -> void:
 	GameState._applied_scaling_max_hp = 0
 	GameState._applied_item_verbs = {}
 	GameState.item_stat_bonus = {}
+	GameState._flat_item_totals = {}
+	GameState._scaling_sources = []
 	GameState._recompute_item_bonuses()
 	GameState.reroll_charges = data.get("reroll", 0)
 	GameState.fov_bonus = data.get("fov_bonus", 0)

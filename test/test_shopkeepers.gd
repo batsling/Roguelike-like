@@ -293,6 +293,32 @@ func test_steam_sale_and_charon_multiply_and_round_up() -> void:
 	assert_eq(ShopSystem.discounted(7), 3, "7 x 0.8 x 0.5 = 2.8, up to 3")
 	assert_eq(ShopSystem.discounted(10), 4)
 
+# 32 Steam Sales (31 Ultra Duplicators held when one was bought, the test bot,
+# 9 Dec 2026): every cut multiplied a denominator by 100, 100^32 is 0 in 64 bits,
+# and the shelf divided by zero. A price never falls below 1, and the first cuts
+# still round exactly.
+func test_a_pile_of_sales_leaves_every_price_at_one() -> void:
+	GameState.shop_sales = {"charon": 20}
+	var sale: ItemData = Data.get_item2(&"steam_sale")
+	for i in 32:
+		GameState.add_item(sale)
+	assert_eq(GameState.shop_price_cuts().size(), 33)
+	assert_eq(ShopSystem.discounted(7), 1, "7 x 0.8 x 0.5^32 rounds up to 1")
+	assert_eq(ShopSystem.discounted(1_000_000), 1)
+	assert_eq(ShopSystem.discounted(0), 0, "free stays free")
+
+func test_cuts_past_the_exact_ones_round_as_the_exact_sum_would() -> void:
+	# Ten cuts of 20%: 0.8^10 = 2^30 / 10^10, and 9,765,625 (5^10) x that is 2^20
+	# exactly. 0.8 is not a binary fraction, so the float must not land a hair
+	# over and round up to 1,048,577.
+	GameState.shop_sales = {}
+	for i in 10:
+		GameState.shop_sales["k%d" % i] = 20
+	assert_eq(ShopSystem.discounted(9_765_625), 1_048_576, "a whole number stays put")
+	assert_eq(ShopSystem.discounted(100), 11, "10.74 up to 11")
+	GameState.shop_sales["free"] = 100
+	assert_eq(ShopSystem.discounted(100), 0, "a 100% cut is free whatever came before")
+
 func test_steam_sale_is_an_event_relic_nothing_draws() -> void:
 	var sale: ItemData = Data.get_item2(&"steam_sale")
 	assert_not_null(sale)

@@ -197,6 +197,7 @@ static func invalidate_cache() -> void:
 	_adj_cache_built = false
 	_bfs_cache.clear()
 	_dag_cache.clear()
+	_open_cache.clear()
 	_off_map.clear()
 	_isolated.clear()
 	_rift_games.clear()
@@ -986,6 +987,8 @@ static func dag_branch_scores_to(d_to_target: Dictionary,
 # the map, and Transmute repaints which game sits on a node without touching a
 # single edge — so a route from A to B is the same route all session, and both
 # caches are wiped together by invalidate_cache() when the filter changes.
+# (What the PLAYER is shown skips bashed games: that is `open_path_dag`, below,
+# which is this over maps that leave them out.)
 #
 # Read-only matters because five callers a click share one Dictionary now:
 # MapView's trail, RouteLadder's layout, the modal's label and legend all only
@@ -1078,11 +1081,16 @@ static func dag_node_ids(start_id: StringName, amulet_id: StringName) -> Array:
 
 
 static func _build_shortest_path_dag(start_id: StringName, amulet_id: StringName) -> Dictionary:
-	var d_from_start := bfs_distances(start_id)
+	return _dag_from(bfs_distances(start_id), bfs_distances(amulet_id), amulet_id)
+
+# The DAG off two distance maps: from the start, and to the Amulet. Its own
+# function so the map AS IT STANDS (`open_path_dag`) is laid out by the same code
+# as the whole map, from maps that never step through a bashed game.
+static func _dag_from(d_from_start: Dictionary, d_to_amulet: Dictionary,
+		amulet_id: StringName) -> Dictionary:
 	if not d_from_start.has(amulet_id):
 		return {"layers": [], "edges": []}
 	var amulet_dist: int = d_from_start[amulet_id]
-	var d_to_amulet := bfs_distances(amulet_id)
 	var layers: Array = []
 	for d in range(0, amulet_dist + 1):
 		layers.append([])
@@ -1120,6 +1128,75 @@ static func _build_shortest_path_dag(start_id: StringName, amulet_id: StringName
 					# spliced together by hand keeps working.
 					edges.append({"from": a, "to": b, "from_depth": d, "to_depth": d + 1})
 	return {"layers": layers, "edges": edges}
+
+# --- the map AS IT STANDS: a bashed game is not a way through ---------------
+#
+# THE RUN'S DISTANCE TO THE AMULET counts only games still standing (the owner,
+# 11 Dec 2026: the badge first, then the pressure the same day). Bash takes a game out of every
+# offering for the rest of the run, so a shortest road through one is a road the
+# run can never walk — and the badge used to count it anyway: session BH stood on
+# Blood Dungeon with five of its six doors bashed, the badge read 3 steps through
+# one of them, and the only way on was back out the sixth.
+#
+# So the route badge, the steps on each card, the Optimal Path, the map's road,
+# the strip's Amulet and the overlay read these, and so does the AMULET PRESSURE
+# (GameLoop2.hops_to_amulet): "It's not on the map so why would it count".
+# Bashing a game on the shortest road lengthens the road and eases the pressure
+# with it; bashing every road shut is no route, which reads as Distant.
+#
+# With nothing bashed these ARE the whole-map answers (the same shared, read-only
+# Dictionaries), so a run that never bashes reads exactly what it always did.
+static var _open_cache: Dictionary = {}       # String -> Dictionary (a map or a DAG)
+const OPEN_CACHE_MAX := 64
+
+# Hops from `from_id` to every game reachable without stepping THROUGH a bashed
+# game. `from_id` is where the walk starts, so it counts whatever it is; `also`
+# is let in too — the other end of a road being asked about (the run's own
+# square, or a start that was bashed before the Amulet was carried home to it).
+# Read-only, like bfs_distances.
+static func open_distances(from_id: StringName, also: StringName = &"") -> Dictionary:
+	if GameLoop2.bashed.is_empty():
+		return bfs_distances(from_id)
+	var key: String = "d|%s|%s|%d" % [from_id, also, GameLoop2.bashed.hash()]
+	if _open_cache.has(key):
+		return _open_cache[key]
+	_build_adj()
+	var gone: Dictionary = {}
+	for g in GameLoop2.bashed:
+		gone[StringName(g)] = true
+	gone.erase(also)
+	var dist: Dictionary = {from_id: 0}
+	var queue: Array[StringName] = [from_id]
+	var qi := 0
+	while qi < queue.size():
+		var cur: StringName = queue[qi]
+		qi += 1
+		var cur_d: int = dist[cur]
+		for nb in (_adj_cache.get(cur, []) as Array):
+			if not dist.has(nb) and not gone.has(nb):
+				dist[nb] = cur_d + 1
+				queue.append(nb)
+	_open_store(key, dist)
+	return dist
+
+# `shortest_path_dag` over the map as it stands: every game on a shortest road
+# from `start_id` to `amulet_id` that never steps through a bashed one. Empty
+# layers when the bashes have cut every road. Shared and read-only.
+static func open_path_dag(start_id: StringName, amulet_id: StringName) -> Dictionary:
+	if GameLoop2.bashed.is_empty():
+		return shortest_path_dag(start_id, amulet_id)
+	var key: String = "g|%s>%s|%d" % [start_id, amulet_id, GameLoop2.bashed.hash()]
+	if _open_cache.has(key):
+		return _open_cache[key]
+	var built: Dictionary = _dag_from(open_distances(start_id, amulet_id),
+		open_distances(amulet_id, start_id), amulet_id)
+	_open_store(key, built)
+	return built
+
+static func _open_store(key: String, value: Dictionary) -> void:
+	if _open_cache.size() >= OPEN_CACHE_MAX:
+		_open_cache.clear()
+	_open_cache[key] = value
 
 # The number of hops from `start_id` to the Amulet on the shortest road, or -1
 # when there is no road.

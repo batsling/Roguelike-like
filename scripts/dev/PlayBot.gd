@@ -30,7 +30,8 @@ extends Node
 #   each game  a Traditional game is almost never beaten but ticks more of its
 #              goals; any other is beaten 50-95% of the time by where its Win %
 #              (the games sheet) ranks (_game_odds). It logs 0-4 lost runs, ticks
-#              K goals, sometimes the level-up and status rows
+#              K goals, sometimes the level-up, each weapon's goal (its charge)
+#              and the status, bonus and event rows
 #   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
 #              push, piece of loot, active item and shop buy whenever it may, to
 #              hit rare interactions fast; SENSIBLE heals when low, buys only what
@@ -64,9 +65,26 @@ signal finished(summary: Dictionary)
 const OVERWORLD := "res://scenes/redesign2/Overworld2.tscn"
 const MENU := "res://scenes/menu/MainMenu.tscn"
 const REPORT_SCRIPT := "res://scripts/dev/BotReport.gd"
+const LayoutCheck := preload("res://scripts/dev/LayoutCheck.gd")
+# HOW THE SCREEN LOOKS (the owner, 10 Dec 2026: "make sure with all these tests that
+# there aren't any visual issues and that things look clean"). A kind of screen the
+# session has not shown before is given LOOK_SETTLE frames to finish opening, then
+# photographed for the report (BotReport.save_screen) and measured (LayoutCheck);
+# one already seen is measured as it stands, at most once every LOOK_EVERY frames
+# while it stays up, since a screen's content changes under it (a pack fills up).
+const LOOK_SETTLE := 8
+const LOOK_EVERY := 120
+const LOOK_RECHECK := 30
 const PROFILE_NAME := "Test Bot"
 const MAX_GAMES := 90
 const MAX_SETTLE := 60
+# A CURSE PLACED IS PROGRESS, NOT A STEP (10 Dec 2026). A curse is one modal each,
+# and a run that copies a Calling Bell 127 times has 127 of them to place in a row:
+# session AT (seed 553015) placed curses until the settle ran out and filed a page
+# that "never went quiet" while every step had closed a modal. A curse answered
+# gives its step back; this is the ceiling on that, so a curse that came back
+# forever would still be filed.
+const MAX_SETTLE_CURSES := 2000
 const SLOW_FRAME_MS := 2000
 const HANG_MS := 20000
 # Unattended (`quit`), a game frozen this long is ended, so a night's session
@@ -118,6 +136,14 @@ var pin_player: StringName = &""
 var pin_character: StringName = &""
 var pin_fracture: int = -1
 var pin_style: String = ""
+# THE COLLAPSE, BROUGHT FORWARD (9 Dec 2026). Fracture 10's walk home with the
+# Amulet (docs/fracture-design.md §7) only starts once the Amulet is beaten on
+# Fracture 10, and the bot dies there within five games, so no session ever
+# reached it. With `collapse` = N, a run that has played N games is turned round
+# where it stands. It uses the dev panel's way in (Overworld2.begin_collapse_now),
+# which raises the same screen, fractures the same road and points the same
+# offering home. 0 leaves runs alone.
+var collapse_after: int = 0
 
 var _stop: bool = false
 var _style: String = STYLE_SENSIBLE
@@ -130,6 +156,9 @@ var _ui = null
 var _run_i: int = 0
 var _game_i: int = 0
 var _run_seed: int = 0
+# Gold at the last invariant check: a debt past the Credit Card's allowance is
+# only a finding when gold FELL there (see _check_invariants).
+var _last_gold: int = 0
 var _expect_leave: bool = false
 var _camp_left: bool = false
 var _changing: bool = false
@@ -165,7 +194,8 @@ func _ready() -> void:
 # serious was found), isolate (false: stay on the active profile — tests), host (a
 # node to mount the page under instead of changing scene — tests); and the pins,
 # player / character (an id) / fracture (0-10) / style (everything, sensible),
-# each left out to cycle or roll it.
+# each left out to cycle or roll it; and collapse (turn each run round for home
+# after that many games, see `collapse_after`).
 func start(opts: Dictionary = {}) -> bool:
 	if running:
 		return false
@@ -184,6 +214,7 @@ func start(opts: Dictionary = {}) -> bool:
 	pin_style = String(opts.get("style", ""))
 	if not STYLES.has(pin_style):
 		pin_style = ""
+	collapse_after = maxi(0, int(opts.get("collapse", 0)))
 	_stop = false
 	running = true
 	_session()
@@ -197,7 +228,7 @@ func _session() -> void:
 	report = load(REPORT_SCRIPT).new()
 	report.begin({"runs": runs, "seed": seed0, "watch": watch, "max_games": max_games,
 		"player": String(pin_player), "character": String(pin_character),
-		"fracture": pin_fracture, "style": pin_style})
+		"fracture": pin_fracture, "style": pin_style, "collapse": collapse_after})
 	_last_tick = Time.get_ticks_msec()
 	_build_strip()
 	_prev_bypass = Achievements.bypass
@@ -387,6 +418,14 @@ func _left() -> bool:
 		return _camp_left
 	return get_tree().current_scene != _ui
 
+# The run is over (or the page is gone): nothing more is used, pressed or aimed.
+# A run can end in the middle of a game (a teleport out of the Amulet game won
+# one until 10 Dec 2026), and the bot used to carry on using its loot: the use
+# screen's driver found the run-over screen on top and pressed "⟳ Another run",
+# then Cancel on the picker, and the page left for the menu.
+func _run_ended() -> bool:
+	return _left() or GameLoop2.run_over or _ui._phase == _ui.Phase.OVER
+
 # --- one run ---------------------------------------------------------------------
 
 func _play_run(run_seed: int) -> Dictionary:
@@ -395,6 +434,7 @@ func _play_run(run_seed: int) -> Dictionary:
 	_rng.seed = run_seed
 	seed(run_seed)
 	_game_i = 0
+	_last_gold = 0
 	_sync_ctx("")
 	var setup: Dictionary = _setup_for(run_seed)
 	var player = setup["player"]
@@ -406,7 +446,7 @@ func _play_run(run_seed: int) -> Dictionary:
 		"result": "cap", "games": 0, "camps": 0, "reloads": 0, "max_tier": 0, "won": false,
 		"kills": 0, "lost_runs": 0, "escapes": 0, "events_seen": 0, "shops_used": 0,
 		"items_used": 0, "loot_used": 0, "bombs_used": 0, "peak_board": 0, "beaten": 0,
-		"played": []}
+		"played": [], "collapsed": false}
 	await _act("new run, seed %d: %s as %s, Fracture %d, %s" % [run_seed, player.id, ch.id,
 		fracture, _style])
 	GameStats.set_player_fracture_pick(player.id, fracture)
@@ -453,6 +493,10 @@ func _play_run(run_seed: int) -> Dictionary:
 		else:
 			same = 0
 		last_sig = sig
+		if _collapse_due(row):
+			await _turn_round(row)
+			await _settle(row)
+			continue
 		match _ui._phase:
 			_ui.Phase.SELECT:
 				await _choose_next(row)
@@ -470,8 +514,27 @@ func _play_run(run_seed: int) -> Dictionary:
 	if not _left() and (GameLoop2.run_over or _ui._phase == _ui.Phase.OVER):
 		row["won"] = GameLoop2.won
 		row["result"] = "won" if GameLoop2.won else "died"
+		if bool(row["collapsed"]):
+			row["result"] = "home" if GameLoop2.won else "died going home"
 	await _act("run over: %s after %d games" % [row["result"], _game_i])
 	return _end_row(row, t0)
+
+# Between games, once the run has played `collapse_after` of them, and once.
+func _collapse_due(row: Dictionary) -> bool:
+	return collapse_after > 0 and not bool(row["collapsed"]) and _game_i >= collapse_after \
+		and _ui._phase == _ui.Phase.SELECT and not GameState.carrying_amulet \
+		and not GameLoop2.run_over
+
+# The Collapse on demand: the road walked fractures, the start becomes the goal,
+# and the screen that says so goes up (the settle after this answers it).
+func _turn_round(row: Dictionary) -> void:
+	row["collapsed"] = true
+	await _act("turn the run round for home (the Collapse, after %d games)" % _game_i)
+	_ui.begin_collapse_now()
+	if not GameState.carrying_amulet:
+		_broken("the Collapse did not put the Amulet in hand")
+	elif GameState.goal_game_id() != GameState.start_game_id:
+		_broken("the Collapse did not make the start the goal")
 
 # WHO PLAYS, IN TURN (the owner, 5 Dec 2026): every player × character pair in
 # order, and the Fractures 0-10 in order, so a session covers them rather than
@@ -549,7 +612,14 @@ func _camp(row: Dictionary) -> void:
 	else:
 		var opt: Dictionary = deal[_rng.randi_range(0, deal.size() - 1)]
 		await _act("make camp: %s" % opt.get("id", "?"))
-		_ui.camp_choose(opt)
+		# Through the Camp's own pick, as a click is: it closes the Camp and then
+		# answers the page. Calling the page's camp_choose straight left the Camp
+		# up over a Tinker's "Click 1 relic…" pick, a screen no player can reach
+		# (VF's screenshot 32, 10 Dec 2026).
+		if screen.has_method("pick"):
+			screen.pick(opt)
+		else:
+			_ui.camp_choose(opt)
 	await _settle(row)
 	if _left():
 		row["camps"] = int(row["camps"]) + 1
@@ -570,9 +640,17 @@ func _check_invariants() -> void:
 		_broken("Health is above Max Health", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
 	if GameState.hp < 0 or GameState.max_hp < 0:
 		_broken("Health or Max Health is below 0", "Health %d, Max Health %d" % [GameState.hp, GameState.max_hp])
-	if GameState.gold < -GameState.gold_debt_limit():
-		_broken("Gold is below what a Credit Card allows",
-			"Gold %d, debt allowed %d" % [GameState.gold, GameState.gold_debt_limit()])
+	# A DEBT MAY STAND past the allowance, but never FALL past it. The Credit Card
+	# can leave the pack while you owe (A Note For Yourself, a bin, a transmute), and
+	# the debt stays until gold pays it down (GameState.set_gold). This compared
+	# gold with the allowance alone, so it filed a standing debt as a broken rule
+	# (session AN, 10 Dec 2026: -6 Gold owed, then the card left for a note).
+	var allowed: int = -GameState.gold_debt_limit()
+	if GameState.gold < allowed and GameState.gold < _last_gold:
+		_broken("Gold went below what a Credit Card allows",
+			"Gold %d (was %d), debt allowed %d" % [GameState.gold, _last_gold,
+				GameState.gold_debt_limit()])
+	_last_gold = GameState.gold
 	if GameState.out_of_health() and not GameLoop2.run_over:
 		_broken("the run goes on with no Health and no Shields",
 			"Health %d/%d, permanent Shields %d" % [GameState.hp, GameState.max_hp, GameState.bonus_shields])
@@ -620,6 +698,9 @@ func _check_growth() -> void:
 
 func _choose_next(row: Dictionary) -> void:
 	_doing = "offering"
+	await _look()
+	if _left():
+		return
 	# A shop here, or a full shop bar to open one with: EVERYTHING always walks in,
 	# SENSIBLE most of the time.
 	var here: StringName = GameState.current_game_id
@@ -679,10 +760,20 @@ func _nearest_card() -> int:
 	return idx
 
 # Hops from a card to the Amulet: 0 on the Amulet's own card, -1 when unknown.
+#
+# THE PAGE'S OWN ROUTE BADGE (Overworld2.steps_to_amulet), which counts only
+# games still standing since the owner chose that on 11 Dec 2026. The bot used to
+# keep its own copy of that count: session BH (10 Dec 2026) stood on Blood
+# Dungeon with five of its six doors bashed, the badge read 3 hops through the
+# bashed Spelunky Classic, and the bot walked into the dead end and back out of
+# it for 27 games. The badge now says what the bot was working out for itself.
 func _card_steps(c: Dictionary) -> int:
 	if bool(c.get("amulet", false)):
 		return 0
-	return _ui.steps_to_amulet(StringName(c.get("slot", &"")))
+	return _open_steps(StringName(c.get("slot", &"")))
+
+func _open_steps(game_id: StringName) -> int:
+	return _ui.steps_to_amulet(game_id)
 
 func _offering_gone() -> bool:
 	return _left() or _ui._phase != _ui.Phase.SELECT
@@ -716,7 +807,7 @@ func _every_verb(row: Dictionary) -> void:
 # SENSIBLE: a scramble, or failing that a Dash, when no card on offer gets it
 # nearer the Amulet than where it stands; a bash or a transmute now and then.
 func _sensible_verb(row: Dictionary) -> void:
-	var here_steps: int = _ui.steps_to_amulet(GameState.current_game_id)
+	var here_steps: int = _open_steps(GameState.current_game_id)
 	var near: int = _nearest_card()
 	var best: int = _card_steps(_ui._choices[near]) if near >= 0 else -1
 	var no_help: bool = here_steps > 0 and (best < 0 or best >= here_steps)
@@ -878,9 +969,9 @@ static func _has_heal(effects) -> bool:
 func _game_odds(game: GameData, n: int) -> Dictionary:
 	if game != null and game.type == GameData.GameType.TRADITIONAL:
 		return {"beat": TRADITIONAL_BEAT_CHANCE, "flips": mini(6, n), "p": 0.85,
-			"levelup": 0.6, "rows": 0.45}
+			"levelup": 0.6, "rows": 0.45, "weapon": 0.6}
 	return {"beat": _beat_chance(game), "flips": mini(4, n), "p": float(n) / float(n + 2),
-		"levelup": 0.35, "rows": 0.25}
+		"levelup": 0.35, "rows": 0.25, "weapon": 0.5}
 
 # BY HOW HARD THE GAME IS (the owner, 5 Dec 2026: the research behind the games
 # sheet's `Win %`, tools/win_rate_research.py). A game's Win % is the share of its
@@ -957,6 +1048,9 @@ func _play_game(row: Dictionary) -> void:
 	(row["played"] as Array).append(note)
 	await _act("play %s: %d on the board, %d to kill, %d lost runs, %s" % [gid, n, k, lost,
 		"beat it" if beat else "escape"])
+	await _look()
+	if _left():
+		return
 	# Kills spread through the evening: some before the lost runs, some after.
 	var early: int = _rng.randi_range(0, k)
 	await _kill(early, row)
@@ -968,14 +1062,20 @@ func _play_game(row: Dictionary) -> void:
 		if _ui.log_attempt() != "":
 			row["lost_runs"] = int(row["lost_runs"]) + 1
 		await _settle(row)
-	if GameLoop2.run_over or _left():
+	if _moved_on(game, note):
 		return
 	await _kill(k - early, row)
-	await _use_things(row)
-	if GameLoop2.run_over or _left() or _ui._phase != _ui.Phase.PLAYING:
+	if _moved_on(game, note):
 		return
-	# The level-up and the status rows: ticked when the bot "did" them.
-	_tick_extras(odds)
+	# The level-up, the weapons' goals and the status rows: ticked when the bot
+	# "did" them, and before it spends things, so a weapon the tick fills is
+	# swung in the same game.
+	await _tick_extras(odds)
+	if _moved_on(game, note):
+		return
+	await _use_things(row)
+	if _moved_on(game, note):
+		return
 	_eat_if_hungry()
 	if beat:
 		if _rng.randf() < 0.5 and _ui.has_method("confirm_completed_game"):
@@ -1010,6 +1110,19 @@ func _play_game(row: Dictionary) -> void:
 	await _settle(row)
 
 # Tick `count` goal rows on the checklist, the way a player does (box, then Yes).
+# This game is over for the bot: the run ended, the page went, or the game in play
+# is no longer this one. A Scroll of Teleportation read mid-game walks you out of it
+# and the haul and the next game's card follow at once; the bot used to go on
+# reporting the game it had left, against the one the teleport put in play.
+func _moved_on(game: GameData, note: Dictionary) -> bool:
+	if GameLoop2.run_over or _left():
+		return true
+	if _ui._phase != _ui.Phase.PLAYING or _ui._chosen.get("game") != game:
+		if note.get("end", "") == "run over" and not GameLoop2.run_over:
+			note["end"] = "left"
+		return true
+	return false
+
 func _kill(count: int, row: Dictionary) -> void:
 	for _i in range(count):
 		if _left() or _ui._checklist == null:
@@ -1024,15 +1137,28 @@ func _kill(count: int, row: Dictionary) -> void:
 				continue
 			if cb != null and is_instance_valid(cb) and cb.disabled:
 				continue
+			# A GROUPED body's own box is hidden: its row's box (below) is what a
+			# player ticks, then the body on the board.
+			if cb != null and is_instance_valid(cb) and not cb.is_visible_in_tree():
+				continue
 			open.append(entry)
+		for launch in _ui._checklist.goal_launchers:
+			if _tickable(launch.get("check")):
+				var group: Array = launch.get("group", [])
+				open.append({"check": launch["check"],
+					"instance": int(group[0]) if not group.is_empty() else 0, "group": group})
 		if open.is_empty():
 			return
 		var pick: Dictionary = open[_rng.randi_range(0, open.size() - 1)]
 		var inst: int = int(pick.get("instance", 0))
 		var enemy = GameLoop2.entry_for(inst).get("enemy")
-		await _act("tick the goal of %s" % (String(enemy.id) if enemy != null else str(inst)))
+		await _act("tick the goal of %s%s" % [String(enemy.id) if enemy != null else str(inst),
+			" (one of %d alike, picked on the board)" % (pick["group"] as Array).size()
+				if pick.has("group") else ""])
 		var target: int = GameLoop2.goal_target(inst)
-		if target > 1:
+		if pick.has("group"):
+			await _tick(pick["check"])
+		elif target > 1:
 			for _j in range(target - GameLoop2.goal_progress(inst)):
 				if _left():
 					return
@@ -1055,14 +1181,78 @@ func _tick_extras(odds: Dictionary) -> void:
 		report.act("tick the level-up")
 		_ui._levelup_check.button_pressed = true
 		_press_confirm()
-	for list in [_ui._status_goal_checks, _ui._bonus_checks, _ui._instead_checks]:
-		for entry in list:
-			var cb: CheckBox = entry.get("check")
-			if cb != null and is_instance_valid(cb) and not cb.disabled \
-					and _rng.randf() < float(odds["rows"]):
-				report.act("tick a status or bonus row")
-				cb.button_pressed = true
-				_press_confirm()
+	# A Mysterious Mask's worn characters level up off rows of their own.
+	await _tick_rows(["mask_levelup_checks"], float(odds["levelup"]),
+		"tick a worn character's level-up")
+	# A carried weapon's goal is its only charge (docs/loot-passives.md §12). The
+	# bot ticked none of these until 9 Dec 2026, so no weapon of the 20 runs
+	# before then ever filled, and none was ever swung.
+	await _tick_rows(["weapon_checks"], float(odds["weapon"]), "tick a weapon's goal")
+	# Statuses' rows (buff goals and demands, bonuses, "or instead", Poison's
+	# any-time rows, Freeze's every-game rows) and an event's goal.
+	# A group's rows tick through their own box and a body picked on the board
+	# (`row_launchers`); each body's hidden box in the lists before it is skipped.
+	await _tick_rows(["status_goal_checks", "bonus_checks", "instead_checks",
+		"trigger_checks", "every_game_checks", "event_goal_checks", "row_launchers"],
+		float(odds["rows"]), "tick a status, bonus or event row")
+
+# Tick the rows of the checklist's lists `names`, each with chance `p`. The lists
+# are read again after every tick, because a tick that resolves on the spot (a
+# weapon's charge, a status paid) rebuilds the checklist and every box in it: the
+# boxes of a list read before it are gone. Each row is rolled for once, known by
+# what it is about rather than by its box.
+func _tick_rows(names: Array, p: float, what: String) -> void:
+	var rolled: Dictionary = {}
+	for _guard in range(64):
+		var cl = _ui._checklist if _ui != null else null
+		if cl == null or not is_instance_valid(cl) or _left() \
+				or _ui._phase != _ui.Phase.PLAYING or GameLoop2.run_over:
+			return
+		var next: CheckBox = null
+		for n in names:
+			var rows = cl.get(n)
+			var entries: Array = []
+			if rows is Dictionary:
+				for k in rows.keys():
+					entries.append({"check": rows[k], "key": str(k)})
+			else:
+				entries = rows
+			for entry in entries:
+				var cb = entry.get("check")
+				if not _tickable(cb):
+					continue
+				var id: String = "%s|%s|%s|%s|%s" % [n, entry.get("key", ""),
+					entry.get("instance", ""), entry.get("status", ""), entry.get("index", "")]
+				if rolled.has(id):
+					continue
+				rolled[id] = true
+				if _rng.randf() < p:
+					next = cb
+					break
+			if next != null:
+				break
+		if next == null:
+			return
+		report.act(what)
+		await _tick(next)
+
+# What a player could tick: on screen, open, not ticked. A grouped body's own box
+# is hidden (ReportChecklist._group_boxes), so it is never one of these.
+static func _tickable(cb) -> bool:
+	return cb is CheckBox and is_instance_valid(cb) and not (cb as CheckBox).disabled \
+		and not (cb as CheckBox).button_pressed and (cb as CheckBox).is_visible_in_tree()
+
+# A tick can rebuild the list, so a frame passes before the next one: the rows it
+# freed are gone by then, not ticked on their way out. A GROUP's row asks which
+# body on the board (ReportChecklist._arm_launcher), and the bot clicks one.
+func _tick(cb: CheckBox) -> void:
+	cb.button_pressed = true
+	var pick = _ui.owned_pick() if _ui != null else null
+	if pick != null and not pick.candidates.is_empty():
+		report.act("pick which of %d on the board to %s" % [pick.candidates.size(), pick.verb])
+		pick.choose(pick.candidates[_rng.randi_range(0, pick.candidates.size() - 1)])
+	_press_confirm()
+	await _frames(1)
 
 # Spend things: bombs, pushes, loot and active items, by the run's style.
 func _use_things(row: Dictionary) -> void:
@@ -1142,26 +1332,38 @@ func _heal(row: Dictionary) -> void:
 			await _fire(item, row)
 			return
 
-# A piece that is used rather than only carried: not a passive, a bag or a curse.
+# A piece that is used rather than only carried: not a passive, a bag or a curse —
+# and a weapon only once it is full or can evolve. An empty one's screen offers a
+# disabled Swing and Cancel and nothing else, so opening it spent one of
+# EVERYTHING's eight uses a game on a Cancel (9 Dec 2026).
 static func _usable(entry) -> bool:
-	return entry is Dictionary and not LootPassives.is_passive(entry) \
-		and not GameState.is_bag_entry(entry) and not GameState.is_curse(entry)
+	if not (entry is Dictionary) or LootPassives.is_passive(entry) \
+			or GameState.is_bag_entry(entry) or GameState.is_curse(entry):
+		return false
+	return not LootSystem.is_weapon(entry) or WeaponSystem.is_ready(entry) \
+		or not WeaponSystem.evolutions_ready(entry).is_empty()
 
 func _random_body() -> Dictionary:
 	return GameLoop2.stack[_rng.randi_range(0, GameLoop2.stack.size() - 1)]
 
 func _bomb(e: Dictionary, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("bomb %s" % _body_name(e))
 	_ui.bomb_follower(int(e.get("instance", 0)))
 	row["bombs_used"] = int(row["bombs_used"]) + 1
 	await _settle(row)
 
 func _push(e: Dictionary, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("push %s" % _body_name(e))
 	_ui.push_follower(int(e.get("instance", 0)))
 	await _settle(row)
 
 func _use_loot_at(idx: int, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	var entry = GameState.loot_items[idx]
 	await _act("use loot %s/%s" % [entry.get("type", "?"), entry.get("id", "?")])
 	var modal = _ui.use_loot(idx)
@@ -1172,6 +1374,8 @@ func _use_loot_at(idx: int, row: Dictionary) -> void:
 	await _settle(row)
 
 func _fire(item: ItemData, row: Dictionary) -> void:
+	if _run_ended():
+		return
 	await _act("use item %s" % item.id)
 	_ui.use_item(item)
 	row["items_used"] = int(row["items_used"]) + 1
@@ -1234,8 +1438,15 @@ func _press_confirm() -> bool:
 
 # Answer whatever the page has put up until it is quiet again.
 func _settle(row: Dictionary) -> void:
-	for step in range(MAX_SETTLE):
+	_pressed.clear()
+	var step: int = -1
+	var curses: int = 0
+	while step + 1 < MAX_SETTLE:
+		step += 1
 		await _frames(1)
+		if _left():
+			return
+		await _look()
 		if _left():
 			return
 		if _ui._resolving:
@@ -1254,21 +1465,33 @@ func _settle(row: Dictionary) -> void:
 				await _act("cancel an empty pick")
 				pick.cancel()
 			else:
-				await _act("pick in the pack (%d candidates)" % cands.size())
+				# The verb names WHICH pick it was ("destroy", "copy its effect", "eat"):
+				# BI's 20 s freeze (10 Dec 2026) was filed as a pick of 42 and nothing
+				# more, after a long chain of uses that could each have opened one.
+				await _act("pick in the pack to %s (%d candidates, %d asked)" % [
+					pick.verb, cands.size(), pick.need])
 				pick.choose(cands[_rng.randi_range(0, cands.size() - 1)])
 				if not pick.is_finished() and _rng.randf() < 0.5:
 					pick.finish()
 			continue
 		if _ui._run_over_screen != null and is_instance_valid(_ui._run_over_screen):
 			return
-		if _ui._post_screen != null and is_instance_valid(_ui._post_screen):
+		# A window over the haul, a drop or an event ("over") falls through to the
+		# layer branch at the bottom, which presses on the topmost layer and files
+		# one that never closes.
+		var top: Dictionary = _on_top()
+		if top.get("kind", "") == "haul":
 			await _answer_haul()
 			continue
-		var drop = _ui._drop_modal
-		if drop != null and is_instance_valid(drop):
+		if top.get("kind", "") == "drop":
+			var drop = top["node"]
+			var a_curse: bool = drop.has_method("is_curse") and drop.is_curse()
 			await _answer_drop(drop)
+			if a_curse and curses < MAX_SETTLE_CURSES:
+				curses += 1
+				step -= 1
 			continue
-		if _ui._event_modal != null and is_instance_valid(_ui._event_modal):
+		if top.get("kind", "") == "event":
 			await _answer_event(row)
 			continue
 		if _ui._camp_screen != null and is_instance_valid(_ui._camp_screen):
@@ -1307,15 +1530,70 @@ func _settle(row: Dictionary) -> void:
 					"%s (buttons: %s) scripts %s" % [layer.name, _buttons_text(layer), scripts])
 				layer.queue_free()
 			else:
-				await _press_random_button(layer, step < MAX_SETTLE - 20)
+				# Forward first, to see what a screen does; then the way out. With
+				# only forward and random, the bot spent a whole settle inside a tier
+				# list opened off a rating, pressing its rows, and filed the game card
+				# under it as a screen that would not close (9 Dec 2026).
+				await _press_random_button(layer, step < MAX_SETTLE - 30,
+					step >= MAX_SETTLE - 30)
 			continue
 		return
 	report.record("stuck", "the page never went quiet", "", "",
-		"open after %d steps: %s" % [MAX_SETTLE, _open_screens()])
+		"open after %d steps and %d curses placed: %s" % [MAX_SETTLE, curses, _open_screens()])
+
+# WHAT IS DRAWN ON TOP IS ANSWERED FIRST, as a player's click has to be: the
+# topmost of the screens _settle answers through their own code (the haul, a drop,
+# an event), or, when a layer is drawn over all of them, that layer — a piece's use
+# window opened off the haul's pack, an info card off one of its tiles — whose
+# backdrop takes every click meant for the screen under it. Answered in a fixed
+# order (haul, drop, event), the bot walked VG's haul, its event and the next
+# offering with a Bulwark's use window still open over all three, and an item's
+# info card over the next three (10 Dec 2026): the haul's code works under a
+# window a player would have had to close first. A curse being placed over the
+# haul (CURSE, 132, over POST_COMBAT, 128) is answered before the haul now too.
+# Empty when none of the three is open.
+func _on_top() -> Dictionary:
+	var best: Dictionary = {}
+	var best_layer: int = -1
+	# `_drop_screen()`: the queue's drop screen or one the page opened itself (the
+	# chests' screen, the Camp's draft), which the bot used to press at random.
+	var open: Array = [["haul", _ui._post_screen], ["drop", _ui._drop_screen()],
+		["event", _ui._event_modal]]
+	for pair in open:
+		var node = pair[1]
+		if node == null or not is_instance_valid(node):
+			continue
+		var at: int = _layer_of(node)
+		if at > best_layer:
+			best_layer = at
+			best = {"kind": pair[0], "node": node}
+	if best.is_empty():
+		return best
+	var over: CanvasLayer = _top_layer()
+	if over != null and over.layer > best_layer:
+		return {"kind": "over", "node": over}
+	return best
+
+func _layer_of(node: Node) -> int:
+	if node is CanvasLayer:
+		return (node as CanvasLayer).layer
+	if node is CanvasItem:
+		var layer: CanvasLayer = (node as CanvasItem).get_canvas_layer_node()
+		if layer != null:
+			return layer.layer
+	return 0
 
 func _answer_haul() -> void:
 	_doing = "haul"
 	var screen = _ui._post_screen
+	# PAST THE SUMMARY FIRST, as a player goes: the haul is answered through the
+	# screen's own API, which works under the summary page as well, so the bot used
+	# to take, leave and walk off without the haul ever being on screen to look at.
+	if is_instance_valid(screen) and screen.has_method("summary") and screen.summary() != null:
+		await _act("continue past the summary")
+		screen.summary().proceed()
+		await _frames(2)
+		await _look()
 	var guard: int = 0
 	while guard < 8 and is_instance_valid(screen) and not _left():
 		guard += 1
@@ -1393,9 +1671,13 @@ func _answer_drop(drop) -> void:
 			_press_confirm()
 			if is_instance_valid(drop):
 				drop.take()
+		# With no cell it fits and nothing that may leave, the modal closes with the
+		# curse unplaced (LootDropModal.no_way_in): the rule, not a stuck screen. It
+		# was filed as one 82 times in a session (9 Dec 2026).
 		if is_instance_valid(drop) and drop.remaining() > 0:
-			report.record("stuck", "a curse could not be placed", "", "",
-				"pack %d, no way in: %s" % [GameState.loot_items.size(), drop.no_way_in()])
+			if not drop.no_way_in():
+				report.record("stuck", "a curse could not be placed", "", "",
+					"pack %d" % GameState.loot_items.size())
 			drop.leave()
 		return
 	if drop.has_method("offer") and drop.has_method("select"):
@@ -1470,8 +1752,19 @@ func _top_layer() -> CanvasLayer:
 				best = c
 	return best
 
+# Buttons that write into the PROJECT when the game runs from it (`res://tools/`):
+# the Radio's song list and Settings' tag export, each a file an owner's upload
+# means something by (`tools/tag_edits.json` is applied to the sheet as the
+# owner's own tagging). A bot that pressed one left a `tools/radio_import.json`
+# in the checkout (10 Dec 2026). Never pressed, by name, whatever screen holds them.
+const NEVER_PRESS := [&"ExportSongsBtn", &"ExportTagsBtn"]
+
+func _pressable(node: Node) -> bool:
+	return node is BaseButton and node.is_visible_in_tree() and not node.disabled \
+		and not NEVER_PRESS.has(node.name)
+
 func _has_button(node: Node) -> bool:
-	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+	if _pressable(node):
 		return true
 	for c in node.get_children():
 		if _has_button(c):
@@ -1479,7 +1772,7 @@ func _has_button(node: Node) -> bool:
 	return false
 
 func _buttons(node: Node, out: Array) -> void:
-	if node is BaseButton and node.is_visible_in_tree() and not node.disabled:
+	if _pressable(node):
 		out.append(node)
 	for c in node.get_children():
 		_buttons(c, out)
@@ -1519,7 +1812,11 @@ func _covers(node: Node, found: Array) -> void:
 			found.append(c)
 		_covers(c, found)
 
-func _press_random_button(node: Node, prefer_forward: bool) -> void:
+# The buttons pressed since the page last went quiet (instance ids), cleared by
+# each `_settle` and `_drive_generic`.
+var _pressed: Dictionary = {}
+
+func _press_random_button(node: Node, prefer_forward: bool, prefer_back: bool = false) -> void:
 	var all: Array = []
 	_buttons(_clickable_root(node), all)
 	all = all.filter(func(b):
@@ -1530,14 +1827,39 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 		return true)
 	if all.is_empty():
 		return
+	# A button nothing answers is pressed only when it is all there is (which is
+	# how a screen with no way out still gets filed as one that would not close).
+	# Every ModalScaffold modal puts a blank full-screen Button behind its panel to
+	# catch clicks, wired to nothing when the modal has no dismiss: it counted as a
+	# forward button, so on an empty weapon's screen (Cancel and a disabled Swing)
+	# the bot pressed it 47 times before trying Cancel (9 Dec 2026).
+	var live: Array = all.filter(func(b): return not _does_nothing(b))
+	if not live.is_empty():
+		all = live
 	var forward: Array = all.filter(func(b):
 		var t: String = (b.text if "text" in b else String(b.name)).to_lower().strip_edges()
 		for w in BACK_WORDS:
 			if t == w or t.begins_with(w + " "):
 				return false
 		return true)
-	var pool: Array = forward if prefer_forward and not forward.is_empty() else all
+	var back: Array = all.filter(func(b): return not forward.has(b))
+	var pool: Array = all
+	if prefer_forward and not forward.is_empty():
+		pool = forward
+	elif prefer_back and not back.is_empty():
+		pool = back
+	# A BUTTON NOT YET TRIED goes before one already pressed, until each has had its
+	# turn. The rating modal's ten scores and its Confirm are eleven forward
+	# buttons: drawing at random, the bot pressed scores 40 times, missed Confirm
+	# every time and filed a screen that would not close, and before that it
+	# left by "Maybe later" twice and reopened the same modal with "Edit score and
+	# notes" (9 Dec 2026). A screen that wants one button pressed again (a reroll)
+	# still gets it, once nothing on it is new.
+	var fresh: Array = pool.filter(func(x): return not _pressed.has(x.get_instance_id()))
+	if not fresh.is_empty():
+		pool = fresh
 	var b: BaseButton = pool[_rng.randi_range(0, pool.size() - 1)]
+	_pressed[b.get_instance_id()] = true
 	var said: String = ((b.text if "text" in b else "") as String).strip_edges()
 	await _act("press \"%s\" [%s] on %s" % [said.left(40), b.name, node.name])
 	if not is_instance_valid(b):
@@ -1545,15 +1867,32 @@ func _press_random_button(node: Node, prefer_forward: bool) -> void:
 	# A TOGGLE answers `toggled`, which `pressed.emit()` never fires: the "choose N"
 	# grids (Destroy, Identify) are toggle cells whose confirm stays off until the
 	# count is met, and the bot once pressed one 40 times without selecting anything.
+	# A click on one sends `pressed` as well, after `toggled`, and some toggles
+	# answer only that: the rating modal's 1-10 are toggles wired to `pressed`, so
+	# the bot never picked a score, Confirm stayed off, and after 50 numbers it
+	# filed "a screen would not close" (9 Dec 2026).
 	if b is CheckBox or b is CheckButton or b.toggle_mode:
 		b.button_pressed = not b.button_pressed
+		if is_instance_valid(b):
+			b.pressed.emit()
 	else:
 		b.pressed.emit()
 	await _frames(1)
 
+# Pressing it would do nothing: a plain button (no script of its own, not a toggle)
+# with nothing connected to it.
+static func _does_nothing(b: BaseButton) -> bool:
+	if b.get_script() != null or b is CheckBox or b is CheckButton or b.toggle_mode:
+		return false
+	for sig in [b.pressed, b.button_down, b.button_up, b.gui_input]:
+		if not (sig as Signal).get_connections().is_empty():
+			return false
+	return true
+
 func _drive_generic(node: Node, steps: int) -> void:
+	_pressed.clear()
 	for _i in range(steps):
-		if node == null or not is_instance_valid(node) or _left():
+		if node == null or not is_instance_valid(node) or _run_ended():
 			return
 		if _press_confirm():
 			await _frames(1)
@@ -1583,6 +1922,77 @@ func _act(text: String) -> void:
 	report.act(text)
 	_paint_strip()
 	await _beat()
+
+# --- how the screen looks --------------------------------------------------------
+
+var _seen_screens: Dictionary = {}
+var _look_sig: String = ""
+var _look_frame: int = -100000
+
+func _look() -> void:
+	if report == null or _ui == null or not is_instance_valid(_ui) \
+			or DisplayServer.get_name() == "headless":
+		return
+	var sig: String = _screen_sig()
+	var frame: int = Engine.get_process_frames()
+	if sig == _look_sig and frame - _look_frame < LOOK_EVERY:
+		return
+	if not _seen_screens.has(sig):
+		_seen_screens[sig] = true
+		await _frames(LOOK_SETTLE)
+		if _left() or _screen_sig() != sig:
+			return
+		report.save_screen(get_viewport().get_texture().get_image(), sig)
+	_look_sig = sig
+	_look_frame = Engine.get_process_frames()
+	var skip: Array = [_strip] if _strip != null else []
+	var problems: Array = LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(), skip)
+	# ONLY WHAT IS STILL THERE HALF A SECOND LATER. A card sliding away is off the
+	# window on its way out, and a panel rebuilt this frame has its labels one
+	# pixel wide until its containers sort (both filed by session VC, 10 Dec 2026).
+	# Neither is something a player sees as broken, so a problem has to survive
+	# LOOK_RECHECK frames on the same screen to count.
+	if not problems.is_empty():
+		await _frames(LOOK_RECHECK)
+		if _left() or _screen_sig() != sig:
+			return
+		var again: Dictionary = {}
+		for p in LayoutCheck.scan(get_tree().root, get_viewport().get_visible_rect(), skip):
+			again["%s|%s" % [p["title"], p["where"]]] = true
+		problems = problems.filter(func(p): return again.has("%s|%s" % [p["title"], p["where"]]))
+	for p in problems:
+		report.record("visual", String(p["title"]), String(p["where"]), "",
+			"%s — on %s" % [p["detail"], sig])
+	# The picture of the screen as it was measured, not as the next step left it.
+	if not report.shots_wanted.is_empty():
+		report.save_shot(get_viewport().get_texture().get_image())
+
+# What kind of screen is up: the phase, the pack window, and every layer over the
+# page by its script. Two pickers of different loot are one kind; a picker and the
+# pack window over it are another.
+func _screen_sig() -> String:
+	var parts: PackedStringArray = []
+	for c in _ui.get_children() + get_tree().root.get_children():
+		if c is CanvasLayer and c.visible and c.layer >= 1 and not _baseline.has(c.get_instance_id()):
+			var named: String = LayoutCheck._script_name(c, "")
+			if named == "":
+				for k in c.get_children():
+					named = LayoutCheck._script_name(k, "")
+					if named != "":
+						break
+			if named != "" and not parts.has(named):
+				parts.append(named)
+	parts.sort()
+	# The haul's first page (ReportSummary) is laid over it on the same layer, so
+	# without this the haul read as one screen before and after Continue, and was
+	# not looked at again for LOOK_EVERY frames once its summary had gone.
+	var post = _ui.get("_post_screen")
+	if post != null and is_instance_valid(post) and post.has_method("summary") \
+			and post.summary() != null:
+		parts.append("summary")
+	var phase: String = ["choose", "play", "over", "start"][clampi(int(_ui._phase), 0, 3)]
+	var pack: String = " + pack" if _ui._loot_window != null and _ui._loot_window.open else ""
+	return "%s%s%s" % [phase, pack, (" + " + " + ".join(parts)) if not parts.is_empty() else ""]
 
 func _beat() -> void:
 	if watch:

@@ -127,9 +127,32 @@ func test_the_copies_are_said_once() -> void:
 	assert_eq(acquired, 1, "the item is announced, its copies are not one by one")
 	assert_eq(duplicated, 1, "one line for all the copies")
 
-# The copies' pickups share one look at the pack (GameState._pack_memo): a Salt
-# Shaker held still adds to every copy's Max Health, and the look ends with the
-# batch, so a Shaker taken afterwards counts from its first gain.
+# THE COPIES' LOOT IS OFFERED IN ONE GO (the test bot, 9 Dec 2026): a Cauldron
+# taken off the haul screen with 63 Duplicators held offered its potions 64 times,
+# the table redrew itself whole for each, and the drawn game crashed. The item's
+# own offer is one, all its copies' together are the other, and every potion is
+# still there.
+func test_the_copies_loot_is_offered_in_one_go() -> void:
+	Fixtures.give(self, &"ultra_duplicator")
+	Fixtures.give(self, &"ultra_duplicator")
+	var held: int = GameState._count_items(&"ultra_duplicator")
+	assert_gt(held, 1, "more than one Duplicator, so more than one copy")
+	var offers: Array = []
+	var listen := func(entries: Array) -> void:
+		offers.append(entries.size())
+	GameState.loot_offered.connect(listen)
+	Fixtures.give(self, &"cauldron")
+	GameState.loot_offered.disconnect(listen)
+	assert_eq(offers.size(), 2, "one offer for the Cauldron, one for all its copies")
+	var total: int = 0
+	for n in offers:
+		total += int(n)
+	assert_eq(total, 5 * (1 + held), "5 potions from every Cauldron, none lost")
+	assert_true(GameState._offers_held.is_empty(), "nothing left waiting")
+
+# The pack's standing answers are kept until the pack changes
+# (GameState._pack_memo): a Salt Shaker held adds to every copy's Max Health, and
+# a Shaker taken afterwards counts from its first gain.
 func test_a_salt_shaker_adds_to_every_copy() -> void:
 	Fixtures.give(self, &"salt_shaker")
 	Fixtures.give(self, &"ultra_duplicator")
@@ -140,41 +163,44 @@ func test_a_salt_shaker_adds_to_every_copy() -> void:
 	Fixtures.give(self, &"lunch")
 	assert_eq(GameState.max_hp, before + (2 + shakers) * (1 + held),
 		"+2 and the Shakers' +%d from every Lunch" % shakers)
-	assert_eq(GameState._pack_memo_size, -1, "the look at the pack ends with the batch")
 	var gain: int = GameState.max_hp_gain(2)
 	Fixtures.give(self, &"salt_shaker")
-	assert_gt(GameState.max_hp_gain(2), gain, "a Shaker taken after the batch counts at once")
+	assert_gt(GameState.max_hp_gain(2), gain, "a Shaker taken afterwards counts at once")
 
-func test_a_pack_that_changes_mid_batch_is_looked_at_again() -> void:
-	GameState._pack_memo_size = GameState.inventory.size()
+func test_a_piece_added_straight_onto_the_pack_is_seen() -> void:
 	var gain: int = GameState.max_hp_gain(2)
 	GameState.inventory.append(Data.get_item2(&"salt_shaker").duplicate(true))
 	assert_eq(GameState.max_hp_gain(2), gain + 1, "a new piece in the pack is seen")
-	GameState._pack_memo_size = -1
-	GameState._pack_memo.clear()
 
-# A piece SWAPPED for another mid-batch leaves the pack the same size, so the memo
-# would keep its old answer: the batch's end works every answer out again and says
-# so (a debug build, which the suite is).
-func test_a_piece_swapped_mid_batch_is_reported_when_the_batch_ends() -> void:
+# A piece SWAPPED for another leaves the pack the same size, and the memo still
+# sees it: the key is the pack's hash, not its length.
+func test_a_piece_swapped_for_another_is_seen_at_once() -> void:
 	Fixtures.give(self, &"anchor")
-	GameState._pack_memo_size = GameState.inventory.size()
 	var gain: int = GameState.stat_gain_bonus_for("max_hp")
 	var at: int = GameState.inventory.size() - 1
 	GameState.inventory[at] = Data.get_item2(&"salt_shaker").duplicate(true)
-	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain,
-		"same size: the memo still answers from before the swap")
-	GameState._check_pack_memo()
-	assert_push_error("the pack memo kept 'gain:max_hp'", "and the batch's end says so")
-	GameState._pack_memo_size = -1
-	GameState._pack_memo.clear()
-	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain + 1, "out of the batch, it is seen")
+	assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain + 1, "the Shaker in the Anchor's slot")
 
-func test_a_batch_with_nothing_swapped_is_quiet() -> void:
+# AN OBJECT HASHES BY ITS ADDRESS. A piece that is taken out and freed, then
+# replaced by a new one in the same slot, comes back at the same address nearly
+# every time, and the pack hashes exactly as it did. The memo holds the pack it
+# answered from, so the old piece cannot be freed while its answers stand. Each
+# piece here is a fresh copy nothing else holds, which is what lets it be freed.
+func test_a_piece_replaced_where_a_freed_one_stood_is_seen() -> void:
+	for i in 20:
+		GameState.inventory.append(Data.get_item2(&"anchor").duplicate(true))
+		var gain: int = GameState.stat_gain_bonus_for("max_hp")
+		GameState.inventory.remove_at(GameState.inventory.size() - 1)
+		GameState.inventory.append(Data.get_item2(&"salt_shaker").duplicate(true))
+		assert_eq(GameState.stat_gain_bonus_for("max_hp"), gain + 1,
+			"round %d: the Shaker that took the Anchor's place" % i)
+		GameState.inventory.remove_at(GameState.inventory.size() - 1)
+
+func test_the_copies_raise_no_error() -> void:
 	Fixtures.give(self, &"salt_shaker")
 	Fixtures.give(self, &"ultra_duplicator")
 	Fixtures.give(self, &"lunch")
-	assert_push_error_count(0, "the copies' batch checked its memo and found it true")
+	assert_push_error_count(0)
 
 func test_without_the_duplicator_one_is_one() -> void:
 	Fixtures.give(self, &"anchor")

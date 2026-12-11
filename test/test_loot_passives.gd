@@ -372,6 +372,67 @@ func test_the_progress_of_every_piece_is_the_same_asked_at_once() -> void:
 			answered += 1
 	assert_eq(answered, 3, "the Blueprint-cupcake, the cupcake and the garlic count charges")
 
+# --- the pack's answers, kept until the pack moves (10 Dec 2026) ----------------
+#
+# The pack's passives (`active`), each piece's food and the pack's share of the
+# statuses are kept against the pack's state, so a relic taken (384 of them, for
+# a Calling Bell under 127 Ultra Duplicators) does not ask them all again. These
+# hold the keeping to the answers it replaced.
+
+func _ready_notes() -> int:
+	return Notifications.history.filter(func(n): return String(n["text"]).contains("is ready")).size()
+
+func test_a_food_made_ready_by_a_move_says_so_once_and_a_relic_is_not_news() -> void:
+	Fixtures.trinket(self, &"garlic", 4)            # stands in 4 and 7; needs 4
+	_kill(3)
+	Notifications.clear()
+	Fixtures.trinket(self, &"cupcake", 5)           # a food beside it: 4 - 1, and it holds 3
+	assert_true(bool(LootPassives.kill_progress(GameState.loot_index_at_slot(4))["ready"]))
+	assert_eq(_ready_notes(), 1, "the move that made it ready says so")
+	GameState.add_item(Data.get_item2(&"lucky_hat"))
+	assert_eq(_ready_notes(), 1, "a relic taken moves no food, so it is not news again")
+	_kill()
+	assert_false(bool(LootPassives.kill_progress(GameState.loot_index_at_slot(4))["ready"]),
+		"it paid on the next charge and counts again")
+
+func test_the_pack_holds_its_status_up_again_on_a_new_run_with_the_same_pack() -> void:
+	Fixtures.trinket(self, &"goat_hoof", 0)
+	assert_eq(GameState.status_stacks(&"speed"), 1)
+	GameState.reset_run()
+	assert_eq(GameState.status_stacks(&"speed"), 0)
+	# The same piece in the same slot: the pack hashes as it did before the reset,
+	# and the new run's fresh record of what is held up is what says "ask again".
+	Fixtures.trinket(self, &"goat_hoof", 0)
+	assert_eq(GameState.status_stacks(&"speed"), 1, "the new run's hoof holds its Speed up")
+
+func test_a_pack_swapped_for_an_equal_one_is_answered_with_its_own_pieces() -> void:
+	Fixtures.trinket(self, &"garlic", 0)
+	assert_eq(LootPassives.active().size(), 1)
+	# A load hands back every piece as an equal new one: the pack hashes the same,
+	# and a kept row pointing at the old piece would count charges onto nothing.
+	GameState.loot_items = GameState.loot_items.duplicate(true)
+	var rows: Array = LootPassives.active()
+	assert_eq(rows.size(), 1)
+	assert_true(is_same(rows[0]["entry"], GameState.loot_items[0]), "the live piece, not the old one")
+	_kill(2)
+	assert_eq(int(LootPassives.kill_progress(0)["have"]), 2, "its charges land on the piece carried")
+
+func test_a_kept_answer_is_a_copy_the_asker_may_change() -> void:
+	Fixtures.trinket(self, &"garlic", 0)
+	Fixtures.trinket(self, &"goat_hoof", 5)
+	var rows: Array = LootPassives.active()
+	rows.clear()
+	assert_eq(LootPassives.active().size(), 2)
+
+func test_a_food_moved_away_stops_counting_at_once() -> void:
+	Fixtures.trinket(self, &"garlic", 4)            # stands in 4 and 7
+	Fixtures.trinket(self, &"cupcake", 5)
+	var garlic: int = GameState.loot_index_at_slot(4)
+	assert_eq(int(LootPassives.kill_progress(garlic)["need"]), 3)
+	assert_true(GameState.move_loot(5, 2), "the cupcake moves to the corner")
+	assert_eq(int(LootPassives.kill_progress(GameState.loot_index_at_slot(4))["need"]), 4,
+		"nothing beside it now")
+
 func test_a_blueprint_copying_a_food_is_that_food() -> void:
 	Fixtures.card(self, &"blueprint", 0)
 	Fixtures.trinket(self, &"cupcake", 1)

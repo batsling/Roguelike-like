@@ -451,3 +451,460 @@ func test_the_tier_list_opens_with_its_detail_pane_closed() -> void:
 	assert_false(screen._detail_panel.visible,
 		"and an unrated board is six empty lanes, not six empty lanes and an empty pane")
 	_assert_fits("the tier list with no game open", screen)
+
+# AN EMPTY TIER IS A SHORT LANE (the owner, 11 Dec 2026). Every row kept a whole
+# tile line, so two games on the board were seven full-height rows, and fitting
+# them to 720p drew the two covers at 56%. Empty rows are short lanes now and the
+# covers come out at 90%.
+func test_a_two_game_tier_list_draws_its_covers_near_full_size() -> void:
+	TierList._reset_defaults()
+	var games: Array = Data.all_games()
+	TierList.ensure_present(games[0].id)
+	TierList.place(games[0].id, 0)
+	TierList.ensure_present(games[1].id)
+	var screen := TierListScreen.new()
+	add_child_autofree(screen)
+	await wait_frames(6)
+	screen._refresh()
+	await wait_frames(3)
+	assert_gte(screen._scale, 0.85, "two games are drawn near full size, not at 56%%: %.2f" % screen._scale)
+	var rows: Array = screen._rows_box.get_children()
+	var full: float = (rows[0] as Control).size.y
+	var empty: float = (rows[1] as Control).size.y
+	assert_lt(empty, full * 0.7, "an empty tier is a short lane: %.0f beside %.0f" % [empty, full])
+	assert_lte(empty, screen._empty_row_h(screen._scale) + 0.5,
+		"and no taller than the fit counted it")
+	assert_lte(screen._rows_box.size.y, screen._scroll.size.y + 1.0, "the board still fits its space")
+	_assert_fits("the tier list with two games", screen)
+	TierList._reset_defaults()
+
+# THE XP CARD FOLLOWS THE CANVAS (10 Dec 2026). It slides up into the bottom-right
+# corner, and the canvas can change size while it is up: a game with a long name
+# widens the page, and when the game ends the page gives the width back. The card
+# was placed once, for the canvas it opened on, and the test bot (LayoutCheck)
+# found it left 90 px past the right edge and 43 past the bottom of a 1280x720
+# window, where a 1386x779 one had put it.
+func test_the_xp_card_stays_in_the_corner_when_the_canvas_changes_under_it() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var game: GameData = Data.all_games()[0]
+	var pop: Control = load("res://scripts/redesign2/XpPopup.gd").open(self, layer, game, 0, 40,
+		null, 0, 0)
+	Settings.request_canvas_width(1386)
+	await wait_process_frames(2)
+	await wait_seconds(0.5)     # slid up (XpPopup.SLIDE), and holding for seconds yet
+	var box: Rect2 = get_viewport().get_visible_rect()
+	# …and in the game's font: a CanvasLayer passes no theme down, and the card
+	# was drawn in Godot's own sans until it was dressed (session VC).
+	var engine_font: Font = UITheme.engine_font
+	for l in pop.find_children("*", "Label", true, false):
+		assert_ne((l as Label).get_theme_font("font"), engine_font,
+			"\"%s\" is in the game's font" % (l as Label).text)
+	assert_gt(box.size.x, 1300.0, "the canvas widened, as a long game name widens it")
+	assert_true(box.encloses(pop._card.get_global_rect()),
+		"in the corner of the wide canvas: %s in %s" % [pop._card.get_global_rect(), box])
+	Settings.reset_canvas_width()
+	await wait_process_frames(2)
+	box = get_viewport().get_visible_rect()
+	assert_eq(box.size, Vector2(1280, 720), "and the width given back")
+	assert_true(box.encloses(pop._card.get_global_rect()),
+		"still in the corner once the game gives the width back: %s in %s" % [
+			pop._card.get_global_rect(), box])
+	pop.queue_free()
+
+# THE HAUL FOLLOWS THE CANVAS TOO (10 Dec 2026). Its payout may grow as wide as
+# the frame leaves it (PostCombatScreen._payout_budget), and that budget was
+# worked out once, off the canvas the screen opened on. The page behind it
+# repopulates while it is up, a narrower offering gives the widened canvas back,
+# and the haul kept the old budget: the test bot (session VE) found its frame
+# 1319px wide in a 1280 window, the pack and the way out past the right edge.
+# THE OFFERING'S TITLE IS NEVER SQUEEZED BY ITS BUTTON (10 Dec 2026). A pad as
+# wide as Optimal Path stood on its left to centre it, so on a page whose board
+# left the column at its minimum the pad and the button had the whole line and the
+# bot photographed "Choose a Game" 1px wide, a letter a line (session VF). The
+# line is stood at a narrow and a wide width here, off the page.
+func test_the_offerings_title_keeps_its_words_beside_its_button() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var title: Label = ow._select_head
+	var line: Control = title.get_parent()
+	while not line.find_children("*", "Button", true, false).size() > 0:
+		line = line.get_parent()
+	var btn: Control = line.find_children("*", "Button", true, false)[0]
+	var host := VBoxContainer.new()
+	UITheme.dress(host)
+	add_child_autofree(host)
+	line.get_parent().remove_child(line)
+	host.add_child(line)
+	var font: Font = title.get_theme_font("font")
+	var fs: int = title.get_theme_font_size("font_size")
+	var word: float = 0.0
+	for w in title.text.split(" ", false):
+		word = maxf(word, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var whole: float = font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	for width in [1.0, 600.0]:
+		host.size = Vector2(width, 0)
+		await wait_frames(4)
+		var room: float = title.size.x
+		assert_gte(room, word - 0.5,
+			"at %dpx the title has its longest word's room: %.0f of %.0f" % [width, room, word])
+		# The text is centred on the label; where it ends must be clear of the button.
+		var shown: float = minf(whole, room)
+		var text_end: float = title.global_position.x + (room + shown) * 0.5
+		assert_lte(text_end, btn.global_position.x + 0.5,
+			"at %dpx the title ends before the button: %.0f vs %.0f" % [width, text_end, btn.global_position.x])
+	# And with room, it is centred on the whole line, not on what the button leaves.
+	assert_almost_eq(title.global_position.x + title.size.x * 0.5,
+		line.global_position.x + line.size.x * 0.5, 1.0, "centred on the panel when there is room")
+
+# A BOARD THE WIDEST CANVAS CANNOT HOLD GIVES UP THE DIFFERENCE (10 Dec 2026).
+# Every relic that grows the ground adds a column and copies stack: the test bot
+# (session VH) carried 23 Mine-R Constructions, a board of ~37 columns, and the
+# page ran off the right of a canvas already at its widest. The board's cells go
+# under CELL_MIN then, and only then; the cap lifts when the board shrinks back.
+func test_a_board_wider_than_the_widest_canvas_shrinks_to_fit_it() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var mine: ItemData = Data.get_item2(&"mine_r_construction")
+	for i in 30:
+		GameState.add_item(mine)
+	ow._refresh()
+	await wait_frames(12)
+	var page: Control = ow._scroll.get_child(0)
+	assert_lte(page.get_combined_minimum_size().x + 32.0, float(Settings.CANVAS_MAX_WIDTH) + 1.0,
+		"a %d-column board fits the widest canvas" % GameLoop2.grid_cols())
+	assert_lt(ow._board.cell_edge(), BattlefieldView.CELL_MIN, "by drawing its cells smaller")
+	assert_gte(ow._board.cell_edge(), BattlefieldView.CELL_FLOOR, "though never under the floor")
+	for it in GameState.inventory.duplicate():
+		if it is ItemData and (it as ItemData).id == mine.id:
+			GameState.remove_item(it)
+	ow._refresh()
+	await wait_frames(12)
+	assert_eq(BattlefieldView.width_cap(), -1, "and the cap is lifted once the board shrinks back")
+	assert_gte(ow._board.cell_edge(), BattlefieldView.CELL_MIN, "at the usual cell again")
+	BattlefieldView.set_width_cap(-1)
+
+# THE HEADER FITS THE WIDEST CANVAS (10 Dec 2026). Its stat chips grow with their
+# numbers, and the road strip clips what it draws but still asked for every
+# cover's width, so the test bot's session VG (level 106, 1418/1478 Health, 227
+# Shields, twelve stops) had a header 1,859px wide on a canvas that stops at
+# 1,760 and the Menu button off the right edge. The strip drops its oldest stops
+# until the header fits, and takes them back when there is room again.
+func test_the_header_drops_road_stops_rather_than_its_menu() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	var was := {"path": GameState.path_taken.duplicate(), "beaten": GameState.path_beaten.duplicate(),
+		"hp": GameState.hp, "max_hp": GameState.max_hp, "gold": GameState.gold,
+		"shields": GameState.bonus_shields, "level": GameState.player_level}
+	var road: Array[StringName] = []
+	var beaten: Array[bool] = []
+	for g in Data.all_games().slice(0, 14):
+		road.append(g.id)
+		beaten.append(true)
+	road.append(GameState.current_game_id)
+	beaten.append(false)
+	GameState.path_taken = road
+	GameState.path_beaten = beaten
+	GameState.max_hp = 99999999999
+	GameState.hp = 99999999999
+	GameState.gold = 999999999
+	GameState.bonus_shields = 99999999999
+	GameState.player_level = 999999
+	ow._refresh()
+	await wait_frames(12)
+	var header: Control = ow._header_bar
+	assert_lte(header.get_combined_minimum_size().x + 32.0, float(Settings.CANVAS_MAX_WIDTH) + 1.0,
+		"the header fits the widest canvas")
+	var stops: int = ow.route_strip_stops().size()
+	assert_lt(stops, ow.STRIP_MAX_STOPS, "by showing fewer stops (%d)" % stops)
+	assert_gte(stops, 1, "though never none")
+	GameState.max_hp = int(was["max_hp"])
+	GameState.hp = int(was["hp"])
+	GameState.gold = int(was["gold"])
+	GameState.bonus_shields = int(was["shields"])
+	GameState.player_level = int(was["level"])
+	ow._refresh()
+	await wait_frames(30)
+	assert_eq(ow.route_strip_stops().size(), ow.STRIP_MAX_STOPS, "and back to them all with the room back")
+	GameState.path_taken.assign(was["path"])
+	GameState.path_beaten.assign(was["beaten"])
+
+func test_the_haul_narrows_with_the_canvas_under_it() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	GameState.loot_items.clear()
+	GameState.pack_bags.clear()
+	for id in [&"holdall", &"leather_bag", &"potion_belt", &"fanny_pack"]:
+		GameState.add_bag_loot(id)
+	# "Known this run" open under the offer, as it stays once a player opens it:
+	# held to three cells it widened the payout past its budget by 40px (the
+	# suite found it, in a shard where an earlier test had left it open).
+	var fold_was: bool = LootDiscoveries.open
+	LootDiscoveries.open = true
+	Settings.request_canvas_width(1386)
+	await wait_frames(4)
+	var screen := PostCombatScreen.open(ow,
+		{"game": Data.all_games()[0], "beaten": true, "escaped": false,
+			"amulet": false, "res": {}},
+		[{"loot": {"type": "scroll", "id": &"scroll_of_fire"}}], false)
+	await wait_frames(8)
+	if screen.summary() != null:
+		screen.summary().queue_free()
+	Settings.reset_canvas_width()
+	await wait_frames(8)
+	assert_eq(get_viewport().get_visible_rect().size, Vector2(1280, 720), "the width given back")
+	_assert_fits("the haul once the canvas narrowed under it", screen)
+	screen.queue_free()
+	GameState.pack_bags.clear()
+	LootDiscoveries.open = fold_was
+
+# THE HAUL'S LEFT COLUMN SCROLLS (10 Dec 2026). A game before a boss puts the
+# BOSS INCOMING notice over the inventory, and the column then outgrew the frame:
+# the test bot (session VD, replayed) photographed it 887px tall in a 720 window,
+# with the Resources, the curses and the way out below the bottom edge.
+# EVERY CHARACTER FITS THE HAUL'S COLUMN (10 Dec 2026). The name sat on one line
+# beside the portrait, so the longest on the roster widened the 220px column by
+# 28px and the haul's frame by as much: only a run as that character showed it.
+func test_every_character_fits_the_hauls_character_column() -> void:
+	var host := Control.new()
+	UITheme.dress(host)
+	add_child_autofree(host)
+	var inv = load("res://scripts/redesign2/FullInventory.gd").new()
+	var was: StringName = GameState.character_id
+	var over: Array = []
+	for ch in Data.all_characters2():
+		GameState.character_id = ch.id
+		var col: Control = inv._character_column(PostCombatScreen.INV_CHAR_W)
+		host.add_child(col)
+		await wait_process_frames(1)
+		var w: float = col.get_combined_minimum_size().x
+		if w > PostCombatScreen.INV_CHAR_W + 0.5:
+			over.append("%s %dpx" % [ch.display_name, int(w)])
+		col.free()
+	GameState.character_id = was
+	inv.free()
+	assert_eq(over, [], "every character's column is %dpx at most" % int(PostCombatScreen.INV_CHAR_W))
+
+func test_the_haul_fits_with_a_boss_on_the_way() -> void:
+	var ow = load("res://scenes/redesign2/Overworld2.tscn").instantiate()
+	add_child_autofree(ow)
+	await wait_frames(6)
+	ow.choose_start(0)
+	await wait_frames(6)
+	for item in Data.all_items2().slice(0, 6):
+		GameState.add_item(item)
+	var screen := PostCombatScreen.open(ow,
+		{"game": Data.all_games()[0], "beaten": true, "escaped": false,
+			"amulet": false, "res": {}},
+		[{"loot": {"type": "scroll", "id": &"scroll_of_fire"}}], false, &"", "Medium")
+	await wait_frames(8)
+	if screen.summary() != null:
+		screen.summary().proceed()
+	await wait_frames(8)
+	_assert_fits("the haul with a boss on the way", screen)
+	var exit_btn: Control = screen._exit_btn
+	assert_true(get_viewport().get_visible_rect().encloses(exit_btn.get_global_rect()),
+		"and its way out on the screen: %s" % exit_btn.get_global_rect())
+	screen.queue_free()
+	GameState.inventory.clear()
+
+# THE DROP MODAL IS FITTED TO WHAT IT HOLDS ONCE THAT IS LAID OUT (10 Dec 2026).
+# It measured its body once, while building, when a wrapping label has no width
+# and reports a line per word: the curse modal the test bot photographed kept a
+# 533px body for 434px of content, a band of nothing above its bin, and ended
+# 6px below a 720p window. It also allowed a fixed 92px for what sits outside the
+# scroll, and a curse pins a bin over its button.
+func test_the_curse_modal_is_fitted_to_its_contents_and_inside_the_window() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child_autofree(host)
+	GameState.loot_items.clear()
+	var curse: Dictionary = GameState.curse_entry(Data.all_curse_cards()[0].id)
+	var drop: LootDropModal = LootDropModal.open_curse(host, curse)
+	await wait_process_frames(6)
+	var box: Rect2 = get_viewport().get_visible_rect()
+	assert_true(box.encloses(drop._panel.get_global_rect()),
+		"the panel is inside the window: %s in %s" % [drop._panel.get_global_rect(), box])
+	var content: float = (drop._body_scroll.get_child(0) as Control).get_combined_minimum_size().y
+	assert_almost_eq(drop._body_scroll.size.y, content, 1.0,
+		"the body is as tall as what it holds, with no band of nothing under it")
+	drop.queue_free()
+	await wait_process_frames(2)
+
+# THE RATING WINDOW SITS BELOW THE RUN'S HEADER (10 Dec 2026). It was 668px tall
+# and centred on the whole window, so on a 720 one it started at 26px, under the
+# ~62px header that is drawn over every gameplay window: no top edge, its title
+# pressed against the bar. It is centred in the room under the header now
+# (ModalScaffold.free_rect), giving up notes space and then cover to fit.
+func test_the_rating_window_sits_below_the_runs_header() -> void:
+	var game: GameData = null
+	for g in Data.all_games():
+		if (g as GameData).cover_path != "":
+			game = g
+			break
+	assert_not_null(game, "a game with a cover")
+	if game == null:
+		return
+	var box: Rect2 = get_viewport().get_visible_rect()
+	for top in [0.0, 62.0]:
+		ModalScaffold.reserved_top = top
+		var layer := CanvasLayer.new()
+		add_child_autofree(layer)
+		var modal = load("res://scripts/ui/RateGameModal.gd").new()
+		modal.setup(game.id, game)
+		layer.add_child(modal)
+		await wait_process_frames(3)
+		var at: Rect2 = modal._panel.get_global_rect()
+		assert_gte(at.position.y, top, "with %dpx reserved, the panel starts below it: %s" % [top, at])
+		assert_true(box.encloses(at), "and it is inside the window: %s in %s" % [at, box])
+		assert_gte(at.size.y, modal._panel.get_combined_minimum_size().y - 0.5,
+			"nothing in it is squeezed past its minimum")
+		if top == 0.0:
+			assert_eq(at.size.y, modal.PANEL_SIZE.y, "with nothing reserved, its full height")
+		layer.queue_free()
+		await wait_process_frames(1)
+	ModalScaffold.reserved_top = 0.0
+
+# AN EVENT CARRYING A TABLE STANDS UNDER THE RUN'S HEADER WITH ITS WAY OUT IN VIEW
+# (10 Dec 2026). A Note For Yourself, after Take and Give, is prose, a result line,
+# the card on a table and "Onward (leaving 1 behind)". The test bot's picture had
+# it 654px tall in the 657 under the header — touching the header and the window's
+# bottom edge — with Onward half under the fold. The panel is sized against the
+# room under the header now, the table gives way first, and past the table's floor
+# the buttons are pinned under the scroll. The third text is longer than any event
+# has, to be sure of reaching the pin.
+func _note_epilogue(extra: String) -> EventModal2:
+	var ev: EventData2 = Data.get_event2(&"a_note_for_yourself")
+	var modal: EventModal2 = EventModal2.open(add_child_autofree(Control.new()), ev)
+	modal._last_result = "You spot a loose brick within a pillar that catches your eye. " \
+		+ "You find a folded note and a card inside. It reads, \"The Heart awaits\" " \
+		+ "This is your handwriting." + extra
+	modal._last_text = "+Poisoned Stab, store 1 Card, Took Iron Wave from the note, " \
+		+ "left Poisoned Stab for next time"
+	modal.add_loot([{"type": "card", "id": &"iron_wave", "rarity": "Common",
+		"roll": 0, "roll_known": true}])
+	modal._show_epilogue()
+	return modal
+
+func test_an_event_with_a_table_keeps_its_way_out_in_view() -> void:
+	assert_not_null(Data.get_event2(&"a_note_for_yourself"), "regenerate the events")
+	if Data.get_event2(&"a_note_for_yourself") == null:
+		return
+	GameState.reset_run()
+	ModalScaffold.reserved_top = 62.0
+	var longer: String = " The brick is loose enough to pull out with two fingers, and " \
+		+ "behind it there is room for one more card, which is what the note asks you to leave."
+	for extra in ["", longer, longer + longer + longer]:
+		var modal: EventModal2 = _note_epilogue(extra)
+		await wait_process_frames(12)
+		var panel: Rect2 = modal._panel.get_global_rect()
+		var free: Rect2 = ModalScaffold.free_rect(modal)
+		assert_true(free.encloses(panel), "the panel is in the room under the header: %s in %s" % [panel, free])
+		# Half a gap at least: the bot's panel had 1.5px at the bottom and 1.5 at the top.
+		assert_gt(panel.position.y, free.position.y + UITheme.GAP * 0.5, "clear of the header")
+		assert_lt(panel.end.y, free.end.y - UITheme.GAP * 0.5, "clear of the window's bottom edge")
+		var exit: Rect2 = modal._exit_button.get_global_rect()
+		assert_true(panel.encloses(exit), "Onward is on the panel: %s" % exit)
+		var pinned: bool = modal._choice_box.get_parent() == modal._footer
+		if not pinned:
+			assert_true(modal._scroll.get_global_rect().encloses(exit),
+				"and in the scroll's view, not under its fold: %s in %s" % [exit, modal._scroll.get_global_rect()])
+		if extra.length() > longer.length():
+			assert_true(pinned, "prose no event has pins the buttons under the scroll")
+			assert_true(modal._exit_button.has_focus(), "and Onward keeps the focus it was given")
+		modal.dismiss()
+		await wait_process_frames(1)
+	ModalScaffold.reserved_top = 0.0
+	GameState.reset_run()
+
+# …and the event's Hide button is on the TITLE'S line, not on a row of its own
+# above it: that row was ~45px of nothing on a panel that runs out of height.
+func test_an_events_hide_button_shares_the_titles_line() -> void:
+	var ev: EventData2 = Data.get_event2(&"a_note_for_yourself")
+	assert_not_null(ev)
+	if ev == null:
+		return
+	var modal: EventModal2 = EventModal2.open(add_child_autofree(Control.new()), ev)
+	await wait_process_frames(3)
+	var hide: Button = null
+	for b in modal.find_children("*", "Button", true, false):
+		if (b as Button).text.contains("Hide"):
+			hide = b
+	var title: Label = null
+	for l in modal.find_children("*", "Label", true, false):
+		if (l as Label).text.contains(ev.display_name):
+			title = l
+	assert_not_null(hide)
+	assert_not_null(title)
+	if hide == null or title == null:
+		return
+	var h: Rect2 = hide.get_global_rect()
+	var t: Rect2 = title.get_global_rect()
+	assert_true(h.position.y < t.end.y and h.end.y > t.position.y,
+		"Hide stands on the title's line: %s beside %s" % [h, t])
+	assert_false(h.intersects(t), "and never over the title")
+	modal.dismiss()
+	await wait_process_frames(1)
+
+# A SINGLE OFFER SHRUNK BELOW ITS OWN HEIGHT GOES COMPACT (10 Dec 2026). The pack
+# gives way by drawing its cells smaller; the offer beside it cannot, and was cut
+# off mid-sentence with its Play button under a fold. Its description is dropped
+# (the hover card has it) and the Play button stays.
+func test_a_single_offer_squeezed_by_its_host_drops_its_description() -> void:
+	GameState.reset_run()
+	var host := VBoxContainer.new()
+	add_child_autofree(host)
+	var entry: Dictionary = {"type": "card", "id": &"iron_wave", "rarity": "Common",
+		"roll": 0, "roll_known": true}
+	var section: LootDropModal = LootDropModal.embed(host, host, host, [entry], true, 400.0, true)
+	await wait_process_frames(3)
+	var said: String = LootSystem.description(entry, true, true)
+	var _has_line := func() -> bool:
+		for n in section._offer_col.find_children("*", "", true, false):
+			if n.get("text") is String and String(n.get("text")).contains(said.substr(0, 12)):
+				return true
+		return false
+	assert_true(_has_line.call(), "at its full height the offer says what it does")
+	assert_true(section.shrink_body(1000.0), "the host takes the body down to its floor")
+	await wait_process_frames(3)
+	assert_true(section._compact_offer)
+	assert_false(_has_line.call(), "squeezed, the line goes")
+	var play: bool = false
+	for b in section._offer_col.find_children("*", "Button", true, false):
+		play = play or (b as Button).text.ends_with("now")
+	assert_true(play, "and the button that spends it stays")
+	GameState.reset_run()
+
+# A TOAST FOLLOWS ITS LANE (10 Dec 2026). Each line's width was fixed to the lane
+# it was posted in, so a toast posted while a long game name had widened the
+# canvas stood past the right edge of the window once the width was given back.
+func test_a_standing_toast_narrows_with_its_lane() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.theme = UITheme.shared()
+	add_child_autofree(host)
+	var toasts := NotificationToasts.new()
+	host.add_child(toasts)
+	await wait_process_frames(2)
+	toasts.set_lane(700, 680)
+	toasts._on_notified("New in the Collection: Leather Bag", UITheme.TEXT)
+	toasts._on_carded("Rank up", "Hades — Rank 2", UITheme.GOLD)
+	await wait_process_frames(3)
+	toasts.set_lane(690, 573)
+	await wait_process_frames(3)
+	for t in toasts._stack.get_children():
+		var r: Rect2 = (t as Control).get_global_rect()
+		assert_lte(r.end.x, 690.0 + 573.0 + 1.0,
+			"the toast ends where its lane does: %s" % r)

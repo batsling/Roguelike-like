@@ -54,6 +54,9 @@ signal finished(play_request: Dictionary)
 # The panel wants to be big — it is carrying an illustration and a page of prose
 # — but never bigger than the window it opens in.
 const PANEL_MAX := Vector2(880, 640)
+# Kept off the window's sides. Its height is not a margin off the WINDOW any more
+# but off the room under the run's header (_panel_size), which is the only room a
+# modal has; the y here is unused.
 const VIEW_MARGIN := Vector2(64, 64)
 const ART_COLUMN := 280.0
 # Below this the art column is dropped and the modal goes back to one column:
@@ -64,14 +67,12 @@ const TWO_COLUMN_MIN_WIDTH := 720.0
 # 460 the column allows so a portrait illustration cannot push the buttons off
 # the bottom of a small panel.
 const STACKED_ART_HEIGHT := 190.0
-# Header, margins and separators — everything in the panel that is not the
-# scrolling column. Subtracted from the viewport cap so the panel as a whole
-# stays inside the window.
-const HEADER_ALLOWANCE := 110.0
 # How tall an embedded drop table is given inside an event (§15). The 3x3 is three
 # rows of LootSlot plus its heading; below this the pack is cut off mid-grid, and
 # a slot you cannot see is a slot you cannot drag a bottle into.
 const LOOT_BODY_H := 400.0
+# The Hide button's width, and the margin the title keeps either side of it.
+const HIDE_W := 84.0
 
 var _event: EventData2 = null
 var _layer: CanvasLayer = null
@@ -93,6 +94,13 @@ var _choice_box: VBoxContainer = null
 # and only an event with more to say than fits should start scrolling. See _fit.
 var _right: VBoxContainer = null
 var _scroll: ScrollContainer = null
+# The row the art column and the scroll region share: everything in the panel
+# that is NOT it is the chrome _fit_now measures.
+var _body: HBoxContainer = null
+# THE BUTTONS, PINNED UNDER THE SCROLL when the column cannot be fitted any other
+# way (_pin_choices): the rule above them and the row they move to.
+var _choice_rule: Control = null
+var _footer: VBoxContainer = null
 # HIDDEN state. An event fires the moment a game is beaten, which is also when
 # the board is playing its resolve back and when a chest is being offered — three
 # things arriving on one screen, two of them covering the third. So the event can
@@ -186,11 +194,17 @@ func _start(host: Node, event: EventData2, game_id: StringName = &"") -> void:
 	_build()
 
 
+# The most room the panel may take: what is left of the window UNDER THE RUN'S
+# HEADER (ModalScaffold.free_rect), less a gap at either end. It used to be the
+# whole window less 64, and the header takes 63 of a 720p window — so an event
+# carrying a table (A Note For Yourself, after Take and Give) stood 654px tall in
+# the 657 under the header, touching the header at the top and the window's
+# bottom edge at the other end (the test bot's screen, 10 Dec 2026).
 func _panel_size() -> Vector2:
-	var view: Vector2 = get_viewport_rect().size
+	var free: Vector2 = ModalScaffold.free_rect(self).size
 	return Vector2(
-		minf(PANEL_MAX.x, maxf(420.0, view.x - VIEW_MARGIN.x)),
-		minf(PANEL_MAX.y, maxf(360.0, view.y - VIEW_MARGIN.y)))
+		minf(PANEL_MAX.x, maxf(420.0, free.x - VIEW_MARGIN.x)),
+		minf(PANEL_MAX.y, maxf(360.0, free.y - 2.0 * UITheme.GAP)))
 
 
 func _build() -> void:
@@ -227,6 +241,7 @@ func _build() -> void:
 	body.add_theme_constant_override("separation", UITheme.GAP_SECTION)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
+	_body = body
 
 	var art: Texture2D = _art()
 	# Decided once, from the PROMPT, and never revisited: a result printed later
@@ -257,6 +272,13 @@ func _build() -> void:
 	_right.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_right)
+	# FITTED AGAIN WHENEVER THE COLUMN'S HEIGHT MOVES, not only when the table says
+	# it changed. Prose rewraps when the panel's width settles, and a table that
+	# went compact (LootDropModal.shrink_body) rebuilds without a word — either one
+	# left the column taller than the fit it was given, with the way out half under
+	# the fold. _fit lands once a frame however often this fires, and it settles: a
+	# fit only ever shrinks the table toward its floor.
+	_right.minimum_size_changed.connect(_fit)
 
 	# Inside the scroll region rather than above it, so the art is part of what
 	# _fit measures and what gives way when the panel runs out of window. Outside
@@ -295,11 +317,17 @@ func _build() -> void:
 	_loot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right.add_child(_loot_box)
 	_mount_opening_loot()
-	_right.add_child(_rule())
+	_choice_rule = _rule()
+	_right.add_child(_choice_rule)
 	_choice_box = VBoxContainer.new()
 	_choice_box.add_theme_constant_override("separation", UITheme.GAP)
 	_choice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right.add_child(_choice_box)
+	# Empty and hidden until _pin_choices needs it, so it costs the panel nothing.
+	_footer = VBoxContainer.new()
+	_footer.add_theme_constant_override("separation", UITheme.GAP_WIDE)
+	_footer.visible = false
+	root.add_child(_footer)
 
 	_render()
 
@@ -317,14 +345,15 @@ func _header() -> Control:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	bar.alignment = BoxContainer.ALIGNMENT_END
+	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hide_btn := Button.new()
 	hide_btn.text = "⌄  Hide"
 	hide_btn.tooltip_text = "Put the event away and come back to it — nothing is decided."
-	hide_btn.custom_minimum_size = Vector2(84, 26)
+	hide_btn.custom_minimum_size = Vector2(HIDE_W, 26)
 	hide_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	hide_btn.pressed.connect(_hide_event)
 	bar.add_child(hide_btn)
-	col.add_child(bar)
 
 	col.add_child(title)
 	if _event.source_game != "":
@@ -334,7 +363,19 @@ func _header() -> Control:
 		from.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 		from.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 		col.add_child(from)
-	return col
+	# THE BUTTON SITS ON THE TITLE'S LINE, not on a line of its own above it. That
+	# row was ~45px of nothing but a button at its right end, on a panel whose
+	# height is what an event carrying a table runs out of first. The title keeps
+	# a margin as wide as the button on BOTH sides, so it stays centred on the panel
+	# and can never run underneath it.
+	var titles := MarginContainer.new()
+	titles.add_theme_constant_override("margin_left", int(HIDE_W) + UITheme.GAP)
+	titles.add_theme_constant_override("margin_right", int(HIDE_W) + UITheme.GAP)
+	titles.add_child(col)
+	var head := MarginContainer.new()
+	head.add_child(titles)
+	head.add_child(bar)
+	return head
 
 
 # The art column. Fixed width, height from the image's own aspect, so a portrait
@@ -750,7 +791,12 @@ func _fit_now() -> void:
 			or is_queued_for_deletion():
 		return
 	var wanted: float = _right.get_combined_minimum_size().y
-	var cap: float = _panel_size().y - HEADER_ALLOWANCE
+	# The cap is the room less the CHROME — the header, the margins, the panel's
+	# own border — MEASURED, not guessed. A constant (110) stood for it and the real
+	# figure was 124, so the panel came out 14px taller than its own cap.
+	var chrome: float = _panel.get_combined_minimum_size().y \
+		- _body.get_combined_minimum_size().y
+	var cap: float = _panel_size().y - chrome
 	# THE TABLE GIVES WAY BEFORE THE BUTTONS DO. A drop table asks for enough room
 	# to stand the 3x3 up in one piece (LOOT_BODY_H), and on an event that also
 	# carries prose and an outcome line that is more than the window has — which
@@ -760,9 +806,36 @@ func _fit_now() -> void:
 	if wanted > cap and _loot_section != null and is_instance_valid(_loot_section):
 		if _loot_section.shrink_body(wanted - cap):
 			wanted = _right.get_combined_minimum_size().y
+		elif _pin_choices():
+			# Moved out of the column: the next fit (the column's height just
+			# changed) measures the chrome with the buttons in it.
+			return
 	_scroll.custom_minimum_size.y = clampf(wanted, 90.0, cap)
 	_panel.size = _panel.get_combined_minimum_size()
 	_recentre()
+
+
+# THE WAY OUT IS PINNED WHEN NOTHING ELSE GIVES. An event carrying a table first
+# shrinks the table (above); at the table's floor, a long enough page of prose
+# still put the last button under the fold — 8px of a 42px "Onward" on a 720p
+# window. So the buttons and the rule over them move out of the scroll to sit under
+# it, where they are always on screen and the prose scrolls alone. ONE scroll for
+# words and buttons stays the rule everywhere else (see _build): this is only the
+# case where that rule would hide the answer. Returns whether anything moved.
+func _pin_choices() -> bool:
+	if _footer == null or _choice_box == null or _choice_box.get_parent() != _right:
+		return false
+	# Leaving the tree drops focus, and the epilogue's Onward HOLDS it on purpose
+	# (Enter walks on), so it is handed back once the move is done.
+	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	for node: Control in [_choice_rule, _choice_box]:
+		if node != null and is_instance_valid(node):
+			_right.remove_child(node)
+			_footer.add_child(node)
+	_footer.visible = true
+	if focused != null and is_instance_valid(focused) and focused.is_inside_tree():
+		focused.grab_focus()
+	return true
 
 
 # Centre the panel by writing its OFFSETS, not its position.

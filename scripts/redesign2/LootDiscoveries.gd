@@ -53,7 +53,12 @@ const WIDTH := LootSlot.CELL_W * 3
 
 # The whole section: the toggle, and — when open — the record under it. `on_toggle`
 # is what redraws the surface that owns it, since the fold changes its height.
-static func build(on_toggle: Callable, max_height: int = HEIGHT) -> Control:
+# `width` is the column it opens into: three cells under a pack, but the haul
+# screen puts it under the OFFER, one piece wide (232px), where a fold held to
+# 312 widened the payout past what the screen had budgeted and stood the haul
+# 40px off the window — on every haul after the player first opened it, since
+# the fold stays however it was left (the suite, 10 Dec 2026).
+static func build(on_toggle: Callable, max_height: int = HEIGHT, width: float = WIDTH) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 
@@ -78,12 +83,13 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT) -> Control:
 		return box
 
 	if learned == 0:
-		box.add_child(note("Nothing yet. Spending an unknown piece is what teaches you what it was."))
+		box.add_child(note("Nothing yet. Spending an unknown piece is what teaches you what it was.",
+			width))
 		return box
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(WIDTH, max_height)
+	scroll.custom_minimum_size = Vector2(width, max_height)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -91,13 +97,13 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT) -> Control:
 	box.add_child(scroll)
 
 	if not pills.is_empty():
-		inner.add_child(_row("Pills", pills))
+		inner.add_child(_row("Pills", pills, width))
 	if not scrolls.is_empty():
-		inner.add_child(_row("Scrolls", scrolls))
+		inner.add_child(_row("Scrolls", scrolls, width))
 	if not potions.is_empty():
-		inner.add_child(_row("Potions", potions))
+		inner.add_child(_row("Potions", potions, width))
 	if not wands.is_empty():
-		inner.add_child(_row("Wands", wands))
+		inner.add_child(_row("Wands", wands, width))
 	# What is left to learn, as a NUMBER rather than as a list of names — see the
 	# header: a row of blanks that could be counted would give the spares away.
 	#
@@ -108,18 +114,18 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT) -> Control:
 	var unknown: int = maxi(0, Data.all_pills().size() - pills.size())
 	if unknown > 0:
 		inner.add_child(note("%s out there, unlearned." % [
-			Plural.count(unknown, "more colour")]))
+			Plural.count(unknown, "more colour")], width))
 	var corked: int = maxi(0, Data.all_potions().size() - potions.size())
 	if corked > 0:
 		inner.add_child(note("%s out there, unlearned." % [
-			Plural.count(corked, "more bottle")]))
+			Plural.count(corked, "more bottle")], width))
 	var sticks: int = maxi(0, Data.all_wands().size() - wands.size())
 	if sticks > 0:
 		inner.add_child(note("%s out there, unlearned." % [
-			Plural.count(sticks, "more wand")]))
+			Plural.count(sticks, "more wand")], width))
 	return box
 
-static func _row(heading: String, entries: Array) -> Control:
+static func _row(heading: String, entries: Array, width: float = WIDTH) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	var head := Label.new()
@@ -130,7 +136,7 @@ static func _row(heading: String, entries: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", UITheme.GAP_TIGHT)
 	flow.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
-	flow.custom_minimum_size = Vector2(WIDTH, 0)
+	flow.custom_minimum_size = Vector2(width, 0)
 	col.add_child(flow)
 	for entry in entries:
 		flow.add_child(_chip(entry))
@@ -202,11 +208,11 @@ static func known_wands() -> Array:
 				"charges": wand.starting_charges()})
 	return out
 
-static func note(text: String) -> Label:
+static func note(text: String, width: float = WIDTH) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
 	l.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(WIDTH, 0)
+	l.custom_minimum_size = Vector2(width, 0)
 	return l

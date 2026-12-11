@@ -254,6 +254,10 @@ const GAP_BREAK := 24
 # Read it top to bottom: later entries draw over earlier ones.
 class Layer:
 	const PICK_BANNER := 110   # "click a piece in your pack" — a caption on the page
+	# The XP a game paid (XpPopup) and its RANK UP banners: over the page, under
+	# every modal. It sat at HEADER + 1 until 10 Dec 2026, which put the banner
+	# across an event's text and the card over the event's corner.
+	const XP_CARD := 115
 	const MENU_SCREEN := 120   # a screen the MAIN MENU raises (custom run)
 	const DROP := 122          # loot drop, an object's card
 	const EVENT := 123         # the D20 event, the boss notice
@@ -1331,6 +1335,28 @@ static func shared() -> Theme:
 static func dress(control: Control) -> void:
 	if control != null and control.theme == null:
 		control.theme = shared()
+
+# GODOT'S OWN FONT, as it was before `floor_engine_font` replaced it (Open Sans
+# SemiBold), which no screen in the game is meant to show. Kept so the test bot's
+# LayoutCheck can still tell a text that fell through to it.
+static var engine_font: Font = null
+
+# Make the game's text font the one a control under NO theme ends up with.
+# ThemeDB.fallback_font alone never did it: a control's font lookup ends at
+# Godot's DEFAULT theme, which carries its own font, and the fallback font is only
+# asked when that theme has none. So a label on a CanvasLayer nobody dressed drew
+# in Open Sans while fallback_font said VT323 — the XP card, the board's "Choose a
+# target" bar and the body of every ConfirmPanel raised on a bare layer (found by
+# the test bot, 10 Dec 2026). Called once, from Settings, before any screen.
+static func floor_engine_font(text_font: Font) -> void:
+	if text_font == null:
+		return
+	var engine: Theme = ThemeDB.get_default_theme()
+	if engine != null:
+		if engine_font == null:
+			engine_font = engine.default_font
+		engine.default_font = text_font
+	ThemeDB.fallback_font = text_font
 
 # --- the glyph font --------------------------------------------------------
 #

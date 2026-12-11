@@ -201,6 +201,19 @@ static func open(page: Node, snapshot: Dictionary, drops: Array,
 func _ready() -> void:
 	theme = UITheme.shared()
 	_build()
+	# THE PAYOUT'S WIDTH FOLLOWS THE CANVAS. The page behind this screen
+	# repopulates while it is up, and a narrower offering gives a widened canvas
+	# back (Overworld2._fit_canvas_to_page): with the budget worked out once, off
+	# the canvas the screen opened on, the frame was left 1319px wide in a 1280
+	# window, the pack and the way out past the right edge (test bot, session VE,
+	# 10 Dec 2026). The screen is the full window, so its own `resized` is the
+	# canvas changing; no viewport signal to outlive it.
+	resized.connect(_refit_payout)
+
+func _refit_payout() -> void:
+	if _loot_section != null and is_instance_valid(_loot_section) \
+			and not _loot_section.is_queued_for_deletion():
+		_loot_section.set_width_budget(_payout_budget())
 
 func _exit_tree() -> void:
 	if _inv != null and is_instance_valid(_inv) and not _inv.is_inside_tree():
@@ -730,7 +743,18 @@ func _left_column() -> Control:
 	_inv = load(FULL_INVENTORY_SCRIPT).new()
 	_inv.set("_page", _page)
 	_fill_inventory()
-	return col
+	# …AND IT SCROLLS, as the note above says, which it had stopped doing when the
+	# inventory moved into it: a game before a boss puts the BOSS INCOMING notice
+	# over the character, the stats and the relics, and the column grew the frame
+	# to 887px in a 720 window, the way out below the bottom edge (test bot,
+	# session VD, 10 Dec 2026). Across it stays as wide as its columns.
+	var scroll := ScrollContainer.new()
+	scroll.name = "LeftScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
+	return scroll
 
 var _inv_row: HBoxContainer = null
 # Narrower than the Full Inventory's own 250 + 330: the table beside them grows a
@@ -775,10 +799,14 @@ func _right_column() -> Control:
 # it mostly air. So it may take the frame's width less what the left column keeps
 # (`LEFT_MIN`) — the pack only shrinks once the screen genuinely cannot hold it.
 const LEFT_MIN := INV_CHAR_W + INV_ITEMS_W + 16.0
+# …and the left column's scrollbar, when it shows one (a boss notice over the
+# inventory): the payout is budgeted as if it always does, or the two together
+# would stand a bar's width past the frame.
+const LEFT_SCROLLBAR := 8.0
 
 func _payout_budget() -> float:
 	var frame_w: float = get_viewport_rect().size.x - INSET_X * 2.0 - 14.0 * 2.0 - 4.0
-	return maxf(float(LootDropModal.EMBED_W), frame_w - COLUMN_GAP - LEFT_MIN)
+	return maxf(float(LootDropModal.EMBED_W), frame_w - COLUMN_GAP - LEFT_MIN - LEFT_SCROLLBAR)
 
 # The payout, once its column is on the screen (see _fill_sections). Loot can
 # always be SPENT from here: this screen only opens once the report has resolved

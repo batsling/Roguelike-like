@@ -68,13 +68,19 @@ row on the spot**, while the game is still being played:
 | An event goal | claims it |
 
 **Identical bodies share one row** (`ReportChecklist.group_bodies`): the same
-enemy with the same goal and no status riding it is drawn once, with a **×N**
-chip, on both the report step and the standing list (and on the OBS overlay).
-**One tick is one body** — the box answers for the group's front-line body
-first, and the row comes back aimed at the next. Doing the deed twice is two
-ticks, on the honour system like everything else here. Bosses, counted goals
-(§7.7) and a body carrying any status keep a row each, because what hangs off
-them is theirs alone.
+enemy with the same goal and the SAME STATUSES — each at the same stacks, on the
+same clock, with nothing ticked against it yet (`group_key`) — is drawn once,
+with a **×N** chip, on both the report step and the standing list (and on the
+OBS overlay). Its clauses, ways out, bonuses and Poison and Freeze rows are drawn
+once under it. **One tick is one body, and the player says which** (the owner,
+11 Dec 2026): ticking a group's row opens the board pick the Old Beggar uses —
+the group's bodies are ringed on the board, the rest dimmed — and the body
+clicked is the one the tick is for; Back ticks nothing. A tick that arms rather
+than resolves (a bonus, Poison, Freeze, a `game beaten` goal) moves that body
+onto rows of its own, where it shows ticked and can be taken back. Doing the deed
+twice is two ticks, on the honour system like everything else here. Bosses and
+counted goals (§7.7) keep a row each. With no board to pick on, the front-line
+body is the one.
 
 **There are no take-backs.** The confirm is the safeguard; past it the row locks.
 An enemy that is already dead cannot be un-killed and a relic already in the pack
@@ -498,7 +504,7 @@ thing that aims at the board is a new use, not a new field.
 ### Verbs (map manipulation)
 | Verb | Effect |
 |---|---|
-| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it. |
+| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it. **A bashed game is not a way through** (the owner, 11 Dec 2026): every route the run SHOWS — the route badge, the steps on each card, the Optimal Path, the map's road, the Amulet on the route strip, the way home, the overlay — counts only games still standing (`RunGraph.open_distances` / `open_path_dag`), so bashing a corridor shut can turn a card into a Detour or `⛔ No route`. The **Amulet pressure (§7.4) counts the same map** (the owner, the same day: "It's not on the map so why would it count"), so a bash that lengthens the road eases the pressure with it. |
 | **Transmute** | **Turn a game into a random game, of *any* type, that is *not connected to the map*.** (New verb — this is the "replace with a fresh game" role bash used to have, now pulling from off-graph games.) It used to keep the game's type, with a setting that let Traditional out of its own; the owner dropped the type rule in October 2026 because the off-map pool is small and lopsided by type, and because Fracture 10's Collapse transmutes every game a run played at once (`docs/fracture-design.md` §7.4). |
 | **Dash** | **As in the current project: a total select, not a skip** — pick *any* connected game and move to it (bypassing the normal limited offering). Costs 1 dash charge. See `Overworld._try_dash`. **Earned by going back**: beat a game **this run has already played** — cleared, failed, or walked away from — and it pays **+1 Dash** (`Overworld2._grant_repeat_dash`). The trip back is what earns it; the goal still has to be met on the return. The offering flags such a card with `⚡ +1 DASH`. **The Dash panel is a LIST, and it has the controls a list wants** — see *Searching the Dash panel* below. |
 | **Scramble** | **Reroll the offering** — re-draw the games filling the (base three) choice slots, each with a freshly-rolled enemy/goal. At a node with no spare neighbours the slots hold and only the enemies change. Granted by the **D6** item. |
@@ -1793,6 +1799,16 @@ it where the run stands and `GameLoop2.end_of_game_price` adds the two
 surcharges; all three are pure, so the strip, the cards and the resolver cannot
 disagree about the number. A run with no Amulet picked, or standing somewhere
 with no route to it, reads as Distant.
+
+**The hops are over games still standing** (the owner, 11 Dec 2026: "It's not
+on the map so why would it count"). A bashed game is never offered again, so a
+road through it is one the run can never walk (§4's Bash row), and
+`GameLoop2.hops_to_amulet` counts the same map as the route badge
+(`RunGraph.open_distances`). Bashing a game on the shortest road makes the road
+longer and eases the pressure with it; bashing every road to the Amulet shut is
+no route, which reads as Distant like any other. For one afternoon the pressure
+stayed on the whole map while the badge did not, so after a bash the two
+disagreed; the owner asked why a game off the map should count, and it does not.
 
 **THIS REPLACED THE EXTRA TURNS.** The same ladder used to be read as *turns*:
 finish a game near the Amulet and every body on the board took one or two free
@@ -5140,11 +5156,13 @@ saying no for a reason the card cannot show, and re-laying the kinds to repair
 the promise would make a badge change under the player, which this section exists
 to prevent.
 
-One wrinkle worth knowing before drawing any of this: **`shortest_path_dag` is
-built from `neighbors()`, which does not filter bashed games** — only
-`open_degree` and the offering do. So a bashed node still draws on the route
-ladder while being unreachable. That is pre-existing, and §19 makes it visible
-rather than causing it, since the node it strands may now be a guaranteed one.
+One wrinkle that used to be worth knowing before drawing any of this:
+`shortest_path_dag` is built from `neighbors()`, which does not filter bashed
+games, so a bashed node drew on the route ladder while being unreachable. Since
+11 Dec 2026 nothing the player sees draws from it: the ladder, the map's road and
+the Optimal Path use `RunGraph.open_path_dag`, the same DAG over games still
+standing (§4's Bash row). `shortest_path_dag` is left for the run's own dealing
+(the start panel, the route floor), where nothing has been bashed yet.
 
 ### 19.3 What the road is guaranteed to hold
 
