@@ -127,7 +127,7 @@ Only one thing moves the board: a run you LOSE, one turn each. Handing a game in
 | 3 – 4 | 1 | Closing |
 | 2 or fewer | 2 | Doorstep |
 
-> These hops count bashed games too, so bashing the games around the Amulet does not slow the board — after a bash, a card's pace can be nearer than its route badge.
+> These hops are the route badge's: a bashed game is not a way through. Bash a game on the shortest road and the road gets longer, so the pressure eases with it.
 
 This is the whole reason routing is a decision. Route wide and the board fills slowly; run at the Amulet and every game you finish puts more on it, shoving the ones already there closer when the back is full. Neither is correct in general — what decides it is how full your board already is.
 

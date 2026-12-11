@@ -201,9 +201,9 @@ static func _ch_choosing() -> Dictionary:
 				"%d" % RunDifficulty.SPAWN_MID, "Closing"]),
 			_row(["%d or fewer" % (RunDifficulty.MID_HOPS - 1),
 				"%d" % RunDifficulty.SPAWN_NEAR, "Doorstep"]),
-			_note("These hops count bashed games too, so bashing the games around "
-				+ "the Amulet does not slow the board — after a bash, a card's pace "
-				+ "can be nearer than its route badge."),
+			_note("These hops are the route badge's: a bashed game is not a way "
+				+ "through. Bash a game on the shortest road and the road gets longer, "
+				+ "so the pressure eases with it."),
 			_p("This is the whole reason routing is a decision. Route wide and the "
 				+ "board fills slowly; run at the Amulet and every game you finish "
 				+ "puts more on it, shoving the ones already there closer when the "

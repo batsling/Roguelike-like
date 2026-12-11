@@ -11,31 +11,33 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
-- **A bashed game is not a way through any more — for the route, not for the
-  pressure (11 Dec 2026).** The owner's answer (option B) to the route badge
+- **A bashed game is not a way through any more — for the route and for the
+  Amulet pressure (11 Dec 2026).** The owner's answer to the route badge
   question from the bot's session BH, which stood on Blood Dungeon with five of
   its six doors bashed while the badge read 3 steps through one of them.
-  - **Every route the run shows counts only games still standing.** New in
+  - **Every distance to the Amulet counts only games still standing.** New in
     `RunGraph`: `open_distances` (a BFS that never steps through a bashed game)
     and `open_path_dag` (the shortest-path DAG over the same map), both cached by
     the bashed list and identical to the whole-map answers while nothing is
-    bashed. The route badge and each card's steps (`Overworld2.steps_to_amulet`,
-    which re-counts after any bash), the Optimal Path window, the card popup's
-    route, the map's road, the Amulet on the route strip, the way home on the
-    Collapse screen, the run-over screen's "steps left", the Rift Key's "two hops
-    nearer" and the OBS overlay's map and "N games to Amulet"
-    (`GameLoop2.route_steps`) all read them. A shut corridor turns a card into
-    `↩ Detour` or `⛔ No route`, which the manual now explains.
-  - **The Amulet pressure still counts the whole map**, bashed games included
-    (`GameLoop2.hops_to_amulet`, unchanged), so bashing around the Amulet cannot
-    slow the board. Each card's pace row reads the same distance through the new
-    `Overworld2.pressure_steps`, so it still quotes what the board will do. After
-    a bash the badge can read further than the pace — the spec (§4's Bash row,
-    §7.4) and the manual both say so.
+    bashed. The route badge, each card's steps and its pace row
+    (`Overworld2.steps_to_amulet`, which re-counts after any bash), the Optimal
+    Path window, the card popup's route, the map's road, the Amulet on the route
+    strip, the way home on the Collapse screen, the run-over screen's "steps
+    left", the Rift Key's "two hops nearer", the OBS overlay — and the AMULET
+    PRESSURE itself (`GameLoop2.hops_to_amulet`) — all read them. A shut
+    corridor turns a card into `↩ Detour` or `⛔ No route`, which the manual now
+    explains.
+  - **The pressure followed the badge the same day.** It first shipped with the
+    pressure left on the whole map (`cb92f8a`), so bashing near the Amulet could
+    not slow the board, and after a bash the badge and the pace row disagreed.
+    The owner: "It's not on the map so why would it count". Now a bash that
+    lengthens the road eases the pressure with it, and one that shuts every road
+    reads as no route, which has always been Distant.
   - **The bot reads the badge again.** It had kept its own count of the open map
     since BH; that copy is gone. Tests: a card turned into a dead end reads
     `↩ Detour +1`, its Optimal Path skips what was shut and is as long as the
-    badge, and the pressure has not moved (`test_overworld2`, `test_play_bot`).
+    badge, and the pressure and the pace row count the same road
+    (`test_overworld2`, `test_play_bot`).
 - **Usable relics with no charge stack in the relic strip (11 Dec 2026).** IV
   Bag, War Paint and Whetstone (Slay the Spire) now share one tile with a ×N, the
   way passive relics have since 5 Dec. Their Use button is always ready, so one

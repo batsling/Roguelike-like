@@ -1131,18 +1131,18 @@ static func _dag_from(d_from_start: Dictionary, d_to_amulet: Dictionary,
 
 # --- the map AS IT STANDS: a bashed game is not a way through ---------------
 #
-# THE ROUTE THE PLAYER IS SHOWN counts only games still standing (the owner, 11
-# Dec 2026, choosing "fix the badge only"). Bash takes a game out of every
+# THE RUN'S DISTANCE TO THE AMULET counts only games still standing (the owner,
+# 11 Dec 2026: the badge first, then the pressure the same day). Bash takes a game out of every
 # offering for the rest of the run, so a shortest road through one is a road the
 # run can never walk — and the badge used to count it anyway: session BH stood on
 # Blood Dungeon with five of its six doors bashed, the badge read 3 steps through
 # one of them, and the only way on was back out the sixth.
 #
 # So the route badge, the steps on each card, the Optimal Path, the map's road,
-# the strip's Amulet and the overlay read these. THE AMULET PRESSURE DOES NOT
-# (GameLoop2.hops_to_amulet stays on `bfs_distances`, the whole map): the owner
-# kept it there, so bashing near the Amulet cannot be used to slow the board.
-# The two can now disagree after a bash, and that is the decision, not a bug.
+# the strip's Amulet and the overlay read these, and so does the AMULET PRESSURE
+# (GameLoop2.hops_to_amulet): "It's not on the map so why would it count".
+# Bashing a game on the shortest road lengthens the road and eases the pressure
+# with it; bashing every road shut is no route, which reads as Distant.
 #
 # With nothing bashed these ARE the whole-map answers (the same shared, read-only
 # Dictionaries), so a run that never bashes reads exactly what it always did.

@@ -2444,8 +2444,8 @@ func _hold_route_map(modal) -> void:
 # Path is layered from (RunGraph.open_path_dag), so a card's badge and the map it
 # opens can never disagree. A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec
 # 2026): it is never offered again, so a road through it is one the run cannot
-# walk. The AMULET PRESSURE still counts the whole map (GameLoop2.hops_to_amulet,
-# and `pressure_steps` below for the card's pace row) — the owner kept it there.
+# walk — and the AMULET PRESSURE counts the same map (GameLoop2.hops_to_amulet),
+# so a card's badge and its pace row are read off one distance.
 # Re-read with each offering, so a change of amulet or game filter is picked up,
 # and after any bash, so the cards still on the table re-count at once.
 func _rebuild_amulet_distances() -> void:
@@ -2468,20 +2468,6 @@ func steps_to_amulet(game_id: StringName) -> int:
 		var on: int = steps_to_amulet(StringName(_key_cards[game_id]))
 		return on + 1 if on >= 0 else -1
 	return int(_amulet_dist[game_id]) if _amulet_dist.has(game_id) else -1
-
-# Hops from `game_id` to the Amulet over the WHOLE map, bashed games included:
-# the distance the Amulet pressure is priced on (GameLoop2.hops_to_amulet), so a
-# card's pace row quotes what the board will really do there. Everything that
-# shows the player a ROUTE reads `steps_to_amulet` instead.
-func pressure_steps(game_id: StringName) -> int:
-	var amulet: StringName = GameState.goal_game_id()
-	if game_id == &"" or amulet == &"":
-		return -1
-	var dist: Dictionary = RunGraph.bfs_distances(amulet)
-	if not dist.has(game_id) and _key_cards.has(game_id):
-		var on: int = pressure_steps(StringName(_key_cards[game_id]))
-		return on + 1 if on >= 0 else -1
-	return int(dist[game_id]) if dist.has(game_id) else -1
 
 # What a card is, as a route: is it the Amulet, does it step toward it, or does
 # it cost you ground? Returned as {"text", "color", "tip"} so the card and its
@@ -2539,10 +2525,8 @@ func route_note(choice: Dictionary) -> Dictionary:
 # `bodies` is there so a caller (and a test) can ask the number without parsing
 # the sentence.
 func turn_note(choice: Dictionary) -> Dictionary:
-	# The WHOLE map's distance, not the route badge's: the pressure is priced on
-	# it (see pressure_steps), so after a bash the two lines can differ.
-	var here: int = pressure_steps(GameState.current_game_id)
-	var there: int = pressure_steps(choice.get("slot", &""))
+	var here: int = steps_to_amulet(GameState.current_game_id)
+	var there: int = steps_to_amulet(choice.get("slot", &""))
 	# The Amulet card ends the run on the spot: nothing walks on after it, and
 	# warning about bodies there would just be alarming.
 	if bool(choice.get("amulet", false)):

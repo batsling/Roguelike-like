@@ -5925,12 +5925,12 @@ func test_a_card_that_walks_away_reads_as_a_detour() -> void:
 		assert_true(String(_ui.route_note({"slot": level, "amulet": false})["text"]).contains("Sideways"),
 			"and standing still is labelled that")
 
-# A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec 2026, "fix the badge
-# only"). Session BH stood on Blood Dungeon with five of its six doors bashed and
-# the badge read 3 steps through one of them, so the nearest card was a dead end.
-# The route the run SHOWS counts only games still standing; the Amulet PRESSURE
-# still counts the whole map, so bashing near the Amulet cannot slow the board.
-func test_a_road_through_a_bashed_game_is_not_counted_but_the_pressure_still_is() -> void:
+# A BASHED GAME IS NOT A WAY THROUGH (the owner, 11 Dec 2026). Session BH stood
+# on Blood Dungeon with five of its six doors bashed and the badge read 3 steps
+# through one of them, so the nearest card was a dead end. Every distance to the
+# Amulet now counts only games still standing — the route badge, the Optimal
+# Path, and the AMULET PRESSURE too ("It's not on the map so why would it count").
+func test_a_road_through_a_bashed_game_is_counted_by_nothing() -> void:
 	var here: StringName = GameState.current_game_id
 	var amulet: StringName = GameState.goal_game_id()
 	# A card clear of the Amulet with doors of its own to shut, other than the one
@@ -5947,11 +5947,8 @@ func test_a_road_through_a_bashed_game_is_not_counted_but_the_pressure_still_is(
 	if slot == &"":
 		pending("no card on this offering has a door to shut")
 		return
-	var badge: int = _ui.steps_to_amulet(slot)
-	var hops: int = GameLoop2.hops_to_amulet()
-	assert_eq(_ui.pressure_steps(slot), badge,
-		"with nothing bashed the badge and the pace count the same map")
-	assert_eq(GameLoop2.route_steps(), hops, "…and so do the run's own two counts")
+	assert_eq(GameLoop2.hops_to_amulet(), _ui.steps_to_amulet(here),
+		"the pressure and the badge count one distance")
 	var shut: Array = []
 	for nb in RunGraph.neighbors(slot):
 		if nb != here and not GameLoop2.is_bashed(nb):
@@ -5974,10 +5971,12 @@ func test_a_road_through_a_bashed_game_is_not_counted_but_the_pressure_still_is(
 	if after >= 0:
 		assert_eq((dag.get("layers", []) as Array).size() - 1, after,
 			"the Optimal Path is as long as the badge says")
-	# THE PRESSURE KEPT THE WHOLE MAP.
-	assert_eq(_ui.pressure_steps(slot), badge, "the pace row still counts the bashed doors")
-	assert_eq(GameLoop2.hops_to_amulet(), hops, "and so does the pressure where the run stands")
-	assert_eq(GameLoop2.route_steps(), back, "while the run's route count is the badge's")
+	# THE PRESSURE COUNTS THE SAME ROAD: where the run stands, and on the card.
+	assert_eq(GameLoop2.hops_to_amulet(), back, "the pressure counts the open map")
+	assert_eq(GameLoop2.pressure(), RunDifficulty.pressure_for_hops(back))
+	var pace: Dictionary = _ui.turn_note({"slot": slot, "amulet": false})
+	assert_eq(int(pace["bodies"]), RunDifficulty.pressure_for_hops(after),
+		"the card's pace row quotes the dead end's real distance")
 
 # The popup opens UNDER the run's header bar, not behind it. The bar is opaque
 # and drawn over every modal the run raises; the popup grew past its nominal

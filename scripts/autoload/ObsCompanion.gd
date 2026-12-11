@@ -441,8 +441,8 @@ func _vitals() -> Dictionary:
 	}
 
 func _run_line() -> Dictionary:
-	# The ROUTE's count, as the page's badge reads it: never through a bashed game.
-	var hops: int = GameLoop2.route_steps()
+	# Never through a bashed game, as the page's badge and the pressure count it.
+	var hops: int = GameLoop2.hops_to_amulet()
 	var amulet: GameData = Data.get_game(GameState.amulet_game_id)
 	return {
 		"played": GameState.games_played,
