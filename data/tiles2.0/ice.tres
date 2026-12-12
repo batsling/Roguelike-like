@@ -14,5 +14,6 @@ decay_text = "Until Removed"
 triggers = {"enemy_enters": [{"op": "apply_status", "status": "freeze", "value": 1}, {"op": "slide"}]}
 interactions = {"tile:fire": ["remove_tile"]}
 draw = "floor"
+tags = PackedStringArray("ground")
 file = "Ice"
 image = ExtResource("2_img")

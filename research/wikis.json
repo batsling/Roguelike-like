@@ -815,6 +815,10 @@
   "checked": "2026-10-11",
   "wiki": null
  },
+ "Antipaint": {
+  "checked": "2026-12-12",
+  "wiki": null
+ },
  "Aotenjo: Infinite Hands": {
   "checked": "2026-10-11",
   "wiki": null
@@ -7099,6 +7103,26 @@
   "checked": "2026-10-11",
   "wiki": null
  },
+ "Drunken Goddess Reflux": {
+  "api": "https://drunken-goddess-reflux.fandom.com/api.php",
+  "articles": 2,
+  "blurb": "Drunken Goddess Reflux Welcome to the ! We're a collaborative community about created by fans and for fans like you! This wiki is an online encyclopedia which anyone can edit and contribute to, creating a new page or improving an existing o",
+  "categories": {},
+  "checked": "2026-12-12",
+  "counts": {
+   "characters": 0,
+   "events": 0,
+   "goals": 0,
+   "locations": 0,
+   "loot": 0,
+   "statuses": 0
+  },
+  "match": "check",
+  "pages": {},
+  "signal": "",
+  "sitename": "Drunken Goddess Reflux Wiki",
+  "wiki": "https://drunken-goddess-reflux.fandom.com"
+ },
  "Dungeon Clawler": {
   "api": "https://dungeon-clawler.fandom.com/api.php",
   "articles": 216,
@@ -9170,6 +9194,10 @@
   "checked": "2026-10-11",
   "wiki": null
  },
+ "Froguelike": {
+  "checked": "2026-12-12",
+  "wiki": null
+ },
  "From The Top": {
   "api": "https://from-the-top.fandom.com/api.php",
   "articles": 6,
@@ -10082,6 +10110,10 @@
   "signal": "",
   "sitename": "Griftlands Wiki",
   "wiki": "https://griftlands.fandom.com"
+ },
+ "GrimKeep": {
+  "checked": "2026-12-12",
+  "wiki": null
  },
  "Guidus": {
   "api": "https://guidus.fandom.com/api.php",
@@ -20198,6 +20230,26 @@
   "sitename": "Sparklite Wiki",
   "wiki": "https://sparklite.fandom.com"
  },
+ "Sparrow Warfare": {
+  "api": "https://sparrowwarfare.wiki.gg/api.php",
+  "articles": 13,
+  "blurb": "",
+  "categories": {},
+  "checked": "2026-12-12",
+  "counts": {
+   "characters": 0,
+   "events": 0,
+   "goals": 0,
+   "locations": 0,
+   "loot": 0,
+   "statuses": 0
+  },
+  "match": "check",
+  "pages": {},
+  "signal": "",
+  "sitename": "Sparrow Warfare Wiki",
+  "wiki": "https://sparrowwarfare.wiki.gg/"
+ },
  "Spell Disk": {
   "api": "https://spell-disk.fandom.com/api.php",
   "articles": 11,
@@ -22097,6 +22149,36 @@
   "signal": null,
   "sitename": "TerraTech Legion Wiki",
   "wiki": "https://terratech-legion.fandom.com"
+ },
+ "Terracards": {
+  "also": [
+   "https://terracards.fandom.com/api.php"
+  ],
+  "api": "https://terracards.wiki.gg/api.php",
+  "articles": 17,
+  "blurb": "Welcome to the Official ! We are currently maintaining articles. Please feel free to contribute by creating new articles or expanding existing ones. ## The Game You've inherited your grandfather's farm, which has been reduced to a lone isla",
+  "categories": {},
+  "checked": "2026-12-12",
+  "counts": {
+   "characters": 0,
+   "events": 0,
+   "goals": 0,
+   "locations": 0,
+   "loot": 0,
+   "statuses": 0
+  },
+  "match": "check",
+  "pages": {
+   "locations": [
+    "Structures"
+   ],
+   "loot": [
+    "Items"
+   ]
+  },
+  "signal": "",
+  "sitename": "Terracards Wiki",
+  "wiki": "https://terracards.wiki.gg/"
  },
  "Terraformers": {
   "api": "https://terraformers.fandom.com/api.php",
@@ -24617,6 +24699,10 @@
  },
  "Waku Waku Puyo Puyo Dungeon": {
   "checked": "2026-10-11",
+  "wiki": null
+ },
+ "Walk Hero": {
+  "checked": "2026-12-12",
   "wiki": null
  },
  "Wall World": {

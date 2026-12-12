@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3 uid="uid://ability_flying"]
+
+[ext_resource type="Script" path="res://scripts/resources/AbilityData.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"flying"
+display_name = "Flying"
+kind = &"movement"
+variables = ""
+params = PackedStringArray()
+description = "Ground tagged tiles and units have no effect on this enemy"
+effect = "passive: flying"
+triggers = {
+    &"passive": [{"op": &"flying", "args": PackedStringArray()}]
+}
+file = "Flying"

@@ -14,5 +14,6 @@ decay_text = "3 Games"
 triggers = {"enemy_enters": [{"op": "apply_status", "status": "bleed", "value": 1}], "enemy_attacks": [{"op": "apply_status", "status": "bleed", "value": 1}]}
 interactions = {}
 layer = "top"
+tags = PackedStringArray("ground")
 file = "Glass"
 image = ExtResource("2_img")

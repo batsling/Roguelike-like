@@ -27,5 +27,5 @@ stun_per_food = {}
 replay_gain = {}
 weapon_retrigger = {}
 source_game = "Enter the Gungeon"
-tags = PackedStringArray()
+tags = PackedStringArray("gun")
 file = "LilBomber"

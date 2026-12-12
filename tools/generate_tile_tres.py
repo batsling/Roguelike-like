@@ -9,7 +9,13 @@ a body and travels with it, a tile effect stays where it was put — and it is n
 unit either, though the two share this file's DSL: a unit is a body standing on a
 cell, a tile effect is something done to the ground under it, and they layer.
 
-  tiles2.0: Name | Description | Effect | Interactions | Decay | Img | Draw | Layer
+  tiles2.0: Name | Description | Effect | Interactions | Decay | Tags | Img | Draw | Layer
+
+  Tags            comma-separated, lowercased (`Ground`): what the tile IS. A
+                  `ground` tile lies on the floor, so a body with Flying passes
+                  over it untouched (Ice, Web, Glass — never Fire; the owner,
+                  12 Dec 2026). Units carry the same word in their own Tag
+                  column (Landmine).
 
 EFFECT DSL — semicolon-separated clauses, each either a TRIGGER header or one
 effect belonging to the trigger before it, exactly like the item sheet's:
@@ -260,6 +266,8 @@ def tile_tres(row: dict):
     layer = (_clean(row.get("Layer")) or "ground").lower()
     if layer not in ("ground", "top"):
         raise ValueError("%s: Layer is %r — blank, Ground or Top" % (what, layer))
+    tags = [t.strip().lower() for t in (_clean(row.get("Tags")) or "").split(",")
+            if t.strip()]
     img = image_path(file, IMG_DIR, IMG_RES_PREFIX)
 
     steps = 3 if img else 2
@@ -286,6 +294,9 @@ def tile_tres(row: dict):
         lines.append('draw = "%s"' % draw)
     if layer != "ground":
         lines.append('layer = "%s"' % layer)
+    if tags:
+        lines.append("tags = PackedStringArray(%s)"
+                     % ", ".join('"%s"' % gd_str(t) for t in tags))
     lines.append('file = "%s"' % gd_str(file))
     if img:
         lines.append('image = ExtResource("2_img")')

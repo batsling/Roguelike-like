@@ -45,7 +45,7 @@ func test_the_two_balls_are_rays_with_one_bounce() -> void:
 	var f: WeaponData = Data.get_weapon(&"freeze_ball")
 	var g: WeaponData = Data.get_weapon(&"glacier")
 	assert_eq([f.rarity, f.size, f.aim, f.bounce, f.area, f.stun, f.statuses],
-		["Common", Vector2i(1, 1), "ray", 1, "cell", 1, {"freeze": 1}])
+		["Common", Vector2i(1, 1), "ray", 1, "1x1", 1, {"freeze": 1}])
 	assert_eq([g.rarity, g.size, g.aim, g.bounce, g.area, g.stun, g.statuses],
 		["Rare", Vector2i(2, 2), "ray", 1, "3x3", 1, {"freeze": 1}])
 	assert_false(f.stun_on_hit)

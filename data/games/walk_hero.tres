@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GameData" load_steps=2 format=3 uid="uid://game_walk_hero"]
+
+[ext_resource type="Script" path="res://scripts/resources/GameData.gd" id="1_game"]
+
+[resource]
+script = ExtResource("1_game")
+id = &"walk_hero"
+display_name = "Walk Hero"
+year = 2026
+type = 1
+games_influenced = Array[StringName]([])
+influence_sources = PackedStringArray()
+influence_relations = PackedStringArray()
+tags = PackedStringArray()
+enemy_pool = Array[StringName]([])
+item_pool = Array[StringName]([])
+special_effects = PackedStringArray()
+cover_path = "res://images2.0/games/walk-hero.png"
+owned = false
+file_location = ""
+steam_page = "https://store.steampowered.com/app/1970220/Walk_Hero/"
+win_rate = 26.3
+win_proof = "https://steamcommunity.com/stats/1970220/achievements/"
+win_note = "No plain win; the easiest is \"Both Keys Turned\": Win a run as the Dwarf"
