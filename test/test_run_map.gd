@@ -252,6 +252,14 @@ func test_a_journey_line_that_grows_after_the_fit_is_refitted() -> void:
 	await _settled(modal)
 	var ladder: Vector2 = modal._canvas_holder.custom_minimum_size
 	room = modal._scroller.size
+	if modal._zoom <= modal.FIT_ZOOM_MIN + 0.001:
+		# Too big to fit LEGIBLY in what the line left: the refit went to the floor
+		# and stopped, and the route scrolls (the owner, 13 Dec 2026: scroll a big
+		# route rather than shrink it to nothing). What is pinned is that the refit
+		# RAN — it shrank as far as it may — rather than leaving the first fit.
+		assert_almost_eq(modal._zoom, modal.FIT_ZOOM_MIN, 0.001,
+			"the refit shrinks as far as the legibility floor and scrolls the rest")
+		return
 	assert_lte(ladder.y, room.y + 1.0, "and the refit fits it back down: ladder %s in %s" % [ladder, room])
 	assert_lte(ladder.x, room.x + 1.0, "and across")
 
@@ -550,3 +558,71 @@ func test_a_bend_takes_the_gap_between_two_boxes() -> void:
 		for k in ["1|top", "1|mid", "1|low"]:
 			assert_false(LADDER._segment_hits_rect(pts[i], pts[i + 1], rects[k]),
 				"clear of %s" % k)
+
+# --- the paper map (the owner, 13 Dec 2026) -------------------------------------
+# "a cleaner version of the optimal map … allow scrolling so it can fit a larger
+# thing": covers on ruled paper, a step count over each column, your token ahead
+# of a preview, and a route bigger than its window dragged rather than shrunk.
+
+# A small route of real games: one start, a fork of two, one end.
+func _fork_cfg(preview: bool, origin: StringName = &"") -> Dictionary:
+	var g: Array = Data.all_games().slice(0, 5).map(func(x): return (x as GameData).id)
+	return {"data": {"layers": [[g[0]], [g[1], g[2]], [g[3]]], "edges": [
+		{"from": g[0], "to": g[1], "from_depth": 0, "to_depth": 1},
+		{"from": g[0], "to": g[2], "from_depth": 0, "to_depth": 1},
+		{"from": g[1], "to": g[3], "from_depth": 1, "to_depth": 2},
+		{"from": g[2], "to": g[3], "from_depth": 1, "to_depth": 2}]},
+		"current": g[0], "amulet": g[3], "preview": preview, "origin": origin}
+
+func _heads(canvas: Node) -> Array:
+	return canvas.get_children().filter(func(c): return String(c.name).begins_with("StepHead"))
+
+func test_a_preview_starts_from_your_token() -> void:
+	var here: StringName = (Data.all_games()[4] as GameData).id
+	var plain = autofree(LADDER.build(_fork_cfg(true)))
+	var from_you = autofree(LADDER.build(_fork_cfg(true, here)))
+	assert_null(plain.get_node_or_null("Origin"), "no origin given, no token")
+	assert_not_null(from_you.get_node_or_null("Origin"), "your token stands ahead of the considered game")
+	assert_eq(from_you.segments.size(), plain.segments.size() + 1,
+		"with one road from you into the game being considered")
+	assert_eq(_heads(from_you).size(), 3, "and the steps count from you: three columns after yours")
+	assert_eq(_heads(plain).size(), 2)
+
+func test_the_game_you_stand_on_is_your_token_and_is_not_a_step() -> void:
+	var canvas = autofree(LADDER.build(_fork_cfg(false)))
+	assert_eq(_heads(canvas).size(), 2, "steps 1 and 2: the column you stand on has no step")
+	var labels: Array = _heads(canvas).map(func(h): return (h as Label).text)
+	assert_eq(labels, ["step 1", "step 2"])
+	var yours: Panel = null
+	for c in canvas.get_children():
+		if c is Panel and c.get_node_or_null("PlayerMark") != null:
+			yours = c
+	assert_not_null(yours, "your game is drawn as your token")
+	if yours != null:
+		assert_null(yours.get_node_or_null("Cover"), "not as its cover")
+
+func test_a_columns_covers_line_up() -> void:
+	# A sideways nudge let a steep arrow clip its own column's neighbour and be
+	# bent out round the whole column (route_around), along the paper's edge.
+	var canvas = autofree(LADDER.build(_fork_cfg(false)))
+	var xs: Dictionary = {}
+	for c in canvas.get_children():
+		if c is Panel and c.get_node_or_null("Caption") != null:
+			xs[int(round((c as Panel).position.x))] = true
+	assert_eq(xs.size(), 3, "three columns, three left edges: %s" % str(xs.keys()))
+	for seg in canvas.segments:
+		assert_lte((seg as Array).size(), 4, "and no road needed bending round a box")
+
+func test_the_paper_can_be_dragged_when_the_route_is_bigger_than_its_window() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size = Vector2(200, 150)
+	add_child_autofree(scroll)
+	var canvas = LADDER.build(_fork_cfg(false))
+	canvas.custom_minimum_size = Vector2(900, 600)
+	scroll.add_child(canvas)
+	await wait_frames(2)
+	assert_true(canvas.can_pan(), "a map bigger than its window can be dragged")
+	canvas.pan(Vector2(-120, -40))
+	await wait_frames(1)
+	assert_eq(scroll.scroll_horizontal, 120, "dragging left moves the view right")
+	assert_eq(scroll.scroll_vertical, 40, "and up moves it down")

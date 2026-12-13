@@ -91,11 +91,13 @@ const PANEL_MARGIN := Vector2(44, 96)
 const VIEW_MARGIN := Vector2(60, 72)
 # Clear space kept between the ladder and the window's left and right edges.
 const LADDER_PAD_X := 54.0
-# How far the opening fit is allowed to shrink the ladder. Past this the game
-# names stop being readable and scrolling a bigger ladder is the better deal.
-# The node labels hold a 9px floor of their own (RouteLadder), so a route squeezed
-# this far is still a route with names on it.
-const FIT_ZOOM_MIN := 0.40
+# How far the opening fit is allowed to shrink the ladder. Past this the covers
+# and names stop being readable and scrolling a bigger ladder is the better deal —
+# the owner asked for exactly that (13 Dec 2026: "allow scrolling so it can fit a
+# larger thing"), so the floor came up from 0.40, where a big route was a page of
+# postage stamps, to where a box is still a cover with a name under it. The map
+# can be dragged as well as wheeled (RouteLadder.GraphCanvas).
+const FIT_ZOOM_MIN := 0.80
 const FIT_SLACK := 0.96
 
 func _init() -> void:
@@ -477,6 +479,8 @@ func _ladder_cfg() -> Dictionary:
 		"choice_ids": _choice_ids,
 		"zoom": _zoom,
 		"preview": _preview,
+		# A preview's road starts from your token (RouteLadder `origin`).
+		"origin": GameState.current_game_id if _preview else &"",
 		"on_node": func(id: StringName, depth: int): open_node_card(id, depth),
 		"room": spread_room(),
 	}

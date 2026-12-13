@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Optimal Path is drawn on paper (13 Dec 2026).** The owner picked a
+  mockup ("a cleaner version of the optimal map") and asked for the real map to
+  look like it, scrolling where a route is too big to fit. `RouteLadder` now
+  draws the route on the drawn map's ruled parchment: covers in role-coloured
+  frames with their names on paper chips underneath, a `step N` chip over every
+  column, and your character as a round token on the game you stand on. A
+  preview (the popup a card opens, and the map from it) starts from your token,
+  with the road from where you are into the game being considered. Columns no
+  longer nudge sideways, which also stopped arrows being bent out round a whole
+  column along the paper's edge. A big route is no longer shrunk to postage
+  stamps: boxes stop at `BOX_MIN`, the map window's opening fit stops at 0.8
+  instead of 0.4, and the rest scrolls, wheeled or dragged across the paper.
+  Tests in `test_run_map.gd`.
+
 - **The 12 Dec upload: seven games, Freeze on the board, Flying, the Coven as
   a boss, and the weapon sheet tidied (12 Dec 2026).**
   - **Seven new games** from the owner's sheet: Drunken Goddess Reflux, Sparrow

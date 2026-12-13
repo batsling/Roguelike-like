@@ -1066,7 +1066,9 @@ func _rung(id: StringName, depth: int, last: int) -> Dictionary:
 		"kind_name": "Shop" if ShopSystem.is_shop(id) else "",
 		"kind_color": "#" + UITheme.SHOP_GREEN.to_html(false) if ShopSystem.is_shop(id) else "",
 		# How far this box strays from its slot, in -1..1 on each axis — the same
-		# hash the in-game map nudges by (RouteLadder.jitter), so the two agree.
+		# hash the in-game map nudges by (RouteLadder.jitter), so the two agree on
+		# the up-and-down. (The in-game map lines its columns up and no longer uses
+		# the first number; the overlay's narrower rungs still do.)
 		"nudge": [RouteLadder.jitter(RouteLadder.node_key(depth, id), 1),
 			RouteLadder.jitter(RouteLadder.node_key(depth, id), 2)],
 	}

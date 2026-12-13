@@ -1366,6 +1366,9 @@ func _ladder_cfg() -> Dictionary:
 		"choice_ids": {},
 		"zoom": _zoom,
 		"preview": true,
+		# Where you stand: drawn as your token ahead of this game, with the road
+		# between them (RouteLadder `origin`).
+		"origin": GameState.current_game_id,
 		"on_node": func(node_id: StringName, depth: int): open_node_card(node_id, depth),
 		# The map is SIZED TO the box (RouteLadder `room`), less a scrollbar's lane.
 		"room": (_ladder_room.size - Vector2(16, 16))

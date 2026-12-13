@@ -433,20 +433,32 @@ ordinary scene.
     clicked), and the room it gives back goes to the enemy and its goal. It decides
     nothing itself; every answer calls the overworld's `pick` / `bash_choice` /
     `transmute_choice`.
-  - **`RouteLadder.gd`** — the shortest-path DAG as a **left-to-right map**: one
-    column per step of the road, each column's games spread over the height it is
-    given and nudged a little off the grid (by a hash of the game, so the same
-    route always looks the same), ordered to cross as few arrows as possible, with
-    green arrows between them. Each game is a **box filled with its cover**, its
-    name along the bottom on a fade in the box's role colour (blue for you, ember
-    for the Amulet, gold for an offer, near-black otherwise), and a 🛒 **shop
-    marker as a badge on its top-right corner** where the player opened a shop
-    (`shop_marker`); the arrows run from the
-    middle of one box's right edge to the middle of the next one's left. Every name on a map shares
-    one size. Given a `room`, the map is sized to it on both axes. Shared: the 🗺
-    map window (`RunMapModal`) and `GameChoiceModal` draw the same map from it; the
-    window spreads to its room when it is on its own, and draws at the map's
-    natural size over the full map, where the map needs the space.
+  - **`RouteLadder.gd`** — the shortest-path DAG as a **left-to-right map on
+    paper** (the owner, 13 Dec 2026: "a cleaner version of the optimal map"): the
+    drawn map's ruled parchment and brown ink, one column per step of the road
+    with a **`step N` chip over each**, counted from where you stand so the number
+    over the Amulet is the distance every card quotes. A column's games are spread
+    over the height it is given and nudged up or down off the grid (by a hash of
+    the game, so the same route always looks the same) but never sideways — a
+    column shares its left and right edges, so no arrow leaving it can clip a
+    neighbour — ordered to cross as few arrows as possible, with green arrows
+    between them. Each game is its **cover in a frame of its role colour** (ember
+    for an offer or the game a preview is about, gold for the Amulet, the rift's
+    colour for a rift game, ink otherwise) with its **name on a paper chip under
+    it** (🏆 on the Amulet), and a 🛒 **shop marker as a badge on its top-right
+    corner** where the player opened a shop (`shop_marker`). **The game you stand
+    on is your character**, round, in a green ring, named `📍` on its chip; a
+    preview is given `origin` (where you stand) and draws that token in a column
+    of its own ahead of the game being considered, with the road between them.
+    The arrows run from the middle of one cover's right edge to the middle of the
+    next one's left. Every name on a map shares one size. Given a `room`, the map
+    is sized to it on both axes, but **never below `BOX_MIN`**: a route bigger than
+    that scrolls, and the paper can be **dragged** as well as wheeled
+    (`GraphCanvas.pan`). Shared: the 🗺 map window (`RunMapModal`, whose opening
+    fit stops at `FIT_ZOOM_MIN` 0.8 for the same reason) and `GameChoiceModal`
+    draw the same map from it; the window spreads to its room when it is on its
+    own, and draws at the map's natural size over the full map, where the map
+    needs the space.
     Over the full map the map window has **no Close of its own** — the map
     owns the screen and its Close takes the window with it — so the button in its
     corner rolls it up to its title bar instead. Opened without a chart under it
