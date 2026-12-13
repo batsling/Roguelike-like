@@ -3196,6 +3196,16 @@ func _resolve_enemy_turn(turn: int, res: Dictionary, only: Array = [],
 			sat_out[inst] = true
 			_sat_out_stunned[inst] = true
 			continue
+		# FROZEN STIFF (Freeze, the owner, 12 Dec 2026): a CHANCE to lose the turn,
+		# 10% a stack, rolled here once per turn through Luck. A body that loses it
+		# is spent exactly as a stunned one is — no swing, no step, no crash into
+		# you later this turn — but it is not STUNNED, so it has no Stun to wear.
+		if _frozen_out(entry):
+			res["attacks"].append({"instance": inst, "turn": turn,
+				"stunned": true, "frozen": true})
+			spent[inst] = true
+			_sat_out_stunned[inst] = true
+			continue
 		# THE CENSER (§8.2). Read off the body's own column rather than off a set
 		# built before the loop, because the loop MOVES bodies: something that
 		# stepped into the front line earlier this same turn is in reach now, and a
@@ -4101,6 +4111,8 @@ func _fire_tile_on_standing(cell: Vector2i, top: bool = false) -> void:
 		var instance: int = int(entry.get("instance", 0))
 		if _index_of(instance) < 0 or not _entry_cells_in(entry, cols, rows).has(cell):
 			continue
+		if tile.is_ground() and is_flying(entry):
+			continue
 		for effect in tile.effects_for(ON_ENTER):
 			if _index_of(instance) < 0:
 				break
@@ -4511,6 +4523,9 @@ func damage_ground(cells: Array, amount: int = 1) -> int:
 # keep moving it checks that before doing so.
 func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -> bool:
 	var instance: int = int(entry.get("instance", 0))
+	# FLYING (the owner, 12 Dec 2026): `ground`-tagged tiles and units do nothing
+	# to this body — Ice, Web, Glass, a Landmine. Fire is not ground and burns it.
+	var flying: bool = is_flying(entry)
 	for cell in cells:
 		if _index_of(instance) < 0:
 			return false
@@ -4518,7 +4533,7 @@ func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -
 		# event, and resolving it first means a body the blast kills is never also
 		# billed for the fire it was standing on.
 		var unit: UnitData = unit_at(cell)
-		if unit != null:
+		if unit != null and not (flying and unit.has_tag(&"ground")):
 			for effect in unit.effects_for(trigger):
 				_run_cell_effect(effect, cell, instance)
 		if _index_of(instance) < 0:
@@ -4531,7 +4546,9 @@ func _fire_cell_triggers(entry: Dictionary, cells: Array, trigger: StringName) -
 			if _index_of(instance) < 0:
 				return false
 			var tile: TileEffectData = top_tile_at(cell) if top else tile_at(cell)
-			if tile == null:
+			# FLYING passes over the ground — no Freeze, no slide, no web caught,
+			# no cut; a web it flew over is still there for the next body.
+			if tile == null or (flying and tile.is_ground()):
 				continue
 			for effect in tile.effects_for(trigger):
 				_run_cell_effect(effect, cell, instance, top)
@@ -4589,6 +4606,22 @@ func _run_cell_effect(effect: Dictionary, cell: Vector2i, instance: int,
 # A body pays PER CELL, so a 2x2 standing on two fire tiles takes two stacks. That
 # is the same rule footprints follow everywhere else on this board: a big body
 # covers more ground and more ground is more of everything.
+# Does this body FLY (the Flying ability's `flying` op)? It passes over every
+# `ground`-tagged tile and unit (_fire_cell_triggers, _fire_tile_on_standing).
+func is_flying(entry: Dictionary) -> bool:
+	return entry_has_op(entry, &"flying")
+
+# The same question about an enemy not yet on the board (its authored abilities),
+# for routing a body before it has an entry.
+func _enemy_flies(enemy: GoalEnemyData) -> bool:
+	if enemy == null:
+		return false
+	for row in enemy.abilities:
+		var a: AbilityData = Data.get_ability(StringName((row as Dictionary).get("id", &"")))
+		if a != null and a.has_op(&"flying"):
+			return true
+	return false
+
 func _fire_turn_start_cells() -> void:
 	for entry in stack.duplicate():
 		if run_over:
@@ -6729,6 +6762,23 @@ func set_triggered(instance: int, status_id: StringName, on: bool = true) -> boo
 func is_stunned(entry: Dictionary) -> bool:
 	return bool(enemy_combat(entry)["skip_turn"])
 
+# The percent chance this body loses its turn to its statuses (Freeze's 10% a
+# stack), capped at 100 — the authored odds, before Luck.
+func skip_chance(entry: Dictionary) -> int:
+	return clampi(int(enemy_combat(entry).get("skip_chance", 0)), 0, 100)
+
+# ROLL IT: does this body lose this turn? Luck leans toward yes (Favour.HIGH —
+# the body sitting out is the player's good outcome). Logged when it bites.
+func _frozen_out(entry: Dictionary) -> bool:
+	var chance: int = skip_chance(entry)
+	if chance <= 0:
+		return false
+	if not Stats.roll_chance(Stats.run_rng(), float(chance), Stats.Favour.HIGH):
+		return false
+	GameLog.add("%s is frozen stiff and loses its turn." % _entry_name(entry),
+		UITheme.CURSE)
+	return true
+
 # --- how a status is worn away by the board (§13.2) ------------------------
 
 # Tick one stack off every status on `entry` whose Decrease column says this is the
@@ -7711,12 +7761,19 @@ func path_blockers(enemy: GoalEnemyData, row: int, col: int, exclude: int = 0,
 	var who: Dictionary = {}
 	var cells: int = 0
 	var mines: int = 0
+	# A FLYER pays no toll to the ground (a Landmine is `ground`), so it routes as
+	# if those squares were bare.
+	var flies: bool = _enemy_flies(enemy)
 	for c in range(col, 0, -1):
 		for cell in _cells_at(offsets, row, c, cols, rows):
 			if held.has(cell):
 				who[int(held[cell])] = true
 				cells += 1
 			if units.has(cell):
+				if flies:
+					var u: UnitData = unit_at(cell)
+					if u != null and u.has_tag(&"ground"):
+						continue
 				mines += 1
 	return {"enemies": who.size(), "cells": cells, "mines": mines}
 
@@ -8520,7 +8577,7 @@ const ABILITY_IDS := [
 	&"ranged", &"ruthless", &"devour_whole", &"degradation", &"hexer",
 	&"infliction", &"lacerator", &"drain",
 	# movement
-	&"immobile", &"trample", &"agile", &"predatory_scent",
+	&"immobile", &"trample", &"agile", &"predatory_scent", &"flying",
 	# death
 	&"aftermath", &"split", &"undying", &"fading", &"illusion",
 	&"restless_remains",
@@ -8558,6 +8615,8 @@ const ABILITY_OPS := [
 	&"reach", &"strike_through", &"no_move", &"push_through", &"move_diagonal",
 	&"immune", &"aura_status", &"flee_when_carrying",
 	&"extra_turn_on_unmet_status_goal", &"transform_after",
+	# Flying — `ground` tiles and units do nothing to it (_fire_cell_triggers)
+	&"flying",
 ]
 
 # --- reading a body's abilities -------------------------------------------

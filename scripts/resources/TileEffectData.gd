@@ -93,6 +93,20 @@ extends ContentData
 # the ground is and leaves it there, both biting. GameLoop2.tiles_top.
 @export var layer: String = "ground"
 
+# WHAT IT IS (the sheet's `Tags` column, lowercased). `ground` is the one the
+# board reads today: a tile lying on the floor, which a body with FLYING passes
+# over untouched (Ice, Web, Glass; Fire is not ground — it still burns a flyer.
+# The owner, 12 Dec 2026). Not the same thing as `layer` above, whose "ground"
+# is only which of the two tile layers it sits in.
+@export var tags: PackedStringArray = PackedStringArray()
+
+func has_tag(tag: StringName) -> bool:
+	return tags.has(String(tag))
+
+# Does Flying pass over it?
+func is_ground() -> bool:
+	return has_tag(&"ground")
+
 func is_floor() -> bool:
 	return draw == "floor"
 

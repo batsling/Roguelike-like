@@ -1189,13 +1189,15 @@ func test_the_ritual_counts_down_in_words_on_the_hover() -> void:
 		"a finished ritual says nothing")
 
 func test_the_coven_is_a_high_tier_three_by_three_with_the_tormentor_behind_it() -> void:
-	var coven: GoalEnemyData = Data.get_goal_enemy(&"coven")
-	assert_not_null(coven, "the Coven is in the roster")
+	# A BOSS since 12 Dec 2026 (the owner: "the coven should be a boss not an enemy").
+	var coven: GoalEnemyData = Data.get_boss(&"coven")
+	assert_not_null(coven, "the Coven is in the boss roster")
+	assert_null(Data.get_goal_enemy(&"coven"), "and no longer an ordinary enemy")
 	if coven == null:
 		return
 	assert_eq(coven.source_game, "Mewgenics", "from Mewgenics")
 	assert_eq(int(coven.difficulty), GoalEnemyData.Difficulty.HIGH, "a High-tier body")
-	assert_false(coven.is_boss(), "an ordinary enemy, not a boss")
+	assert_true(coven.is_boss(), "a boss")
 	assert_eq([coven.footprint_rows(), coven.footprint_cols()], [3, 3], "three by three")
 	assert_eq(coven.phase_count(), 2, "two bodies deep")
 	assert_eq([coven.name_at(0), coven.name_at(1)], ["Coven", "Tormentor"])
@@ -1209,7 +1211,7 @@ func test_the_coven_is_a_high_tier_three_by_three_with_the_tormentor_behind_it()
 	assert_ne(coven.image_at(0), coven.image_at(1), "a different one")
 
 func test_a_ritual_under_way_survives_a_save() -> void:
-	var coven: GoalEnemyData = Data.get_goal_enemy(&"coven")
+	var coven: GoalEnemyData = Data.get_boss(&"coven")
 	if coven == null:
 		pending("the roster has no Coven")
 		return

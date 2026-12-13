@@ -28,5 +28,5 @@ stun_per_food = {}
 replay_gain = {}
 weapon_retrigger = {}
 source_game = "Mewgenics"
-tags = PackedStringArray()
+tags = PackedStringArray("rusty")
 file = "RustyRazor"

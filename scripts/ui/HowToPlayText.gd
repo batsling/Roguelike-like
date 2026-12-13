@@ -1002,7 +1002,10 @@ static func _ch_pack() -> Dictionary:
 				+ "blocks its lane like a poop: only enemies can damage it, and "
 				+ "you can push it once, for free, sliding it up to 3 squares in "
 				+ "any direction. "
-				+ "Fire melts it off the board. Burn and Freeze cancel each other "
+				+ "Fire melts it off the board. On the board, a frozen enemy has a "
+				+ "10% chance per stack to lose each turn — no swing, no step — and "
+				+ "Luck tips that roll your way. "
+				+ "Burn and Freeze cancel each other "
 				+ "out: an enemy carrying one that gets the other loses both."),
 			_b("A piece's text shows its Stun and Shield numbers as they will land — "
 				+ "GREEN when Strength, Dexterity or an upgrade raised them, RED when a "
@@ -1019,7 +1022,9 @@ static func _ch_pack() -> Dictionary:
 				+ "they layer — a unit stands on top of a tile effect. Mostly they "
 				+ "do not BLOCK anything: an enemy walks in and whatever is there "
 				+ "reacts. Wherever an item or a scroll names one, hover the chip "
-				+ "under its description to read it."),
+				+ "under its description to read it. An enemy that FLIES passes over "
+				+ "the ground: Ice, Web, Glass and Landmines do nothing to it. Fire "
+				+ "still burns it, and a poop or a frozen body still blocks it."),
 			_kv("Fire (a tile effect)", "Anything that walks into it, or starts its "
 				+ "turn standing in it, takes +1 Burn — and so does anything the "
 				+ "fire is lit UNDER, on the spot. A big body pays for every "

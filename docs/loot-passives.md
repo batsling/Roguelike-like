@@ -547,13 +547,16 @@ are covered. The swing spends every charge and the weapon stays in its slot.
 
 | Area | what it hits, from the clicked square |
 |---|---|
-| `cell` `row` `col` `cross` `3x3` `5x5` `board` | the words potions already had |
+| `1x1` `row` `cross` `3x3` `5x5` `board` | the words potions already had (a weapon writes one square as `1x1`, not `cell`) |
+| `N column(s)` | the whole height of N columns, from the click's away from you — Garlic's `1 column` (not `col` / `column`), Soul Eater's `2 columns` |
 | `plus` / `diagonals` | the square and its 4 side / 4 diagonal neighbours |
 | `RxC` | a rectangle, **rows first**: rows **centred** on the click (an even height puts the extra row below), columns running **away** from you starting at it. `3x3`/`5x5` stay the centred-square words. |
 | drawing | rows split by `/`; `#` hit, `.` skipped, `O` the click (hit); left is toward you — `.#./#O#/.#.` is a plus |
 
 Shapes are clipped, never wrapped (`GameLoop2.area_cells`, so potions can use the
-new words too). The generator refuses an Area or Aim it cannot read.
+new words too). The generator refuses an Area or Aim it cannot read, and — since
+the owner asked for the aims to be "organized and proper" (12 Dec 2026) — a
+second spelling of a shape: `cell`, `col`, `column` and `all` (`SYNONYMS`).
 
 **The Effect cell** is `stun N`, optionally followed by statuses, a `tile <id>`
 (below), `push <dir> N` (`right` is away from you, `left` toward you, `up`,

@@ -2018,6 +2018,7 @@ as one column per turn says anything can.
 | **Bolster (X, Y)** | A **live aura**, not stacks handed out: while it stands, every *other* body carries the status, including ones that walk on later, and killing it takes it off the whole board at once. Derived inside `entry_statuses_effective`, so damage, shields, movement and pips all account for it without knowing it exists. |
 | **Theft (X, Y)** | What it takes is **real** — gold leaves the purse, a relic leaves the inventory and stops working. Then it **turns and runs for the back edge**; off the board it goes with the haul. Kill it and everything lands on the square it fell in. |
 | **Agile** | Diagonal **only when straight ahead is blocked** — the one exception to §7.3's "enemies never change lanes", and deliberately the smallest one. It exists for the two thieves, so a getaway can get round a wall. |
+| **Flying** | `passive: flying` (the owner, 12 Dec 2026). Every tile and unit tagged **`ground`** does nothing to it — Ice (no Freeze, no slide), Web (not caught, and the web stays for the next body), Glass, a Landmine (it does not go off, and routing counts no toll for it, §17.4). **Fire is not ground** and still burns it, and a poop or a frozen body still **blocks** it like anything else. `GameLoop2.is_flying`, read in `_fire_cell_triggers` and `_fire_tile_on_standing`. Tests `test_flying.gd`. |
 | **Trample** | Shoves a blocker aside or back **for free** and walks in, using the same geometry the player's Push verb does. A blocker with nowhere to go stays, and the trampler stalls like anything else. |
 | **Ruthless** | Only when it **cannot reach you**. With Devour Whole (the two bodies that have it carry both) it clears the lane outright. |
 | **Invisibility** | The board draws **nothing** — no node, no badge, no hover, and hovering its checklist row lights no square. Its **goal is still on the checklist**: you were told what walked on, not where. It blocks a lane, it walks, and a bomb aimed at that *square* still finds it. It gives itself away the moment it swings. |
@@ -3569,6 +3570,18 @@ any square of it, ice pushed into fire, or a body beaten while standing in fire
 melts the whole block off the grid (`_settle_cell`); the fire stays. Tests
 `test_freeze.gd`.
 
+**FREEZE'S COMBAT SIDE** (the owner, 12 Dec 2026: "why does freeze not have an
+enemy combat effect? … have it be a luck based 10% chance to not take their turn
+which increases by another 10% for each stack"). Enemy Combat Effect
+`skip_chance +{10*X}` — a new additive combat field, the percent chance a body
+loses its turn. `GameLoop2._frozen_out` rolls it once per turn in
+`_resolve_enemy_turn`, right after the Stun check, through `Stats.roll_chance`
+at `Favour.HIGH` (the body sitting out is the player's good outcome, so Luck
+leans toward it), capped at 100%. A hit spends the turn exactly as a Stun does —
+no swing, no step, no crash into you later that turn — but lays no Stun, so
+there is nothing for step c to wear. The pip reads "N% chance to lose its turn"
+at the authored odds. Tests `test_freeze_skip.gd`.
+
 **SIMPLIFIED, 22 Nov 2026 (the owner).** No condition carries X any more: on
 Dexterity X is the chest's size (Strength and Speed pay only their Bash and
 Dash, no chest), on a debuff it is how many games it lasts. Every
@@ -4746,6 +4759,11 @@ forever behind a boss than step on a mine, which is not caution, it is a bug tha
 reads as one. So the stack routes around a minefield when it has anywhere else to
 be and walks straight through it when it doesn't — which is what makes Landmines
 an item that **shapes** the board rather than one that seals it.
+
+**Tags** (the owner, 12 Dec 2026): `tiles` has a `Tags` column and `units` its
+`Tag`. `ground` is the one the board reads — Ice, Web, Glass and the Landmine —
+and a body with **Flying** (§7.6) passes over all of them; Fire is untagged and
+burns a flyer as it burns anything. A flyer's lane scoring counts no mine.
 
 ### 17.5 Where they live at runtime
 

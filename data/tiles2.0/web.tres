@@ -13,5 +13,6 @@ decay_on_trigger = true
 decay_text = "Until Triggered"
 triggers = {"enemy_enters": [{"op": "apply_status", "status": "stun", "value": 1}], "enemy_turn_start": [{"op": "apply_status", "status": "stun", "value": 1}]}
 interactions = {}
+tags = PackedStringArray("ground")
 file = "Web"
 image = ExtResource("2_img")

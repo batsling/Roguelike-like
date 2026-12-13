@@ -212,7 +212,9 @@ everything in it is put back by Undo.
      body can die here → kill chain. Then signal `enemy_turn_started` → items
      (Noxious Fumes poisons the two columns nearest you).
    - **a. Each body in board order gets ONE action:** already dead → skipped;
-     **stunned** → sits it out; (on an *extra* turn only, the **Censer** holds the
+     **stunned** → sits it out; **frozen** → a Luck roll at
+     10% a Freeze stack, and a hit sits it out the same way (it has no Stun to
+     wear); (on an *extra* turn only, the **Censer** holds the
      front columns out); an **intent** (Ritual, Defensive Stance, a spawner, a
      thief's getaway) → does that instead; **can't reach** → Ruthless bodies hit
      whatever is in the way, the rest wait for the step; **in reach** → an
@@ -275,6 +277,7 @@ _fire_turn_start_cells()
 TriggerBus.enemy_turn_started.emit(
 _index_of(inst) < 0
 is_stunned(entry)
+_frozen_out(entry)
 censed_cols > 0
 _take_intent(entry, res, taken)
 can_strike(entry)

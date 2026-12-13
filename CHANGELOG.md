@@ -11,6 +11,42 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The 12 Dec upload: seven games, Freeze on the board, Flying, the Coven as
+  a boss, and the weapon sheet tidied (12 Dec 2026).**
+  - **Seven new games** from the owner's sheet: Drunken Goddess Reflux, Sparrow
+    Warfare, Walk Hero, GrimKeep, Terracards, Froguelike and Antipaint, with
+    their covers and the owner's five new connections (two with proof
+    screenshots). The owner also marked six more games owned. The drawn map is
+    baked again and `RoguelikeMap.svg` exported from the new drawio.
+  - **Freeze has a combat side** (the owner: "a luck based 10% chance to not take
+    their turn which increases by another 10% for each stack"). A new combat
+    field, `skip_chance +{10*X}`, rolled once per turn in `_resolve_enemy_turn`
+    through `Stats.roll_chance` at `Favour.HIGH`. A hit spends the turn the way
+    a Stun does but lays no Stun. Tests `test_freeze_skip.gd`.
+  - **Flying** (the owner's new ability, on the Attack Fly, both Bullats, Doomvas,
+    the Floating Eye, Baby Plum, Beholster, Famine and Khidr). Tiles tagged
+    `Ground` in the new `tiles` Tags column (Ice, Web, Glass) and the Landmine
+    (tagged `ground` in `units`) do nothing to a flyer, and its lane scoring
+    counts no mines. Fire still burns it, and a poop or a frozen body still
+    blocks it. Tests `test_flying.gd`.
+  - **The Coven is a boss.** Its row moved from `enemies` to `bosses` (which gained
+    `Phase Names`), its goals to `boss`, and its art to `images2.0/bosses/` and
+    `boss_variants/`.
+  - **Weapon aims tidied** (the owner picked "tidy the wording"). One spelling per
+    shape in Area: a single square is `1x1` (Freeze Ball's `cell` was the odd
+    one out) and one column is `1 column` (Garlic, beside Soul Eater's
+    `2 columns`). The generator now refuses the second spellings, its docstring
+    lists every Aim and Area word in order, and the sheet is sorted by name.
+    The one-shot is `tools/oneshots/_owner_12dec_freeze_flying_coven_weapons.py`.
+  - **Research for all seven, every kind.** The hand influence search had already
+    been done that morning for the owner's wanted list, so it is recorded per
+    game, with leads for each developer's other roguelikes (Exquisite Corpse,
+    Nexoria, Valkyrie Iteration, Demeo, Blankspace, Time Glitch). The Sparrow
+    Warfare designer's "Cloverpit meets Slice & Dice" post turned out to be a
+    reply about someone else's game. New candidates: three Sparrow Warfare cards
+    (Cold Snap, Sacrificial Goose, Peacock's Pride) and a Drunken Goddess Reflux
+    event (Femme Soule's Shot).
+
 - **A bashed game is not a way through any more — for the route and for the
   Amulet pressure (11 Dec 2026).** The owner's answer to the route badge
   question from the bot's session BH, which stood on Blood Dungeon with five of

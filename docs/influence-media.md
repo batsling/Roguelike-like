@@ -7,9 +7,9 @@ Videos and podcast episodes where a developer may say what inspired their game, 
 | | games | results |
 |---|---|---|
 | 1. Confirm a suspected connection | 112 | 313 |
-| 2. Games with few connections | 188 | 611 |
+| 2. Games with few connections | 190 | 617 |
 
-Searched 571 of the 571 games that qualify; 271 had nothing that looked like the developer talking.
+Searched 577 of the 577 games that qualify; 275 had nothing that looked like the developer talking.
 
 ---
 
@@ -1009,6 +1009,10 @@ Held on the map by one connection or none. Listen for any game on the chart.
 
 - [ ] video [Granvir Developer Interview](https://www.youtube.com/watch?v=jbeZN5TJPH4) — Paper Prototypes Podcast · 1:23:44 · 7mo ago — developer, interview
 
+### GrimKeep (2026) — 0 connections
+
+- [ ] podcast [Samsung Humanoid Robot for CES 2027 • GrimKeep Launches on PlayStation • Embraer Automatic Takeoff Certified / Tech News News](https://podcasts.apple.com/us/podcast/samsung-humanoid-robot-for-ces-2027-grimkeep-launches/id1831466851?i=1000804917907) — Tech News Today | 2 Min News | The Daily News Now! · 1 min · 2026-11-30 — names the developer
+
 ### Gumballs & Dungeons (2017) — 0 connections
 
 - [ ] video [Behind the Gumballs #1HQ](https://www.youtube.com/watch?v=2sHGQIwT1YM) — Qcplay Limited · 3:57 · 9y ago — behind the, names the developer
@@ -1852,6 +1856,14 @@ Held on the map by one connection or none. Listen for any game on the chart.
 - [ ] podcast [The Sausage Factory: 401 – Source of Madness by Carry Castle](https://podcasts.apple.com/us/podcast/the-sausage-factory-401-source-of-madness-by-carry-castle/id767461047?i=1000575870266) — The Sausage Factory · 49 min · 2022-08-12 — names the developer
 - [ ] podcast [141 Per Fornander (Grundare / Source of Madness)](https://podcasts.apple.com/us/podcast/141-per-fornander-grundare-source-of-madness/id1084993748?i=1000539111873) — Spelskaparna · 35 min · 2021-10-19 — names the developer
 - [ ] podcast [78: Sean Andrew Murray / Source of Madness](https://podcasts.apple.com/us/podcast/78-sean-andrew-murray-source-of-madness/id1590177585?i=1000566931519) — Indie Game International · 80 min · 2022-06-18 — names the developer
+
+### Sparrow Warfare (2026) — 1 connection
+
+- [ ] video [Antagonistic Game Design With Neon Aurelius and Sparrow Warfare / Perceptive Podcast #gamewisdom](https://www.youtube.com/watch?v=c5UIAIaMcvk) — Game Wisdom · 1:06:56 · 5mo ago — names the developer
+- [ ] video [Sparrow Warfare — A Peckuliar Deckbuilder](https://www.youtube.com/watch?v=Z4ic-Z1-ya0) — Mythoscopic Arts · 4:35 · 9mo ago — names the developer
+- [ ] video [Wrapping Up Our Chat On Sparrow Warfare / Perceptive Podcast #indiegamedev #gamedesign](https://www.youtube.com/watch?v=uR4eQKMxDyU) — Game Wisdom · 48:32 · 5mo ago — cue in the description
+- [ ] podcast [42 - Martin Pichlmair of Sparrow Warfare](https://podcasts.apple.com/us/podcast/42-martin-pichlmair-of-sparrow-warfare/id1876649883?i=1000804845573) — indie game garden · 62 min · 2026-11-30 — names the developer
+- [ ] podcast [Chapter 72 - Birds fly in three (Sparrow Warfare)](https://podcasts.apple.com/us/podcast/chapter-72-birds-fly-in-three-sparrow-warfare/id6833296438?i=1000801135233) — Quest Unplayed · 82 min · 2026-02-15 — cue in the description
 
 ### Spelunky 2 (2020) — 1 connection
 

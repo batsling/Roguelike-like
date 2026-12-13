@@ -27,5 +27,5 @@ stun_per_food = {"amount": 1, "per": 2}
 replay_gain = {}
 weapon_retrigger = {}
 source_game = "Backpack Battles"
-tags = PackedStringArray()
+tags = PackedStringArray("sword")
 file = "StankusToothpick"

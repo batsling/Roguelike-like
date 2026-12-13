@@ -251,6 +251,15 @@
   "loot": "2026-10-12: nothing usable: no wiki, like the first game",
   "statuses": "2026-10-12: nothing usable: no wiki, like the first game"
  },
+ "Antipaint": {
+  "characters": "2026-12-12: No wiki; the Steam page documents no characters beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No wiki; the Steam page documents no events beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "goals": "2026-12-12: No wiki; the Steam page documents no goals beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "locations": "2026-12-12: No wiki; the Steam page documents no locations beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "loot": "2026-12-12: No wiki; the Steam page documents no loot beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "statuses": "2026-12-12: No wiki; the Steam page documents no statuses beyond the pitch. Nothing usable. No weapons or evolutions pages."
+ },
  "Aotenjo: Infinite Hands": {
   "characters": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or one with no item or enemy pages",
   "connections": "before 2026-10-07",
@@ -2384,6 +2393,15 @@
   "loot": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or one with no item or enemy pages",
   "statuses": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or one with no item or enemy pages"
  },
+ "Drunken Goddess Reflux": {
+  "characters": "2026-12-12: You play an unnamed drinker; no playable characters.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: 1 row: Femme Soule's Shot (the game's roulette, from the Steam page); a clone of Buckshot Roulette's Double or Nothing is named in it.",
+  "goals": "2026-12-12: Its only creature is Femme Soule, the opponent of a drinking game; no goal that works in any game. Wiki has 2 empty pages; read the Steam page.",
+  "locations": "2026-12-12: Pandemonium, Hell's bar, is its only place and is already the event's setting; nothing more.",
+  "loot": "2026-12-12: Shot glasses and drunken tricks are not documented anywhere readable (wiki empty). No weapons or evolutions.",
+  "statuses": "2026-12-12: Drunkenness is its one state and is not documented beyond the store page; nothing usable."
+ },
  "Dungeon Clawler": {
   "characters": "2026-10-12: nothing usable: its lucky paws are characters' items only",
   "connections": "before 2026-10-07",
@@ -2942,6 +2960,15 @@
   "loot": "2026-10-12: nothing usable: no wiki, and nothing beyond store blurbs",
   "statuses": "2026-10-12: nothing usable: no wiki, and nothing beyond store blurbs"
  },
+ "Froguelike": {
+  "characters": "2026-12-12: No wiki; the Steam page documents no characters beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No wiki; the Steam page documents no events beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "goals": "2026-12-12: No wiki; the Steam page documents no goals beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "locations": "2026-12-12: No wiki; the Steam page documents no locations beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "loot": "2026-12-12: No wiki; the Steam page documents no loot beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "statuses": "2026-12-12: No wiki; the Steam page documents no statuses beyond the pitch. Nothing usable. No weapons or evolutions pages."
+ },
  "From The Top": {
   "characters": "2026-10-12: nothing usable: a stub wiki with no item or enemy text",
   "connections": "before 2026-10-07",
@@ -3319,6 +3346,15 @@
   "locations": "2026-10-12: nothing usable: its locations are story places",
   "loot": "2026-10-26: second pass: 2 rows from its grafts (Three Fingers, Shell); Rugged Wiring repeats Flawless and Wax Wings. Earlier: 2026-10-12: nothing usable: its 1000+ cards are negotiation and battle numbers; no weapons as such, no evolutions",
   "statuses": "2026-10-12: nothing usable: its keywords are card mechanics"
+ },
+ "GrimKeep": {
+  "characters": "2026-12-12: No wiki; the Steam page documents no characters beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No wiki; the Steam page documents no events beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "goals": "2026-12-12: No wiki; the Steam page documents no goals beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "locations": "2026-12-12: No wiki; the Steam page documents no locations beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "loot": "2026-12-12: No wiki; the Steam page documents no loot beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "statuses": "2026-12-12: No wiki; the Steam page documents no statuses beyond the pitch. Nothing usable. No weapons or evolutions pages."
  },
  "Guidus": {
   "characters": "2026-10-12: nothing usable: a 23-page wiki of class names with no descriptions",
@@ -7289,6 +7325,15 @@
   "loot": "2026-10-11: nothing: its wiki is a stub (Ada, Baron, a how-to-play page)",
   "statuses": "2026-10-11: nothing: its wiki is a stub (Ada, Baron, a how-to-play page)"
  },
+ "Sparrow Warfare": {
+  "characters": "2026-12-12: Three Ways (Fire, Song, Water) each with a sparrow, unnamed on the wiki. Nothing usable yet.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No events on the wiki; the Daily Flight modifiers are run modifiers, not events. Nothing usable.",
+  "goals": "2026-12-12: The wiki's The Birds page is 'coming soon'; no foes are documented. Nothing usable.",
+  "locations": "2026-12-12: No places documented. Nothing usable.",
+  "loot": "2026-12-12: 3 card rows from Wildtiles (Cold Snap, Sacrificial Goose, Peacock's Pride; Peacock's Eye in Clones). Tiles, not weapons: no weapons or evolutions.",
+  "statuses": "2026-12-12: Burning (Burn) and Frozen (Freeze) are live already; Song (freezes a foe whose health it exceeds) has no portable translation. Nothing new."
+ },
  "Spell Disk": {
   "characters": "2026-10-22: nothing usable: one unnamed hero, no character pages",
   "connections": "2026-10-22",
@@ -7918,6 +7963,15 @@
   "locations": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or a stub with no item or enemy pages",
   "loot": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or a stub with no item or enemy pages",
   "statuses": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or a stub with no item or enemy pages"
+ },
+ "Terracards": {
+  "characters": "2026-12-12: Four farmers (Regular, Cowton Agent, The Ram, Green Father), but the wiki gives only their decks' outline, not what each does. Revisit if the wiki grows.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No events documented. Nothing usable.",
+  "goals": "2026-12-12: Its Crow eats crops; 'Shoot down a flying enemy' (Bullat) and 'Make an enemy flee' (Plocka) already cover what it would ask. Its animals are livestock, not foes. Nothing usable.",
+  "locations": "2026-12-12: Structures (Scarecrow, Church, Silo...) are listed with no effects on the wiki. Nothing usable yet.",
+  "loot": "2026-12-12: The wiki's Items are crafting ingredients (Flour, Dough, Wine...) with no effects listed; no weapons or evolutions. Nothing usable.",
+  "statuses": "2026-12-12: Withered and Corrupted crops are item states, not statuses on a body. Nothing usable."
  },
  "Terraformers": {
   "characters": "2026-10-12: nothing usable: a 38-article wiki of building and resource stubs",
@@ -8782,6 +8836,15 @@
   "locations": "2026-10-12: nothing usable: no wiki, and nothing in English beyond store blurbs",
   "loot": "2026-10-12: nothing usable: no wiki, and nothing in English beyond store blurbs",
   "statuses": "2026-10-12: nothing usable: no wiki, and nothing in English beyond store blurbs"
+ },
+ "Walk Hero": {
+  "characters": "2026-12-12: No wiki; the Steam page documents no characters beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "connections": "2026-12-12",
+  "events": "2026-12-12: No wiki; the Steam page documents no events beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "goals": "2026-12-12: No wiki; the Steam page documents no goals beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "locations": "2026-12-12: No wiki; the Steam page documents no locations beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "loot": "2026-12-12: No wiki; the Steam page documents no loot beyond the pitch. Nothing usable. No weapons or evolutions pages.",
+  "statuses": "2026-12-12: No wiki; the Steam page documents no statuses beyond the pitch. Nothing usable. No weapons or evolutions pages."
  },
  "Wall World": {
   "characters": "2026-10-12: nothing usable: its 56 pages are mech upgrades (drills, turrets) for a wall-climbing machine, nothing a pack or board can hold",

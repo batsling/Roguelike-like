@@ -91,6 +91,9 @@ OPS = (
     "reach", "strike_through", "no_move", "push_through", "move_diagonal",
     "immune", "aura_status", "flee_when_carrying",
     "extra_turn_on_unmet_status_goal", "transform_after",
+    # Flying (the owner, 12 Dec 2026): `ground`-tagged tiles and units do
+    # nothing to this body — Ice, Web, Glass, a Landmine; Fire still burns it.
+    "flying",
 )
 
 

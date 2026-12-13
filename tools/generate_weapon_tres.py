@@ -10,28 +10,47 @@ off their own goal.
            Passive Effect | Goal | Charge | Tag | Game | Image
 
   Size            "HxW", ROWS FIRST, as trinkets and bags write a footprint.
-  Aim             where the swing may be aimed:
-                    any | front | back | column N | enemy | enemy N | none | random | ray
-                  `enemy N` is an enemy standing in the front N columns (Ice
-                  Cubes' `enemy 3`, the owner, 1 Dec 2026).
-                  `random` needs no click: each strike lands on a random enemy
-                  standing on the board (and whiffs on an empty one).
-                  `ray` fires a line from you (the left of the board) through
-                  ANY square the player clicks, Ball x Pit's ball: it carries on
-                  past that square, stops at the first enemy or wall it meets,
-                  and its Area lands on every enemy it struck (see RayAim.gd).
-                  `ray, bounce N` lets it bounce N times first — the bounce may
-                  equally be written in Effect.
-  Area            what it hits, measured from the aimed square:
-                    a word    cell row col cross 3x3 5x5 board plus diagonals
-                    RxC       a rectangle, rows first: its rows CENTRED on the
-                              aimed square (an even height puts the extra row
-                              below), its columns running AWAY from you starting
-                              at it. 3x3 and 5x5 stay the words they already were
-                              (a centred square), because potions use them.
-                    a drawing rows split by "/", "#" a square it hits, "." one
-                              it skips, "O" the aimed square (hit). Left is
-                              toward you: ".#./#O#/.#." is a plus.
+  Aim             WHERE the swing may be aimed (one word; the owner tidied the
+                  wording on 12 Dec 2026):
+                    any         any square on the board (blank means this)
+                    front       a square in the front column
+                    back        a square in the back column
+                    column N    a square in column N
+                    enemy       any square an enemy stands on
+                    enemy N     an enemy standing in the front N columns (Ice
+                                Cubes' `enemy 3`, the owner, 1 Dec 2026)
+                    random      no click: each strike lands on a random enemy
+                                standing on the board (and whiffs on an empty one)
+                    none        no click: the Area is laid from the front column,
+                                around you (Garlic's aura)
+                    ray         a line from you (the left of the board) through
+                                ANY square the player clicks, Ball x Pit's ball:
+                                it carries on past that square, stops at the first
+                                enemy or wall it meets, and its Area lands on
+                                every enemy it struck (see RayAim.gd). `ray,
+                                bounce N` lets it bounce N times first — the
+                                bounce may equally be written in Effect.
+  Area            WHAT it hits, measured from the aimed square. One spelling
+                  per shape: `cell`, `col`, `column` and `all` are refused in
+                  favour of `1x1`, `1 column` and `board` (SYNONYMS) — the
+                  owner writes one square as 1x1, as Size writes a footprint.
+                    1x1         the aimed square alone (blank means this)
+                    plus        it and the four squares beside it
+                    diagonals   it and the four squares on its corners
+                    cross       its whole row and its whole column
+                    row         its whole row
+                    N column(s) the whole height of N columns, from its column
+                                AWAY from you (Garlic's `1 column`, Soul Eater's
+                                `2 columns`)
+                    3x3, 5x5    a square CENTRED on it (the words potions use)
+                    RxC         a rectangle, rows first: its rows CENTRED on the
+                                aimed square (an even height puts the extra row
+                                below), its columns running AWAY from you starting
+                                at it
+                    board       every square
+                    a drawing   rows split by "/", "#" a square it hits, "." one
+                                it skips, "O" the aimed square (hit). Left is
+                                toward you: ".#./#O#/.#." is a plus.
   Effect          comma-separated swing verbs, in the order they land:
                     stun N              N Stun on every enemy covered (required)
                     stun N on hit       N Stun on the enemies the swing STRUCK
@@ -93,6 +112,9 @@ SIZE_RE = re.compile(r"^\s*(\d+)\s*[xX×]\s*(\d+)\s*$")
 AREA_WORDS = {"cell", "row", "col", "column", "cross", "3x3", "5x5", "board", "all",
               "plus", "diagonals"}
 AIM_WORDS = {"any", "front", "back", "enemy", "none", "random", "ray"}
+# Area spellings the board reads as another word's squares -> the word the sheet
+# writes instead (check_area).
+SYNONYMS = {"cell": "1x1", "col": "1 column", "column": "1 column", "all": "board"}
 BOUNCE_RE = re.compile(r"bounce\s+(\d+)")
 PUSH_DIRS = ("right", "left", "up", "down")
 WEAPON_TYPES = ("melee", "ranged")
@@ -136,8 +158,14 @@ def parse_aim(raw, name):
 def check_area(raw, name):
     """The Area as authored, refused unless WeaponArea / GameLoop2.area_cells
     can read it. Kept as text: the board it lands on is only known at runtime."""
-    text = (_clean(raw) or "cell").strip()
+    text = (_clean(raw) or "1x1").strip()
     low = text.lower()
+    # ONE SPELLING PER MEANING (the owner, 12 Dec 2026: "weapon aims organized
+    # and proper"). The board reads these as the same thing, so the sheet writes
+    # only the first of each pair and a second spelling is refused.
+    if low in SYNONYMS:
+        raise ValueError("weapon %r: Area %r — write %r (the same squares)"
+                         % (name, raw, SYNONYMS[low]))
     # `N columns`: the whole height of N columns (Soul Eater's `2 columns`).
     if re.fullmatch(r"[1-9]\d* columns?", low):
         return low

@@ -519,6 +519,12 @@ COMBAT_ADD_FIELDS = {
     # Health, so a roll for 1 damage was a coin flip to die; a roll for 1 Stun is
     # a coin flip to lose its next turn.
     "recoil_stun",
+    # The percent CHANCE this thing loses its turn, rolled once at the start of
+    # each turn it would act, through Luck (Stats.roll_chance, Favour.HIGH — the
+    # body sitting out is the player's good outcome). Freeze since 12 Dec 2026
+    # (the owner): `skip_chance +{10*X}` is 10% at one stack and 10% more per
+    # stack after. Capped at 100 when it is rolled.
+    "skip_chance",
 }
 COMBAT_MULT_FIELDS = {"damage_taken", "damage_dealt"}
 

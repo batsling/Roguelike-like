@@ -615,6 +615,10 @@ const COMBAT_ZERO := {
 	"damage_dealt_mult": 1.0, "damage_taken_mult": 1.0,
 	"shield": 0, "tile_move": 0, "pierce_shields": false,
 	"skip_turn": false,
+	# The percent chance a body loses its turn, rolled through Luck at the turn
+	# (Freeze, the owner 12 Dec 2026: 10% a stack). Additive, so two statuses
+	# carrying one add up; GameLoop2 caps the roll at 100.
+	"skip_chance": 0,
 	# The player's own two (`player_combat`): Strength and Dexterity on you.
 	"stun_dealt": 0, "shields_gained": 0,
 }
@@ -622,7 +626,7 @@ const COMBAT_ZERO := {
 # The additive fields the aggregator sums — both holders' in one list, since a
 # field a side never authors simply reads 0 off it.
 const COMBAT_ADD_KEYS := ["damage_dealt", "damage_taken", "shield", "tile_move",
-	"stun_dealt", "shields_gained"]
+	"stun_dealt", "shields_gained", "skip_chance"]
 
 # Does it do anything on the board, to either holder?
 func has_combat() -> bool:
@@ -788,6 +792,11 @@ func combat_line(stacks: int, which: StringName = ENEMY) -> String:
 		return ", ".join(parts)
 	if skips_turn():
 		parts.append("loses its turn")
+	var skip: int = mini(100, combat_bonus(&"skip_chance", stacks, which))
+	if skip > 0:
+		# The authored odds, before Luck: the badge says what a stack is worth,
+		# and Luck is the player's own chip to read beside it.
+		parts.append("%d%% chance to lose its turn" % skip)
 	var hit: int = recoil_damage()
 	if hit > 0:
 		# SAID AS THE ROLLS IT ACTUALLY IS, not as an average. "3 chances in 2 of 1

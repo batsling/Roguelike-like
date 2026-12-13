@@ -58,7 +58,7 @@ func test_garlic_is_a_common_1x1_that_stuns_the_front_column() -> void:
 	assert_not_null(g)
 	assert_eq(g.display_name, "Garlic (Vampire Survivors)")
 	assert_eq([g.rarity, g.size, g.aim, g.area, g.stun], ["Common", Vector2i(1, 1), "none",
-		"column", 1])
+		"1 column", 1])
 	assert_true(g.tags.has("garlic"))
 	assert_eq(g.goal, Data.get_character2(&"poe_ratcho").level_up_condition, "Poe's goal")
 	assert_not_null(LootPassives.load_weapon_art(g), "its picture")

@@ -19,3 +19,6 @@ cover_path = "res://images2.0/games/shroom-and-gloom.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/3271280/Shroom_and_Gloom/"
+win_rate = 0.5
+win_proof = "https://steamcommunity.com/stats/3271280/achievements/"
+win_note = "No plain win; the easiest is \"Much Damage\": Beat the game at Gloom Level 1"
