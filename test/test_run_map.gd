@@ -810,6 +810,19 @@ func test_the_map_draws_a_bundle_named_x_to_y() -> void:
 		"past the limit, the rest are bundled")
 	assert_eq(box.title(box.bundle), "a to c", "named for the two games it runs between")
 
+func test_a_bundles_title_is_never_cut_short() -> void:
+	# Two long names in a box the width of a map's: "X to Y" cannot fit one line.
+	var text := "Jotunnslayer: Hordes of Hel to Tower of Babel: Survivors of Chaos"
+	var chip: Control = RouteLadder._bundle_title(text, RouteLadder.BOX_MIN.x, RouteLadder.NAME_FONT)
+	add_child_autofree(chip)
+	await get_tree().process_frame
+	var label: Label = chip.find_child("Name", false, false)
+	assert_false(label.clip_text, "the title is not clipped")
+	assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "nor trimmed")
+	assert_eq(label.get_visible_line_count(), label.get_line_count(),
+		"every line of it is inside its chip")
+	assert_gt(label.get_line_count(), 1, "it wraps rather than running off the box")
+
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
 	add_child_autofree(canvas)
@@ -831,6 +844,36 @@ func test_clicking_a_bundle_opens_a_page_of_its_games_that_open_their_cards() ->
 	var pick: StringName = box.games()[0]
 	(page.find_child("Game_%s" % pick, true, false) as Button).pressed.emit()
 	assert_eq(clicked, [[pick, 1]], "a game on the page opens its card")
+
+func test_a_bundle_with_a_long_title_takes_its_room_in_the_column() -> void:
+	# Long names either side, so the title wraps over several lines.
+	var from := &"Jotunnslayer Hordes of Hel"
+	var to := &"Tower of Babel Survivors of Chaos"
+	var data: Dictionary = _fan(9)
+	for e in data["edges"]:
+		if e["from"] == &"a":
+			e["from"] = from
+		if e["to"] == &"c":
+			e["to"] = to
+	data["layers"][0] = [from]
+	data["layers"][2] = [to]
+	var canvas: Control = RouteLadder.build({"data": data, "current": from, "amulet": to,
+		"room": Vector2(500, 400)})
+	add_child_autofree(canvas)
+	await get_tree().process_frame
+	var box: Control = canvas.find_child("Bundle", true, false)
+	var label: Label = box.find_child("Name", true, false)
+	assert_gt(label.get_line_count(), 1, "the title wraps")
+	assert_eq(label.get_visible_line_count(), label.get_line_count(),
+		"its chip was measured tall enough for every line")
+	var chip: Control = label.get_parent()
+	assert_true(chip.position.y + chip.size.y <= box.size.y + 0.5, "the title is inside its bundle")
+	var mine := Rect2(box.position, box.size)
+	for other in canvas.get_children():
+		if other == box or not (other is Panel) or absf(other.position.x - box.position.x) > 1.0:
+			continue
+		assert_false(mine.intersects(Rect2(other.position, other.size)),
+			"the bundle does not run onto %s" % other.name)
 
 func _bundle_in(layer: Array) -> StringName:
 	for id in layer:

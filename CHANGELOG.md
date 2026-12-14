@@ -11,6 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A bundle's title is always whole (14 Dec 2026).** "X to Y" wraps onto as
+  many lines as it needs under the stack, and its column makes the room, so it is
+  never cut off and never runs onto the game below.
+
 - **Bundles flicker, open a page, and start at three (14 Dec 2026).** The
   limit is 3. A bundle is drawn as a small stack of cards whose cover flickers
   through its games' covers, "+N" on the corner and "X to Y" on its chip; clicked,
