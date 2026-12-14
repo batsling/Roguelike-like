@@ -806,11 +806,31 @@ func test_the_map_draws_a_bundle_named_x_to_y() -> void:
 	add_child_autofree(canvas)
 	var box = canvas.find_child("Bundle", true, false)
 	assert_not_null(box, "the folded games have their bundle")
-	assert_eq((box.bundle["games"] as Array).size(), 3)
+	assert_eq((box.bundle["games"] as Array).size(), 9 - RouteLadder.THROUGH_LIMIT,
+		"past the limit, the rest are bundled")
 	assert_eq(box.title(box.bundle), "a to c", "named for the two games it runs between")
-	var tip: Control = box._make_custom_tooltip("")
-	assert_not_null(tip, "its hover lists them")
-	tip.free()
+
+func test_a_bundle_flickers_through_its_games() -> void:
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	var first: int = box.shown_index()
+	box._process(RouteLadder.BUNDLE_FLICKER + 0.01)
+	assert_eq(box.shown_index(), (first + 1) % box.games().size(), "the next game's cover shows")
+
+func test_clicking_a_bundle_opens_a_page_of_its_games_that_open_their_cards() -> void:
+	var clicked: Array = []
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
+		"on_node": func(id: StringName, depth: int): clicked.append([id, depth])})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	var page: Window = box.open_page()
+	assert_true(page.visible, "the page opens")
+	for id in box.games():
+		assert_not_null(page.find_child("Game_%s" % id, true, false), "%s is on it" % id)
+	var pick: StringName = box.games()[0]
+	(page.find_child("Game_%s" % pick, true, false) as Button).pressed.emit()
+	assert_eq(clicked, [[pick, 1]], "a game on the page opens its card")
 
 func _bundle_in(layer: Array) -> StringName:
 	for id in layer:

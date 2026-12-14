@@ -362,7 +362,7 @@ static func build(cfg: Dictionary) -> Control:
 				seen[sid] = i
 			var rect: Rect2 = rects[node_key(i, sid)]
 			if is_more(sid):
-				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}), rect))
+				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}), rect, i))
 				continue
 			canvas.add_child(node_box(box_cfg, sid, rect, i, revisit))
 			var marker: Control = shop_marker(sid, rect)
@@ -387,7 +387,7 @@ static func build(cfg: Dictionary) -> Control:
 # ever folded, so every game that ties the map together stays on it, even when that
 # leaves more than the limit. (A one-path game is never the only way to anything
 # else, so nothing on the map is left hanging; `_safe_to_tuck` checks anyway.)
-const THROUGH_LIMIT := 6
+const THROUGH_LIMIT := 3
 const MORE_PREFIX := "__more_"
 
 static func is_more(id: StringName) -> bool:
@@ -509,73 +509,195 @@ static func _safe_to_tuck(ins: Dictionary, outs: Dictionary, hidden: Dictionary,
 			return false
 	return true
 
-# A bundle standing in a column for its folded games: a paper card named
-# "X to Y" with how many it holds, whose hover lists them.
-static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2) -> Control:
-	var box := MoreBox.new()
+# A BUNDLE standing in a column for its folded games (the owner, 14 Dec 2026): a
+# box like any game's, whose cover FLICKERS through the covers of the games in it,
+# drawn as the top card of a small stack, with "X to Y" on its chip and the count
+# on its corner. Clicked, it opens a little page of every game in it, each of
+# which opens that game's card as a box on the map does.
+const BUNDLE_FLICKER := 0.8     # seconds each cover shows
+
+static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: int) -> Control:
+	var box := Bundle.new()
 	box.name = "Bundle"
 	box.bundle = bundle
-	var games: Array = bundle.get("games", [])
+	box.depth = depth
 	box.on_node = cfg.get("on_node", Callable())
 	box.position = rect.position
 	box.size = rect.size
 	box.custom_minimum_size = rect.size
-	box.tooltip_text = " "      # non-empty, or Godot never asks for the custom tooltip
-	box.mouse_default_cursor_shape = Control.CURSOR_HELP
-	box.add_theme_stylebox_override("panel", UITheme.flat(CAPTION_BG, 6, 4, 2, INK))
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(v)
-	for line in [MoreBox.title(bundle), "+%d games" % games.size()]:
-		var l := Label.new()
-		l.text = line
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-		l.add_theme_color_override("font_color", INK)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(l)
+	box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var games: Array = bundle.get("games", [])
+	box.tooltip_text = "%s: %d more ways through — click to see them all." % [
+		Bundle.title(bundle), games.size()]
+	var cap_h: float = float(cfg.get("caption_h", caption_h(NAME_FONT)))
+	var art_rect := Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0)))
+	# The stack: two cards peeking out behind the top one, up and to the right.
+	var step := Vector2(4.0, -4.0)
+	var top := Rect2(art_rect.position + Vector2(0.0, 8.0), art_rect.size - Vector2(8.0, 8.0))
+	for i in [2, 1]:
+		var back := Panel.new()
+		back.position = top.position + step * i
+		back.size = top.size
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_theme_stylebox_override("panel", UITheme.flat(
+			Color(INK, 0.55 if i == 2 else 0.8), 5, 0, 2, Color(INK, 0.9)))
+		box.add_child(back)
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.position = top.position
+	frame.size = top.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", UITheme.flat(INK, 5, 0, 2, INK))
+	box.add_child(frame)
+	var art := TextureRect.new()
+	art.name = "Cover"
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.position = top.position + Vector2(2, 2)
+	art.size = top.size - Vector2(4, 4)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(art)
+	box.art = art
+	var count: Label = _badge("+%d" % games.size(), false, 2)
+	count.name = "Count"
+	count.position = top.position + Vector2(4, 3)
+	box.add_child(count)
+	box.add_child(_caption(Bundle.title(bundle), rect.size, cap_h,
+		int(cfg.get("name_font", NAME_FONT)), false))
+	box.show_cover(0)
 	return box
 
-class MoreBox extends PanelContainer:
+class Bundle extends Panel:
 	var bundle: Dictionary = {}
+	var depth: int = 0
 	var on_node: Callable = Callable()
+	var art: TextureRect
+	var _at: int = 0
+	var _covers: Dictionary = {}    # index -> cropped texture, made on first show
+	var _clock: float = 0.0
+	var page: Window = null
 
 	static func title(b: Dictionary) -> String:
 		return "%s to %s" % [RouteLadder.node_name(StringName(b.get("from", ""))),
 			RouteLadder.node_name(StringName(b.get("to", "")))]
 
-	func _make_custom_tooltip(_for_text: String) -> Object:
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", UITheme.flat(CAPTION_BG, 6, 8, 2, INK))
+	func games() -> Array:
+		return bundle.get("games", [])
+
+	# Show the i-th game's cover (wrapping), cut to the frame like any box's.
+	func show_cover(i: int) -> void:
+		var list: Array = games()
+		if list.is_empty() or art == null:
+			return
+		_at = posmod(i, list.size())
+		if not _covers.has(_at):
+			var game: GameData = GameLoop2.game_at(StringName(list[_at]))
+			_covers[_at] = RouteLadder.cover_crop(game.cover_image, art.size) \
+				if game != null and game.cover_image != null else null
+		art.texture = _covers[_at]
+		tooltip_text = "%s: %d more ways through — click to see them all.\nNow showing: %s" % [
+			title(bundle), list.size(), RouteLadder.node_name(StringName(list[_at]))]
+
+	func shown_index() -> int:
+		return _at
+
+	func _process(delta: float) -> void:
+		_clock += delta
+		if _clock >= RouteLadder.BUNDLE_FLICKER:
+			_clock = 0.0
+			show_cover(_at + 1)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			open_page()
+
+	# THE LITTLE PAGE: every game in the bundle as a cover and its name, in a grid.
+	# A click on one closes the page and opens that game's card.
+	func open_page() -> Window:
+		close_page()
+		var pop := PopupPanel.new()
+		pop.name = "BundlePage"
+		pop.add_theme_stylebox_override("panel", UITheme.flat(RouteLadder.PAPER, 8, 12, 2, RouteLadder.INK))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", UITheme.GAP_SNUG)
-		panel.add_child(v)
+		pop.add_child(v)
 		var head := Label.new()
 		head.text = title(bundle)
-		head.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
-		head.add_theme_color_override("font_color", INK)
+		head.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
+		head.add_theme_color_override("font_color", RouteLadder.INK)
 		v.add_child(head)
-		for id in bundle.get("games", []):
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
-			var game: GameData = GameLoop2.game_at(StringName(id))
-			var cover := TextureRect.new()
-			cover.custom_minimum_size = Vector2(30, 40)
-			cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			cover.texture = game.cover_image if game != null else null
-			row.add_child(cover)
-			var name_l := Label.new()
-			name_l.text = RouteLadder.node_name(StringName(id))
-			name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			name_l.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-			name_l.add_theme_color_override("font_color", INK)
-			row.add_child(name_l)
-			v.add_child(row)
-		return panel
+		var sub := Label.new()
+		sub.text = "%d more ways through this step" % games().size()
+		sub.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+		sub.add_theme_color_override("font_color", Color(RouteLadder.INK, 0.75))
+		v.add_child(sub)
+		var grid := GridContainer.new()
+		grid.columns = mini(5, maxi(1, games().size()))
+		grid.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
+		grid.add_theme_constant_override("v_separation", UITheme.GAP_SNUG)
+		v.add_child(grid)
+		for id in games():
+			grid.add_child(_tile(StringName(id), pop))
+		add_child(pop)
+		page = pop
+		var want: Vector2 = pop.get_contents_minimum_size()
+		var view: Rect2 = get_viewport().get_visible_rect()
+		var at: Vector2 = global_position + Vector2(size.x + 8.0, 0.0)
+		if at.x + want.x > view.end.x:
+			at.x = global_position.x - want.x - 8.0
+		at.x = clampf(at.x, view.position.x, maxf(view.position.x, view.end.x - want.x))
+		at.y = clampf(at.y, view.position.y, maxf(view.position.y, view.end.y - want.y))
+		pop.popup(Rect2i(Vector2i(at), Vector2i(want)))
+		return pop
+
+	func close_page() -> void:
+		if page != null and is_instance_valid(page):
+			page.queue_free()
+		page = null
+
+	func _tile(id: StringName, pop: Window) -> Control:
+		var b := Button.new()
+		b.name = "Game_%s" % id
+		b.flat = true
+		b.custom_minimum_size = Vector2(96, 0)
+		b.tooltip_text = "%s — click for the details." % RouteLadder.node_name(id)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+		col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		b.add_child(col)
+		var cover := TextureRect.new()
+		cover.custom_minimum_size = Vector2(96, 72)
+		cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var game: GameData = GameLoop2.game_at(id)
+		cover.texture = game.cover_image if game != null else null
+		col.add_child(cover)
+		var name_l := Label.new()
+		name_l.text = RouteLadder.node_name(id)
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.clip_text = true
+		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_l.custom_minimum_size = Vector2(96, 0)
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_l.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+		name_l.add_theme_color_override("font_color", RouteLadder.INK)
+		col.add_child(name_l)
+		b.custom_minimum_size.y = 72 + 4 + 18
+		b.pressed.connect(func():
+			pop.hide()
+			close_page()
+			if on_node.is_valid():
+				on_node.call(id, depth))
+		return b
 
 # One edge's identity, for merging edges without doubling them.
 static func road_key(e: Dictionary) -> String:

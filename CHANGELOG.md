@@ -11,6 +11,11 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bundles flicker, open a page, and start at three (14 Dec 2026).** The
+  limit is 3. A bundle is drawn as a small stack of cards whose cover flickers
+  through its games' covers, "+N" on the corner and "X to Y" on its chip; clicked,
+  it opens a little page of every game in it, and a game there opens its card.
+
 - **A crowded Optimal Path folds into bundles (14 Dec 2026).** The owner's
   rule: a column is capped only when one game X reaches one specific game Y two
   steps on through more than six games. The seventh and on go into a bundle of
