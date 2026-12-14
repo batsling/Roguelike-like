@@ -137,9 +137,10 @@ static func node_name(id: StringName) -> String:
 # Returns the canvas: a Control whose custom_minimum_size is the map's real
 # extent, so the caller can fit a window to it.
 static func build(cfg: Dictionary) -> Control:
-	var data: Dictionary = cfg.get("data", {})
+	var data: Dictionary = tuck(cfg.get("data", {}), int(cfg.get("through_limit", THROUGH_LIMIT)))
 	var edges: Array = data.get("edges", [])
 	var layers: Array = order_layers(data.get("layers", []), edges)
+	var tucked: Dictionary = data.get("tucked", {})
 	var zoom: float = float(cfg.get("zoom", 1.0))
 	var canvas := GraphCanvas.new()
 	if layers.is_empty():
@@ -314,6 +315,8 @@ static func build(cfg: Dictionary) -> Control:
 	var uniform: int = natural_fs
 	for k in rects:
 		var nid := StringName(String(k).get_slice("|", 1))
+		if is_more(nid):
+			continue
 		uniform = mini(uniform, fit_name_size(caption_text(nid, cfg, int(String(k).get_slice("|", 0))),
 			caption_avail((rects[k] as Rect2).size, cap_h), natural_fs, NAME_MIN_FONT))
 	var box_cfg: Dictionary = cfg.duplicate()
@@ -358,6 +361,9 @@ static func build(cfg: Dictionary) -> Control:
 			if not revisit:
 				seen[sid] = i
 			var rect: Rect2 = rects[node_key(i, sid)]
+			if is_more(sid):
+				canvas.add_child(more_box(box_cfg, tucked.get(i, []), rect))
+				continue
 			canvas.add_child(node_box(box_cfg, sid, rect, i, revisit))
 			var marker: Control = shop_marker(sid, rect)
 			if marker != null:
@@ -370,6 +376,212 @@ static func build(cfg: Dictionary) -> Control:
 	for m in markers:
 		canvas.add_child(m)
 	return canvas
+
+# --- the tuck: a crowded crossing folded into "All connections" ---------------
+#
+# THE OWNER'S RULE (14 Dec 2026): a column is only capped when it has to be — when
+# one game reaches one specific game two steps on THROUGH MORE THAN
+# `THROUGH_LIMIT` different games. The ones past the limit are folded into a single
+# "All connections" box in that column, whose hover lists them; the arrows that ran
+# through them run through it. Which go: the games with the FEWEST visible paths
+# (one road in and one road out) first, so the games that tie the map together stay
+# on it. A game is never folded if it was the only way into or out of a game that
+# stays, so nothing on the map is left hanging.
+const THROUGH_LIMIT := 6
+const MORE_PREFIX := "__more_"
+
+static func is_more(id: StringName) -> bool:
+	return String(id).begins_with(MORE_PREFIX)
+
+# `data` with the crowded crossings folded: {layers, edges, tucked}, where tucked
+# is depth -> [{id, from: [ids], to: [ids]}] for the games in that column's box.
+static func tuck(data: Dictionary, limit: int) -> Dictionary:
+	var layers: Array = data.get("layers", [])
+	var edges: Array = data.get("edges", [])
+	if limit <= 0 or layers.size() < 3:
+		return data
+	var ins: Dictionary = {}      # "d|id" -> {from id: true}
+	var outs: Dictionary = {}
+	for e in edges:
+		var fk: String = node_key(int(e.get("from_depth", 0)), StringName(e.get("from", "")))
+		var tk: String = node_key(int(e.get("to_depth", 0)), StringName(e.get("to", "")))
+		if not outs.has(fk):
+			outs[fk] = {}
+		outs[fk][StringName(e.get("to", ""))] = true
+		if not ins.has(tk):
+			ins[tk] = {}
+		ins[tk][StringName(e.get("from", ""))] = true
+	var hidden: Dictionary = {}   # "d|id" -> true
+	for d in range(1, layers.size() - 1):
+		# Who goes from A to C through which games in this column.
+		var pairs: Dictionary = {}
+		for id in layers[d]:
+			var k: String = node_key(d, StringName(id))
+			for a in ins.get(k, {}):
+				for c in outs.get(k, {}):
+					var pk: String = "%s>%s" % [a, c]
+					if not pairs.has(pk):
+						pairs[pk] = []
+					(pairs[pk] as Array).append(StringName(id))
+		var keys: Array = pairs.keys()
+		keys.sort_custom(func(x, y): return (pairs[x] as Array).size() > (pairs[y] as Array).size())
+		for pk in keys:
+			var through: Array = pairs[pk]
+			if through.size() <= limit:
+				break
+			var shown: Array = through.filter(func(b): return not hidden.has(node_key(d, b)))
+			# Fewest paths first; the name settles a tie so the same map folds the same way.
+			shown.sort_custom(func(x, y):
+				var px: int = _paths(ins, outs, d, x)
+				var py: int = _paths(ins, outs, d, y)
+				return px < py if px != py else String(x) < String(y))
+			var i: int = 0
+			while shown.size() > limit and i < shown.size():
+				var b: StringName = shown[i]
+				if _safe_to_tuck(ins, outs, hidden, layers, d, b):
+					hidden[node_key(d, b)] = true
+					shown.remove_at(i)
+				else:
+					i += 1
+	if hidden.is_empty():
+		return data
+	var new_layers: Array = []
+	var tucked: Dictionary = {}
+	for d in range(layers.size()):
+		var keep: Array = []
+		for id in layers[d]:
+			var k: String = node_key(d, StringName(id))
+			if hidden.has(k):
+				if not tucked.has(d):
+					tucked[d] = []
+				(tucked[d] as Array).append({"id": StringName(id),
+					"from": (ins.get(k, {}) as Dictionary).keys(),
+					"to": (outs.get(k, {}) as Dictionary).keys()})
+			else:
+				keep.append(id)
+		if tucked.has(d):
+			keep.append(StringName(MORE_PREFIX + str(d)))
+		new_layers.append(keep)
+	var new_edges: Array = []
+	var seen: Dictionary = {}
+	for e in edges:
+		var fd: int = int(e.get("from_depth", 0))
+		var td: int = int(e.get("to_depth", 0))
+		var f: StringName = StringName(e.get("from", ""))
+		var t: StringName = StringName(e.get("to", ""))
+		if hidden.has(node_key(fd, f)):
+			f = StringName(MORE_PREFIX + str(fd))
+		if hidden.has(node_key(td, t)):
+			t = StringName(MORE_PREFIX + str(td))
+		var ne: Dictionary = {"from": f, "to": t, "from_depth": fd, "to_depth": td}
+		var rk: String = road_key(ne)
+		if not seen.has(rk):
+			seen[rk] = true
+			new_edges.append(ne)
+	return {"layers": new_layers, "edges": new_edges, "tucked": tucked}
+
+static func _paths(ins: Dictionary, outs: Dictionary, d: int, id: StringName) -> int:
+	var k: String = node_key(d, id)
+	return (ins.get(k, {}) as Dictionary).size() * (outs.get(k, {}) as Dictionary).size()
+
+# Folding `b` leaves every game beside it another shown game in b's column to come
+# from or go to.
+static func _safe_to_tuck(ins: Dictionary, outs: Dictionary, hidden: Dictionary,
+		layers: Array, d: int, b: StringName) -> bool:
+	var k: String = node_key(d, b)
+	for a in ins.get(k, {}):
+		var other: bool = false
+		for c in outs.get(node_key(d - 1, StringName(a)), {}):
+			if StringName(c) != b and not hidden.has(node_key(d, StringName(c))):
+				other = true
+				break
+		if not other:
+			return false
+	for c in outs.get(k, {}):
+		var other: bool = false
+		for a in ins.get(node_key(d + 1, StringName(c)), {}):
+			if StringName(a) != b and not hidden.has(node_key(d, StringName(a))):
+				other = true
+				break
+		if not other:
+			return false
+	return true
+
+# The "All connections" box standing in a column for its folded games: a paper
+# card saying how many, whose hover lists each with where it comes from and goes.
+static func more_box(cfg: Dictionary, games: Array, rect: Rect2) -> Control:
+	var box := MoreBox.new()
+	box.name = "AllConnections"
+	box.games = games
+	box.on_node = cfg.get("on_node", Callable())
+	box.position = rect.position
+	box.size = rect.size
+	box.custom_minimum_size = rect.size
+	box.tooltip_text = " "      # non-empty, or Godot never asks for the custom tooltip
+	box.mouse_default_cursor_shape = Control.CURSOR_HELP
+	box.add_theme_stylebox_override("panel", UITheme.flat(CAPTION_BG, 6, 4, 2, INK))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	for line in ["All connections", "+%d more" % games.size()]:
+		var l := Label.new()
+		l.text = line
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+		l.add_theme_color_override("font_color", INK)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	return box
+
+class MoreBox extends PanelContainer:
+	var games: Array = []
+	var on_node: Callable = Callable()
+
+	func _make_custom_tooltip(_for_text: String) -> Object:
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", UITheme.flat(CAPTION_BG, 6, 8, 2, INK))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+		panel.add_child(v)
+		var head := Label.new()
+		head.text = "All connections through this step"
+		head.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
+		head.add_theme_color_override("font_color", INK)
+		v.add_child(head)
+		for g in games:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+			var game: GameData = GameLoop2.game_at(StringName(g["id"]))
+			var cover := TextureRect.new()
+			cover.custom_minimum_size = Vector2(36, 48)
+			cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			cover.texture = game.cover_image if game != null else null
+			row.add_child(cover)
+			var col := VBoxContainer.new()
+			col.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+			var name_l := Label.new()
+			name_l.text = RouteLadder.node_name(StringName(g["id"]))
+			name_l.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+			name_l.add_theme_color_override("font_color", INK)
+			col.add_child(name_l)
+			var via := Label.new()
+			via.text = "from %s  →  to %s" % [_names(g["from"]), _names(g["to"])]
+			via.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+			via.add_theme_color_override("font_color", Color(INK, 0.75))
+			col.add_child(via)
+			row.add_child(col)
+			v.add_child(row)
+		return panel
+
+	static func _names(ids: Array) -> String:
+		var out: PackedStringArray = []
+		for id in ids:
+			out.append(RouteLadder.node_name(StringName(id)))
+		return ", ".join(out)
 
 # One edge's identity, for merging edges without doubling them.
 static func road_key(e: Dictionary) -> String:

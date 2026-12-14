@@ -721,3 +721,64 @@ func test_the_header_map_mid_game_is_not_ranked() -> void:
 	_ui.pick(0)
 	var later = _ui.open_optimal_path()
 	assert_false(later.is_ranked(), "with no offering up, the map is the plain route")
+
+# --- the tuck: a crowded crossing folded into "All connections" ---------------
+
+# A → B0..Bn → C, plus whatever `extra` edges ([from, from_depth, to]) are given.
+func _fan(n: int, extra: Array = []) -> Dictionary:
+	var mids: Array = []
+	var edges: Array = []
+	for i in range(n):
+		var b := StringName("b%d" % i)
+		mids.append(b)
+		edges.append({"from": &"a", "to": b, "from_depth": 0, "to_depth": 1})
+		edges.append({"from": b, "to": &"c", "from_depth": 1, "to_depth": 2})
+	var last: Array = [&"c"]
+	for e in extra:
+		edges.append({"from": e[0], "to": e[2], "from_depth": e[1], "to_depth": e[1] + 1})
+		if int(e[1]) == 1 and not last.has(e[2]):
+			last.append(e[2])
+	return {"layers": [[&"a"], mids, last], "edges": edges}
+
+func test_six_ways_through_are_left_alone() -> void:
+	var data: Dictionary = _fan(6)
+	var out: Dictionary = RouteLadder.tuck(data, 6)
+	assert_false(out.has("tucked"), "six games between the same two is not too many")
+	assert_eq((out["layers"][1] as Array).size(), 6)
+
+func test_the_seventh_way_through_goes_into_all_connections() -> void:
+	var out: Dictionary = RouteLadder.tuck(_fan(9), 6)
+	var mid: Array = out["layers"][1]
+	assert_eq(mid.size(), 7, "six games stay, and one box holds the rest")
+	assert_true(mid.has(StringName(RouteLadder.MORE_PREFIX + "1")), "the box stands in the column")
+	assert_eq((out["tucked"][1] as Array).size(), 3, "three games are in it")
+	var more := StringName(RouteLadder.MORE_PREFIX + "1")
+	var into: bool = false
+	var out_of: bool = false
+	for e in out["edges"]:
+		into = into or (e["from"] == &"a" and e["to"] == more)
+		out_of = out_of or (e["from"] == more and e["to"] == &"c")
+	assert_true(into and out_of, "the road through the folded games runs through the box")
+
+func test_a_game_with_more_connections_stays_on_the_map() -> void:
+	# b8 also leads to d, and it alone does: folding it would strand d.
+	# b7 also leads to e beside b6, so it has more roads than a one-path game.
+	var out: Dictionary = RouteLadder.tuck(_fan(9, [[&"b8", 1, &"d"], [&"b7", 1, &"e"], [&"b6", 1, &"e"]]), 6)
+	var mid: Array = out["layers"][1]
+	for keep in [&"b6", &"b7", &"b8"]:
+		assert_true(mid.has(keep), "%s has more than one road, so it stays" % keep)
+	var folded: Array = []
+	for g in out["tucked"][1]:
+		folded.append(g["id"])
+	for id in folded:
+		assert_false([&"b6", &"b7", &"b8"].has(id), "only one-path games are folded")
+
+func test_the_map_draws_the_all_connections_box() -> void:
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("AllConnections", true, false)
+	assert_not_null(box, "the folded games have their box")
+	assert_eq(box.games.size(), 3)
+	var tip: Control = box._make_custom_tooltip("")
+	assert_not_null(tip, "its hover lists them")
+	tip.free()

@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A crowded Optimal Path folds into "All connections" (14 Dec 2026).** The
+  owner's rule: a column is capped only when one game reaches one specific game
+  two steps on through more than six games. The seventh and on go into an "All
+  connections" box in that column whose hover lists them (with where each comes
+  from and goes); the games with one road in and one out go first, and a game
+  that was the only way to another is never folded. `RouteLadder.THROUGH_LIMIT`
+  is the six. Tests in `test_run_map.gd`.
+
 - **The Optimal Path's arrows are ink, not green (14 Dec 2026).** The owner:
   green read oddly on the paper. `RouteLadder.ARROW_ON_PAPER` is the paper's own
   ink; rifts and key roads keep their colours.

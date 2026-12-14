@@ -459,6 +459,13 @@ ordinary scene.
     draw the same map from it; the window spreads to its room when it is on its
     own, and draws at the map's natural size over the full map, where the map
     needs the space.
+    **A crowded crossing is folded** (`RouteLadder.tuck`, the owner, 14 Dec
+    2026): when one game reaches one specific game two steps on through more
+    than `THROUGH_LIMIT` (6) games, the ones past six go into a single **All
+    connections** box in that column (`MoreBox`), whose hover lists each with
+    where it comes from and goes, and the arrows through them run through it.
+    The games with the fewest roads (one in, one out) are folded first, and
+    never one that was the only way into or out of a game that stays.
     **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
     `Overworld2._rank_into` hands it the cards (`choices`: distance, Shields,
     pace) and a `travel` callable (`pick`), and it opens with a list beside the
