@@ -127,9 +127,6 @@ static func node_name(id: StringName) -> String:
 #                            on the ranked map. Drawn as your token in a column of
 #                            its own before it, with a road into each of its games,
 #                            so the map reads "you → this game → … → the Amulet".
-#   edge_colors  Dictionary  optional, the RANKED map (several roads at once):
-#                            road_key(edge) -> [Color, …], one per road that runs
-#                            along that edge; drawn side by side in those colours.
 #   frame_colors Dictionary  optional: game id -> Color, the frame of a first-column
 #                            game and the road into it from your token.
 #   stubs        Dictionary  optional: game id -> String. A first-column game whose
@@ -224,9 +221,8 @@ static func build(cfg: Dictionary) -> Control:
 	# next one's left — so the head points at the game itself, not at its name.
 	var segments: Array = []
 	# The colours each segment is drawn in, one entry per segment: [] for the
-	# map's own green, else one Color per road running along it (the ranked map).
+	# map's own green, else the colour it is drawn in (the ranked map's road in).
 	var seg_colors: Array = []
-	var edge_colors: Dictionary = cfg.get("edge_colors", {})
 	var frame_colors: Dictionary = cfg.get("frame_colors", {})
 	var stubs: Dictionary = cfg.get("stubs", {})
 	if origin != &"":
@@ -260,7 +256,7 @@ static func build(cfg: Dictionary) -> Control:
 				Vector2(rb.position.x, cover_mid_y(rb, cap_h)),
 				RunGraph.is_rift_game(StringName(e.get("from", ""))) or RunGraph.is_rift_game(to_id),
 			])
-			seg_colors.append(edge_colors.get(road_key(e), []))
+			seg_colors.append([])
 	# POSSIBLE RIFT KEY ROADS (`key_rifts`, owner 5 Nov 2026): from a game on the
 	# route where a key would deal a rift card, a dashed gold line to each game two
 	# steps on that rift would lead to. The rift game itself is not drawn — which
@@ -374,14 +370,9 @@ static func build(cfg: Dictionary) -> Control:
 		canvas.add_child(m)
 	return canvas
 
-# The key an edge's colours are filed under in `edge_colors`.
+# One edge's identity, for merging edges without doubling them.
 static func road_key(e: Dictionary) -> String:
 	return "%s|%d>%s" % [e.get("from", ""), int(e.get("from_depth", 0)), e.get("to", "")]
-
-# THE RANKED MAP'S ROAD COLOURS, one per offered game in offering order: the
-# offer's own ember first, then two that read apart from it and from the map's
-# green on the paper.
-const ROAD_COLORS := [UITheme.ACCENT, Color(0.18, 0.43, 0.70), Color(0.55, 0.25, 0.65)]
 
 # The chip over a first-column cover whose road is not drawn ("+2"), in its
 # road's colour, straddling the cover's top edge like the shop marker.
@@ -659,11 +650,12 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	elif RunGraph.is_rift_game(id):
 		border = UITheme.RIFT
 		border_w = 3
-	# The ranked map frames each offered game in its road's colour.
+	# The ranked map marks the offered game whose road is drawn, and plain-inks the
+	# rest. A rift game keeps its rift colour either way.
 	var frame_colors: Dictionary = cfg.get("frame_colors", {})
-	if depth == 0 and frame_colors.has(id) and not is_you:
+	if depth == 0 and frame_colors.has(id) and not is_you and not RunGraph.is_rift_game(id):
 		border = frame_colors[id]
-		border_w = 4
+		border_w = 4 if border != INK else 2
 	if is_visited or (revisit and not is_amulet):
 		border = border.lerp(PAPER, 0.5)
 

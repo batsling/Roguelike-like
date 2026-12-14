@@ -149,7 +149,8 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 	_to_full = options.get("to_full", Callable())
 	_ranked = rank_rows(options.get("choices", []))
 	_travel = options.get("travel", Callable())
-	_selected = best_slots()
+	var best: Array = best_slots()
+	_selected = [best[0]] if not best.is_empty() else []
 	_choice_ids.clear()
 	for id in choice_ids:
 		_choice_ids[StringName(id)] = true
@@ -233,17 +234,15 @@ func row_for(slot: StringName) -> Dictionary:
 			return row
 	return {}
 
-# The colour of a game's road: by its place in the OFFERING, not the ranking, so a
-# card keeps its colour whichever road is being looked at.
+# How a row and its first-column box are marked: ember for the road on the map,
+# dim for the rest. ONE colour, not one per card (the owner, 14 Dec 2026): blue is
+# the rifts' and the map draws a single road at a time.
 func road_color(slot: StringName) -> Color:
-	var i: int = int(row_for(slot).get("index", 0))
-	return RouteLadder.ROAD_COLORS[i % RouteLadder.ROAD_COLORS.size()]
+	return UITheme.ACCENT if _selected.has(slot) else UITheme.TEXT_DIM
 
-# The selected roads merged into one DAG: the first column is every offered game
-# (best first), and each layer after it is the union of the selected roads' games
-# at that depth. Roads that tie share their length, and a game's depth on a road
-# is that length less its own distance to the Amulet, so a game two of them pass
-# through sits at the same depth on both and is drawn once.
+# The drawn game's road as one DAG behind a first column of every offered game
+# (best first). Written over `_selected` so it holds one road; it is one at a time
+# because three on one map was too cluttered to read (the owner, 14 Dec 2026).
 func ranked_data() -> Dictionary:
 	var first: Array = []
 	for row in _ranked:
@@ -267,37 +266,28 @@ func ranked_data() -> Dictionary:
 				edges.append(e)
 	return {"layers": layers, "edges": edges}
 
-# Which colours run along each edge, which colour frames each offered game, and
-# what the stubs say.
+# Which offered game's frame is marked as drawn, and what the other games' stubs
+# say. The road itself keeps the map's own colours, rifts included.
 func _road_cfg() -> Dictionary:
-	var edge_colors: Dictionary = {}
 	var frame_colors: Dictionary = {}
 	var stubs: Dictionary = {}
 	var best: int = best_steps()
 	for row in _ranked:
 		var slot := StringName(row["slot"])
-		frame_colors[slot] = road_color(slot)
 		if _selected.has(slot):
+			frame_colors[slot] = UITheme.ACCENT
 			continue
+		# Plain ink, so the one ember frame in the column is the road being drawn.
+		frame_colors[slot] = RouteLadder.INK
 		var st: int = int(row.get("steps", -1))
 		stubs[slot] = "no route" if st < 0 else ("+%d" % (st - best) if st > best else "")
-	for slot in _selected:
-		for e in RunGraph.open_path_dag(StringName(slot), _amulet).get("edges", []):
-			var k: String = RouteLadder.road_key(e)
-			if not edge_colors.has(k):
-				edge_colors[k] = []
-			if not (edge_colors[k] as Array).has(road_color(StringName(slot))):
-				(edge_colors[k] as Array).append(road_color(StringName(slot)))
-	return {"edge_colors": edge_colors, "frame_colors": frame_colors, "stubs": stubs}
+	return {"frame_colors": frame_colors, "stubs": stubs}
 
-# Draw this offered game's road. A game tied for best draws every tied road (they
-# are the same answer); a longer one draws its own alone. Public: it is what a
-# click on a row does.
+# Draw this offered game's road, alone. Public: it is what a click on a row does.
 func select_choice(slot: StringName) -> void:
 	if not is_ranked() or row_for(slot).is_empty():
 		return
-	var ties: Array = best_slots()
-	_selected = ties if ties.has(slot) else [slot]
+	_selected = [slot]
 	close_node_card()
 	_fill_choice_list()
 	_set_zoom(_zoom)

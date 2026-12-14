@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The ranked Optimal Path draws one road at a time (14 Dec 2026).** Several
+  roads on one map, one colour per card, was too cluttered, and the blue clashed
+  with the rifts'. It now draws the best game's road only, and a click on a row
+  swaps in that game's road. The drawn game is framed in ember, the others in
+  plain ink, and the road keeps the map's own colours.
+
 - **The Optimal Path compares the offered games (14 Dec 2026).** The owner
   picked the "ranked" mockup: while the offering is up, `→ Optimal Path` (and the
   header's map) opens with the offered games listed beside the map, best first,

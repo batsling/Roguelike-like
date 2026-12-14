@@ -655,17 +655,27 @@ func test_the_optimal_path_ranks_the_offered_games_while_the_offering_is_up() ->
 	assert_not_null(modal.find_child("Origin", true, false),
 		"where you stand is the token ahead of the offering")
 
-func test_the_map_opens_on_every_road_tied_for_best() -> void:
+func test_the_map_opens_on_one_road_the_best() -> void:
 	var modal = _ranked()
 	if not modal.is_ranked():
 		return
-	assert_eq(modal._selected, modal.best_slots(), "the tied best roads are the ones drawn")
+	assert_eq(modal._selected, [modal.best_slots()[0]], "one road is drawn: the best")
 	for row in modal._ranked:
 		var slot: StringName = row["slot"]
 		var panel: Node = modal.find_child("Choice_%s" % slot, true, false)
 		assert_not_null(panel, "%s has a row" % slot)
 		assert_eq(panel.find_child("Travel", true, false) != null, modal._selected.has(slot),
-			"only a drawn road's row offers Travel")
+			"only the drawn road's row offers Travel")
+
+func test_a_game_tied_for_best_is_drawn_on_its_own_too() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var other: StringName = modal._ranked[modal._ranked.size() - 1]["slot"]
+	modal.select_choice(other)
+	assert_eq(modal._selected, [other], "a click draws that game's road and no other")
+	var first: Array = modal.map_data()["layers"][0]
+	assert_eq(first.size(), modal._ranked.size(), "the offering still stands in the first column")
 
 func test_clicking_a_longer_row_draws_that_road_alone() -> void:
 	# The rows are the page's own, with the last one made LONGER when this run's
