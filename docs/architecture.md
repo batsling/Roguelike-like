@@ -441,7 +441,7 @@ ordinary scene.
     over the height it is given and nudged up or down off the grid (by a hash of
     the game, so the same route always looks the same) but never sideways — a
     column shares its left and right edges, so no arrow leaving it can clip a
-    neighbour — ordered to cross as few arrows as possible, with green arrows
+    neighbour — ordered to cross as few arrows as possible, with ink arrows
     between them. Each game is its **cover in a frame of its role colour** (ember
     for an offer or the game a preview is about, gold for the Amulet, the rift's
     colour for a rift game, ink otherwise) with its **name on a paper chip under

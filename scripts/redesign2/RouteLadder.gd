@@ -3,7 +3,7 @@ extends RefCounted
 
 # RouteLadder — the shortest-path DAG drawn as a MAP: left to right, one column
 # per step of the road, the games in each column spread over the height they are
-# given and nudged a little off their grid, with green arrows between them.
+# given and nudged a little off their grid, with ink arrows between them.
 #
 # This used to live inside RunMapModal as `_build_graph` + `_node_box` + the
 # GraphCanvas inner class, and it stayed there for as long as the map window was
@@ -44,7 +44,8 @@ const PAPER := Color(0.910, 0.851, 0.710)
 const PAPER_RULE := Color(0.835, 0.769, 0.616)
 const INK := Color(0.227, 0.149, 0.078)
 const CAPTION_BG := Color(0.953, 0.902, 0.784)
-const ARROW_ON_PAPER := Color(0.20, 0.50, 0.26, 0.9)
+# The arrows are the paper's own ink (the owner, 14 Dec 2026: green read oddly).
+const ARROW_ON_PAPER := Color(INK, 0.85)
 const KEY_ON_PAPER := Color(0.70, 0.48, 0.05)
 const RULE_EVERY := 28.0
 
@@ -221,7 +222,7 @@ static func build(cfg: Dictionary) -> Control:
 	# next one's left — so the head points at the game itself, not at its name.
 	var segments: Array = []
 	# The colours each segment is drawn in, one entry per segment: [] for the
-	# map's own green, else the colour it is drawn in (the ranked map's road in).
+	# map's own ink, else the colour it is drawn in (the ranked map's road in).
 	var seg_colors: Array = []
 	var frame_colors: Dictionary = cfg.get("frame_colors", {})
 	var stubs: Dictionary = cfg.get("stubs", {})

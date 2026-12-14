@@ -11,6 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Optimal Path's arrows are ink, not green (14 Dec 2026).** The owner:
+  green read oddly on the paper. `RouteLadder.ARROW_ON_PAPER` is the paper's own
+  ink; rifts and key roads keep their colours.
+
 - **The ranked Optimal Path draws one road at a time (14 Dec 2026).** Several
   roads on one map, one colour per card, was too cluttered, and the blue clashed
   with the rifts'. It now draws the best game's road only, and a click on a row
