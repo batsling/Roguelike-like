@@ -468,6 +468,8 @@ ordinary scene.
     its column makes the room, and it is measured with a `TextParagraph` in the
     font it is drawn in), and which opens, clicked, a little page of all of
     them, each opening its game's card. The road from X to Y runs through it.
+    A `through_limit` of 0 bundles every one-road game of any pair with two or
+    more (an option, not the default).
     Only a game with one road in and one road out is ever folded, even when
     that leaves more than the limit on the map.
     **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
