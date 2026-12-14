@@ -464,8 +464,8 @@ ordinary scene.
     than `THROUGH_LIMIT` (6) games, the ones past six go into a single **All
     connections** box in that column (`MoreBox`), whose hover lists each with
     where it comes from and goes, and the arrows through them run through it.
-    The games with the fewest roads (one in, one out) are folded first, and
-    never one that was the only way into or out of a game that stays.
+    Only a game with one road in and one road out is ever folded, even when
+    that leaves more than the limit on the map.
     **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
     `Overworld2._rank_into` hands it the cards (`choices`: distance, Shields,
     pace) and a `travel` callable (`pick`), and it opens with a list beside the

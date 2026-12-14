@@ -383,10 +383,10 @@ static func build(cfg: Dictionary) -> Control:
 # one game reaches one specific game two steps on THROUGH MORE THAN
 # `THROUGH_LIMIT` different games. The ones past the limit are folded into a single
 # "All connections" box in that column, whose hover lists them; the arrows that ran
-# through them run through it. Which go: the games with the FEWEST visible paths
-# (one road in and one road out) first, so the games that tie the map together stay
-# on it. A game is never folded if it was the only way into or out of a game that
-# stays, so nothing on the map is left hanging.
+# through them run through it. ONLY a game with one road in and one road out is
+# ever folded, so every game that ties the map together stays on it, even when that
+# leaves more than the limit. (A one-path game is never the only way to anything
+# else, so nothing on the map is left hanging; `_safe_to_tuck` checks anyway.)
 const THROUGH_LIMIT := 6
 const MORE_PREFIX := "__more_"
 
@@ -430,19 +430,18 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 			if through.size() <= limit:
 				break
 			var shown: Array = through.filter(func(b): return not hidden.has(node_key(d, b)))
-			# Fewest paths first; the name settles a tie so the same map folds the same way.
-			shown.sort_custom(func(x, y):
-				var px: int = _paths(ins, outs, d, x)
-				var py: int = _paths(ins, outs, d, y)
-				return px < py if px != py else String(x) < String(y))
-			var i: int = 0
-			while shown.size() > limit and i < shown.size():
-				var b: StringName = shown[i]
+			# ONLY ONE-PATH GAMES ARE FOLDED (the owner, 14 Dec 2026): one road in and
+			# one road out. A game with more stays on the map even past the limit.
+			# The name sets the order, so the same map folds the same way.
+			var foldable: Array = shown.filter(func(b): return _paths(ins, outs, d, b) == 1)
+			foldable.sort_custom(func(x, y): return String(x) < String(y))
+			var over: int = shown.size() - limit
+			for b in foldable:
+				if over <= 0:
+					break
 				if _safe_to_tuck(ins, outs, hidden, layers, d, b):
 					hidden[node_key(d, b)] = true
-					shown.remove_at(i)
-				else:
-					i += 1
+					over -= 1
 	if hidden.is_empty():
 		return data
 	var new_layers: Array = []

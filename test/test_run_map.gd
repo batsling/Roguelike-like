@@ -773,6 +773,19 @@ func test_a_game_with_more_connections_stays_on_the_map() -> void:
 	for id in folded:
 		assert_false([&"b6", &"b7", &"b8"].has(id), "only one-path games are folded")
 
+func test_a_game_with_two_roads_is_never_folded_even_past_the_limit() -> void:
+	# Nine ways through, and only two of them (b0, b1) have one road each: the
+	# other seven all also lead to e, so they stay and the column keeps nine-ish.
+	var extra: Array = []
+	for i in range(2, 9):
+		extra.append([StringName("b%d" % i), 1, &"e"])
+	var out: Dictionary = RouteLadder.tuck(_fan(9, extra), 6)
+	var folded: Array = []
+	for g in out.get("tucked", {}).get(1, []):
+		folded.append(g["id"])
+	folded.sort_custom(func(x, y): return String(x) < String(y))
+	assert_eq(folded, [&"b0", &"b1"], "only the one-road games are folded")
+
 func test_the_map_draws_the_all_connections_box() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
 	add_child_autofree(canvas)

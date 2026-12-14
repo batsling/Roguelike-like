@@ -15,8 +15,8 @@ For how the project is laid out and how its systems fit together, see
   owner's rule: a column is capped only when one game reaches one specific game
   two steps on through more than six games. The seventh and on go into an "All
   connections" box in that column whose hover lists them (with where each comes
-  from and goes); the games with one road in and one out go first, and a game
-  that was the only way to another is never folded. `RouteLadder.THROUGH_LIMIT`
+  from and goes). Only a game with one road in and one out is ever folded,
+  even when that leaves more than six. `RouteLadder.THROUGH_LIMIT`
   is the six. Tests in `test_run_map.gd`.
 
 - **The Optimal Path's arrows are ink, not green (14 Dec 2026).** The owner:
