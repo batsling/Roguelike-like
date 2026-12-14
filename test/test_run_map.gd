@@ -886,3 +886,10 @@ func _folded(out: Dictionary) -> Array:
 	for k in out.get("tucked", {}):
 		ids.append_array(out["tucked"][k]["games"])
 	return ids
+
+func test_a_limit_of_zero_bundles_every_one_road_game() -> void:
+	# Two ways through: under the usual limit they stay; at 0 both are bundled.
+	assert_false(RouteLadder.tuck(_fan(2), RouteLadder.THROUGH_LIMIT).has("tucked"))
+	var out: Dictionary = RouteLadder.tuck(_fan(2), 0)
+	assert_eq(_folded(out).size(), 2, "both one-road games go into the bundle")
+	assert_false(RouteLadder.tuck(_fan(1), 0).has("tucked"), "a bundle of one is never made")

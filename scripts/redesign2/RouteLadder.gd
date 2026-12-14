@@ -430,7 +430,7 @@ static func is_more(id: StringName) -> bool:
 static func tuck(data: Dictionary, limit: int) -> Dictionary:
 	var layers: Array = data.get("layers", [])
 	var edges: Array = data.get("edges", [])
-	if limit <= 0 or layers.size() < 3:
+	if limit < 0 or layers.size() < 3:
 		return data
 	var ins: Dictionary = {}      # "d|id" -> {from id: true}
 	var outs: Dictionary = {}
@@ -459,7 +459,7 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 		keys.sort_custom(func(x, y): return (pairs[x] as Array).size() > (pairs[y] as Array).size())
 		for pk in keys:
 			var through: Array = pairs[pk]
-			if through.size() <= limit:
+			if through.size() <= maxi(limit, 1):
 				break
 			var shown: Array = through.filter(func(b): return not hidden.has(node_key(d, b)))
 			# ONLY ONE-PATH GAMES ARE FOLDED (the owner, 14 Dec 2026): one road in and
@@ -467,11 +467,17 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 			# The name sets the order, so the same map folds the same way.
 			var foldable: Array = shown.filter(func(b): return _paths(ins, outs, d, b) == 1)
 			foldable.sort_custom(func(x, y): return String(x) < String(y))
-			var over: int = shown.size() - limit
+			# A LIMIT OF 0 BUNDLES EVERY CONNECTION: all of a pair's one-path games,
+			# whenever there are two or more of them (a bundle of one is just a game).
+			if limit == 0 and foldable.size() < 2:
+				continue
+			var over: int = foldable.size() if limit == 0 else shown.size() - limit
 			for b in foldable:
 				if over <= 0:
 					break
-				if _safe_to_tuck(ins, outs, hidden, layers, d, b):
+				# At 0 the bundle itself carries the road, so folding all of them
+				# strands nothing.
+				if limit == 0 or _safe_to_tuck(ins, outs, hidden, layers, d, b):
 					hidden[node_key(d, b)] = StringName("%s%d:%s" % [MORE_PREFIX, d, pk])
 					over -= 1
 	if hidden.is_empty():
