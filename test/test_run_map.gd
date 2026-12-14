@@ -626,3 +626,88 @@ func test_the_paper_can_be_dragged_when_the_route_is_bigger_than_its_window() ->
 	await wait_frames(1)
 	assert_eq(scroll.scroll_horizontal, 120, "dragging left moves the view right")
 	assert_eq(scroll.scroll_vertical, 40, "and up moves it down")
+
+# --- the ranked view: the Optimal Path while the offering is up ---------------
+
+func _ranked():
+	var modal = _ui.open_optimal_path()
+	if not modal.is_ranked():
+		pending("the opening left fewer than two cards on offer")
+	return modal
+
+func test_the_optimal_path_ranks_the_offered_games_while_the_offering_is_up() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var rows: Array = modal._ranked
+	assert_eq(rows.size(), _ui._choices.size(), "one row per offered game")
+	var last: int = -1
+	for row in rows:
+		var st: int = int(row["steps"])
+		var key: int = 1 << 20 if st < 0 else st
+		assert_true(key >= last, "the rows run best first")
+		last = key
+	var first: Array = modal.map_data()["layers"][0]
+	for c in _ui._choices:
+		assert_true(first.has(c["slot"]), "every offered game stands in the first column")
+	assert_eq(modal.shortest_distance(), modal.best_steps() + 1,
+		"the window counts the best road from where you stand")
+	assert_not_null(modal.find_child("Origin", true, false),
+		"where you stand is the token ahead of the offering")
+
+func test_the_map_opens_on_every_road_tied_for_best() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	assert_eq(modal._selected, modal.best_slots(), "the tied best roads are the ones drawn")
+	for row in modal._ranked:
+		var slot: StringName = row["slot"]
+		var panel: Node = modal.find_child("Choice_%s" % slot, true, false)
+		assert_not_null(panel, "%s has a row" % slot)
+		assert_eq(panel.find_child("Travel", true, false) != null, modal._selected.has(slot),
+			"only a drawn road's row offers Travel")
+
+func test_clicking_a_longer_row_draws_that_road_alone() -> void:
+	# The rows are the page's own, with the last one made LONGER when this run's
+	# offering happens to tie: which game is longer is the case under test, not luck.
+	var rows: Array = _ui._ranked_rows()
+	var best: int = 1 << 20
+	for row in rows:
+		if int(row["steps"]) >= 0:
+			best = mini(best, int(row["steps"]))
+	var longer: StringName = rows[rows.size() - 1]["slot"]
+	if int(rows[rows.size() - 1]["steps"]) <= best:
+		rows[rows.size() - 1]["steps"] = best + 2
+	var host := Node.new()
+	add_child_autofree(host)
+	var modal = MAP_MODAL.new()
+	modal.start(host, GameState.current_game_id, GameState.goal_game_id(), _choice_slots(),
+		{"choices": rows})
+	assert_false(modal._selected.has(longer), "the longer game is not drawn at first")
+	modal.select_choice(longer)
+	assert_eq(modal._selected, [longer], "a longer game is drawn on its own")
+	var dag: Array = RunGraph.open_path_dag(longer, GameState.goal_game_id())["layers"]
+	var layers: Array = modal.map_data()["layers"]
+	assert_eq(layers.size(), dag.size(), "the map is as deep as that game's road")
+	assert_true((layers[layers.size() - 1] as Array).has(GameState.goal_game_id()),
+		"and still ends at the Amulet")
+	assert_ne(modal.longer_reason(longer), "", "the row says why it is longer")
+
+func test_travel_on_a_row_picks_that_game() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var row: Dictionary = modal._ranked[0]
+	var panel: Node = modal.find_child("Choice_%s" % row["slot"], true, false)
+	var go: Button = panel.find_child("Travel", true, false)
+	go.pressed.emit()
+	assert_eq(GameState.current_game_id, StringName(row["slot"]), "Travel took the run there")
+	assert_null(_ui._route_map, "and the map closed behind it")
+
+func test_the_header_map_mid_game_is_not_ranked() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	_ui.pick(0)
+	var later = _ui.open_optimal_path()
+	assert_false(later.is_ranked(), "with no offering up, the map is the plain route")

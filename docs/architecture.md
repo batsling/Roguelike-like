@@ -459,6 +459,17 @@ ordinary scene.
     draw the same map from it; the window spreads to its room when it is on its
     own, and draws at the map's natural size over the full map, where the map
     needs the space.
+    **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
+    `Overworld2._rank_into` hands it the cards (`choices`: distance, Shields,
+    pace) and a `travel` callable (`pick`), and it opens with a list beside the
+    map, best first, and the map's first column every offered game in its own
+    road colour (`RouteLadder.ROAD_COLORS`, by place in the offering) behind
+    your token. The roads tied for best are drawn merged, a game two of them
+    pass through drawn once with both colours beside each other
+    (`edge_colors`); the others are dashed stubs marked `+N` (`stubs`). A click
+    on a row draws that game's road (`select_choice`); the drawn row, and an
+    offered game's card on the map, carry ▶ Travel. A tall map opens scrolled to
+    your token. Not for the go-back question, nor mid-game.
     Over the full map the map window has **no Close of its own** — the map
     owns the screen and its Close takes the window with it — so the button in its
     corner rolls it up to its title bar instead. Opened without a chart under it

@@ -122,10 +122,19 @@ static func node_name(id: StringName) -> String:
 #                            SIZED TO IT — boxes, gaps and spread — and zoom
 #                            scales from there; without one it is drawn at its
 #                            natural size and the caller fits the window to it.
-#   origin       StringName  optional, previews only: where you actually stand.
-#                            Drawn as your token in a column of its own before the
-#                            game being considered, with the road between them,
-#                            so a preview reads "you → this game → … → the Amulet".
+#   origin       StringName  optional: where you actually stand, when the first
+#                            column is NOT it — a preview's game, or the offering
+#                            on the ranked map. Drawn as your token in a column of
+#                            its own before it, with a road into each of its games,
+#                            so the map reads "you → this game → … → the Amulet".
+#   edge_colors  Dictionary  optional, the RANKED map (several roads at once):
+#                            road_key(edge) -> [Color, …], one per road that runs
+#                            along that edge; drawn side by side in those colours.
+#   frame_colors Dictionary  optional: game id -> Color, the frame of a first-column
+#                            game and the road into it from your token.
+#   stubs        Dictionary  optional: game id -> String. A first-column game whose
+#                            road is NOT drawn: its road in from you is dashed and
+#                            the string ("+2") rides on a chip over its cover.
 #
 # Returns the canvas: a Control whose custom_minimum_size is the map's real
 # extent, so the caller can fit a window to it.
@@ -148,7 +157,7 @@ static func build(cfg: Dictionary) -> Control:
 	# still the game being considered and every depth the DAG carries still means
 	# what it did. `off` shifts the DAG's columns right by one to make room.
 	var origin: StringName = cfg.get("origin", &"")
-	if not bool(cfg.get("preview", false)) or (layers[0] as Array).has(origin):
+	if (layers[0] as Array).has(origin):
 		origin = &""
 	var off: int = 0 if origin == &"" else 1
 	var cols: int = layers.size() + off
@@ -214,14 +223,23 @@ static func build(cfg: Dictionary) -> Control:
 	# The arrows: out of the middle of a COVER's right edge, into the middle of the
 	# next one's left — so the head points at the game itself, not at its name.
 	var segments: Array = []
+	# The colours each segment is drawn in, one entry per segment: [] for the
+	# map's own green, else one Color per road running along it (the ranked map).
+	var seg_colors: Array = []
+	var edge_colors: Dictionary = cfg.get("edge_colors", {})
+	var frame_colors: Dictionary = cfg.get("frame_colors", {})
+	var stubs: Dictionary = cfg.get("stubs", {})
 	if origin != &"":
 		for id in layers[0]:
-			var rb: Rect2 = rects[node_key(0, StringName(id))]
+			var sid := StringName(id)
+			var rb: Rect2 = rects[node_key(0, sid)]
 			segments.append([
 				Vector2(token_right(origin_rect, cap_h), cover_mid_y(origin_rect, cap_h)),
 				Vector2(rb.position.x, cover_mid_y(rb, cap_h)),
-				RunGraph.is_rift_game(StringName(id)),
+				RunGraph.is_rift_game(sid),
+				"stub" if stubs.has(sid) else "",
 			])
+			seg_colors.append([frame_colors[sid]] if frame_colors.has(sid) else [])
 	for e in edges:
 		var to_id := StringName(e.get("to", ""))
 		var a: String = node_key(int(e.get("from_depth", 0)), StringName(e.get("from", "")))
@@ -242,6 +260,7 @@ static func build(cfg: Dictionary) -> Control:
 				Vector2(rb.position.x, cover_mid_y(rb, cap_h)),
 				RunGraph.is_rift_game(StringName(e.get("from", ""))) or RunGraph.is_rift_game(to_id),
 			])
+			seg_colors.append(edge_colors.get(road_key(e), []))
 	# POSSIBLE RIFT KEY ROADS (`key_rifts`, owner 5 Nov 2026): from a game on the
 	# route where a key would deal a rift card, a dashed gold line to each game two
 	# steps on that rift would lead to. The rift game itself is not drawn — which
@@ -270,6 +289,7 @@ static func build(cfg: Dictionary) -> Control:
 					Vector2(ra.end.x, cover_mid_y(ra, cap_h) + dy_a),
 					Vector2(rb.position.x, cover_mid_y(rb, cap_h) + dy_b),
 					false, "key"])
+				seg_colors.append([])
 	# NO ARROW THROUGH A BOX (the owner, 15 Nov 2026: Crawl's key road to Angband
 	# was drawn straight through Diablo, the game between them). Each line that
 	# would cross a box it does not start or end at is bent through the nearest
@@ -286,6 +306,7 @@ static func build(cfg: Dictionary) -> Control:
 				(seg as Array).append("")
 			(seg as Array).append(pts)
 	canvas.segments = segments
+	canvas.seg_colors = seg_colors
 	canvas.arrow_size = 9.0 * clampf(box.y / BOX.y, 0.6, 1.0)
 	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(0.0, header)
 
@@ -346,9 +367,37 @@ static func build(cfg: Dictionary) -> Control:
 				markers.append(marker)
 			if not revisit and key_rifts.has(sid):
 				markers.append(key_marker(sid, key_rifts[sid], rect))
+			if i == 0 and stubs.has(sid) and String(stubs[sid]) != "":
+				markers.append(stub_chip(String(stubs[sid]), rect,
+					frame_colors.get(sid, INK)))
 	for m in markers:
 		canvas.add_child(m)
 	return canvas
+
+# The key an edge's colours are filed under in `edge_colors`.
+static func road_key(e: Dictionary) -> String:
+	return "%s|%d>%s" % [e.get("from", ""), int(e.get("from_depth", 0)), e.get("to", "")]
+
+# THE RANKED MAP'S ROAD COLOURS, one per offered game in offering order: the
+# offer's own ember first, then two that read apart from it and from the map's
+# green on the paper.
+const ROAD_COLORS := [UITheme.ACCENT, Color(0.18, 0.43, 0.70), Color(0.55, 0.25, 0.65)]
+
+# The chip over a first-column cover whose road is not drawn ("+2"), in its
+# road's colour, straddling the cover's top edge like the shop marker.
+static func stub_chip(text: String, rect: Rect2, color: Color) -> Control:
+	var chip := Label.new()
+	chip.name = "StubChip"
+	chip.text = text
+	chip.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	chip.add_theme_color_override("font_color", Color.WHITE)
+	var sb := UITheme.flat(color, 3, 0)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	chip.add_theme_stylebox_override("normal", sb)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.position = Vector2(rect.position.x + MARKER_INSET, rect.position.y - MARKER_H * 0.6)
+	return chip
 
 # THE ROAD FROM `a` TO `b` THAT TOUCHES NO BOX between them: [a, b] when the
 # straight line is clear, else bent through the free gap nearest the line in each
@@ -610,6 +659,11 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	elif RunGraph.is_rift_game(id):
 		border = UITheme.RIFT
 		border_w = 3
+	# The ranked map frames each offered game in its road's colour.
+	var frame_colors: Dictionary = cfg.get("frame_colors", {})
+	if depth == 0 and frame_colors.has(id) and not is_you:
+		border = frame_colors[id]
+		border_w = 4
 	if is_visited or (revisit and not is_amulet):
 		border = border.lerp(PAPER, 0.5)
 
@@ -1186,7 +1240,8 @@ static func fit_zoom(ladder: Vector2, room: Vector2, zoom: float,
 # every event it does not use on to its parents.
 # ---------------------------------------------------------------------------
 class GraphCanvas extends Control:
-	var segments: Array = []          # [[Vector2 from, Vector2 to, bool rift], ...]
+	var segments: Array = []          # [[Vector2 from, Vector2 to, bool rift, kind, bends], ...]
+	var seg_colors: Array = []        # per segment: [] (the map's green) or [Color, …]
 	var arrow_size: float = 9.0
 	var _dragging: bool = false
 
@@ -1233,36 +1288,49 @@ class GraphCanvas extends Control:
 		while y < size.y:
 			draw_line(Vector2(0.0, y), Vector2(size.x, y), PAPER_RULE, 1.0)
 			y += RULE_EVERY
-		for seg in segments:
-			# A BENT ROAD (route_around) draws its bends, the arrowhead on the last.
-			var pts: PackedVector2Array = seg[4] if seg.size() > 4 \
-				and seg[4] is PackedVector2Array else PackedVector2Array()
-			var a: Vector2 = seg[0]
-			var b: Vector2 = seg[1]
+		for k in range(segments.size()):
+			var seg: Array = segments[k]
 			var rift: bool = seg.size() > 2 and bool(seg[2])
-			var key: bool = seg.size() > 3 and String(seg[3]) == "key"
-			var col: Color = KEY_ON_PAPER if key else (UITheme.RIFT.darkened(0.25) if rift else ARROW_ON_PAPER)
+			var kind: String = String(seg[3]) if seg.size() > 3 else ""
+			var dashed: bool = rift or kind == "key" or kind == "stub"
+			var own: Array = seg_colors[k] if k < seg_colors.size() else []
+			var cols: Array = own if not own.is_empty() else [
+				KEY_ON_PAPER if kind == "key" else (UITheme.RIFT.darkened(0.25) if rift else ARROW_ON_PAPER)]
 			var w: float = 3.0 * (arrow_size / 9.0)
-			if pts.size() > 2:
-				for i in range(pts.size() - 2):
-					if rift or key:
-						draw_dashed_line(pts[i], pts[i + 1], col, w, arrow_size * 0.7, true)
-					else:
-						draw_line(pts[i], pts[i + 1], col, w, true)
-				a = pts[pts.size() - 2]
-			# Stop the line a touch short of the box so the arrowhead sits clear.
-			var dir: Vector2 = (b - a)
-			if dir.length() < 0.001:
-				continue
-			dir = dir.normalized()
-			var tip: Vector2 = b - dir * 2.0
-			if rift or key:
-				# Dashed: a road, but not an influence.
-				draw_dashed_line(a, tip - dir * arrow_size, col, w, arrow_size * 0.7, true)
+			# SEVERAL ROADS ALONG ONE EDGE (the ranked map) run side by side, each in
+			# its own colour, rather than one painting over the others.
+			for c in range(cols.size()):
+				var shift: float = (c - (cols.size() - 1) * 0.5) * (w + 1.0)
+				_draw_road(seg, cols[c], w, dashed, shift)
+
+	# One road: its bends (route_around), then the last stretch and its head, all
+	# moved `shift` pixels sideways off the line.
+	func _draw_road(seg: Array, col: Color, w: float, dashed: bool, shift: float) -> void:
+		var pts: PackedVector2Array = seg[4] if seg.size() > 4 \
+			and seg[4] is PackedVector2Array else PackedVector2Array([seg[0], seg[1]])
+		var dir0: Vector2 = (pts[pts.size() - 1] - pts[0])
+		if dir0.length() < 0.001:
+			return
+		var off: Vector2 = Vector2(-dir0.y, dir0.x).normalized() * shift
+		for i in range(pts.size() - 2):
+			if dashed:
+				draw_dashed_line(pts[i] + off, pts[i + 1] + off, col, w, arrow_size * 0.7, true)
 			else:
-				draw_line(a, tip - dir * arrow_size, col, w, true)
-			# Arrowhead triangle at the child end.
-			var perp: Vector2 = Vector2(-dir.y, dir.x) * (arrow_size * 0.5)
-			var base: Vector2 = tip - dir * arrow_size
-			draw_colored_polygon(
-				PackedVector2Array([tip, base + perp, base - perp]), col)
+				draw_line(pts[i] + off, pts[i + 1] + off, col, w, true)
+		var a: Vector2 = pts[pts.size() - 2] + off
+		var b: Vector2 = pts[pts.size() - 1] + off
+		var dir: Vector2 = (b - a)
+		if dir.length() < 0.001:
+			return
+		dir = dir.normalized()
+		# Stop the line a touch short of the box so the arrowhead sits clear.
+		var tip: Vector2 = b - dir * 2.0
+		if dashed:
+			# Dashed: a road, but not an influence.
+			draw_dashed_line(a, tip - dir * arrow_size, col, w, arrow_size * 0.7, true)
+		else:
+			draw_line(a, tip - dir * arrow_size, col, w, true)
+		# Arrowhead triangle at the child end.
+		var perp: Vector2 = Vector2(-dir.y, dir.x) * (arrow_size * 0.5)
+		var base: Vector2 = tip - dir * arrow_size
+		draw_colored_polygon(PackedVector2Array([tip, base + perp, base - perp]), col)

@@ -2308,8 +2308,9 @@ func open_map() -> Node:
 	if _phase == Phase.SELECT:
 		for c in _choices:
 			choice_ids.append(c["slot"])
-	return _open_route_map(GameState.current_game_id, choice_ids,
-		{"to_full": func(): open_full_map()})
+	var opts: Dictionary = {"to_full": func(): open_full_map()}
+	_rank_into(opts)
+	return _open_route_map(GameState.current_game_id, choice_ids, opts)
 
 # THE OPTIMAL PATH, and only that: the ladder window with no star chart under it.
 #
@@ -2326,8 +2327,41 @@ func open_optimal_path() -> Node:
 	if _phase == Phase.SELECT:
 		for c in _choices:
 			choice_ids.append(c["slot"])
-	return _open_route_map(GameState.current_game_id, choice_ids,
-		{"chart": false, "to_full": func(): open_full_map()})
+	var opts: Dictionary = {"chart": false, "to_full": func(): open_full_map()}
+	_rank_into(opts)
+	return _open_route_map(GameState.current_game_id, choice_ids, opts)
+
+# WHILE THE OFFERING IS UP, the Optimal Path compares the cards (the owner, 14 Dec
+# 2026): a list of the offered games ranked by how far each leaves you from the
+# Amulet, beside the map of the best road (RunMapModal's ranked view). A click on
+# a row draws that game's road; the drawn one carries Travel, which is `pick`.
+# Not for the go-back question, whose two cards are not a routing choice.
+func _rank_into(opts: Dictionary) -> void:
+	if _phase != Phase.SELECT or _asking_return() or GameState.goal_game_id() == &"":
+		return
+	var rows: Array = _ranked_rows()
+	if rows.size() < 2:
+		return
+	opts["choices"] = rows
+	opts["travel"] = func(i: int): pick(i)
+
+# The offered games as the ranked map reads them: where each sits in the offering,
+# its distance to the Amulet, and the Shields and pace its card quotes.
+func _ranked_rows() -> Array:
+	var rows: Array = []
+	for i in range(_choices.size()):
+		var c: Dictionary = _choices[i]
+		var amulet: bool = bool(c.get("amulet", false))
+		rows.append({
+			"slot": StringName(c["slot"]),
+			"index": i,
+			"steps": 0 if amulet else steps_to_amulet(StringName(c["slot"])),
+			"amulet": amulet,
+			"shields": GameLoop2.shields_for_game(c["game"]) if c.get("game") != null else 0,
+			"shield_color": SHIELD_BLUE,
+			"pace": turn_note(c),
+		})
+	return rows
 
 # The same map for a game you have NOT taken: the optimal road to the Amulet as
 # it would stand if you picked this card. Every offered game carries an

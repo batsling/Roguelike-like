@@ -11,6 +11,18 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The Optimal Path compares the offered games (14 Dec 2026).** The owner
+  picked the "ranked" mockup: while the offering is up, `→ Optimal Path` (and the
+  header's map) opens with the offered games listed beside the map, best first,
+  each row with its steps to the Amulet (★ for the best, `+N` for the rest, and
+  why: "its best road goes back through X first"), its Shields and its pace. The
+  map starts from your token with every offered game in the first column in its
+  own colour; the roads tied for best are drawn together, a shared game once,
+  and the others are dashed stubs. Clicking a row draws that game's road; the
+  drawn row has a Travel button, and so does an offered game's card on the map.
+  Covers and names in the list open the game's card, as on the map. Tests in
+  `test_run_map.gd`.
+
 - **The Optimal Path is drawn on paper (13 Dec 2026).** The owner picked a
   mockup ("a cleaner version of the optimal map") and asked for the real map to
   look like it, scrolling where a route is too big to fit. `RouteLadder` now
