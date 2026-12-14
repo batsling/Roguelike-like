@@ -806,8 +806,8 @@ func test_the_map_draws_a_bundle_named_x_to_y() -> void:
 	add_child_autofree(canvas)
 	var box = canvas.find_child("Bundle", true, false)
 	assert_not_null(box, "the folded games have their bundle")
-	assert_eq((box.bundle["games"] as Array).size(), 9 - RouteLadder.THROUGH_LIMIT,
-		"past the limit, the rest are bundled")
+	assert_eq((box.bundle["games"] as Array).size(), 9,
+		"every one-road game between the two is bundled")
 	assert_eq(box.title(box.bundle), "a to c", "named for the two games it runs between")
 
 func test_a_bundles_title_is_never_cut_short() -> void:
@@ -887,9 +887,19 @@ func _folded(out: Dictionary) -> Array:
 		ids.append_array(out["tucked"][k]["games"])
 	return ids
 
+func test_every_shared_connection_is_bundled_by_default() -> void:
+	assert_eq(RouteLadder.THROUGH_LIMIT, 0, "the owner chose to bundle every shared connection")
+	var canvas: Control = RouteLadder.build({"data": _fan(2), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	assert_not_null(box, "two games between the same pair are already a bundle")
+	var count: Label = box.find_child("Count", true, false)
+	assert_eq(count.text, "+2")
+	assert_eq(count.get_theme_font_size("font_size"), UITheme.FONT_LEAD, "the count reads at a glance")
+
 func test_a_limit_of_zero_bundles_every_one_road_game() -> void:
 	# Two ways through: under the usual limit they stay; at 0 both are bundled.
-	assert_false(RouteLadder.tuck(_fan(2), RouteLadder.THROUGH_LIMIT).has("tucked"))
+	assert_false(RouteLadder.tuck(_fan(2), 3).has("tucked"))
 	var out: Dictionary = RouteLadder.tuck(_fan(2), 0)
 	assert_eq(_folded(out).size(), 2, "both one-road games go into the bundle")
 	assert_false(RouteLadder.tuck(_fan(1), 0).has("tucked"), "a bundle of one is never made")

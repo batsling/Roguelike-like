@@ -11,6 +11,11 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Every shared connection is bundled, and the count is bigger (14 Dec 2026).**
+  The owner chose the "every one-road game" version: `THROUGH_LIMIT` is 0, so any
+  two or more games that are each the only road between the same X and Y share a
+  bundle. The "+N" on a bundle's corner is now gold and larger.
+
 - **A bundle's title is always whole (14 Dec 2026).** "X to Y" wraps onto as
   many lines as it needs under the stack, and its column makes the room, so it is
   never cut off and never runs onto the game below.

@@ -412,13 +412,16 @@ static func build(cfg: Dictionary) -> Control:
 #
 # THE OWNER'S RULE (14 Dec 2026): a column is only capped when it has to be — when
 # one game X reaches one specific game Y two steps on THROUGH MORE THAN
-# `THROUGH_LIMIT` different games. The ones past the limit are folded into a
+# `THROUGH_LIMIT` different games (at 0, the default: through two or more, and
+# then all of them). The ones past the limit are folded into a
 # BUNDLE of their own, one per X and Y, named "X to Y", whose hover lists them; the
 # road from X to Y through them runs through it. ONLY a game with one road in and one road out is
 # ever folded, so every game that ties the map together stays on it, even when that
 # leaves more than the limit. (A one-path game is never the only way to anything
 # else, so nothing on the map is left hanging; `_safe_to_tuck` checks anyway.)
-const THROUGH_LIMIT := 3
+# 0: EVERY pair with two or more one-road games between them is bundled (the
+# owner, 14 Dec 2026: "only connections with exact shares should be bundled").
+const THROUGH_LIMIT := 0
 const MORE_PREFIX := "__more_"
 
 static func is_more(id: StringName) -> bool:
@@ -607,9 +610,16 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(art)
 	box.art = art
-	var count: Label = _badge("+%d" % games.size(), false, 2)
+	# The count, big enough to read at a glance (the owner, 14 Dec 2026): a gold
+	# number on a dark pill, larger than the ⚔ / ⛓ badges a game's cover carries.
+	var count: Label = _badge("+%d" % games.size(), true, 2)
 	count.name = "Count"
-	count.position = top.position + Vector2(4, 3)
+	count.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
+	var pill := UITheme.flat(Color(UITheme.WELL, 0.92), 4, 0)
+	pill.content_margin_left = 5
+	pill.content_margin_right = 5
+	count.add_theme_stylebox_override("normal", pill)
+	count.position = top.position + Vector2(3, 2)
 	box.add_child(count)
 	title_chip.position = Vector2((rect.size.x - title_chip.size.x) * 0.5, art_rect.end.y + 2.0)
 	box.add_child(title_chip)

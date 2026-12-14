@@ -461,15 +461,16 @@ ordinary scene.
     needs the space.
     **A crowded crossing is folded** (`RouteLadder.tuck`, the owner, 14 Dec
     2026): when one game reaches one specific game two steps on through more
-    than `THROUGH_LIMIT` (3) games, the ones past three go into a **bundle** of
+    than `THROUGH_LIMIT` games, the ones past it go into a **bundle** of
     their own in that column, one per pair, named "X to Y" (`Bundle`): a small
     stack whose cover flickers through its games' covers (`BUNDLE_FLICKER`) with
     the count on its corner and its whole title wrapped underneath (never cut:
     its column makes the room, and it is measured with a `TextParagraph` in the
     font it is drawn in), and which opens, clicked, a little page of all of
     them, each opening its game's card. The road from X to Y runs through it.
-    A `through_limit` of 0 bundles every one-road game of any pair with two or
-    more (an option, not the default).
+    The limit is **0**, which bundles every one-road game of any pair with two
+    or more (the owner, 14 Dec 2026: "only connections with exact shares should
+    be bundled"). The count on its corner is gold, at `FONT_LEAD`.
     Only a game with one road in and one road out is ever folded, even when
     that leaves more than the limit on the map.
     **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
