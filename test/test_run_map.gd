@@ -722,7 +722,7 @@ func test_the_header_map_mid_game_is_not_ranked() -> void:
 	var later = _ui.open_optimal_path()
 	assert_false(later.is_ranked(), "with no offering up, the map is the plain route")
 
-# --- the tuck: a crowded crossing folded into "All connections" ---------------
+# --- the tuck: a crowded crossing folded into bundles ---------------------------
 
 # A → B0..Bn → C, plus whatever `extra` edges ([from, from_depth, to]) are given.
 func _fan(n: int, extra: Array = []) -> Dictionary:
@@ -746,13 +746,15 @@ func test_six_ways_through_are_left_alone() -> void:
 	assert_false(out.has("tucked"), "six games between the same two is not too many")
 	assert_eq((out["layers"][1] as Array).size(), 6)
 
-func test_the_seventh_way_through_goes_into_all_connections() -> void:
+func test_the_seventh_way_through_goes_into_a_bundle() -> void:
 	var out: Dictionary = RouteLadder.tuck(_fan(9), 6)
 	var mid: Array = out["layers"][1]
-	assert_eq(mid.size(), 7, "six games stay, and one box holds the rest")
-	assert_true(mid.has(StringName(RouteLadder.MORE_PREFIX + "1")), "the box stands in the column")
-	assert_eq((out["tucked"][1] as Array).size(), 3, "three games are in it")
-	var more := StringName(RouteLadder.MORE_PREFIX + "1")
+	assert_eq(mid.size(), 7, "six games stay, and one bundle holds the rest")
+	var more: StringName = _bundle_in(mid)
+	assert_ne(more, &"", "the bundle stands in the column")
+	assert_eq(out["tucked"][more]["from"], &"a", "it is the road from a…")
+	assert_eq(out["tucked"][more]["to"], &"c", "…to c")
+	assert_eq((out["tucked"][more]["games"] as Array).size(), 3, "three games are in it")
 	var into: bool = false
 	var out_of: bool = false
 	for e in out["edges"]:
@@ -767,9 +769,7 @@ func test_a_game_with_more_connections_stays_on_the_map() -> void:
 	var mid: Array = out["layers"][1]
 	for keep in [&"b6", &"b7", &"b8"]:
 		assert_true(mid.has(keep), "%s has more than one road, so it stays" % keep)
-	var folded: Array = []
-	for g in out["tucked"][1]:
-		folded.append(g["id"])
+	var folded: Array = _folded(out)
 	for id in folded:
 		assert_false([&"b6", &"b7", &"b8"].has(id), "only one-path games are folded")
 
@@ -780,18 +780,46 @@ func test_a_game_with_two_roads_is_never_folded_even_past_the_limit() -> void:
 	for i in range(2, 9):
 		extra.append([StringName("b%d" % i), 1, &"e"])
 	var out: Dictionary = RouteLadder.tuck(_fan(9, extra), 6)
-	var folded: Array = []
-	for g in out.get("tucked", {}).get(1, []):
-		folded.append(g["id"])
+	var folded: Array = _folded(out)
 	folded.sort_custom(func(x, y): return String(x) < String(y))
 	assert_eq(folded, [&"b0", &"b1"], "only the one-road games are folded")
 
-func test_the_map_draws_the_all_connections_box() -> void:
+func test_each_pair_gets_its_own_bundle() -> void:
+	# a → c through nine games, and a → f through nine more: two bundles, one each.
+	var data: Dictionary = _fan(9)
+	for i in range(9):
+		var b := StringName("g%d" % i)
+		(data["layers"][1] as Array).append(b)
+		data["edges"].append({"from": &"a", "to": b, "from_depth": 0, "to_depth": 1})
+		data["edges"].append({"from": b, "to": &"f", "from_depth": 1, "to_depth": 2})
+	(data["layers"][2] as Array).append(&"f")
+	var out: Dictionary = RouteLadder.tuck(data, 6)
+	assert_eq(out["tucked"].size(), 2, "one bundle per pair of games")
+	var ends: Array = []
+	for k in out["tucked"]:
+		ends.append("%s>%s" % [out["tucked"][k]["from"], out["tucked"][k]["to"]])
+	ends.sort()
+	assert_eq(ends, ["a>c", "a>f"])
+
+func test_the_map_draws_a_bundle_named_x_to_y() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
 	add_child_autofree(canvas)
-	var box = canvas.find_child("AllConnections", true, false)
-	assert_not_null(box, "the folded games have their box")
-	assert_eq(box.games.size(), 3)
+	var box = canvas.find_child("Bundle", true, false)
+	assert_not_null(box, "the folded games have their bundle")
+	assert_eq((box.bundle["games"] as Array).size(), 3)
+	assert_eq(box.title(box.bundle), "a to c", "named for the two games it runs between")
 	var tip: Control = box._make_custom_tooltip("")
 	assert_not_null(tip, "its hover lists them")
 	tip.free()
+
+func _bundle_in(layer: Array) -> StringName:
+	for id in layer:
+		if RouteLadder.is_more(id):
+			return id
+	return &""
+
+func _folded(out: Dictionary) -> Array:
+	var ids: Array = []
+	for k in out.get("tucked", {}):
+		ids.append_array(out["tucked"][k]["games"])
+	return ids

@@ -461,9 +461,9 @@ ordinary scene.
     needs the space.
     **A crowded crossing is folded** (`RouteLadder.tuck`, the owner, 14 Dec
     2026): when one game reaches one specific game two steps on through more
-    than `THROUGH_LIMIT` (6) games, the ones past six go into a single **All
-    connections** box in that column (`MoreBox`), whose hover lists each with
-    where it comes from and goes, and the arrows through them run through it.
+    than `THROUGH_LIMIT` (6) games, the ones past six go into a **bundle** of
+    their own in that column, one per pair, named "X to Y" (`MoreBox`), whose
+    hover lists them; the road from X to Y through them runs through it.
     Only a game with one road in and one road out is ever folded, even when
     that leaves more than the limit on the map.
     **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):

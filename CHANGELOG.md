@@ -11,11 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
-- **A crowded Optimal Path folds into "All connections" (14 Dec 2026).** The
-  owner's rule: a column is capped only when one game reaches one specific game
-  two steps on through more than six games. The seventh and on go into an "All
-  connections" box in that column whose hover lists them (with where each comes
-  from and goes). Only a game with one road in and one out is ever folded,
+- **A crowded Optimal Path folds into bundles (14 Dec 2026).** The owner's
+  rule: a column is capped only when one game X reaches one specific game Y two
+  steps on through more than six games. The seventh and on go into a bundle of
+  their own, one per X and Y, named "X to Y", whose hover lists them. Only a game with one road in and one out is ever folded,
   even when that leaves more than six. `RouteLadder.THROUGH_LIMIT`
   is the six. Tests in `test_run_map.gd`.
 

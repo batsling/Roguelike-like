@@ -362,7 +362,7 @@ static func build(cfg: Dictionary) -> Control:
 				seen[sid] = i
 			var rect: Rect2 = rects[node_key(i, sid)]
 			if is_more(sid):
-				canvas.add_child(more_box(box_cfg, tucked.get(i, []), rect))
+				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}), rect))
 				continue
 			canvas.add_child(node_box(box_cfg, sid, rect, i, revisit))
 			var marker: Control = shop_marker(sid, rect)
@@ -377,13 +377,13 @@ static func build(cfg: Dictionary) -> Control:
 		canvas.add_child(m)
 	return canvas
 
-# --- the tuck: a crowded crossing folded into "All connections" ---------------
+# --- the tuck: a crowded crossing folded into bundles -------------------------
 #
 # THE OWNER'S RULE (14 Dec 2026): a column is only capped when it has to be — when
-# one game reaches one specific game two steps on THROUGH MORE THAN
-# `THROUGH_LIMIT` different games. The ones past the limit are folded into a single
-# "All connections" box in that column, whose hover lists them; the arrows that ran
-# through them run through it. ONLY a game with one road in and one road out is
+# one game X reaches one specific game Y two steps on THROUGH MORE THAN
+# `THROUGH_LIMIT` different games. The ones past the limit are folded into a
+# BUNDLE of their own, one per X and Y, named "X to Y", whose hover lists them; the
+# road from X to Y through them runs through it. ONLY a game with one road in and one road out is
 # ever folded, so every game that ties the map together stays on it, even when that
 # leaves more than the limit. (A one-path game is never the only way to anything
 # else, so nothing on the map is left hanging; `_safe_to_tuck` checks anyway.)
@@ -394,7 +394,8 @@ static func is_more(id: StringName) -> bool:
 	return String(id).begins_with(MORE_PREFIX)
 
 # `data` with the crowded crossings folded: {layers, edges, tucked}, where tucked
-# is depth -> [{id, from: [ids], to: [ids]}] for the games in that column's box.
+# is bundle id -> {from, to, games: [ids]}. A folded game has one road in and one
+# out, so it belongs to exactly one bundle.
 static func tuck(data: Dictionary, limit: int) -> Dictionary:
 	var layers: Array = data.get("layers", [])
 	var edges: Array = data.get("edges", [])
@@ -411,7 +412,7 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 		if not ins.has(tk):
 			ins[tk] = {}
 		ins[tk][StringName(e.get("from", ""))] = true
-	var hidden: Dictionary = {}   # "d|id" -> true
+	var hidden: Dictionary = {}   # "d|id" -> its bundle's id
 	for d in range(1, layers.size() - 1):
 		# Who goes from A to C through which games in this column.
 		var pairs: Dictionary = {}
@@ -419,7 +420,7 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 			var k: String = node_key(d, StringName(id))
 			for a in ins.get(k, {}):
 				for c in outs.get(k, {}):
-					var pk: String = "%s>%s" % [a, c]
+					var pk: String = "%s:%s" % [a, c]
 					if not pairs.has(pk):
 						pairs[pk] = []
 					(pairs[pk] as Array).append(StringName(id))
@@ -440,7 +441,7 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 				if over <= 0:
 					break
 				if _safe_to_tuck(ins, outs, hidden, layers, d, b):
-					hidden[node_key(d, b)] = true
+					hidden[node_key(d, b)] = StringName("%s%d:%s" % [MORE_PREFIX, d, pk])
 					over -= 1
 	if hidden.is_empty():
 		return data
@@ -451,15 +452,17 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 		for id in layers[d]:
 			var k: String = node_key(d, StringName(id))
 			if hidden.has(k):
-				if not tucked.has(d):
-					tucked[d] = []
-				(tucked[d] as Array).append({"id": StringName(id),
-					"from": (ins.get(k, {}) as Dictionary).keys(),
-					"to": (outs.get(k, {}) as Dictionary).keys()})
+				var bundle: StringName = hidden[k]
+				if not tucked.has(bundle):
+					tucked[bundle] = {
+						"from": (ins.get(k, {}) as Dictionary).keys()[0],
+						"to": (outs.get(k, {}) as Dictionary).keys()[0],
+						"games": [],
+					}
+					keep.append(bundle)
+				(tucked[bundle]["games"] as Array).append(StringName(id))
 			else:
 				keep.append(id)
-		if tucked.has(d):
-			keep.append(StringName(MORE_PREFIX + str(d)))
 		new_layers.append(keep)
 	var new_edges: Array = []
 	var seen: Dictionary = {}
@@ -469,9 +472,9 @@ static func tuck(data: Dictionary, limit: int) -> Dictionary:
 		var f: StringName = StringName(e.get("from", ""))
 		var t: StringName = StringName(e.get("to", ""))
 		if hidden.has(node_key(fd, f)):
-			f = StringName(MORE_PREFIX + str(fd))
+			f = hidden[node_key(fd, f)]
 		if hidden.has(node_key(td, t)):
-			t = StringName(MORE_PREFIX + str(td))
+			t = hidden[node_key(td, t)]
 		var ne: Dictionary = {"from": f, "to": t, "from_depth": fd, "to_depth": td}
 		var rk: String = road_key(ne)
 		if not seen.has(rk):
@@ -506,12 +509,13 @@ static func _safe_to_tuck(ins: Dictionary, outs: Dictionary, hidden: Dictionary,
 			return false
 	return true
 
-# The "All connections" box standing in a column for its folded games: a paper
-# card saying how many, whose hover lists each with where it comes from and goes.
-static func more_box(cfg: Dictionary, games: Array, rect: Rect2) -> Control:
+# A bundle standing in a column for its folded games: a paper card named
+# "X to Y" with how many it holds, whose hover lists them.
+static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2) -> Control:
 	var box := MoreBox.new()
-	box.name = "AllConnections"
-	box.games = games
+	box.name = "Bundle"
+	box.bundle = bundle
+	var games: Array = bundle.get("games", [])
 	box.on_node = cfg.get("on_node", Callable())
 	box.position = rect.position
 	box.size = rect.size
@@ -523,7 +527,7 @@ static func more_box(cfg: Dictionary, games: Array, rect: Rect2) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(v)
-	for line in ["All connections", "+%d more" % games.size()]:
+	for line in [MoreBox.title(bundle), "+%d games" % games.size()]:
 		var l := Label.new()
 		l.text = line
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -535,8 +539,12 @@ static func more_box(cfg: Dictionary, games: Array, rect: Rect2) -> Control:
 	return box
 
 class MoreBox extends PanelContainer:
-	var games: Array = []
+	var bundle: Dictionary = {}
 	var on_node: Callable = Callable()
+
+	static func title(b: Dictionary) -> String:
+		return "%s to %s" % [RouteLadder.node_name(StringName(b.get("from", ""))),
+			RouteLadder.node_name(StringName(b.get("to", "")))]
 
 	func _make_custom_tooltip(_for_text: String) -> Object:
 		var panel := PanelContainer.new()
@@ -545,42 +553,29 @@ class MoreBox extends PanelContainer:
 		v.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 		panel.add_child(v)
 		var head := Label.new()
-		head.text = "All connections through this step"
+		head.text = title(bundle)
 		head.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 		head.add_theme_color_override("font_color", INK)
 		v.add_child(head)
-		for g in games:
+		for id in bundle.get("games", []):
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", UITheme.GAP_SNUG)
-			var game: GameData = GameLoop2.game_at(StringName(g["id"]))
+			var game: GameData = GameLoop2.game_at(StringName(id))
 			var cover := TextureRect.new()
-			cover.custom_minimum_size = Vector2(36, 48)
+			cover.custom_minimum_size = Vector2(30, 40)
 			cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			cover.texture = game.cover_image if game != null else null
 			row.add_child(cover)
-			var col := VBoxContainer.new()
-			col.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 			var name_l := Label.new()
-			name_l.text = RouteLadder.node_name(StringName(g["id"]))
+			name_l.text = RouteLadder.node_name(StringName(id))
+			name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			name_l.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 			name_l.add_theme_color_override("font_color", INK)
-			col.add_child(name_l)
-			var via := Label.new()
-			via.text = "from %s  →  to %s" % [_names(g["from"]), _names(g["to"])]
-			via.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-			via.add_theme_color_override("font_color", Color(INK, 0.75))
-			col.add_child(via)
-			row.add_child(col)
+			row.add_child(name_l)
 			v.add_child(row)
 		return panel
-
-	static func _names(ids: Array) -> String:
-		var out: PackedStringArray = []
-		for id in ids:
-			out.append(RouteLadder.node_name(StringName(id)))
-		return ", ".join(out)
 
 # One edge's identity, for merging edges without doubling them.
 static func road_key(e: Dictionary) -> String:
