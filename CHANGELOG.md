@@ -11,6 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Bundles lose their "X to Y" title on the map (15 Dec 2026).** A bundle is a
+  stack with its "+N", the size of any game's box; its name is its hover and the
+  head of the page it opens. Columns no longer make room for titles.
+
 - **You stand on your game, the road behind you, and the character in the frame
   (15 Dec 2026).** On the Optimal Path your game is its cover with your character
   standing on it, not a circle, and the hop lands on the same spot of the next

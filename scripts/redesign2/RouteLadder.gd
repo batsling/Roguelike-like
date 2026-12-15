@@ -234,32 +234,16 @@ static func build(cfg: Dictionary) -> Control:
 		gap *= zoom
 	var need := Vector2(cols * box.x + (cols - 1) * gap,
 		densest * box.y + (densest - 1) * ROW_GAP * zoom)
-	# The name chip under each cover: one line at the map's natural name size.
-	var natural_fs: int = maxi(NAME_MIN_FONT, int(NAME_FONT * clampf(zoom, 1.0, 1.4)))
-	# NO NAME UNDER A GAME'S COVER (the owner, 15 Dec 2026): the cover is whole,
-	# so it is the name, and the box's height is all cover. The name is the hover.
+	# NO NAME UNDER A COVER (the owner, 15 Dec 2026): the cover is whole, so it is
+	# the name, and the box's height is all cover. The name is the hover — a
+	# bundle's "X to Y" too.
 	var cap_h: float = 0.0
-	# A BUNDLE'S TITLE IS NEVER CUT (the owner, 14 Dec 2026): it wraps, and the
-	# lines past the first are room its column makes for it, so a long "X to Y"
-	# never runs onto the game below.
-	# Its size is the floor every other name on the map steps down to, so a bundle
-	# does not shout over the games around it.
-	var bundle_fs: int = mini(natural_fs, UNIFORM_FLOOR)
 	var extra: Dictionary = {}     # "depth|id" -> height past a box's own
 	for i in range(layers.size()):
 		var tall: float = 0.0
-		for id in layers[i]:
-			var sid := StringName(id)
-			if not is_more(sid):
-				continue
-			# A bundle keeps its "X to Y" under the stack: its covers flicker, so
-			# the title is the one thing that says what it is.
-			var t: Control = _name_chip(Bundle.title(tucked.get(sid, {})), box.x, bundle_fs, false, false)
-			var more: float = t.size.y + 2.0
-			t.free()
-			if more > 0.0:
-				extra[node_key(i, sid)] = more
-				tall += more
+		# A bundle draws no title any more (the owner, 15 Dec 2026: "get rid of the
+		# x to y title"): it is a box like any other, named in its hover and on
+		# the page it opens.
 		var n: int = (layers[i] as Array).size()
 		need.y = maxf(need.y, n * box.y + tall + (n - 1) * ROW_GAP * zoom)
 	# …and the columns behind you, which are never taller than their offering.
@@ -509,7 +493,6 @@ static func build(cfg: Dictionary) -> Control:
 				seen[sid] = i
 			var rect: Rect2 = rects[node_key(i, sid)]
 			if is_more(sid):
-				box_cfg["bundle_font"] = bundle_fs
 				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}),
 					talls.get(node_key(i, sid), rect), i, rect.size.y))
 				continue
@@ -695,10 +678,6 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	box.tooltip_text = "%s: %d more ways through — click to see them all." % [
 		Bundle.title(bundle), games.size()]
 	var cap_h: float = float(cfg.get("caption_h", 0.0))
-	# THE TITLE IS NEVER CUT: "X to Y" wraps onto as many lines as it needs, under
-	# a stack the size of any game's cover (the column made the room, build()).
-	var title_chip: Control = _name_chip(Bundle.title(bundle), rect.size.x,
-		int(cfg.get("bundle_font", cfg.get("name_font", NAME_FONT))), false, false)
 	var art_rect := Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, box_h - cap_h - 2.0)))
 	# The stack: two cards peeking out behind the top one, up and to the right,
 	# the top one a whole cover like any game's, at the same place.
@@ -742,63 +721,8 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	count.add_theme_stylebox_override("normal", pill)
 	count.position = top.position + Vector2(3, 2)
 	box.add_child(count)
-	title_chip.position = Vector2((rect.size.x - title_chip.size.x) * 0.5, cover.end.y + 4.0)
-	box.add_child(title_chip)
 	box.show_cover(0)
 	return box
-
-# A NAME ON A PAPER CHIP: whole, wrapped between words (a word longer than the
-# box breaks where it must), at the map's name size down to the floor. `shrink`
-# fits a one-line chip to its name, so a short name is a small tag; a name that
-# wraps runs the box's width. Every game's name and every bundle's "X to Y" is
-# one of these, and build() makes their columns room for the lines past one.
-static func _name_chip(text: String, width: float, fs: int, faded: bool, shrink: bool) -> Control:
-	var avail: float = maxf(8.0, width - NAME_INSET * 2.0)
-	# The size at which no single word is wider than the box, or the floor.
-	var size_fs: int = fit_name_size(text, Vector2(avail - 2.0, 9999.0), fs, NAME_MIN_FONT)
-	var label := Label.new()
-	label.name = "Name"
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_constant_override("line_spacing", 0)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size_fs)
-	label.add_theme_color_override("font_color", Color(INK, 0.6 if faded else 1.0))
-	# ONE FONT for measuring and drawing: a Label out of the tree measures in the
-	# engine's default font and in the tree draws in the window's, and the two wrap
-	# differently — the room the column made came out a line or two short.
-	var font: Font = ThemeDB.fallback_font
-	if font != null:
-		label.add_theme_font_override("font", font)
-	# Measured as the Label wraps (a word at a time, a word wider than the line
-	# broken where it must), at the width it will have — by a TextParagraph, since
-	# a Label out of the tree reports one line however long its text.
-	var lines: int = 1
-	var text_w: float = avail
-	if font != null:
-		var para := TextParagraph.new()
-		para.add_string(text, font, size_fs)
-		para.width = avail
-		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND \
-			| TextServer.BREAK_ADAPTIVE
-		lines = maxi(1, para.get_line_count())
-		text_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_fs).x
-	var line_h: float = font.get_height(size_fs) if font != null else size_fs * 1.4
-	var w: float = width
-	if shrink and lines == 1:
-		w = minf(width, text_w + NAME_INSET * 2.0 + 2.0)
-	var chip := Panel.new()
-	chip.name = "Caption"
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", UITheme.flat(
-		Color(CAPTION_BG, 0.6 if faded else 1.0), 3, 0))
-	chip.size = Vector2(w, ceilf(lines * line_h) + 4.0)
-	label.position = Vector2(NAME_INSET, 0.0)
-	label.size = Vector2(w - NAME_INSET * 2.0, chip.size.y)
-	chip.add_child(label)
-	return chip
 
 class Bundle extends Panel:
 	var bundle: Dictionary = {}

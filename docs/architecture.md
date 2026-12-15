@@ -463,8 +463,8 @@ ordinary scene.
     next one's left. **Every cover is whole**, 3:4 and never cropped
     (`COVER_ASPECT`, drawn at `COVER_SCALE` of its box with paper round it,
     `cover_rect`: the roads and markers meet the cover, not the
-    box), and the box is all cover. A bundle's "X to Y" is the one name drawn on
-    the map, whole and wrapped (`_name_chip`), with its column making the room.
+    box), and the box is all cover; no name is drawn on the map at all, a
+    bundle's included — every one is its hover.
     Given a `room`, the map
     is sized to it on both axes, but **never below `BOX_MIN`**: a route bigger than
     that scrolls, and the paper can be **dragged** as well as wheeled
@@ -478,9 +478,9 @@ ordinary scene.
     than `THROUGH_LIMIT` games, the ones past it go into a **bundle** of
     their own in that column, one per pair, named "X to Y" (`Bundle`): a small
     stack whose cover flickers through its games' covers (`BUNDLE_FLICKER`) with
-    the count on its corner and its whole title wrapped underneath (never cut:
-    its column makes the room, and it is measured with a `TextParagraph` in the
-    font it is drawn in), and which opens, clicked, a little page of all of
+    the count on its corner — its "X to Y" is its hover and the head of its page,
+    not drawn on the map (the owner, 15 Dec 2026) — and which opens, clicked, a
+    little page of all of
     them, each opening its game's card. The road from X to Y runs through it.
     The limit is **0**, which bundles every one-road game of any pair with two
     or more (the owner, 14 Dec 2026: "only connections with exact shares should
