@@ -1150,6 +1150,13 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	# ember, as it does on the card that opened the map.
 	var is_choice: bool = (choice_ids.has(id) or (preview and is_current)) and not is_amulet
 	var is_visited: bool = not preview and GameState.visited_games.has(id) and not is_current
+	# ON THE WAY HOME (Fracture 10) a node walked before the turnaround holds a
+	# game you have NOT played — the Collapse transmuted it (§7.3, "every node you
+	# played now holds a game you haven't") — so it is not dimmed as been-there.
+	# Dimmed again once you play what stands on it now.
+	if is_visited and GameState.carrying_amulet:
+		var now: GameData = GameLoop2.game_at(id)
+		is_visited = now != null and GameState.has_played_game(now.id)
 	# Standing on it (not a preview): your token, not the cover.
 	var is_you: bool = is_current and not preview
 

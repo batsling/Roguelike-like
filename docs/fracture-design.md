@@ -344,7 +344,9 @@ back.
   transmute had replaced.
 - **The Optimal Path on the way home** (15 Dec 2026) marks the start with 🏠
   where it marks the Amulet with 🏆, its hover says Home, and your character
-  carries the Amulet in a pill at its shoulder. It still reads left to right,
+  carries the Amulet in a pill at its shoulder. A node walked before the
+  turnaround is not dimmed as been-there, since it holds a game you have not
+  played; it is once you play what stands on it now. It still reads left to right,
   you on the left and home on the right, rather than turning round as §7.2 has
   it: the road behind you is drawn to the LEFT of where you stand.
 - **The screen** opens when the haul screen after the Amulet is left, before the

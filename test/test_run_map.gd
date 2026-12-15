@@ -993,6 +993,40 @@ func test_the_way_home_marks_home_and_carries_the_amulet() -> void:
 		assert_not_null(origin.find_child("CarriedAmulet", true, false),
 			"with the Amulet in hand")
 
+# …and a game you walked before the turnaround is not dimmed on the way home:
+# it has been transmuted into one you have not played.
+func test_the_way_home_does_not_dim_what_the_collapse_transmuted() -> void:
+	var games: Array = Data.all_games().slice(0, 4)
+	var a: StringName = games[0].id
+	var mid: StringName = games[1].id
+	var c: StringName = games[2].id
+	var other: StringName = games[3].id
+	var data := {"layers": [[a], [mid], [c]], "edges": [
+		{"from": a, "to": mid, "from_depth": 0, "to_depth": 1},
+		{"from": mid, "to": c, "from_depth": 1, "to_depth": 2}]}
+	var was: bool = GameState.carrying_amulet
+	var seen: Array = GameState.visited_games.duplicate()
+	var t: Dictionary = GameLoop2.transmuted.duplicate()
+	GameState.visited_games.append(mid)
+	var dims := func() -> bool:
+		var canvas: Control = RouteLadder.build({"data": data, "current": a, "amulet": c})
+		add_child_autofree(canvas)
+		for box in canvas.get_children():
+			if box is Panel and String(box.get_meta("route_key", "")) == RouteLadder.node_key(1, mid):
+				for k in box.get_children():
+					if k is TextureRect:
+						return (k as CanvasItem).modulate.a < 0.9
+		return false
+	var before_turn: bool = dims.call()
+	GameLoop2.transmuted[mid] = other
+	GameState.carrying_amulet = true
+	var on_way_home: bool = dims.call()
+	GameState.carrying_amulet = was
+	GameState.visited_games = seen
+	GameLoop2.transmuted = t
+	assert_true(before_turn, "a game you have been to is dimmed")
+	assert_false(on_way_home, "but not once the Collapse has turned it into one you haven't played")
+
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
 	add_child_autofree(canvas)

@@ -29,7 +29,9 @@ For how the project is laid out and how its systems fit together, see
     sat on the last column's "step N" head.
   - *On the way home (Fracture 10)* the Optimal Path marks the start 🏠 and its
     hover says Home, and your character carries the Amulet in a pill at its
-    shoulder, which the token had stopped drawing.
+    shoulder, which the token had stopped drawing. A game walked before the
+    turnaround is no longer dimmed: the Collapse turned it into one you have not
+    played.
   - *The Punch Off flake* (`test_events2`) asks the gates rather than 60 rolls,
     which missed it about one run in 200 (`docs/test-flakes.md`).
 
