@@ -721,9 +721,11 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	var game: GameData = GameLoop2.game_at(slot)
 	var cover := TextureRect.new()
 	cover.name = "Cover"
-	cover.custom_minimum_size = Vector2(56, 76)
+	# The WHOLE cover (the owner, 15 Dec 2026), at its own 3:4.
+	cover.custom_minimum_size = Vector2(60, 80)
+	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	cover.texture = game.cover_image if game != null else null
 	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -744,8 +746,8 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	name_btn.text = "%d. %s" % [rank, node_name(slot)]
 	name_btn.flat = true
 	name_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	name_btn.clip_text = true
-	name_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# The WHOLE name (the owner, 15 Dec 2026): wrapped, never trimmed.
+	name_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_btn.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 	name_btn.add_theme_color_override("font_color", UITheme.TEXT)
 	name_btn.tooltip_text = "%s — click for the details." % node_name(slot)
@@ -786,8 +788,7 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		var go := Button.new()
 		go.name = "Travel"
 		go.text = "▶ Travel to %s" % node_name(slot)
-		go.clip_text = true
-		go.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		go.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 		var idx: int = int(row["index"])
 		go.pressed.connect(func(): _travel.call(idx))

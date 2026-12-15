@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Whole covers and whole names on the Optimal Path (15 Dec 2026).** Every
+  cover on the map is drawn whole at 3:4 instead of cropped to a box, and the
+  boxes grew to fit them; every game's name wraps in full (its column makes the
+  room) instead of ending in "…". In the ranked list beside it the covers are
+  whole too, and a long name or Travel button wraps.
+
 - **Every shared connection is bundled, and the count is bigger (14 Dec 2026).**
   The owner chose the "every one-road game" version: `THROUGH_LIMIT` is 0, so any
   two or more games that are each the only road between the same X and Y share a

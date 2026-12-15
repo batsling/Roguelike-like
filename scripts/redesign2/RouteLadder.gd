@@ -56,7 +56,11 @@ const RULE_EVERY := 28.0
 # A box is a COVER with its name on a paper chip UNDER it (the box's last
 # `caption_h` pixels), so it is drawn closer to a cover's shape than the old
 # 190x44 name strip was.
-const BOX := Vector2(132, 92)
+# TALL, for the WHOLE COVER (the owner, 15 Dec 2026: "show the full cover art"):
+# every game's cover is 3:4, and a box's art area is drawn at that shape
+# (`cover_rect`) rather than cropped to the box.
+const BOX := Vector2(116, 150)
+const COVER_ASPECT := 0.75
 const COL_GAP := 40.0          # between columns, at the natural size
 const COL_GAP_MIN := 18.0      # …squeezed to no less than this when room is tight
 const COL_GAP_MAX := 160.0     # …and never spread wider than this when it isn't
@@ -69,8 +73,8 @@ const HEADER_H := 22.0
 # smudge and the name has nowhere to go, and SCROLLING the bigger route is the
 # better deal (the owner asked for exactly that) — and never taller than
 # BOX_MAX_H, past which a sparse route's boxes would be posters.
-const BOX_MIN := Vector2(100, 96)
-const BOX_MAX_H := 118.0
+const BOX_MIN := Vector2(96, 130)
+const BOX_MAX_H := 190.0
 # How far a box may stray from its slot, as a share of the slot's spare room.
 const JITTER_Y := 0.4
 # NO SIDEWAYS NUDGE any more: a column's covers share their left and right edges.
@@ -80,7 +84,7 @@ const JITTER_Y := 0.4
 # up, an arrow leaving a right edge cannot cross a box of its own column.
 # A box at least this wide keeps the ⚔/⛓ corner badge and the strip it sits in.
 # Narrower, the badge would sit on the name; the counts are in its hover anyway.
-const WIDE_W := 120.0
+const WIDE_W := 96.0
 
 # A node's identity ON A MAP is (depth, game) — not the game.
 #
@@ -193,15 +197,34 @@ static func build(cfg: Dictionary) -> Control:
 	# Its size is the floor every other name on the map steps down to, so a bundle
 	# does not shout over the games around it.
 	var bundle_fs: int = mini(natural_fs, UNIFORM_FLOOR)
+	# ONE NAME SIZE PER MAP: the largest every name fits one line of its chip at,
+	# so a map reads as one thing rather than as a box of differently-sized labels
+	# — floored at UNIFORM_FLOOR. A name still too long at that size WRAPS (the
+	# owner, 15 Dec 2026: every game's name shown in full), and its column makes
+	# room for the lines past the first, as it does for a bundle's title.
+	var uniform: int = natural_fs
+	for i in range(layers.size()):
+		for id in layers[i]:
+			if is_more(StringName(id)):
+				continue
+			uniform = mini(uniform, fit_name_size(caption_text(StringName(id), cfg, i),
+				caption_avail(box, cap_h), natural_fs, NAME_MIN_FONT))
+	var name_fs: int = maxi(uniform, UNIFORM_FLOOR)
 	var extra: Dictionary = {}     # "depth|id" -> height past a box's own
 	for i in range(layers.size()):
 		var tall: float = 0.0
 		for id in layers[i]:
-			if is_more(StringName(id)):
-				var t: Control = _bundle_title(Bundle.title(tucked.get(StringName(id), {})), box.x, bundle_fs)
-				extra[node_key(i, StringName(id))] = maxf(0.0, t.size.y - cap_h)
-				tall += extra[node_key(i, StringName(id))]
-				t.free()
+			var sid := StringName(id)
+			var t: Control
+			if is_more(sid):
+				t = _name_chip(Bundle.title(tucked.get(sid, {})), box.x, bundle_fs, false, false)
+			else:
+				t = _name_chip(caption_text(sid, cfg, i), box.x, name_fs, false, true)
+			var more: float = maxf(0.0, t.size.y - cap_h)
+			t.free()
+			if more > 0.0:
+				extra[node_key(i, sid)] = more
+				tall += more
 		var n: int = (layers[i] as Array).size()
 		need.y = maxf(need.y, n * box.y + tall + (n - 1) * ROW_GAP * zoom)
 	# The STAGE the columns spread over: the room (within reason) when there is
@@ -260,7 +283,7 @@ static func build(cfg: Dictionary) -> Control:
 			var rb: Rect2 = rects[node_key(0, sid)]
 			segments.append([
 				Vector2(token_right(origin_rect, cap_h), cover_mid_y(origin_rect, cap_h)),
-				Vector2(rb.position.x, cover_mid_y(rb, cap_h)),
+				Vector2(cover_rect(rb, cap_h).position.x, cover_mid_y(rb, cap_h)),
 				RunGraph.is_rift_game(sid),
 				"stub" if stubs.has(sid) else "",
 			])
@@ -276,13 +299,13 @@ static func build(cfg: Dictionary) -> Control:
 			# drawn in the rift's own dashed line rather than as an influence.
 			# Out of your round token (the game you stand on, not a preview's), the
 			# road starts at the ring, not at the corner of the square it sits in.
-			var from_x: float = ra.end.x
+			var from_x: float = cover_rect(ra, cap_h).end.x
 			if int(e.get("from_depth", 0)) == 0 and not bool(cfg.get("preview", false)) \
 					and StringName(e.get("from", "")) == StringName(cfg.get("current", &"")):
 				from_x = token_right(ra, cap_h)
 			segments.append([
 				Vector2(from_x, cover_mid_y(ra, cap_h)),
-				Vector2(rb.position.x, cover_mid_y(rb, cap_h)),
+				Vector2(cover_rect(rb, cap_h).position.x, cover_mid_y(rb, cap_h)),
 				RunGraph.is_rift_game(StringName(e.get("from", ""))) or RunGraph.is_rift_game(to_id),
 			])
 			seg_colors.append([])
@@ -311,8 +334,8 @@ static func build(cfg: Dictionary) -> Control:
 				var dy_a: float = (ra.size.y - cap_h) * 0.25
 				var dy_b: float = (rb.size.y - cap_h) * 0.25
 				segments.append([
-					Vector2(ra.end.x, cover_mid_y(ra, cap_h) + dy_a),
-					Vector2(rb.position.x, cover_mid_y(rb, cap_h) + dy_b),
+					Vector2(cover_rect(ra, cap_h).end.x, cover_mid_y(ra, cap_h) + dy_a),
+					Vector2(cover_rect(rb, cap_h).position.x, cover_mid_y(rb, cap_h) + dy_b),
 					false, "key"])
 				seg_colors.append([])
 	# NO ARROW THROUGH A BOX (the owner, 15 Nov 2026: Crawl's key road to Angband
@@ -337,19 +360,8 @@ static func build(cfg: Dictionary) -> Control:
 	canvas.arrow_size = 9.0 * clampf(box.y / BOX.y, 0.6, 1.0)
 	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(0.0, header)
 
-	# ONE NAME SIZE PER MAP: the largest every name fits its chip at, so a map
-	# reads as one thing rather than as a box of differently-sized labels — floored
-	# at UNIFORM_FLOOR, below which the few longest names step down on their own
-	# rather than dragging every other name down with them.
-	var uniform: int = natural_fs
-	for k in rects:
-		var nid := StringName(String(k).get_slice("|", 1))
-		if is_more(nid):
-			continue
-		uniform = mini(uniform, fit_name_size(caption_text(nid, cfg, int(String(k).get_slice("|", 0))),
-			caption_avail((rects[k] as Rect2).size, cap_h), natural_fs, NAME_MIN_FONT))
 	var box_cfg: Dictionary = cfg.duplicate()
-	box_cfg["name_font"] = maxi(uniform, UNIFORM_FLOOR)
+	box_cfg["name_font"] = name_fs
 	box_cfg["caption_h"] = cap_h
 
 	# THE COLUMN HEADS: "step 1", "step 2"… counted from where you stand, so the
@@ -395,14 +407,19 @@ static func build(cfg: Dictionary) -> Control:
 				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}),
 					talls.get(node_key(i, sid), rect), i, rect.size.y))
 				continue
-			canvas.add_child(node_box(box_cfg, sid, rect, i, revisit))
-			var marker: Control = shop_marker(sid, rect)
+			var game_box: Control = node_box(box_cfg, sid, rect, i, revisit)
+			# A wrapped name is part of its box: hovering or clicking it is the game.
+			if talls.has(node_key(i, sid)):
+				game_box.size = (talls[node_key(i, sid)] as Rect2).size
+				game_box.custom_minimum_size = game_box.size
+			canvas.add_child(game_box)
+			var marker: Control = shop_marker(sid, cover_rect(rect, cap_h))
 			if marker != null:
 				markers.append(marker)
 			if not revisit and key_rifts.has(sid):
-				markers.append(key_marker(sid, key_rifts[sid], rect))
+				markers.append(key_marker(sid, key_rifts[sid], cover_rect(rect, cap_h)))
 			if i == 0 and stubs.has(sid) and String(stubs[sid]) != "":
-				markers.append(stub_chip(String(stubs[sid]), rect,
+				markers.append(stub_chip(String(stubs[sid]), cover_rect(rect, cap_h),
 					frame_colors.get(sid, INK)))
 	for m in markers:
 		canvas.add_child(m)
@@ -579,12 +596,15 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	var cap_h: float = float(cfg.get("caption_h", caption_h(NAME_FONT)))
 	# THE TITLE IS NEVER CUT: "X to Y" wraps onto as many lines as it needs, under
 	# a stack the size of any game's cover (the column made the room, build()).
-	var title_chip: Control = _bundle_title(Bundle.title(bundle), rect.size.x,
-		int(cfg.get("bundle_font", cfg.get("name_font", NAME_FONT))))
+	var title_chip: Control = _name_chip(Bundle.title(bundle), rect.size.x,
+		int(cfg.get("bundle_font", cfg.get("name_font", NAME_FONT))), false, false)
 	var art_rect := Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, box_h - cap_h - 2.0)))
-	# The stack: two cards peeking out behind the top one, up and to the right.
+	# The stack: two cards peeking out behind the top one, up and to the right,
+	# the top one a whole cover like any game's, at the same place.
 	var step := Vector2(4.0, -4.0)
-	var top := Rect2(art_rect.position + Vector2(0.0, 8.0), art_rect.size - Vector2(8.0, 8.0))
+	var cover: Rect2 = cover_rect(Rect2(Vector2.ZERO, Vector2(rect.size.x, box_h)), cap_h)
+	var top_h: float = cover.size.y - 8.0
+	var top := Rect2(cover.position + Vector2(0.0, 8.0), Vector2(top_h * COVER_ASPECT, top_h))
 	for i in [2, 1]:
 		var back := Panel.new()
 		back.position = top.position + step * i
@@ -626,9 +646,12 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	box.show_cover(0)
 	return box
 
-# The bundle's name on a paper chip: whole, wrapped between words (a word longer
-# than the box breaks where it must), at the map's name size down to the floor.
-static func _bundle_title(text: String, width: float, fs: int) -> Control:
+# A NAME ON A PAPER CHIP: whole, wrapped between words (a word longer than the
+# box breaks where it must), at the map's name size down to the floor. `shrink`
+# fits a one-line chip to its name, so a short name is a small tag; a name that
+# wraps runs the box's width. Every game's name and every bundle's "X to Y" is
+# one of these, and build() makes their columns room for the lines past one.
+static func _name_chip(text: String, width: float, fs: int, faded: bool, shrink: bool) -> Control:
 	var avail: float = maxf(8.0, width - NAME_INSET * 2.0)
 	# The size at which no single word is wider than the box, or the floor.
 	var size_fs: int = fit_name_size(text, Vector2(avail - 2.0, 9999.0), fs, NAME_MIN_FONT)
@@ -641,7 +664,7 @@ static func _bundle_title(text: String, width: float, fs: int) -> Control:
 	label.add_theme_constant_override("line_spacing", 0)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", size_fs)
-	label.add_theme_color_override("font_color", INK)
+	label.add_theme_color_override("font_color", Color(INK, 0.6 if faded else 1.0))
 	# ONE FONT for measuring and drawing: a Label out of the tree measures in the
 	# engine's default font and in the tree draws in the window's, and the two wrap
 	# differently — the room the column made came out a line or two short.
@@ -652,6 +675,7 @@ static func _bundle_title(text: String, width: float, fs: int) -> Control:
 	# broken where it must), at the width it will have — by a TextParagraph, since
 	# a Label out of the tree reports one line however long its text.
 	var lines: int = 1
+	var text_w: float = avail
 	if font != null:
 		var para := TextParagraph.new()
 		para.add_string(text, font, size_fs)
@@ -659,14 +683,19 @@ static func _bundle_title(text: String, width: float, fs: int) -> Control:
 		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND \
 			| TextServer.BREAK_ADAPTIVE
 		lines = maxi(1, para.get_line_count())
+		text_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_fs).x
 	var line_h: float = font.get_height(size_fs) if font != null else size_fs * 1.4
+	var w: float = width
+	if shrink and lines == 1:
+		w = minf(width, text_w + NAME_INSET * 2.0 + 2.0)
 	var chip := Panel.new()
 	chip.name = "Caption"
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", UITheme.flat(CAPTION_BG, 3, 0))
-	chip.size = Vector2(width, ceilf(lines * line_h) + 4.0)
+	chip.add_theme_stylebox_override("panel", UITheme.flat(
+		Color(CAPTION_BG, 0.6 if faded else 1.0), 3, 0))
+	chip.size = Vector2(w, ceilf(lines * line_h) + 4.0)
 	label.position = Vector2(NAME_INSET, 0.0)
-	label.size = Vector2(avail, chip.size.y)
+	label.size = Vector2(w - NAME_INSET * 2.0, chip.size.y)
 	chip.add_child(label)
 	return chip
 
@@ -1119,6 +1148,8 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	if is_you:
 		_token_into(panel, art_rect, true)
 	else:
+		# The cover at its own shape, centred in the art area.
+		art_rect = cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h)
 		var frame := Panel.new()
 		frame.name = "Frame"
 		frame.position = art_rect.position
@@ -1163,6 +1194,7 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 		if links > 0:
 			marks.append("⛓%d" % links)
 		var badge: Label = _badge(" ".join(PackedStringArray(marks)), fought > 0, border_w)
+		badge.position += art_rect.position
 		# Your token is round, and a badge in the box's corner would float off it on
 		# the paper: it sits at the ring's foot instead.
 		if is_you:
@@ -1189,37 +1221,15 @@ static func _badge(text: String, fought: bool, inset: int) -> Label:
 	return badge
 
 # THE NAME ON A PAPER CHIP UNDER THE COVER, shrunk to the name and centred, so a
-# short name is a small tag and a long one runs the box's width and trims.
+# short name is a small tag; a long one WRAPS onto the lines its column made room
+# for (build()), never trimmed.
 static func _caption(text: String, box: Vector2, cap_h: float, fs: int, faded: bool) -> Control:
-	var own: int = fit_name_size(text, caption_avail(box, cap_h), fs, NAME_MIN_FONT)
-	var size_fs: int = mini(own, fs)
-	var font: Font = ThemeDB.fallback_font
-	var text_w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_fs).x \
-		if font != null else box.x
-	var w: float = minf(box.x, text_w + NAME_INSET * 2.0 + 2.0)
-	var chip := Panel.new()
-	chip.name = "Caption"
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", UITheme.flat(
-		Color(CAPTION_BG, 0.6 if faded else 1.0), 3, 0))
-	chip.position = Vector2((box.x - w) * 0.5, box.y - cap_h)
-	chip.size = Vector2(w, cap_h)
-	var label := Label.new()
-	label.name = "Name"
-	label.text = text
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = NAME_INSET
-	label.offset_right = -NAME_INSET
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Clipped rather than wrapped: the chip is one line, and the whole name is a
-	# hover away (the box's tooltip).
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size_fs)
-	label.add_theme_color_override("font_color", Color(INK, 0.6 if faded else 1.0))
-	chip.add_child(label)
+	var chip: Control = _name_chip(text, box.x, fs, faded, true)
+	chip.position = Vector2((box.x - chip.size.x) * 0.5, box.y - cap_h)
+	# One line stays the height every other chip on the map is.
+	if chip.size.y < cap_h:
+		chip.size.y = cap_h
+		(chip.get_node("Name") as Control).size.y = cap_h
 	return chip
 
 # What a box's chip says: the game's name, with 📍 on the game you stand on and
@@ -1239,6 +1249,15 @@ static func caption_h(fs: int) -> float:
 
 static func caption_avail(box: Vector2, cap_h: float) -> Vector2:
 	return Vector2(box.x - NAME_INSET * 2.0 - 2.0, cap_h)
+
+# The cover's own rect inside a box: 3:4, as tall as the art area allows (or as
+# wide, in a box too narrow for that), centred in it. Roads, frames and markers
+# all meet the cover here, not the box around it.
+static func cover_rect(rect: Rect2, cap_h: float) -> Rect2:
+	var art_h: float = maxf(8.0, rect.size.y - cap_h - 2.0)
+	var w: float = minf(rect.size.x, art_h * COVER_ASPECT)
+	var h: float = minf(art_h, w / COVER_ASPECT)
+	return Rect2(rect.position + Vector2((rect.size.x - w) * 0.5, (art_h - h) * 0.5), Vector2(w, h))
 
 # Where a road meets a box: level with the middle of its cover, not of the cover
 # and chip together.

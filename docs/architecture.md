@@ -451,7 +451,11 @@ ordinary scene.
     preview is given `origin` (where you stand) and draws that token in a column
     of its own ahead of the game being considered, with the road between them.
     The arrows run from the middle of one cover's right edge to the middle of the
-    next one's left. Every name on a map shares one size. Given a `room`, the map
+    next one's left. **Every cover is whole**, 3:4 and never cropped
+    (`COVER_ASPECT`, `cover_rect`: the roads and markers meet the cover, not the
+    box). Every name on a map shares one size, and **a name too long for one line
+    wraps and is never trimmed** (`_name_chip`, the same chip a bundle's title
+    is): its column makes room for the lines past the first. Given a `room`, the map
     is sized to it on both axes, but **never below `BOX_MIN`**: a route bigger than
     that scrolls, and the paper can be **dragged** as well as wheeled
     (`GraphCanvas.pan`). Shared: the 🗺 map window (`RunMapModal`, whose opening
