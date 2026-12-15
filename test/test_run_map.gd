@@ -597,9 +597,10 @@ func test_the_game_you_stand_on_is_your_token_and_is_not_a_step() -> void:
 	for c in canvas.get_children():
 		if c is Panel and c.get_node_or_null("PlayerMark") != null:
 			yours = c
-	assert_not_null(yours, "your game is drawn as your token")
+	assert_not_null(yours, "you stand on your game")
 	if yours != null:
-		assert_null(yours.get_node_or_null("Cover"), "not as its cover")
+		assert_not_null(yours.get_node_or_null("Cover"), "drawn as its cover, not a circle")
+		assert_null(yours.get_node_or_null("Ring"))
 
 func test_a_columns_covers_line_up() -> void:
 	# A sideways nudge let a steep arrow clip its own column's neighbour and be
@@ -867,6 +868,61 @@ func test_a_box_is_its_covers_shape_in_any_room() -> void:
 			assert_almost_eq(frame.size.y, (c as Control).size.y - 2.0, 1.0,
 				"in a %s room the cover fills its box's height" % str(room))
 			assert_almost_eq(frame.size.x, (c as Control).size.x, 1.0, "and its width")
+
+func _history_cfg() -> Dictionary:
+	# Three stops behind the fork's first game: a start with no offering, then two
+	# picks from offerings of three, each from a different spot.
+	var cfg: Dictionary = _fork_cfg(false)
+	var g: Array = Data.all_games().slice(5, 12).map(func(x): return (x as GameData).id)
+	var here: StringName = cfg["current"]
+	cfg["history"] = [
+		{"options": [], "chosen": g[0]},
+		{"options": [g[1], g[2], g[3]], "chosen": g[3]},
+		{"options": [g[4], here, g[5]], "chosen": here},
+	]
+	return cfg
+
+func test_the_road_behind_you_is_drawn_to_the_left_in_the_spots_you_picked_from() -> void:
+	var cfg: Dictionary = _history_cfg()
+	var canvas: Control = autofree(LADDER.build(cfg))
+	var plain: Control = autofree(LADDER.build(_fork_cfg(false)))
+	var past: Array = canvas.get_children().filter(func(c): return c.has_meta("past_step"))
+	# game 1 (alone), game 2 (three), and your own game's two rivals.
+	assert_eq(past.size(), 1 + 3 + 2, "every stop behind you, with what it was picked over")
+	var you: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c.get_node_or_null("PlayerMark") != null:
+			you = c
+	var g2: Array = past.filter(func(c): return int(c.get_meta("past_step")) == 2)
+	g2.sort_custom(func(a, b): return a.position.y < b.position.y)
+	assert_true(String(g2[2].name).ends_with(String(cfg["history"][1]["chosen"])),
+		"game 2 was picked from the bottom, and stands at the bottom")
+	for c in past:
+		assert_lt(c.position.x, you.position.x + 1.0, "behind you: to the left (or beside your game)")
+	var mine: Array = past.filter(func(c): return int(c.get_meta("past_step")) == 3)
+	var ys: Array = mine.map(func(c): return c.position.y)
+	ys.append(you.position.y)
+	ys.sort()
+	assert_almost_eq(float(ys[1]), you.position.y, 0.5, "your game in the middle, where you picked it")
+	assert_eq(canvas.segments.size(), plain.segments.size() + 2, "and the two roads you walked")
+	assert_almost_eq(canvas.ahead_size().x, plain.custom_minimum_size.x, 1.0,
+		"the window is fitted to the road ahead; the road behind is scrolled back to")
+
+func test_set_current_game_keeps_what_each_stop_was_picked_from() -> void:
+	GameState.reset_run()
+	GameState.current_game_id = &""
+	GameState.set_current_game(&"hades")
+	GameState.set_current_game(&"balatro", [&"noita", &"balatro", &"ftl"])
+	assert_eq(GameState.path_offers.size(), GameState.path_taken.size(), "one per stop")
+	assert_eq(GameState.path_offers[0], [], "the start was not picked from an offering")
+	assert_eq(GameState.path_offers[1], [&"noita", &"balatro", &"ftl"])
+	# …and a save carries it back.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveSystem._build_payload()))
+	GameState.path_offers.clear()
+	SaveSystem._apply_save_data(saved)
+	assert_eq(GameState.path_offers.size(), 2, "the save keeps every stop's offering")
+	assert_eq(GameState.path_offers[1], [&"noita", &"balatro", &"ftl"])
+	GameState.reset_run()
 
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})

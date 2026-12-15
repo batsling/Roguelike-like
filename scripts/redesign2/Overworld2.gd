@@ -1580,7 +1580,8 @@ func pick(index: int) -> void:
 	GameLog.arriving_at = &""
 	# Move to the graph SLOT (a transmuted card plays an off-graph game but keeps
 	# its position on the route toward the amulet).
-	GameState.set_current_game(_chosen["slot"])
+	GameState.set_current_game(_chosen["slot"],
+		_choices.map(func(c): return StringName(c.get("slot", &""))).filter(func(x): return x != &""))
 	if _offering != null:
 		_offering.reset_hover_grant()
 	# You have left the node, so its shop comes off the page — the shelf itself

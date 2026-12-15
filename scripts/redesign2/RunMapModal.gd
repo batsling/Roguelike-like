@@ -644,6 +644,7 @@ func _ladder_cfg() -> Dictionary:
 			"origin": _current,
 			"on_node": func(id: StringName, depth: int): open_node_card(id, depth),
 			"room": spread_room(),
+			"history": run_history(),
 		}
 		cfg.merge(_road_cfg())
 		return cfg
@@ -658,7 +659,20 @@ func _ladder_cfg() -> Dictionary:
 		"origin": GameState.current_game_id if _preview else &"",
 		"on_node": func(id: StringName, depth: int): open_node_card(id, depth),
 		"room": spread_room(),
+		"history": [] if _preview else run_history(),
 	}
+
+# THE ROAD BEHIND YOU, for RouteLadder `history`: one {options, chosen} per stop
+# of the run's walk (GameState.path_taken / path_offers), the last the game you
+# stand on. None when this map is not drawn from where you stand.
+func run_history() -> Array:
+	if _current != GameState.current_game_id:
+		return []
+	var out: Array = []
+	for k in range(GameState.path_taken.size()):
+		var offered: Array = GameState.path_offers[k] if k < GameState.path_offers.size() else []
+		out.append({"options": offered.duplicate(), "chosen": GameState.path_taken[k]})
+	return out
 
 # The room the map is SIZED TO (RouteLadder `room`): everything the window may
 # give it, when the window is on its own. Over the star chart it is none — every
@@ -910,6 +924,9 @@ func close_node_card() -> void:
 
 # Which rung this is, in words.
 func _node_role_text(id: StringName, depth: int) -> String:
+	# A stop on the road behind you (RouteLadder.past_box: depth -N is game N).
+	if depth < 0:
+		return "Game %d of this run." % -depth
 	if id == _current and depth == 0:
 		return "Where you'd be standing." if _preview else "You are here."
 	if id == _amulet:
@@ -1002,8 +1019,7 @@ func _settle() -> void:
 			return
 	if _atlas != null and is_instance_valid(_atlas):
 		_frame_route()
-	if is_ranked():
-		_show_origin()
+	_show_origin()
 
 # A ranked map tall enough to scroll opens on YOUR TOKEN, not on its top edge: it
 # stands halfway down a stage as tall as the widest step, which on a route with a
@@ -1014,10 +1030,16 @@ func _show_origin() -> void:
 		return
 	var sc := _canvas_holder.get_parent() as ScrollContainer
 	var tok := _canvas_holder.find_child("Origin", true, false) as Control
+	if tok == null:
+		var mark: Node = _canvas_holder.find_child("PlayerMark", true, false)
+		tok = mark.get_parent() as Control if mark != null else null
 	if sc == null or tok == null:
 		return
 	var y: float = tok.global_position.y - _canvas_holder.global_position.y + tok.size.y * 0.5
 	sc.scroll_vertical = int(maxf(0.0, y - sc.size.y * 0.5))
+	# …and across to it: the road behind you is to its LEFT, scrolled back to.
+	var x: float = tok.global_position.x - _canvas_holder.global_position.x
+	sc.scroll_horizontal = int(maxf(0.0, x - RouteLadder.PAD))
 
 # THE ROUTE IS FITTED BEFORE THE WINDOW HAS FINISHED LAYING OUT. The room it is
 # fitted to is the window's ceiling less its furniture (_chrome), and one piece
@@ -1036,7 +1058,7 @@ func _refit_after_layout() -> void:
 		await get_tree().process_frame
 		if not is_inside_tree() or _canvas_holder == null or _scroller == null or _minimized:
 			return
-		var ladder: Vector2 = _canvas_holder.custom_minimum_size
+		var ladder: Vector2 = _ahead(_canvas_holder)
 		var room: Vector2 = _scroller.size
 		if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
 			return
@@ -1071,7 +1093,7 @@ func _fit_panel() -> void:
 		return
 	var ceiling: Vector2 = view_ceiling()
 	var chrome: Vector2 = _chrome()
-	var ladder: Vector2 = _canvas_holder.custom_minimum_size
+	var ladder: Vector2 = _ahead(_canvas_holder)
 	# Height stacks (the rows sit under each other); width overlays (the widest
 	# row wins, and the ladder needs its margins on top of its own width).
 	var want := Vector2(
@@ -1112,13 +1134,20 @@ func _chrome() -> Vector2:
 # against the scroll area's current size — the scroll area is whatever the last
 # layout pass made it, which on the first build is the inflated one this whole
 # dance exists to undo.
+# The map's size less the road behind you, which is scrolled back to rather than
+# fitted (RouteLadder.GraphCanvas.ahead_size).
+static func _ahead(canvas: Control) -> Vector2:
+	if canvas != null and canvas.has_method("ahead_size"):
+		return canvas.ahead_size()
+	return canvas.custom_minimum_size if canvas != null else Vector2.ZERO
+
 func _fit_zoom() -> float:
 	if _canvas_holder == null:
 		return 1.0
 	var ceiling: Vector2 = view_ceiling()
 	var room := Vector2(ceiling.x - LADDER_PAD_X - _list_room(), ceiling.y - _chrome().y)
 	# `ladder` is measured at the CURRENT zoom, so RouteLadder scales it from there.
-	return RouteLadder.fit_zoom(_canvas_holder.custom_minimum_size, room, _zoom,
+	return RouteLadder.fit_zoom(_ahead(_canvas_holder), room, _zoom,
 		FIT_ZOOM_MIN, FIT_SLACK)
 
 func _names(ids: Array) -> Array:
@@ -1156,7 +1185,10 @@ func travel_to(idx: int, slot: StringName) -> void:
 	if cover != null:
 		aim = Rect2(target.position + cover.position, cover.size)
 	# The token's own coordinates are its holder's; the cover's are the canvas's.
-	var to: Vector2 = aim.get_center() - origin_node.position - mark.size * 0.5
+	# The character lands where it stands on yours: the same spot on the new cover.
+	var own: Control = origin_node.get_node_or_null("Frame") as Control
+	var rel: Vector2 = (mark.position - own.position) if own != null else (aim.size - mark.size) * 0.5
+	var to: Vector2 = aim.position + rel - origin_node.position
 	var from: Vector2 = mark.position
 	mark.z_index = 10
 	mark.pivot_offset = mark.size * 0.5

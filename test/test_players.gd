@@ -405,16 +405,18 @@ func test_the_eat_button_shows_only_with_food_and_the_basic_player_has_no_bar() 
 	assert_false(ui._hunger_chip.visible, "no Hunger, no bar")
 	assert_false(ui._eat_btn.visible)
 
-# --- the board: the player, with the character on it (docs/players-design.md §6) --
+# --- the board: the character, with the player on it (docs/players-design.md §6) --
 
-func test_the_board_draws_the_player_with_the_character_badge() -> void:
+func test_the_board_draws_the_character_with_the_player_badge() -> void:
 	var ui = Page.build(self)
 	ui.start_run(&"isaac", BATSAAC)
 	ui._board.refresh_hero()
-	assert_eq(ui._board._hero_icon.texture, Data.get_player(BATSAAC).portrait,
-		"the frame is the player")
-	assert_true(ui._board._hero_badge.visible, "the character rides on it")
-	assert_eq(ui._board._hero_badge.character, Data.get_character2(&"isaac"))
+	assert_eq(ui._board._hero_icon.texture, Data.get_character2(&"isaac").shown_portrait(),
+		"the frame is the character going through the level")
+	assert_true(ui._board._hero_badge.visible, "the player rides on it")
+	assert_eq(ui._board._hero_badge.player, Data.get_player(BATSAAC))
+	assert_true(ui._board._hero_frame.get_meta(&"character_card", false),
+		"hovering the frame is the character's card")
 
 func test_the_basic_player_leaves_the_frame_to_the_character() -> void:
 	var ui = Page.build(self)

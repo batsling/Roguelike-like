@@ -448,9 +448,17 @@ ordinary scene.
     15 Dec 2026: the cover is whole, so it is the name, and the name is the hover;
     the Amulet wears a 🏆 on its cover), and a 🛒 **shop marker as a badge on its top-right
     corner** where the player opened a shop (`shop_marker`). **The game you stand
-    on is your character**, round, in a green ring; a
-    preview is given `origin` (where you stand) and draws that token in a column
-    of its own ahead of the game being considered, with the road between them.
+    on is drawn as its cover in your green, with your CHARACTER standing on it**
+    (`_token_into`, `PlayerMark`: the character, never the player, and the part
+    that hops on Travel); a preview is given `origin` (where you stand) and draws
+    that in a column of its own ahead of the game being considered, with the road
+    between them. **The road behind you** (`history`, from `GameState.path_taken`
+    and `path_offers` — what each stop was picked from, saved with the run) hangs
+    off the map's left, scrolled back to: a column per earlier game headed
+    `game N`, each game in the spot it stood in when picked, the others it was
+    picked over dimmed beside it, joined by the walked road in green
+    (`WALKED_ON_PAPER`); your own game stands in its spot too. The window opens
+    scrolled to you and is fitted to the road ahead only (`GraphCanvas.ahead_size`).
     The arrows run from the middle of one cover's right edge to the middle of the
     next one's left. **Every cover is whole**, 3:4 and never cropped
     (`COVER_ASPECT`, `cover_rect`: the roads and markers meet the cover, not the

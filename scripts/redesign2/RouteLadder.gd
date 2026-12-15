@@ -50,6 +50,9 @@ const CAPTION_BG := Color(0.953, 0.902, 0.784)
 const LINE_SHADE := 0.55
 const ARROW_ON_PAPER := Color(PAPER * LINE_SHADE, 1.0)
 const KEY_ON_PAPER := Color(0.70, 0.48, 0.05)
+# The road you have walked, behind you: the full map's path-taken green, darkened
+# to hold on paper.
+const WALKED_ON_PAPER := Color(0.18, 0.47, 0.25)
 const RULE_EVERY := 28.0
 
 # --- layout (pre-zoom) -------------------------------------------------------
@@ -137,6 +140,13 @@ static func node_name(id: StringName) -> String:
 #                            so the map reads "you → this game → … → the Amulet".
 #   frame_colors Dictionary  optional: game id -> Color, the frame of a first-column
 #                            game and the road into it from your token.
+#   history      Array       optional: the run's road so far, oldest first, one
+#                            {options, chosen} per stop, the last the game you
+#                            stand on. The stops BEHIND you are drawn as columns
+#                            to the left (scroll back to them), each game in the
+#                            spot it stood in when it was picked, the others it
+#                            was picked over dimmed beside it; your own game
+#                            stands in its spot too, its rivals dimmed round it.
 #   stubs        Dictionary  optional: game id -> String. A first-column game whose
 #                            road is NOT drawn: its road in from you is dashed and
 #                            the string ("+2") rides on a chip over its cover.
@@ -170,6 +180,26 @@ static func build(cfg: Dictionary) -> Control:
 	var densest: int = 1
 	for layer in layers:
 		densest = maxi(densest, (layer as Array).size())
+
+	# THE ROAD BEHIND YOU (the owner, 15 Dec 2026: "scroll back to see the path
+	# they took … in the same spot that the player chose it"). `you` is the game
+	# under your feet: the origin token, or the first column's one box.
+	var you: StringName = origin
+	if you == &"" and not bool(cfg.get("preview", false)) and (layers[0] as Array).size() == 1 \
+			and StringName(layers[0][0]) == StringName(cfg.get("current", &"")):
+		you = StringName(cfg.get("current", &""))
+	var history: Array = cfg.get("history", [])
+	var past: Array = []           # the stops before yours: [{options, chosen}]
+	var here: Array = []           # what YOUR game was picked from, it among them
+	if you != &"" and not history.is_empty() \
+			and StringName((history.back() as Dictionary).get("chosen", &"")) == you:
+		past = history.slice(0, history.size() - 1)
+		here = (history.back() as Dictionary).get("options", [])
+		if not here.has(you):
+			here = []
+	for st in past:
+		densest = maxi(densest, maxi(1, ((st as Dictionary).get("options", []) as Array).size()))
+	densest = maxi(densest, here.size())
 
 	# THE BOX IS THE COVER'S SHAPE (the owner, 15 Dec 2026): 3:4, with no paper
 	# above and below a cover in a box taller than it.
@@ -228,6 +258,8 @@ static func build(cfg: Dictionary) -> Control:
 				tall += more
 		var n: int = (layers[i] as Array).size()
 		need.y = maxf(need.y, n * box.y + tall + (n - 1) * ROW_GAP * zoom)
+	# …and the columns behind you, which are never taller than their offering.
+	need.y = maxf(need.y, densest * box.y + (densest - 1) * ROW_GAP * zoom)
 	# The STAGE the columns spread over: the room (within reason) when there is
 	# one, the map's own extent when there isn't. Never narrower than the map
 	# needs — zoomed past the room, the map scrolls.
@@ -242,7 +274,12 @@ static func build(cfg: Dictionary) -> Control:
 	var rects: Dictionary = {}     # "depth|id" -> Rect2 (in canvas space)
 	var talls: Dictionary = {}     # a bundle's whole rect, its title included
 	var step_x: float = (stage.x - box.x) / float(maxi(1, cols - 1))
-	var top_left := Vector2(pad, pad + header)
+	if cols == 1:
+		step_x = box.x + gap
+	# The road behind you hangs off the LEFT of the map as it would be without it,
+	# so the room is still the room for the road ahead; the view scrolls back.
+	var back_x: float = past.size() * step_x
+	var top_left := Vector2(pad + back_x, pad + header)
 	for i in range(layers.size()):
 		var c: int = i + off            # the column it is DRAWN in
 		var layer: Array = layers[i]
@@ -268,6 +305,39 @@ static func build(cfg: Dictionary) -> Control:
 	var origin_rect := Rect2()
 	if origin != &"":
 		origin_rect = Rect2(Vector2(0.0, (stage.y - box.y) * 0.5) + top_left, box)
+	# Your game in the spot it was picked from, and the stops behind you in theirs.
+	var past_boxes: Array = []     # [id, Rect2, chosen?, step] to draw
+	var walked: Array = []         # the chosen boxes, oldest first, yours last
+	for h in range(past.size()):
+		var st: Dictionary = past[h]
+		var chosen := StringName(st.get("chosen", &""))
+		var opts: Array = st.get("options", [])
+		if not opts.has(chosen):
+			opts = [chosen]
+		var x: float = top_left.x + (h - past.size()) * step_x
+		for j in range(opts.size()):
+			var r := Rect2(Vector2(x, top_left.y + spot_y(j, opts.size(), stage.y, box.y)), box)
+			var is_it: bool = StringName(opts[j]) == chosen
+			past_boxes.append([StringName(opts[j]), r, is_it, h + 1])
+			if is_it:
+				walked.append(r)
+	if you != &"":
+		var you_key: String = node_key(0, you)
+		var you_rect: Rect2 = origin_rect if origin != &"" else rects.get(you_key, Rect2())
+		if not here.is_empty():
+			var j: int = here.find(you)
+			you_rect.position.y = top_left.y + spot_y(j, here.size(), stage.y, box.y)
+			for k in range(here.size()):
+				if k != j:
+					past_boxes.append([StringName(here[k]), Rect2(Vector2(you_rect.position.x,
+						top_left.y + spot_y(k, here.size(), stage.y, box.y)), box), false,
+						past.size() + 1])
+			if origin != &"":
+				origin_rect = you_rect
+			else:
+				rects[you_key] = you_rect
+		if not walked.is_empty():
+			walked.append(you_rect)
 
 
 	# The arrows: out of the middle of a COVER's right edge, into the middle of the
@@ -278,6 +348,14 @@ static func build(cfg: Dictionary) -> Control:
 	var seg_colors: Array = []
 	var frame_colors: Dictionary = cfg.get("frame_colors", {})
 	var stubs: Dictionary = cfg.get("stubs", {})
+	# The road you walked, stop to stop, in the full map's path-taken green.
+	for k in range(walked.size() - 1):
+		var ra: Rect2 = walked[k]
+		var rb: Rect2 = walked[k + 1]
+		segments.append([
+			Vector2(cover_rect(ra, cap_h).end.x, cover_mid_y(ra, cap_h)),
+			Vector2(cover_rect(rb, cap_h).position.x, cover_mid_y(rb, cap_h)), false, ""])
+		seg_colors.append([WALKED_ON_PAPER])
 	if origin != &"":
 		for id in layers[0]:
 			var sid := StringName(id)
@@ -359,7 +437,8 @@ static func build(cfg: Dictionary) -> Control:
 	canvas.segments = segments
 	canvas.seg_colors = seg_colors
 	canvas.arrow_size = 9.0 * clampf(box.y / BOX.y, 0.6, 1.0)
-	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(0.0, header)
+	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(back_x, header)
+	canvas.back_x = back_x
 
 	var box_cfg: Dictionary = cfg.duplicate()
 	box_cfg["caption_h"] = cap_h
@@ -387,6 +466,28 @@ static func build(cfg: Dictionary) -> Control:
 		head.size = head.get_combined_minimum_size()
 		head.position = Vector2(cx - head.size.x * 0.5, pad)
 
+	# The stops behind you: "game N" over each column, then its games.
+	var past_heads: Dictionary = {}
+	for pb in past_boxes:
+		var n_step: int = int(pb[3])
+		if n_step > past.size() or past_heads.has(n_step):
+			continue
+		past_heads[n_step] = true
+		var ph := Label.new()
+		ph.name = "PastHead%d" % n_step
+		ph.text = "game %d" % n_step
+		ph.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+		ph.add_theme_color_override("font_color", PAPER)
+		var pchip := UITheme.flat(Color(WALKED_ON_PAPER, 0.9), 3, 0)
+		pchip.content_margin_left = 6
+		pchip.content_margin_right = 6
+		ph.add_theme_stylebox_override("normal", pchip)
+		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		canvas.add_child(ph)
+		ph.size = ph.get_combined_minimum_size()
+		ph.position = Vector2((pb[1] as Rect2).get_center().x - ph.size.x * 0.5, pad)
+	for pb in past_boxes:
+		canvas.add_child(past_box(StringName(pb[0]), pb[1], bool(pb[2]), int(pb[3]), box_cfg))
 	if origin != &"":
 		canvas.add_child(origin_token(origin, origin_rect, box_cfg))
 
@@ -1142,7 +1243,8 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 
 	var art_rect := Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0)))
 	if is_you:
-		_token_into(panel, art_rect, true)
+		art_rect = cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h)
+		_token_into(panel, art_rect, true, id)
 	else:
 		# The cover at its own shape, centred in the art area.
 		art_rect = cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h)
@@ -1191,10 +1293,6 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 			marks.append("⛓%d" % links)
 		var badge: Label = _badge(" ".join(PackedStringArray(marks)), fought > 0, border_w)
 		badge.position += art_rect.position
-		# Your token is round, and a badge in the box's corner would float off it on
-		# the paper: it sits at the ring's foot instead.
-		if is_you:
-			badge.position = Vector2(art_rect.size.x * 0.5 + 6.0, art_rect.end.y - 14.0)
 		panel.add_child(badge)
 
 	# The Amulet's 🏆, which its name chip used to carry, on the foot of its cover.
@@ -1251,11 +1349,10 @@ static func cover_rect(rect: Rect2, cap_h: float) -> Rect2:
 static func cover_mid_y(rect: Rect2, cap_h: float) -> float:
 	return rect.position.y + (rect.size.y - cap_h - 2.0) * 0.5
 
-# The right-hand edge of the round token drawn in `rect` (_token_into): the
-# ring is as wide as the cover area is tall, centred in the box.
+# The right-hand edge of your game in `rect` (_token_into): its cover's, like
+# any game's.
 static func token_right(rect: Rect2, cap_h: float) -> float:
-	var d: float = minf(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0))
-	return rect.position.x + (rect.size.x + d) * 0.5
+	return cover_rect(rect, cap_h).end.x
 
 # YOUR TOKEN AHEAD OF A PREVIEW (`origin`): where you stand now, in a column of its
 # own, with the road out of it into the game being considered.
@@ -1267,37 +1364,120 @@ static func origin_token(id: StringName, rect: Rect2, cfg: Dictionary) -> Contro
 	holder.size = rect.size
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.tooltip_text = "You are here: %s" % node_name(id)
-	_token_into(holder, Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0))), false)
+	_token_into(holder, cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h), false, id)
 	return holder
 
-# THE PLAYER, as a round token in the middle of `area` (docs/fracture-design.md
-# §7.5): their full picture in a green ring, and the Amulet beside it while it is
-# being carried home. `PlayerMark` is the picture and the 🏆 together.
-static func _token_into(parent: Control, area: Rect2, with_amulet: bool) -> void:
-	var d: float = minf(area.size.x, area.size.y)
-	var ring_rect := Rect2(area.position + (area.size - Vector2(d, d)) * 0.5, Vector2(d, d))
-	var ring := Panel.new()
-	ring.name = "Ring"
-	ring.position = ring_rect.position
-	ring.size = ring_rect.size
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override("panel", UITheme.flat(UITheme.PANEL, int(d * 0.5), 0, 4,
-		UITheme.SUCCESS))
-	parent.add_child(ring)
+# Where game `j` of `k` stands in a column of the stage's height: the same even
+# share every column gives its games, so a stop behind you holds its games where
+# the offering held them.
+static func spot_y(j: int, k: int, stage_h: float, box_h: float) -> float:
+	var n: int = maxi(1, k)
+	var spacing: float = maxf(0.0, (stage_h - n * box_h) / float(n))
+	return spacing * 0.5 + maxi(0, j) * (box_h + spacing)
+
+# A STOP BEHIND YOU: the game you picked there, framed in the walked green, or one
+# it was picked over, dimmed. Clicking either opens its card like any game.
+static func past_box(id: StringName, rect: Rect2, chosen: bool, step: int,
+		cfg: Dictionary) -> Control:
+	var panel := Panel.new()
+	panel.name = "Past%d_%s" % [step, id]
+	panel.set_meta("past_step", step)
+	panel.position = rect.position
+	panel.size = rect.size
+	panel.custom_minimum_size = rect.size
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.tooltip_text = ("Game %d: %s — you picked it" if chosen
+		else "Game %d: %s was on offer") % [step, node_name(id)]
+	var on_node: Callable = cfg.get("on_node", Callable())
+	if on_node.is_valid():
+		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		panel.gui_input.connect(func(event):
+			if event is InputEventMouseButton \
+					and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+					and (event as InputEventMouseButton).pressed:
+				on_node.call(id, -step))
+	var area: Rect2 = cover_rect(Rect2(Vector2.ZERO, rect.size), float(cfg.get("caption_h", 0.0)))
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.position = area.position
+	frame.size = area.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", UITheme.flat(INK, 5, 0, 3 if chosen else 2,
+		WALKED_ON_PAPER if chosen else Color(INK, 0.4)))
+	panel.add_child(frame)
+	var game: GameData = GameLoop2.game_at(id)
+	if game != null and game.cover_image != null:
+		var art := TextureRect.new()
+		art.name = "Cover"
+		art.texture = game.cover_image
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_SCALE
+		art.position = area.position + Vector2(3, 3)
+		art.size = area.size - Vector2(6, 6)
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not chosen:
+			art.modulate = Color(1, 1, 1, 0.3)
+		panel.add_child(art)
+	if not chosen:
+		panel.modulate = Color(1, 1, 1, 0.85)
+	return panel
+
+# YOU, STANDING ON YOUR GAME (the owner, 15 Dec 2026: not a circle — "the thing
+# the character is standing on" is the game they are on): that game's cover in
+# `area`, framed in your green, with the CHARACTER (docs/fracture-design.md §7.5:
+# the one going through the level, never the player) standing on its lower half,
+# a shadow under their feet, and the Amulet beside them while it is being carried
+# home. `PlayerMark` is the character and the 🏆 together — the part that hops.
+static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
+		id: StringName = &"") -> void:
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.position = area.position
+	frame.size = area.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", UITheme.flat(INK, 5, 0, 3, UITheme.SUCCESS))
+	parent.add_child(frame)
+	var game: GameData = GameLoop2.game_at(id) if id != &"" else null
+	if game != null and game.cover_image != null:
+		var art := TextureRect.new()
+		art.name = "Cover"
+		art.texture = game.cover_image
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_SCALE
+		art.position = area.position + Vector2(3, 3)
+		art.size = area.size - Vector2(6, 6)
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Dimmed a little, so the one standing on it is what the eye finds.
+		art.modulate = Color(0.78, 0.78, 0.78)
+		parent.add_child(art)
+	var side: float = area.size.x * 0.86
 	var mark := Control.new()
 	mark.name = "PlayerMark"
-	mark.position = ring_rect.position
-	mark.size = ring_rect.size
+	mark.size = Vector2(side, side)
+	# Feet a little above the cover's foot, the figure over its lower half.
+	mark.position = Vector2(area.position.x + (area.size.x - side) * 0.5,
+		area.end.y - side - area.size.y * 0.04)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(mark)
+	var shadow := Panel.new()
+	shadow.name = "Shadow"
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shadow.size = Vector2(side * 0.62, side * 0.12)
+	shadow.position = Vector2((side - shadow.size.x) * 0.5, side - shadow.size.y * 0.7)
+	shadow.add_theme_stylebox_override("panel", UITheme.flat(Color(UITheme.BG_DEEP, 0.55),
+		int(shadow.size.y * 0.5), 0))
+	mark.add_child(shadow)
 	var ch: CharacterData = Data.get_character2(GameState.character_id)
 	var tex: Texture2D = ch.shown_portrait() if ch != null else null
 	if tex == null and ch != null:
 		tex = ch.shown_icon()
 	if tex != null:
-		var side: int = int(d * 0.74)
-		var token: TextureRect = UITheme.crisp_tex(tex, side)
-		token.position = (ring_rect.size - Vector2(side, side)) * 0.5
+		var token: TextureRect = UITheme.crisp_tex(tex, int(side))
+		token.name = "Character"
+		token.position = Vector2.ZERO
 		token.size = Vector2(side, side)
 		mark.add_child(token)
 	if with_amulet and GameState.carrying_amulet:
@@ -1307,7 +1487,7 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool) -> void
 		amulet.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 		amulet.add_theme_color_override("font_color", UITheme.GOLD)
 		amulet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		amulet.position = Vector2(d * 0.78, 0.0)
+		amulet.position = Vector2(side * 0.78, 0.0)
 		mark.add_child(amulet)
 
 # The part of a cover a box shows: as much as the box's shape allows, taken from
@@ -1666,12 +1846,19 @@ static func fit_zoom(ladder: Vector2, room: Vector2, zoom: float,
 # ---------------------------------------------------------------------------
 class GraphCanvas extends Control:
 	var segments: Array = []          # [[Vector2 from, Vector2 to, bool rift, kind, bends], ...]
+	# How wide the road BEHIND you is, at the map's left: scrolled back to, never
+	# fitted to the window (ahead_size()).
+	var back_x: float = 0.0
 	var seg_colors: Array = []        # per segment: [] (the map's green) or [Color, …]
 	var arrow_size: float = 9.0
 	var _dragging: bool = false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	# The map's size without the road behind you: what a window is fitted to.
+	func ahead_size() -> Vector2:
+		return custom_minimum_size - Vector2(back_x, 0.0)
 
 	# The nearest ScrollContainer above the map, or null.
 	func scroller() -> ScrollContainer:

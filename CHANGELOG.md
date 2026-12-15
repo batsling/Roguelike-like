@@ -11,6 +11,15 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **You stand on your game, the road behind you, and the character in the frame
+  (15 Dec 2026).** On the Optimal Path your game is its cover with your character
+  standing on it, not a circle, and the hop lands on the same spot of the next
+  cover. Scrolling left shows every game of the run so far, each where it stood
+  in its offering when you picked it, the others dimmed beside it, joined by a
+  green road; `GameState.path_offers` keeps what each stop was picked from and
+  is saved. On the board the frame is now the character and the round badge the
+  player (the 13 Nov layout, turned round).
+
 - **Travel hops, the bar loses its title, and boxes are the cover's shape
   (15 Dec 2026).** Pressing Travel on the Optimal Path walks your token along
   the road into the chosen cover before the game is picked

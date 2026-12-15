@@ -25,6 +25,16 @@ var character: CharacterData = null:
 		tooltip_text = character.display_name if character != null else ""
 		queue_redraw()
 
+# …or a PLAYER (the owner, 15 Dec 2026: the board's frame is the character now,
+# and the player rides on it). Their bare token (`icon`, never the hat), and a
+# hover card the board attaches (HoverCard) in place of the character's.
+var player: PlayerData = null:
+	set(v):
+		player = v
+		if player != null:
+			tooltip_text = player.display_name
+		queue_redraw()
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_HELP
@@ -36,7 +46,11 @@ func _draw() -> void:
 	var c := Vector2(r, r)
 	draw_circle(c, r, UITheme.GOLD)
 	draw_circle(c, r - RING, UITheme.PANEL)
-	var tex: Texture2D = character.shown_icon() if character != null else null
+	var tex: Texture2D = null
+	if player != null:
+		tex = player.icon
+	elif character != null:
+		tex = character.shown_icon()
 	if tex == null:
 		return
 	var inner: float = r - RING
@@ -54,7 +68,9 @@ func _draw() -> void:
 		uvs.append(Vector2(0.5, 0.5) + p / (2.0 * half))
 	draw_colored_polygon(pts, Color.WHITE, uvs, tex)
 
-func _make_custom_tooltip(_for_text: String) -> Object:
+func _make_custom_tooltip(for_text: String) -> Object:
+	if player != null:
+		return HoverCard.tip(self, for_text)
 	return CharacterBadge.card(character)
 
 # THE CHARACTER'S CARD: the full portrait on the left and, beside it, what they
