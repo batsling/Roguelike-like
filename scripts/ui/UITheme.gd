@@ -267,6 +267,7 @@ class Layer:
 	const POST_COMBAT_CARD := 131  # a card opened off the haul screen
 	const CURSE := 132         # a curse card being placed — over an event and the haul
 	const CURSE_USE := 133     # a piece spent from that modal to make room
+	const PEEK := 134          # the full inventory opened mid-hop, over the map
 	const HEADER := 135        # the run's pinned bar — over the gameplay modals
 	const START := 136         # the opening choose-a-road screen
 	const START_MODAL := 138   # what that screen opens over itself

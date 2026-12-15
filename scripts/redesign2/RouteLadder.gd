@@ -728,6 +728,7 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	count.custom_minimum_size = Vector2(12.0 + 8.0 * count.text.length(), 24.0)
 	count.size = count.custom_minimum_size
 	count.position = Vector2(top.end.x, top.position.y) - count.size * 0.5
+	size_mark(count, top.size.x, count.size * 0.5)
 	box.add_child(count)
 	box.show_cover(0)
 	return box
@@ -879,6 +880,7 @@ static func stub_chip(text: String, rect: Rect2, color: Color) -> Control:
 	chip.add_theme_stylebox_override("normal", sb)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.position = Vector2(rect.position.x + MARKER_INSET, rect.position.y - MARKER_H * 0.6)
+	size_mark(chip, rect.size.x, Vector2(0.0, MARKER_H * 0.6))
 	return chip
 
 # THE ROAD FROM `a` TO `b` THAT TOUCHES NO BOX between them: [a, b] when the
@@ -1042,6 +1044,30 @@ static func jitter(key: String, salt: int) -> float:
 
 const MARKER_H := 16.0
 const MARKER_INSET := 3.0      # in from the box's right edge
+
+# MARKS GROW AND SHRINK WITH THE COVER THEY SIT ON (the owner, 15 Dec 2026:
+# "size them properly on zooms"). The 🏆, a bundle's +N, the ⚔ / ⛓ badge, the
+# shop and key pills and a stub's chip were a fixed size, so zoomed out they
+# covered most of a small cover and zoomed in they were specks on a big one.
+# Each keeps its font from UITheme's scale and is SCALED as a node, by the
+# cover's width against a cover at the natural size, within a floor that keeps
+# it legible and a ceiling that keeps it a mark.
+const MARK_SCALE_MIN := 0.6
+const MARK_SCALE_MAX := 1.35
+
+static func natural_cover_w() -> float:
+	return minf(BOX.x, (BOX.y - 2.0) * COVER_ASPECT) * COVER_SCALE
+
+static func mark_scale(cover_w: float) -> float:
+	return clampf(cover_w / natural_cover_w(), MARK_SCALE_MIN, MARK_SCALE_MAX)
+
+# Scale `mark` for a cover `cover_w` wide, about `pivot` (in the mark's own
+# space): its centre for a mark centred on a corner or an edge, so it stays
+# there; its top-left for one tucked into a corner.
+static func size_mark(mark: Control, cover_w: float, pivot: Vector2) -> void:
+	var k: float = mark_scale(cover_w)
+	mark.pivot_offset = pivot
+	mark.scale = Vector2(k, k)
 const SHOP_MARK := "🛒"
 
 const KEY_MARK := "🗝"
@@ -1070,6 +1096,7 @@ static func key_marker(id: StringName, dests: Array, rect: Rect2) -> Control:
 	mark.add_theme_font_size_override("font_size", int(MARKER_H * 0.7))
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(mark)
+	size_mark(pill, rect.size.x, pill.size * 0.5)
 	return pill
 
 # The marker for `id`, or null when no shop stands there.
@@ -1095,6 +1122,7 @@ static func shop_marker(id: StringName, rect: Rect2) -> Control:
 	mark.add_theme_color_override("font_color", UITheme.SHOP_GREEN)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(mark)
+	size_mark(pill, rect.size.x, pill.size * 0.5)
 	return pill
 
 # ---------------------------------------------------------------------------
@@ -1230,13 +1258,16 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 			marks.append("⛓%d" % links)
 		var badge: Label = _badge(" ".join(PackedStringArray(marks)), fought > 0, border_w)
 		badge.position += art_rect.position
+		size_mark(badge, art_rect.size.x, Vector2.ZERO)
 		panel.add_child(badge)
 
 	# The Amulet's 🏆, which its name chip used to carry, on the foot of its cover.
 	if is_amulet:
 		var cup := Label.new()
 		cup.name = "AmuletMark"
-		cup.text = "🏆"
+		# The goal's mark: the Amulet's 🏆, or on the way home (Fracture 10's
+		# Collapse) the start's 🏠, as the offered card's flag says.
+		cup.text = "🏠" if GameState.carrying_amulet else "🏆"
 		cup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cup.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cup.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1246,6 +1277,7 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 		# CENTRED ON THE COVER'S TOP-RIGHT CORNER (the owner, 15 Dec 2026): half
 		# off it, so the cover is not covered.
 		cup.position = Vector2(art_rect.end.x, art_rect.position.y) - cup.size * 0.5
+		size_mark(cup, art_rect.size.x, cup.size * 0.5)
 		Cosmetics.apply_glyph(cup)
 		panel.add_child(cup)
 	return panel
@@ -1306,7 +1338,9 @@ static func origin_token(id: StringName, rect: Rect2, cfg: Dictionary) -> Contro
 	holder.size = rect.size
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.tooltip_text = "You are here: %s" % node_name(id)
-	_token_into(holder, you_cover(Rect2(Vector2.ZERO, rect.size), cap_h), false, id)
+	# With the Amulet in hand on the way home (Fracture 10's Collapse, §7.5):
+	# the player icon "with the Amulet beside it while it is carried".
+	_token_into(holder, you_cover(Rect2(Vector2.ZERO, rect.size), cap_h), true, id)
 	return holder
 
 # Where game `j` of `k` stands in a column of the stage's height: the same even
@@ -1423,13 +1457,21 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
 		token.size = Vector2(side, side)
 		mark.add_child(token)
 	if with_amulet and GameState.carrying_amulet:
+		# The Amulet in hand, on the way home: the goal mark's own dark pill, at
+		# the character's shoulder, scaled with the cover like every other mark.
+		# It was a gold FONT_SMALL glyph with no backing, lost on a busy cover.
 		var amulet := Label.new()
 		amulet.name = "CarriedAmulet"
 		amulet.text = "🏆"
-		amulet.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
-		amulet.add_theme_color_override("font_color", UITheme.GOLD)
+		amulet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		amulet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		amulet.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
+		amulet.add_theme_stylebox_override("normal", UITheme.flat(Color(UITheme.WELL, 0.92), 4, 0))
 		amulet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		amulet.position = Vector2(side * 0.78, 0.0)
+		amulet.size = Vector2(26.0, 24.0)
+		amulet.position = Vector2(side * 0.8, side * 0.05) - amulet.size * 0.5
+		size_mark(amulet, area.size.x, amulet.size * 0.5)
+		Cosmetics.apply_glyph(amulet)
 		mark.add_child(amulet)
 
 # The part of a cover a box shows: as much as the box's shape allows, taken from

@@ -17,7 +17,7 @@ extends Control
 #   • the OPTIMAL PATH, drawn as the real route map (RouteLadder) — the same
 #     arrowed graph the 🗺 map window shows, for the road as it would stand if
 #     you took this game. It takes the whole right-hand side, top to buttons,
-#     with the popup's ✕ over its corner;
+#     with the popup's ✕ on the popup's corner;
 #   • the GAME — its cover, type and year, its shop if one was opened there, its
 #     connections and the shops among them, the Temporary Shields it grants, the
 #     pace it puts the board on, and your record there (which opens the list of
@@ -175,7 +175,7 @@ func _build() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
 	# The LEFT side is the title over the game column; the map on the right runs
-	# the popup's full height, with the ✕ in its corner.
+	# the popup's full height.
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -189,6 +189,20 @@ func _build() -> void:
 	body.add_child(_build_route_column())
 
 	root.add_child(_build_actions(game, accent))
+	# THE ✕ ON THE POPUP'S OWN CORNER, half outside it (the owner, 15 Dec 2026).
+	# It rode the map's top-right corner, on the theory that a route's last
+	# columns narrow to the Amulet and leave it empty — but the map runs left to
+	# right now, with a "step N" head over every column, and the ✕ sat on the
+	# last one's. Centred on the corner, it covers neither the map nor the title.
+	# The panel is a container, which would stretch a child over its whole
+	# face, so the ✕ is the modal's own child and follows the panel's corner.
+	var close: Button = _close_button()
+	close.size = Vector2(CLOSE_SIDE, CLOSE_SIDE)
+	add_child(close)
+	var place := func() -> void:
+		close.position = panel.position + Vector2(panel.size.x, 0.0) - close.size * 0.5
+	panel.item_rect_changed.connect(place)
+	place.call()
 	# The map is sized to its box, which has no size until Godot has laid the
 	# panel out (_settle).
 	_settle.call_deferred()
@@ -337,15 +351,17 @@ func _build_header(game: GameData, accent: Color) -> Control:
 	row.add_child(title)
 	return row
 
-# The popup's ✕. Not in the title row any more: the title sits over the left
-# column only, and the ✕ rides the map's corner (_build_route_column).
+# The popup's ✕. Not in the title row: the title sits over the left column
+# only, and the ✕ is centred on the popup's top-right corner (_build).
+const CLOSE_SIDE := 38.0
+
 func _close_button() -> Button:
 	var close := HoverButton.new()
 	close.name = "Close"
 	close.text = "✕"
 	close.tooltip_text = ("Onto the board — you are already here." if bool(_notes.get("arrival", false))
 		else "Back to the offering — nothing is chosen.")
-	close.custom_minimum_size = Vector2(38, 38)
+	close.custom_minimum_size = Vector2(CLOSE_SIDE, CLOSE_SIDE)
 	close.pressed.connect(_close)
 	return close
 
@@ -1297,7 +1313,7 @@ func _build_route_column() -> Control:
 	col.custom_minimum_size = Vector2(LADDER_MIN_W, LADDER_MIN_H)
 
 	# NO HEADING AND NO LEGEND: the map takes the column's whole height, from the
-	# top of the popup to its buttons, with the popup's ✕ over its corner. The
+	# top of the popup to its buttons. The
 	# "★ OPTIMAL — N steps left" line and the sentence under it cost the map two
 	# rows; a shop's marker explains itself on its hover.
 	var frame := PanelContainer.new()
@@ -1318,16 +1334,6 @@ func _build_route_column() -> Control:
 	frame.add_child(stack)
 	_ladder_room.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stack.add_child(_ladder_room)
-	# The popup's ✕, over the map's top-right corner — the corner a route leaves
-	# emptiest, since its last columns narrow to the Amulet.
-	var close: Button = _close_button()
-	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	close.offset_left = -38
-	close.offset_right = 0
-	close.offset_top = 0
-	close.offset_bottom = 38
-	stack.add_child(close)
 	# A CenterContainer between the two, so a route that is narrower than the box —
 	# a single-file road down one column, which most of them are — sits in the
 	# middle of it rather than hard against the left edge. It takes the viewport's

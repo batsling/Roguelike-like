@@ -136,8 +136,18 @@ var _ranked: Array = []          # the rows, best first
 var _selected: Array = []        # the slots whose roads are drawn
 var _travel: Callable = Callable()
 var _hopping: bool = false       # the token is on its way: one Travel at a time
-# How long the token takes to walk the road into the chosen game.
-const HOP_TIME := 0.45
+# How long the token takes to walk the road into the chosen game. Long enough to
+# change your mind in (the owner, 15 Dec 2026, after Mewgenics): Esc or Stay
+# turns back, and Tab or Inventory opens the full inventory with the hop held.
+const HOP_TIME := 0.9
+var _hop_tween: Tween = null
+var _hop_undo: Callable = Callable()   # puts the token back where it stood
+var _hop_bar: Control = null            # Stay / Inventory, in the bar while it hops
+var _peek: Callable = Callable()        # options.inventory: opens the full inventory
+var _peeking: Node = null               # …which is open now, the hop held under it
+# A headless run has no frames to see a hop in, so travel is instant there; a
+# test of the hop itself turns this on.
+var animate_headless: bool = false
 var _list_box: VBoxContainer = null
 const LIST_W := 300.0
 
@@ -152,6 +162,7 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 	_to_full = options.get("to_full", Callable())
 	_ranked = rank_rows(options.get("choices", []))
 	_travel = options.get("travel", Callable())
+	_peek = options.get("inventory", Callable())
 	var best: Array = best_slots()
 	_selected = [best[0]] if not best.is_empty() else []
 	_choice_ids.clear()
@@ -341,16 +352,6 @@ func _build() -> void:
 		note.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		root.add_child(note)
-
-	# Journey trail — the games already behind the player (visited_games).
-	var journey: Array = [] if _preview else GameState.visited_games
-	if not journey.is_empty():
-		var trail := Label.new()
-		trail.text = "Journey:  " + " → ".join(_names(journey)) + "  → 📍"
-		trail.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-		trail.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
-		trail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		root.add_child(trail)
 
 	# The scrollable graph area.
 	var scroller := ScrollContainer.new()
@@ -930,7 +931,8 @@ func _node_role_text(id: StringName, depth: int) -> String:
 	if id == _current and depth == 0:
 		return "Where you'd be standing." if _preview else "You are here."
 	if id == _amulet:
-		return "The Amulet — the end of the run."
+		return ("Home — arriving here with the Amulet wins the run."
+			if GameState.carrying_amulet else "The Amulet — the end of the run.")
 	if is_ranked() and id == _current:
 		return "Where you are standing: this road comes back through it."
 	if _choice_ids.has(id):
@@ -1042,13 +1044,13 @@ func _show_origin() -> void:
 	sc.scroll_horizontal = int(maxf(0.0, x - RouteLadder.PAD))
 
 # THE ROUTE IS FITTED BEFORE THE WINDOW HAS FINISHED LAYING OUT. The room it is
-# fitted to is the window's ceiling less its furniture (_chrome), and one piece
-# of that furniture wraps: the Journey line, every game behind you by name. It is
-# measured at the width the window has THEN, which is the inflated one this whole
-# dance exists to undo; once the window is put back to size, the line wraps onto
-# more rows and takes height the route had already been given. A route sized to
-# fill its room opened 11-95px too tall for it, with a scrollbar — more often the
-# longer the journey (test_run_map's fit test failed on it intermittently).
+# fitted to is the window's ceiling less its furniture (_chrome), and furniture
+# that wraps (the preview's note, the ranked list's rows) is measured at the
+# width the window has THEN, which is the inflated one this whole dance exists
+# to undo; once the window is put back to size, it can wrap onto more rows and
+# take height the route had already been given. (The old Journey line, every
+# game behind you by name, did exactly that until it was taken out on 15 Dec
+# 2026 — the road behind you is drawn on the map itself now.)
 #
 # So once the window HAS laid out, look again: alone, build the route once more to
 # the room there really is; over the chart, or if the room still cannot take it,
@@ -1150,13 +1152,6 @@ func _fit_zoom() -> float:
 	return RouteLadder.fit_zoom(_ahead(_canvas_holder), room, _zoom,
 		FIT_ZOOM_MIN, FIT_SLACK)
 
-func _names(ids: Array) -> Array:
-	var out: Array = []
-	for id in ids:
-		var g: GameData = Data.get_game(StringName(id))
-		out.append(g.display_name if g != null else String(id))
-	return out
-
 # TRAVEL, SEEN (the owner, 15 Dec 2026): your token walks the road from where you
 # stand into the chosen game's cover, and only then is the game picked — the pick
 # itself is the page's own `pick`, unchanged and undelayed in what it does, so the
@@ -1174,8 +1169,8 @@ func travel_to(idx: int, slot: StringName) -> void:
 		for c in _canvas_holder.get_children():
 			if c is Control and String(c.get_meta("route_key", "")) == RouteLadder.node_key(0, slot):
 				target = c
-	if mark == null or target == null or DisplayServer.get_name() == "headless" \
-			or not is_inside_tree():
+	if mark == null or target == null or not is_inside_tree() \
+			or (DisplayServer.get_name() == "headless" and not animate_headless):
 		_travel.call(idx)
 		return
 	_hopping = true
@@ -1190,9 +1185,17 @@ func travel_to(idx: int, slot: StringName) -> void:
 	var rel: Vector2 = (mark.position - own.position) if own != null else (aim.size - mark.size) * 0.5
 	var to: Vector2 = aim.position + rel - origin_node.position
 	var from: Vector2 = mark.position
+	var z: int = mark.z_index
 	mark.z_index = 10
 	mark.pivot_offset = mark.size * 0.5
+	_hop_undo = func() -> void:
+		if is_instance_valid(mark):
+			mark.position = from
+			mark.scale = Vector2.ONE
+			mark.z_index = z
+	_show_hop_bar(true)
 	var tw := create_tween()
+	_hop_tween = tw
 	# A hop: along the road with a lift in the middle, landing a touch large.
 	tw.tween_method(func(t: float):
 		mark.position = from.lerp(to, t) + Vector2(0.0, -28.0 * sin(PI * t))
@@ -1201,7 +1204,96 @@ func travel_to(idx: int, slot: StringName) -> void:
 	tw.tween_interval(0.12)
 	tw.tween_callback(func():
 		_hopping = false
+		_hop_tween = null
+		_show_hop_bar(false)
 		_travel.call(idx))
+
+func is_hopping() -> bool:
+	return _hopping
+
+# TURN BACK: the hop stops, the token is put back on your game, and nothing is
+# picked — the pick is the hop's last step, so a hop that never lands has
+# changed nothing.
+func cancel_hop() -> void:
+	if not _hopping:
+		return
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.kill()
+	_hop_tween = null
+	_hopping = false
+	if _hop_undo.is_valid():
+		_hop_undo.call()
+	_hop_undo = Callable()
+	if _peeking != null and is_instance_valid(_peeking) and _peeking.has_method("close"):
+		_peeking.close()
+	_peeking = null
+	_show_hop_bar(false)
+
+# A LOOK AT THE INVENTORY MID-HOP: the hop holds where it is while the full
+# inventory is open and carries on when it closes. Nothing to look at without
+# a page that can open one (options.inventory).
+func peek_inventory() -> Node:
+	if not _hopping or not _peek.is_valid():
+		return null
+	if _peeking != null and is_instance_valid(_peeking):
+		return _peeking
+	var inv: Node = _peek.call()
+	if inv == null:
+		return null
+	_peeking = inv
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.pause()
+	if inv.has_signal("closed"):
+		inv.closed.connect(func():
+			_peeking = null
+			if _hop_tween != null and _hop_tween.is_valid():
+				_hop_tween.play())
+	return inv
+
+func hop_is_held() -> bool:
+	return _hop_tween != null and _hop_tween.is_valid() and not _hop_tween.is_running()
+
+# Stay and Inventory, in the bar for as long as the hop runs, in place of the
+# zoom buttons (a zoom would rebuild the map under the moving token).
+func _show_hop_bar(on: bool) -> void:
+	if _hop_bar != null and is_instance_valid(_hop_bar):
+		_hop_bar.queue_free()
+	_hop_bar = null
+	if _header_tools == null or not is_instance_valid(_header_tools):
+		return
+	for c in _header_tools.get_children():
+		if c != _dist_label:
+			(c as CanvasItem).visible = not on
+	if not on:
+		return
+	var bar := HBoxContainer.new()
+	bar.name = "HopBar"
+	bar.add_theme_constant_override("separation", UITheme.GAP)
+	var stay := Button.new()
+	stay.name = "Stay"
+	stay.text = "Stay  (Esc)"
+	stay.tooltip_text = "Turn back — nothing is picked."
+	stay.pressed.connect(cancel_hop)
+	bar.add_child(stay)
+	if _peek.is_valid():
+		var look := Button.new()
+		look.name = "Inventory"
+		look.text = "Inventory  (Tab)"
+		look.tooltip_text = "Hold the hop and look at your inventory; it carries on when you close it."
+		look.pressed.connect(func(): peek_inventory())
+		bar.add_child(look)
+	_header_tools.add_child(bar)
+	_hop_bar = bar
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _hopping or (_peeking != null and is_instance_valid(_peeking)):
+		return
+	if event.is_action_pressed("ui_cancel"):
+		cancel_hop()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("backpack"):
+		if peek_inventory() != null:
+			get_viewport().set_input_as_handled()
 
 func _finish() -> void:
 	finished.emit()

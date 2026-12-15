@@ -342,6 +342,11 @@ back.
 - **The route map shows what stands on a node now** (`GameLoop2.game_at`), for
   every transmute and not only the Collapse's — it used to show the game a
   transmute had replaced.
+- **The Optimal Path on the way home** (15 Dec 2026) marks the start with 🏠
+  where it marks the Amulet with 🏆, its hover says Home, and your character
+  carries the Amulet in a pill at its shoulder. It still reads left to right,
+  you on the left and home on the right, rather than turning round as §7.2 has
+  it: the road behind you is drawn to the LEFT of where you stand.
 - **The screen** opens when the haul screen after the Amulet is left, before the
   event or shop behind it. The dev panel's "Collapse now" runs the same
   turnaround from wherever the run stands.

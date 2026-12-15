@@ -220,48 +220,17 @@ func test_the_route_fits_the_window_it_opens_in() -> void:
 	assert_lte(ladder.x, room.x + 1.0, "the whole route is visible across")
 	assert_lte(ladder.y, room.y + 1.0, "and all the way down")
 
-# The Journey line names every game behind you and wraps, and it is measured
-# before the window has laid out: put back to size, it can wrap onto more rows
-# and take height the route was already sized to (a 70-run stress caught it at 3
-# and 6 rows, the route 91-103px too tall). Which runs hit that is a race, so
-# this stands the end state up on purpose — the line grown after the route was
-# fitted — and asks the refit to put the route back inside the window.
-func test_a_journey_line_that_grows_after_the_fit_is_refitted() -> void:
-	# A road behind you, so there is a Journey line at all: the opening game is
-	# where you stand, not where you have been.
+# The road behind you is drawn on the map (its own columns), so the window no
+# longer spells it out in a line of names above the map as well.
+func test_there_is_no_journey_line_over_the_map() -> void:
 	GameState.visited_games.clear()
 	GameState.visited_games.append((Data.all_games()[0] as GameData).id)
 	var modal = _open_map()
 	await _settled(modal)
-	var trail: Label = null
 	for c in modal._scroller.get_parent().get_children():
-		if c is Label and (c as Label).text.begins_with("Journey:"):
-			trail = c
-	if trail == null:
-		pending("this run has no journey line to grow")
-		return
-	var names: Array = Data.all_games().slice(0, 60).map(func(g): return g.display_name)
-	trail.text = "Journey:  " + " → ".join(names) + "  → 📍"
-	for _i in range(2):
-		await get_tree().process_frame
-	var room: Vector2 = modal._scroller.size
-	assert_gt(modal._canvas_holder.custom_minimum_size.y, room.y + 1.0,
-		"the grown line has pushed the route past its room — the case being fixed")
-	modal._refit_after_layout()
-	await _settled(modal)
-	await _settled(modal)
-	var ladder: Vector2 = modal._canvas_holder.custom_minimum_size
-	room = modal._scroller.size
-	if modal._zoom <= modal.FIT_ZOOM_MIN + 0.001:
-		# Too big to fit LEGIBLY in what the line left: the refit went to the floor
-		# and stopped, and the route scrolls (the owner, 13 Dec 2026: scroll a big
-		# route rather than shrink it to nothing). What is pinned is that the refit
-		# RAN — it shrank as far as it may — rather than leaving the first fit.
-		assert_almost_eq(modal._zoom, modal.FIT_ZOOM_MIN, 0.001,
-			"the refit shrinks as far as the legibility floor and scrolls the rest")
-		return
-	assert_lte(ladder.y, room.y + 1.0, "and the refit fits it back down: ladder %s in %s" % [ladder, room])
-	assert_lte(ladder.x, room.x + 1.0, "and across")
+		if c is Label:
+			assert_false((c as Label).text.begins_with("Journey:"), "no Journey line")
+	assert_true(true)
 
 func test_a_short_route_is_never_blown_up() -> void:
 	# Fit only ever shrinks. A two-rung ladder in a 760px window should stay at
@@ -718,6 +687,56 @@ func test_travel_on_a_row_picks_that_game() -> void:
 	assert_eq(GameState.current_game_id, StringName(row["slot"]), "Travel took the run there")
 	assert_null(_ui._route_map, "and the map closed behind it")
 
+# THE HOP CAN BE STOPPED (the owner, 15 Dec 2026, after Mewgenics): Stay turns
+# back and picks nothing; Inventory holds the hop under the full inventory and
+# lets it carry on when that closes. A headless run hops instantly, so these
+# turn the animation on.
+func _hop_on_first_row():
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return null
+	await _settled(modal)
+	modal.animate_headless = true
+	var row: Dictionary = modal._ranked[0]
+	modal.travel_to(int(row["index"]), StringName(row["slot"]))
+	return modal
+
+func test_stay_turns_the_hop_back_and_picks_nothing() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	assert_true(modal.is_hopping(), "the token is on its way")
+	var stay: Button = modal.find_child("Stay", true, false)
+	assert_not_null(stay, "with a Stay button in the bar while it is")
+	var mark: Control = modal._canvas_holder.get_node("Origin").get_node("PlayerMark")
+	var from: Vector2 = mark.position
+	await get_tree().create_timer(modal.HOP_TIME * 0.4).timeout
+	stay.pressed.emit()
+	assert_false(modal.is_hopping(), "Stay ends the hop")
+	assert_eq(mark.position, from, "the token is back on your game")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, before, "and nothing was picked")
+	assert_null(modal.find_child("Stay", true, false), "the bar is the bar again")
+
+func test_the_inventory_holds_the_hop_until_it_closes() -> void:
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var slot: StringName = StringName(modal._ranked[0]["slot"])
+	var inv = modal.peek_inventory()
+	assert_not_null(inv, "the inventory opens mid-hop")
+	assert_true(modal.hop_is_held(), "and the hop holds under it")
+	assert_gt((inv.get_parent() as CanvasLayer).layer, UITheme.Layer.MAP,
+		"over the map, not behind it")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_true(modal.is_hopping(), "a held hop does not land")
+	assert_ne(GameState.current_game_id, slot, "nor pick")
+	inv.close()
+	assert_false(modal.hop_is_held(), "closing the inventory lets it carry on")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, slot, "and land where it was going")
+
 func test_the_header_map_mid_game_is_not_ranked() -> void:
 	var modal = _ranked()
 	if not modal.is_ranked():
@@ -936,6 +955,43 @@ func test_marks_stand_off_the_covers_so_the_covers_show() -> void:
 			assert_lt(mark.position.x, f.position.x, "the character stands out past the cover's left")
 			assert_gt(mark.position.y + mark.size.y, f.position.y + f.size.y * 0.9,
 				"at its foot")
+
+# Marks are scaled with the cover they sit on (the owner, 15 Dec 2026: "size
+# them properly on zooms"), within a floor and a ceiling, and still centred on
+# the corner they straddle.
+func test_marks_scale_with_the_zoom() -> void:
+	var seen: Array = []
+	for z in [0.5, 1.0, 1.5]:
+		var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
+			"zoom": z})
+		add_child_autofree(canvas)
+		var count: Control = canvas.find_child("Bundle", true, false).find_child("Count", true, false)
+		seen.append(count.scale.x)
+		assert_almost_eq(count.pivot_offset, count.size * 0.5, Vector2(0.01, 0.01),
+			"scaled about its centre, so it stays on the corner")
+	assert_lt(seen[0], seen[1], "smaller zoomed out")
+	assert_gt(seen[2], seen[1], "bigger zoomed in")
+	assert_gte(seen[0], RouteLadder.MARK_SCALE_MIN, "never below the floor")
+	assert_lte(seen[2], RouteLadder.MARK_SCALE_MAX + 0.001, "nor past the ceiling")
+
+# FRACTURE 10's way home: the goal is the start, marked 🏠, and the token you
+# stand on carries the Amulet (docs/fracture-design.md §7.5).
+func test_the_way_home_marks_home_and_carries_the_amulet() -> void:
+	var was: bool = GameState.carrying_amulet
+	GameState.carrying_amulet = true
+	var canvas: Control = RouteLadder.build({"data": _fan(2), "current": &"a", "amulet": &"c",
+		"origin": &"z", "preview": true})
+	add_child_autofree(canvas)
+	GameState.carrying_amulet = was
+	var cup: Label = canvas.find_child("AmuletMark", true, false)
+	assert_not_null(cup, "the goal is marked")
+	if cup != null:
+		assert_eq(cup.text, "🏠", "as home")
+	var origin: Node = canvas.get_node_or_null("Origin")
+	assert_not_null(origin, "you stand ahead of the road")
+	if origin != null:
+		assert_not_null(origin.find_child("CarriedAmulet", true, false),
+			"with the Amulet in hand")
 
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})

@@ -114,6 +114,26 @@ func test_the_start_pickers_popup_fits_the_window_it_opens_in() -> void:
 	assert_not_null(modal, "a start card opens its popup")
 	await _assert_fits(modal, "the start picker's popup")
 
+# The ✕ is centred on the popup's own top-right corner, so it covers no part of
+# the route map — it used to sit over the map's corner, on the last column's
+# "step N" head (the owner, 15 Dec 2026).
+func test_the_close_button_sits_on_the_popups_corner_off_the_map() -> void:
+	var modal = _ui.open_choice(0)
+	for _i in range(4):
+		await get_tree().process_frame
+	var close: Control = modal.get_node_or_null("Close")
+	assert_not_null(close, "the ✕ is the modal's own child")
+	if close == null:
+		return
+	var panel: Control = close.get_parent().get_children().filter(
+		func(c): return c is PanelContainer)[0]
+	var corner: Vector2 = panel.get_global_rect().position + Vector2(panel.size.x, 0.0)
+	assert_almost_eq(close.get_global_rect().get_center().x, corner.x, 1.0, "centred on the corner across")
+	assert_almost_eq(close.get_global_rect().get_center().y, corner.y, 1.0, "and down")
+	var map: Rect2 = modal._ladder_room.get_global_rect()
+	assert_false(close.get_global_rect().intersects(map), "and off the map: %s over %s"
+		% [close.get_global_rect(), map])
+
 # --- the optimal path ------------------------------------------------------
 
 func test_the_popup_draws_the_route_from_the_game_it_is_offering() -> void:

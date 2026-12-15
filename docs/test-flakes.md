@@ -367,3 +367,10 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     a pixel. A probe over 40 runs found a 206-unit chord drawn 6.9px long bowing
     0.55px — the curve was right, the unit was wrong. The test now measures the
     bow in MAP units against the chord's own length.
+  - `test_events2.gd::test_punch_off_is_staged_when_mecha_games_do_exist`
+    failed once in a full run at "Punch Off should reach the board when mecha
+    games exist" and passed alone. **Enough tries, usually**: it rolled 60
+    arrivals at a dead end and expected Punch Off among them, but it is one
+    Common of ten eligible there, and a probe of 200 × 60 rolls missed it once.
+    The test now asks the gates (`EventSystem.blockers_for`, `_eligible_for`)
+    rather than the dice; the draw is the shuffle bag's tests' business.

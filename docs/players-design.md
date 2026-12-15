@@ -230,6 +230,11 @@ the character too.
   each mechanic in a line.
 - **A player with no art** (the basic player) has no badge. A character with no
   portrait leaves the frame to the player's art.
+- **The full inventory** (`FullInventory._portraits`) shows both WHOLE, side by
+  side: the character's portrait and the player's full picture with its hat
+  (`shown_portrait()`). The badge on the board is too small for a hat, so this is
+  where a worn hat is seen in a run (the owner, 15 Dec 2026: hats are cosmetic
+  and stay on the player).
 
 **The header** (top left of the page) reads left to right the way the run was
 picked: the PLAYER's token, then the character's, then the level. A player's token

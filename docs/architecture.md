@@ -385,9 +385,15 @@ ordinary scene.
   answers "where does this road go", arrived as a window on top of it. The chart
   is the **Map** and it is the header's, open from anywhere including mid-game;
   the ladder is the **Optimal Path** (`Overworld2.open_optimal_path`, and the
-  per-road buttons on the start screen) and it opens alone. `RunMapModal`'s own
-  title says `→ Optimal Path to the Amulet` for the same reason — it is not a map
-  of anything, it is one shortest road drawn rung by rung.
+  per-road buttons on the start screen) and it opens alone. `RunMapModal`'s bar
+  says `Optimal path` on its lit switch for the same reason — it is not a map
+  of anything, it is one shortest road drawn rung by rung. **Travel from it
+  hops** your token into the chosen cover (`travel_to`, 0.9s) and picks the game
+  when it lands; while it hops the bar shows Stay (Esc, `cancel_hop`: turns back,
+  picks nothing) and Inventory (Tab, `peek_inventory`: the full inventory on
+  `UITheme.Layer.PEEK` over the map, the hop held until it closes). The marks on
+  its covers (🏆 / 🏠, a bundle's +N, ⚔ / ⛓, shop and key pills, stub chips) are
+  scaled with the cover (`RouteLadder.size_mark`).
   - **`StartPicker.gd`** — **the opening screen of a run**: what the Amulet is,
     and which road you open on. Three starts (`RunGraph.NUM_START_OPTIONS`),
     across genres and where the map allows at different distances, all 4–8 games

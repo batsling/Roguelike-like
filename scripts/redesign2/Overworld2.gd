@@ -2345,6 +2345,7 @@ func _rank_into(opts: Dictionary) -> void:
 		return
 	opts["choices"] = rows
 	opts["travel"] = func(i: int): pick(i)
+	opts["inventory"] = func(): return peek_inventory()
 
 # The offered games as the ranked map reads them: where each sits in the offering,
 # its distance to the Amulet, and the Shields and pace its card quotes.
@@ -6017,6 +6018,21 @@ func show_full_inventory() -> Node:
 	panel.closed.connect(func(): _full_inventory = null)
 	_full_inventory = panel
 	add_child(panel)
+	panel.setup(self)
+	return panel
+
+# THE FULL INVENTORY OVER THE MAP, for a look mid-hop (RunMapModal.peek_inventory):
+# on a layer of its own above the map window, which is itself above the page the
+# ordinary one is drawn on. The hop holds until it closes.
+func peek_inventory() -> Node:
+	var layer := CanvasLayer.new()
+	layer.name = "InventoryPeek"
+	layer.layer = UITheme.Layer.PEEK
+	add_child(layer)
+	var panel = load(FULL_INVENTORY_SCRIPT).new()
+	panel.closed.connect(layer.queue_free)
+	UITheme.dress(panel)    # a theme does not cross a CanvasLayer
+	layer.add_child(panel)
 	panel.setup(self)
 	return panel
 

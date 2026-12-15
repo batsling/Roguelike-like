@@ -11,6 +11,28 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Loose ends from the Optimal Path work (15 Dec 2026).**
+  - *The hop can be stopped.* Travel from the Optimal Path now takes 0.9s, and
+    while the token is on its way the bar shows **Stay (Esc)**, which turns back
+    and picks nothing, and **Inventory (Tab)**, which opens the full inventory
+    over the map (`UITheme.Layer.PEEK`) with the hop held until it closes
+    (`RunMapModal.cancel_hop` / `peek_inventory`, `Overworld2.peek_inventory`).
+    The pick is still the hop's last step, so the turn order is unchanged.
+  - *The full inventory shows the character and the player whole*, side by
+    side, the player with its hat (`shown_portrait()`), so a worn hat is seen
+    outside the Customization screen. Hats stay on the player.
+  - *Marks scale with the cover.* The 🏆, a bundle's "+N", the ⚔ / ⛓ badge, the
+    shop and key pills and a stub's chip are scaled with their cover's width
+    (`RouteLadder.size_mark`, 0.6× to 1.35×) instead of a fixed size.
+  - *No "Journey:" line* over the map: the road behind you is drawn on it.
+  - *The game card's ✕* is centred on the popup's corner, off the map, where it
+    sat on the last column's "step N" head.
+  - *On the way home (Fracture 10)* the Optimal Path marks the start 🏠 and its
+    hover says Home, and your character carries the Amulet in a pill at its
+    shoulder, which the token had stopped drawing.
+  - *The Punch Off flake* (`test_events2`) asks the gates rather than 60 rolls,
+    which missed it about one run in 200 (`docs/test-flakes.md`).
+
 - **Marks stand off the covers (15 Dec 2026).** The Amulet's 🏆 and a bundle's
   "+N" are centred on the cover's top-right corner, and your character stands at
   its bottom-left, each half off the cover so the cover shows whole.
