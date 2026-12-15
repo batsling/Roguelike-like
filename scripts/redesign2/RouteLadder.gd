@@ -352,9 +352,10 @@ static func build(cfg: Dictionary) -> Control:
 	for k in range(walked.size() - 1):
 		var ra: Rect2 = walked[k]
 		var rb: Rect2 = walked[k + 1]
+		var into: Rect2 = you_cover(rb, cap_h) if k == walked.size() - 2 else cover_rect(rb, cap_h)
 		segments.append([
 			Vector2(cover_rect(ra, cap_h).end.x, cover_mid_y(ra, cap_h)),
-			Vector2(cover_rect(rb, cap_h).position.x, cover_mid_y(rb, cap_h)), false, ""])
+			Vector2(into.position.x, cover_mid_y(rb, cap_h)), false, ""])
 		seg_colors.append([WALKED_ON_PAPER])
 	if origin != &"":
 		for id in layers[0]:
@@ -1243,7 +1244,7 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 
 	var art_rect := Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0)))
 	if is_you:
-		art_rect = cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h)
+		art_rect = you_cover(Rect2(Vector2.ZERO, rect.size), cap_h)
 		_token_into(panel, art_rect, true, id)
 	else:
 		# The cover at its own shape, centred in the art area.
@@ -1352,7 +1353,16 @@ static func cover_mid_y(rect: Rect2, cap_h: float) -> float:
 # The right-hand edge of your game in `rect` (_token_into): its cover's, like
 # any game's.
 static func token_right(rect: Rect2, cap_h: float) -> float:
-	return cover_rect(rect, cap_h).end.x
+	return you_cover(rect, cap_h).end.x
+
+# YOUR GAME'S COVER is drawn a little smaller than a box's (the owner, 15 Dec
+# 2026: "a little smaller so it looks cleaner"), centred where it would be, so
+# the character on it and the roads round it have air.
+const YOU_SCALE := 0.8
+static func you_cover(rect: Rect2, cap_h: float) -> Rect2:
+	var full: Rect2 = cover_rect(rect, cap_h)
+	var size: Vector2 = full.size * YOU_SCALE
+	return Rect2(full.get_center() - size * 0.5, size)
 
 # YOUR TOKEN AHEAD OF A PREVIEW (`origin`): where you stand now, in a column of its
 # own, with the road out of it into the game being considered.
@@ -1364,7 +1374,7 @@ static func origin_token(id: StringName, rect: Rect2, cfg: Dictionary) -> Contro
 	holder.size = rect.size
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.tooltip_text = "You are here: %s" % node_name(id)
-	_token_into(holder, cover_rect(Rect2(Vector2.ZERO, rect.size), cap_h), false, id)
+	_token_into(holder, you_cover(Rect2(Vector2.ZERO, rect.size), cap_h), false, id)
 	return holder
 
 # Where game `j` of `k` stands in a column of the stage's height: the same even
@@ -1453,7 +1463,7 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
 		# Dimmed a little, so the one standing on it is what the eye finds.
 		art.modulate = Color(0.78, 0.78, 0.78)
 		parent.add_child(art)
-	var side: float = area.size.x * 0.86
+	var side: float = area.size.x * 0.72
 	var mark := Control.new()
 	mark.name = "PlayerMark"
 	mark.size = Vector2(side, side)

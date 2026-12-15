@@ -863,7 +863,8 @@ func test_a_box_is_its_covers_shape_in_any_room() -> void:
 		var canvas: Control = autofree(LADDER.build(cfg))
 		for c in canvas.get_children():
 			var frame: Control = c.get_node_or_null("Frame") if c is Panel else null
-			if frame == null:
+			# Your own game is drawn smaller on purpose (RouteLadder.YOU_SCALE).
+			if frame == null or c.get_node_or_null("PlayerMark") != null:
 				continue
 			assert_almost_eq(frame.size.y, (c as Control).size.y - 2.0, 1.0,
 				"in a %s room the cover fills its box's height" % str(room))
