@@ -737,6 +737,65 @@ func test_the_inventory_holds_the_hop_until_it_closes() -> void:
 	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
 	assert_eq(GameState.current_game_id, slot, "and land where it was going")
 
+# A redraw mid-hop (another row clicked, a zoom, a refit) rebuilds the map and
+# frees the token the hop is moving. It turns the hop back rather than leaving
+# a tween driving a freed node and then picking a game you clicked away from.
+func test_choosing_another_row_mid_hop_turns_the_hop_back() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var other: StringName = StringName(modal._ranked[1]["slot"])
+	await get_tree().create_timer(modal.HOP_TIME * 0.3).timeout
+	modal.select_choice(other)
+	assert_false(modal.is_hopping(), "the hop is turned back")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, before, "and nothing was picked")
+	assert_eq(modal._selected, [other], "the road you clicked is drawn")
+
+func _key(action: StringName) -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	return ev
+
+func test_esc_and_tab_are_the_hops_keys() -> void:
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	modal._unhandled_input(_key(&"backpack"))
+	assert_true(modal.hop_is_held(), "Tab holds the hop under the inventory")
+	var inv = modal._peeking
+	assert_not_null(inv, "and opens it")
+	modal._unhandled_input(_key(&"ui_cancel"))
+	assert_true(modal.is_hopping(), "Esc with the inventory open is the inventory's, not the hop's")
+	inv.close()
+	modal._unhandled_input(_key(&"ui_cancel"))
+	assert_false(modal.is_hopping(), "Esc turns the hop back once it is closed")
+
+func test_closing_the_map_mid_hop_picks_nothing() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var wait: float = modal.HOP_TIME + 0.3
+	modal._finish()
+	await get_tree().create_timer(wait).timeout
+	assert_eq(GameState.current_game_id, before, "a map closed mid-hop picks nothing")
+
+func test_closing_the_map_with_the_inventory_open_leaves_no_dangling_hop() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var inv = modal.peek_inventory()
+	var wait: float = modal.HOP_TIME + 0.3
+	modal._finish()
+	await get_tree().process_frame
+	inv.close()
+	await get_tree().create_timer(wait).timeout
+	assert_eq(GameState.current_game_id, before, "nothing picked, and no error from the freed map")
+
 func test_the_header_map_mid_game_is_not_ranked() -> void:
 	var modal = _ranked()
 	if not modal.is_ranked():

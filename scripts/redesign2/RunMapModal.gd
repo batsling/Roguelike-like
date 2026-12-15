@@ -987,6 +987,10 @@ func _open_atlas() -> void:
 
 func _set_zoom(z: float) -> void:
 	_zoom = clampf(z, 0.4, 2.5)
+	# A REDRAW TURNS A HOP BACK. Rebuilding frees the token the hop is moving,
+	# and a hop that went on would pick a game the player has just clicked away
+	# from (another row) or simply resized past.
+	cancel_hop()
 	if _canvas_holder != null:
 		var scroller := _canvas_holder.get_parent()
 		_canvas_holder.queue_free()
@@ -1199,6 +1203,8 @@ func travel_to(idx: int, slot: StringName) -> void:
 	_hop_tween = tw
 	# A hop: along the road with a lift in the middle, landing a touch large.
 	tw.tween_method(func(t: float):
+		if not is_instance_valid(mark):
+			return
 		mark.position = from.lerp(to, t) + Vector2(0.0, -28.0 * sin(PI * t))
 		mark.scale = Vector2.ONE * (1.0 + 0.18 * sin(PI * t)),
 		0.0, 1.0, HOP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

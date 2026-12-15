@@ -18,6 +18,9 @@ For how the project is laid out and how its systems fit together, see
     over the map (`UITheme.Layer.PEEK`) with the hop held until it closes
     (`RunMapModal.cancel_hop` / `peek_inventory`, `Overworld2.peek_inventory`).
     The pick is still the hop's last step, so the turn order is unchanged.
+    Anything that redraws the map mid-hop (another row clicked, a zoom, a refit)
+    turns the hop back too: it would otherwise drive a freed token and pick a
+    game you had clicked away from.
   - *The full inventory shows the character and the player whole*, side by
     side, the player with its hat (`shown_portrait()`), so a worn hat is seen
     outside the Customization screen. Hats stay on the player.

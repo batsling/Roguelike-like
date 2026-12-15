@@ -1308,14 +1308,6 @@ static func _badge(text: String, fought: bool, inset: int) -> Label:
 	badge.position = Vector2(inset + 2, inset + 1)
 	return badge
 
-# A chip's height for a map whose names are `fs` at most, and the room a name has
-# inside one.
-static func caption_h(fs: int) -> float:
-	return ceilf(name_line_h(fs) - LINE_SPACING + 4.0)
-
-static func caption_avail(box: Vector2, cap_h: float) -> Vector2:
-	return Vector2(box.x - NAME_INSET * 2.0 - 2.0, cap_h)
-
 # The cover's own rect inside a box: 3:4, as tall as the art area allows (or as
 # wide, in a box too narrow for that), centred in it. Roads, frames and markers
 # all meet the cover here, not the box around it.
@@ -1509,59 +1501,6 @@ static func cover_crop(tex: Texture2D, box: Vector2) -> Texture2D:
 	at.atlas = tex
 	at.region = region
 	return at
-
-# The name's sizes: natural (scaled by zoom), the floor it may step down to to
-# fit whole words, and the size a whole map holds to (see build).
-const NAME_FONT := 13
-const NAME_MIN_FONT := 9
-const UNIFORM_FLOOR := 10
-const NAME_INSET := 4.0
-# A Label's default `line_spacing`, which a wrapped name pays between lines.
-const LINE_SPACING := 3.0
-
-# One line of the name at `fs`, measured off the font the label draws in rather
-# than guessed — a guess a pixel high is the difference between two lines and
-# an ellipsis on the boxes this is for.
-static func name_line_h(fs: int) -> float:
-	var font: Font = ThemeDB.fallback_font
-	if font == null:
-		return fs * 1.4 + LINE_SPACING
-	return font.get_height(fs) + LINE_SPACING
-
-# The largest size in [floor, natural] at which `text` wraps (between words only)
-# inside `avail` with no word wider than the width. Measured with the theme's
-# base font, which is the one these labels draw in. Falls back to the floor when
-# nothing fits — the label's ellipsis then takes the rest.
-static func fit_name_size(text: String, avail: Vector2, natural: int, floor_size: int) -> int:
-	var font: Font = ThemeDB.fallback_font
-	if font == null or avail.x <= 0.0 or avail.y <= 0.0:
-		return floor_size
-	var words: PackedStringArray = text.split(" ", false)
-	for fs in range(natural, floor_size - 1, -1):
-		# The first line is the font's height; every one after adds the Label's
-		# line spacing on top.
-		var max_lines: int = int(floor((avail.y + LINE_SPACING) / name_line_h(fs)))
-		if max_lines < 1:
-			continue
-		var space: float = font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var lines: int = 1
-		var line_w: float = 0.0
-		var fits: bool = true
-		for w in words:
-			var ww: float = font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			if ww > avail.x:
-				fits = false
-				break
-			if line_w <= 0.0:
-				line_w = ww
-			elif line_w + space + ww <= avail.x:
-				line_w += space + ww
-			else:
-				lines += 1
-				line_w = ww
-		if fits and lines <= max_lines:
-			return fs
-	return floor_size
 
 # The corner badges in words. ⚔ is your record here; ⛓ is how many games this one
 # connects to on the run's map — the pool the next offering is drawn from when
