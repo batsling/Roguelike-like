@@ -400,17 +400,12 @@ func _build_floating_panel() -> PanelContainer:
 # The header, in ONE row (the owner, 15 Dec 2026: the zoom buttons join the bar so
 # the map gets their row's height): the TITLE BAR — which doubles as the window's
 # grab handle, so pressing anywhere on it that isn't a button picks the panel up —
-# holding the title, the step count, the zoom tools and the window's own buttons.
+# holding the Optimal path / Full map switch, the title, the step count, the zoom
+# tools and the window's own buttons.
 # The title is what gives ground when the bar is narrow: it trims, the rest stay.
 func _build_header() -> Control:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", UITheme.GAP_SNUG)
-
-	if _to_full.is_valid():
-		var go: Callable = _to_full
-		stack.add_child(MapView.map_mode_toggle(false, Callable(), func():
-			_finish()
-			go.call()))
 
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel",
@@ -430,6 +425,14 @@ func _build_header() -> Control:
 	grip.add_theme_font_size_override("font_size", UITheme.FONT_SUB)
 	grip.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 	title_row.add_child(grip)
+
+	# The Optimal path / Full map switch, in the bar too (the owner, 15 Dec 2026),
+	# at the size the full map's own strip draws it.
+	if _to_full.is_valid():
+		var go: Callable = _to_full
+		title_row.add_child(MapView.map_mode_toggle(false, Callable(), func():
+			_finish()
+			go.call(), true))
 
 	var title := Label.new()
 	# THE WINDOW IS THE OPTIMAL PATH, so it says so. It used to be titled `Map to

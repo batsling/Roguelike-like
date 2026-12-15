@@ -11,9 +11,9 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
-- **The map window's zoom buttons moved into its title bar (15 Dec 2026).**
-  −, +, Reset and the step count sit beside the title, so the map gets the
-  height their row used to take.
+- **The map window is one bar and the map (15 Dec 2026).** The Optimal path /
+  Full map switch, −, +, Reset and the step count all sit in the title bar, so
+  the map gets the height their two rows used to take.
 
 - **No names under the covers on the Optimal Path (15 Dec 2026).** With the
   covers whole, the owner had the name chips taken off: each box is all cover,
