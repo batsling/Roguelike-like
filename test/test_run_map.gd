@@ -607,7 +607,7 @@ func test_a_columns_covers_line_up() -> void:
 	var canvas = autofree(LADDER.build(_fork_cfg(false)))
 	var xs: Dictionary = {}
 	for c in canvas.get_children():
-		if c is Panel and c.get_node_or_null("Caption") != null:
+		if c is Panel and c.tooltip_text != "" and not String(c.name).begins_with("StepHead"):
 			xs[int(round((c as Panel).position.x))] = true
 	assert_eq(xs.size(), 3, "three columns, three left edges: %s" % str(xs.keys()))
 	for seg in canvas.segments:
@@ -823,44 +823,30 @@ func test_a_bundles_title_is_never_cut_short() -> void:
 		"every line of it is inside its chip")
 	assert_gt(label.get_line_count(), 1, "it wraps rather than running off the box")
 
-func test_every_games_name_is_shown_whole() -> void:
-	# The owner, 15 Dec 2026: a name too long for one line wraps, never trims, and
-	# its column makes the room so it does not run onto the game below.
-	var games: Array = Data.all_games().duplicate()
-	games.sort_custom(func(x, y): return (x as GameData).display_name.length() > (y as GameData).display_name.length())
-	var long_id: StringName = (games[0] as GameData).id
-	var g: Array = Data.all_games().slice(0, 4).map(func(x): return (x as GameData).id)
+func test_a_games_cover_is_its_name() -> void:
+	# The owner, 15 Dec 2026: with the cover whole, no name chip under it; the box
+	# is all cover and the name is the hover.
 	var cfg: Dictionary = _fork_cfg(false)
-	var data: Dictionary = cfg["data"]
-	data["layers"][1] = [long_id, g[2]]
-	for e in data["edges"]:
-		if e["from"] == g[1]:
-			e["from"] = long_id
-		if e["to"] == g[1]:
-			e["to"] = long_id
+	cfg["through_limit"] = 6    # the fork's two middle games, not a bundle of them
 	var canvas: Control = LADDER.build(cfg)
 	add_child_autofree(canvas)
-	await get_tree().process_frame
+	var g1: GameData = GameLoop2.game_at(cfg["data"]["layers"][1][0])
 	var box: Control = null
 	for c in canvas.get_children():
-		if c is Panel and c.tooltip_text.contains((games[0] as GameData).display_name):
+		if c is Panel and c.tooltip_text.contains(g1.display_name):
 			box = c
-	assert_not_null(box, "the long-named game is on the map")
+	assert_not_null(box, "the game is on the map, named in its hover")
 	if box == null:
 		return
-	var label: Label = box.find_child("Name", true, false)
-	assert_false(label.clip_text, "the name is not clipped")
-	assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "nor trimmed")
-	assert_gt(label.get_line_count(), 1, "%s wraps" % label.text)
-	assert_eq(label.get_visible_line_count(), label.get_line_count(), "and every line shows")
-	var chip: Control = label.get_parent()
-	assert_true(chip.position.y + chip.size.y <= box.size.y + 0.5, "the name is inside its box")
-	var mine := Rect2(box.position, box.size)
-	for other in canvas.get_children():
-		if other == box or not (other is Panel) or absf(other.position.x - box.position.x) > 1.0:
-			continue
-		assert_false(mine.intersects(Rect2(other.position, other.size)),
-			"and runs onto no game below it")
+	assert_null(box.find_child("Caption", true, false), "with no name chip under its cover")
+	var cover: Control = box.find_child("Frame", false, false)
+	assert_almost_eq(cover.size.y, minf(box.size.y - 2.0, box.size.x / RouteLadder.COVER_ASPECT), 0.5,
+		"the cover is as big as its box allows, with no room kept for a name")
+	var amulet: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c.find_child("AmuletMark", false, false) != null:
+			amulet = c
+	assert_not_null(amulet, "the Amulet keeps its 🏆, on its cover")
 
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})

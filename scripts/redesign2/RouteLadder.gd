@@ -190,37 +190,26 @@ static func build(cfg: Dictionary) -> Control:
 		densest * box.y + (densest - 1) * ROW_GAP * zoom)
 	# The name chip under each cover: one line at the map's natural name size.
 	var natural_fs: int = maxi(NAME_MIN_FONT, int(NAME_FONT * clampf(zoom, 1.0, 1.4)))
-	var cap_h: float = caption_h(natural_fs)
+	# NO NAME UNDER A GAME'S COVER (the owner, 15 Dec 2026): the cover is whole,
+	# so it is the name, and the box's height is all cover. The name is the hover.
+	var cap_h: float = 0.0
 	# A BUNDLE'S TITLE IS NEVER CUT (the owner, 14 Dec 2026): it wraps, and the
 	# lines past the first are room its column makes for it, so a long "X to Y"
 	# never runs onto the game below.
 	# Its size is the floor every other name on the map steps down to, so a bundle
 	# does not shout over the games around it.
 	var bundle_fs: int = mini(natural_fs, UNIFORM_FLOOR)
-	# ONE NAME SIZE PER MAP: the largest every name fits one line of its chip at,
-	# so a map reads as one thing rather than as a box of differently-sized labels
-	# — floored at UNIFORM_FLOOR. A name still too long at that size WRAPS (the
-	# owner, 15 Dec 2026: every game's name shown in full), and its column makes
-	# room for the lines past the first, as it does for a bundle's title.
-	var uniform: int = natural_fs
-	for i in range(layers.size()):
-		for id in layers[i]:
-			if is_more(StringName(id)):
-				continue
-			uniform = mini(uniform, fit_name_size(caption_text(StringName(id), cfg, i),
-				caption_avail(box, cap_h), natural_fs, NAME_MIN_FONT))
-	var name_fs: int = maxi(uniform, UNIFORM_FLOOR)
 	var extra: Dictionary = {}     # "depth|id" -> height past a box's own
 	for i in range(layers.size()):
 		var tall: float = 0.0
 		for id in layers[i]:
 			var sid := StringName(id)
-			var t: Control
-			if is_more(sid):
-				t = _name_chip(Bundle.title(tucked.get(sid, {})), box.x, bundle_fs, false, false)
-			else:
-				t = _name_chip(caption_text(sid, cfg, i), box.x, name_fs, false, true)
-			var more: float = maxf(0.0, t.size.y - cap_h)
+			if not is_more(sid):
+				continue
+			# A bundle keeps its "X to Y" under the stack: its covers flicker, so
+			# the title is the one thing that says what it is.
+			var t: Control = _name_chip(Bundle.title(tucked.get(sid, {})), box.x, bundle_fs, false, false)
+			var more: float = t.size.y + 2.0
 			t.free()
 			if more > 0.0:
 				extra[node_key(i, sid)] = more
@@ -361,7 +350,6 @@ static func build(cfg: Dictionary) -> Control:
 	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(0.0, header)
 
 	var box_cfg: Dictionary = cfg.duplicate()
-	box_cfg["name_font"] = name_fs
 	box_cfg["caption_h"] = cap_h
 
 	# THE COLUMN HEADS: "step 1", "step 2"… counted from where you stand, so the
@@ -407,12 +395,7 @@ static func build(cfg: Dictionary) -> Control:
 				canvas.add_child(more_box(box_cfg, tucked.get(sid, {}),
 					talls.get(node_key(i, sid), rect), i, rect.size.y))
 				continue
-			var game_box: Control = node_box(box_cfg, sid, rect, i, revisit)
-			# A wrapped name is part of its box: hovering or clicking it is the game.
-			if talls.has(node_key(i, sid)):
-				game_box.size = (talls[node_key(i, sid)] as Rect2).size
-				game_box.custom_minimum_size = game_box.size
-			canvas.add_child(game_box)
+			canvas.add_child(node_box(box_cfg, sid, rect, i, revisit))
 			var marker: Control = shop_marker(sid, cover_rect(rect, cap_h))
 			if marker != null:
 				markers.append(marker)
@@ -593,7 +576,7 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	var games: Array = bundle.get("games", [])
 	box.tooltip_text = "%s: %d more ways through — click to see them all." % [
 		Bundle.title(bundle), games.size()]
-	var cap_h: float = float(cfg.get("caption_h", caption_h(NAME_FONT)))
+	var cap_h: float = float(cfg.get("caption_h", 0.0))
 	# THE TITLE IS NEVER CUT: "X to Y" wraps onto as many lines as it needs, under
 	# a stack the size of any game's cover (the column made the room, build()).
 	var title_chip: Control = _name_chip(Bundle.title(bundle), rect.size.x,
@@ -1081,7 +1064,7 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	var choice_ids: Dictionary = cfg.get("choice_ids", {})
 	var preview: bool = bool(cfg.get("preview", false))
 	var on_node: Callable = cfg.get("on_node", Callable())
-	var cap_h: float = float(cfg.get("caption_h", caption_h(NAME_FONT)))
+	var cap_h: float = float(cfg.get("caption_h", 0.0))
 
 	var is_current: bool = id == current and depth == 0
 	var is_amulet: bool = id == amulet
@@ -1201,8 +1184,21 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 			badge.position = Vector2(art_rect.size.x * 0.5 + 6.0, art_rect.end.y - 14.0)
 		panel.add_child(badge)
 
-	panel.add_child(_caption(caption_text(id, cfg, depth), rect.size, cap_h,
-		int(cfg.get("name_font", NAME_FONT)), is_visited or (revisit and not is_amulet)))
+	# The Amulet's 🏆, which its name chip used to carry, on the foot of its cover.
+	if is_amulet:
+		var cup := Label.new()
+		cup.name = "AmuletMark"
+		cup.text = "🏆"
+		cup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cup.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cup.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
+		cup.add_theme_stylebox_override("normal", UITheme.flat(Color(UITheme.WELL, 0.92), 4, 0))
+		cup.size = Vector2(26.0, 24.0)
+		cup.position = Vector2(art_rect.position.x + (art_rect.size.x - cup.size.x) * 0.5,
+			art_rect.end.y - cup.size.y - 4.0)
+		Cosmetics.apply_glyph(cup)
+		panel.add_child(cup)
 	return panel
 
 # The ⚔ / ⛓ counts on a dark pill in a cover's top-left corner.
@@ -1219,28 +1215,6 @@ static func _badge(text: String, fought: bool, inset: int) -> Label:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.position = Vector2(inset + 2, inset + 1)
 	return badge
-
-# THE NAME ON A PAPER CHIP UNDER THE COVER, shrunk to the name and centred, so a
-# short name is a small tag; a long one WRAPS onto the lines its column made room
-# for (build()), never trimmed.
-static func _caption(text: String, box: Vector2, cap_h: float, fs: int, faded: bool) -> Control:
-	var chip: Control = _name_chip(text, box.x, fs, faded, true)
-	chip.position = Vector2((box.x - chip.size.x) * 0.5, box.y - cap_h)
-	# One line stays the height every other chip on the map is.
-	if chip.size.y < cap_h:
-		chip.size.y = cap_h
-		(chip.get_node("Name") as Control).size.y = cap_h
-	return chip
-
-# What a box's chip says: the game's name, with 📍 on the game you stand on and
-# 🏆 on the Amulet.
-static func caption_text(id: StringName, cfg: Dictionary, depth: int) -> String:
-	var name_text: String = node_name(id)
-	if id == StringName(cfg.get("amulet", &"")):
-		return "🏆 " + name_text
-	if id == StringName(cfg.get("current", &"")) and depth == 0 and not bool(cfg.get("preview", false)):
-		return "📍 " + name_text
-	return name_text
 
 # A chip's height for a map whose names are `fs` at most, and the room a name has
 # inside one.
@@ -1273,7 +1247,7 @@ static func token_right(rect: Rect2, cap_h: float) -> float:
 # YOUR TOKEN AHEAD OF A PREVIEW (`origin`): where you stand now, in a column of its
 # own, with the road out of it into the game being considered.
 static func origin_token(id: StringName, rect: Rect2, cfg: Dictionary) -> Control:
-	var cap_h: float = float(cfg.get("caption_h", caption_h(NAME_FONT)))
+	var cap_h: float = float(cfg.get("caption_h", 0.0))
 	var holder := Control.new()
 	holder.name = "Origin"
 	holder.position = rect.position
@@ -1281,8 +1255,6 @@ static func origin_token(id: StringName, rect: Rect2, cfg: Dictionary) -> Contro
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.tooltip_text = "You are here: %s" % node_name(id)
 	_token_into(holder, Rect2(Vector2.ZERO, Vector2(rect.size.x, maxf(8.0, rect.size.y - cap_h - 2.0))), false)
-	holder.add_child(_caption("📍 " + node_name(id), rect.size, cap_h,
-		int(cfg.get("name_font", NAME_FONT)), false))
 	return holder
 
 # THE PLAYER, as a round token in the middle of `area` (docs/fracture-design.md

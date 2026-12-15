@@ -11,6 +11,11 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **No names under the covers on the Optimal Path (15 Dec 2026).** With the
+  covers whole, the owner had the name chips taken off: each box is all cover,
+  so the covers are bigger, and a game's name is its hover. The Amulet wears a
+  🏆 on its cover; a bundle keeps its "X to Y".
+
 - **Whole covers and whole names on the Optimal Path (15 Dec 2026).** Every
   cover on the map is drawn whole at 3:4 instead of cropped to a box, and the
   boxes grew to fit them; every game's name wraps in full (its column makes the

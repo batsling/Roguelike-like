@@ -444,18 +444,19 @@ ordinary scene.
     neighbour — ordered to cross as few arrows as possible, with ink arrows
     between them. Each game is its **cover in a frame of its role colour** (ember
     for an offer or the game a preview is about, gold for the Amulet, the rift's
-    colour for a rift game, ink otherwise) with its **name on a paper chip under
-    it** (🏆 on the Amulet), and a 🛒 **shop marker as a badge on its top-right
+    colour for a rift game, ink otherwise), **with no name under it** (the owner,
+    15 Dec 2026: the cover is whole, so it is the name, and the name is the hover;
+    the Amulet wears a 🏆 on its cover), and a 🛒 **shop marker as a badge on its top-right
     corner** where the player opened a shop (`shop_marker`). **The game you stand
-    on is your character**, round, in a green ring, named `📍` on its chip; a
+    on is your character**, round, in a green ring; a
     preview is given `origin` (where you stand) and draws that token in a column
     of its own ahead of the game being considered, with the road between them.
     The arrows run from the middle of one cover's right edge to the middle of the
     next one's left. **Every cover is whole**, 3:4 and never cropped
     (`COVER_ASPECT`, `cover_rect`: the roads and markers meet the cover, not the
-    box). Every name on a map shares one size, and **a name too long for one line
-    wraps and is never trimmed** (`_name_chip`, the same chip a bundle's title
-    is): its column makes room for the lines past the first. Given a `room`, the map
+    box), and the box is all cover. A bundle's "X to Y" is the one name drawn on
+    the map, whole and wrapped (`_name_chip`), with its column making the room.
+    Given a `room`, the map
     is sized to it on both axes, but **never below `BOX_MIN`**: a route bigger than
     that scrolls, and the paper can be **dragged** as well as wheeled
     (`GraphCanvas.pan`). Shared: the 🗺 map window (`RunMapModal`, whose opening
