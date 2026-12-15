@@ -135,6 +135,9 @@ var _to_full: Callable = Callable()
 var _ranked: Array = []          # the rows, best first
 var _selected: Array = []        # the slots whose roads are drawn
 var _travel: Callable = Callable()
+var _hopping: bool = false       # the token is on its way: one Travel at a time
+# How long the token takes to walk the road into the chosen game.
+const HOP_TIME := 0.45
 var _list_box: VBoxContainer = null
 const LIST_W := 300.0
 
@@ -440,6 +443,11 @@ func _build_header() -> Control:
 	# the ladder is not a map of anything, it is the one shortest road drawn rung
 	# by rung. `🗺 Map` now means the chart and nothing else.
 	title.text = _title if _title != "" else "→  Optimal Path to the Amulet"
+	# With the Optimal path / Full map switch in the bar, the lit switch is the
+	# title (the owner, 15 Dec 2026: it said it twice); the label stays, empty, as
+	# the bar's stretch. A window given a title of its own keeps it.
+	if _to_full.is_valid() and _title == "":
+		title.text = ""
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -794,7 +802,7 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		go.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 		var idx: int = int(row["index"])
-		go.pressed.connect(func(): _travel.call(idx))
+		go.pressed.connect(func(): travel_to(idx, slot))
 		col.add_child(go)
 	return panel
 
@@ -868,7 +876,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	if is_ranked() and _travel.is_valid() and not row_for(id).is_empty() and depth == 0:
 		var idx: int = int(row_for(id)["index"])
 		actions.append({"text": "▶  Travel to %s" % node_name(id),
-			"action": func(): _travel.call(idx)})
+			"action": func(): travel_to(idx, id)})
 	if _atlas != null and is_instance_valid(_atlas):
 		actions.append({"text": "✦  Find it on the star chart",
 			"action": func(): show_on_chart(id)})
@@ -1119,6 +1127,49 @@ func _names(ids: Array) -> Array:
 		var g: GameData = Data.get_game(StringName(id))
 		out.append(g.display_name if g != null else String(id))
 	return out
+
+# TRAVEL, SEEN (the owner, 15 Dec 2026): your token walks the road from where you
+# stand into the chosen game's cover, and only then is the game picked — the pick
+# itself is the page's own `pick`, unchanged and undelayed in what it does, so the
+# turn order (docs/turn-order.md) is untouched. Instant with no window to see it
+# in (a headless run: the suite, the bot), or when the map has no token or box.
+func travel_to(idx: int, slot: StringName) -> void:
+	if _hopping or not _travel.is_valid():
+		return
+	var mark: Control = null
+	var target: Control = null
+	if _canvas_holder != null and is_instance_valid(_canvas_holder):
+		var origin: Node = _canvas_holder.get_node_or_null("Origin")
+		if origin != null:
+			mark = origin.get_node_or_null("PlayerMark") as Control
+		for c in _canvas_holder.get_children():
+			if c is Control and String(c.get_meta("route_key", "")) == RouteLadder.node_key(0, slot):
+				target = c
+	if mark == null or target == null or DisplayServer.get_name() == "headless" \
+			or not is_inside_tree():
+		_travel.call(idx)
+		return
+	_hopping = true
+	var origin_node: Control = mark.get_parent() as Control
+	var cover: Control = target.get_node_or_null("Frame") as Control
+	var aim: Rect2 = Rect2(target.position, target.size)
+	if cover != null:
+		aim = Rect2(target.position + cover.position, cover.size)
+	# The token's own coordinates are its holder's; the cover's are the canvas's.
+	var to: Vector2 = aim.get_center() - origin_node.position - mark.size * 0.5
+	var from: Vector2 = mark.position
+	mark.z_index = 10
+	mark.pivot_offset = mark.size * 0.5
+	var tw := create_tween()
+	# A hop: along the road with a lift in the middle, landing a touch large.
+	tw.tween_method(func(t: float):
+		mark.position = from.lerp(to, t) + Vector2(0.0, -28.0 * sin(PI * t))
+		mark.scale = Vector2.ONE * (1.0 + 0.18 * sin(PI * t)),
+		0.0, 1.0, HOP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.12)
+	tw.tween_callback(func():
+		_hopping = false
+		_travel.call(idx))
 
 func _finish() -> void:
 	finished.emit()

@@ -171,7 +171,9 @@ static func build(cfg: Dictionary) -> Control:
 	for layer in layers:
 		densest = maxi(densest, (layer as Array).size())
 
-	var box: Vector2 = BOX * zoom
+	# THE BOX IS THE COVER'S SHAPE (the owner, 15 Dec 2026): 3:4, with no paper
+	# above and below a cover in a box taller than it.
+	var box: Vector2 = Vector2(minf(BOX.x, (BOX.y - 2.0) * COVER_ASPECT), BOX.y) * zoom
 	var gap: float = COL_GAP * zoom
 	var pad: float = PAD * zoom
 	var header: float = HEADER_H * clampf(zoom, 0.8, 1.4)
@@ -187,6 +189,13 @@ static func build(cfg: Dictionary) -> Control:
 		gap = clampf((inner.x - cols * BOX_MIN.x) / maxf(1.0, cols - 1), COL_GAP_MIN, COL_GAP)
 		box.x = clampf((inner.x - (cols - 1) * gap) / cols, BOX_MIN.x, BOX.x)
 		box.y = clampf((inner.y - (densest - 1) * ROW_GAP) / densest, BOX_MIN.y, BOX_MAX_H)
+		# …then to the cover's shape: as wide as the height allows when the room
+		# has the width (a tall window draws bigger covers, not taller paper), as
+		# tall as the width allows when it hasn't.
+		var widest: float = (inner.x - (cols - 1) * COL_GAP_MIN) / cols
+		var w: float = clampf((box.y - 2.0) * COVER_ASPECT, BOX_MIN.x, maxf(BOX_MIN.x, widest))
+		box = Vector2(w, minf(box.y, w / COVER_ASPECT + 2.0))
+		gap = clampf((inner.x - cols * box.x) / maxf(1.0, cols - 1), COL_GAP_MIN, COL_GAP)
 		box *= zoom
 		gap *= zoom
 	var need := Vector2(cols * box.x + (cols - 1) * gap,
@@ -1107,6 +1116,7 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	# grow it over the box below. It draws nothing itself — the cover's frame and
 	# the name chip under it are its children — and it is the thing clicked.
 	var panel := Panel.new()
+	panel.set_meta("route_key", node_key(depth, id))
 	panel.position = rect.position
 	panel.custom_minimum_size = rect.size
 	panel.size = rect.size

@@ -488,7 +488,10 @@ ordinary scene.
     (`stubs`), and the road itself in the map's own colours, so blue still means
     a rift. A click on a row draws that game's road instead (`select_choice`);
     the drawn row, and an
-    offered game's card on the map, carry ▶ Travel. A tall map opens scrolled to
+    offered game's card on the map, carry ▶ Travel, which **hops your token**
+    along the road into that cover before `pick` runs (`travel_to`, `HOP_TIME`;
+    instant in a headless run, so the suite and the bot are not slowed and the
+    turn order is untouched). A tall map opens scrolled to
     your token. Not for the go-back question, nor mid-game.
     Over the full map the map window has **no Close of its own** — the map
     owns the screen and its Close takes the window with it — so the button in its

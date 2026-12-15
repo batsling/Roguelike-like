@@ -11,6 +11,14 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Travel hops, the bar loses its title, and boxes are the cover's shape
+  (15 Dec 2026).** Pressing Travel on the Optimal Path walks your token along
+  the road into the chosen cover before the game is picked
+  (`RunMapModal.travel_to`; instant in a headless run). The bar's "Optimal Path
+  to the Amulet" went, since the lit switch beside it said the same. Each box is
+  now the cover's 3:4, so a tall window draws wider covers instead of paper
+  above and below them.
+
 - **Lighter lines on both maps (15 Dec 2026).** The Optimal Path's arrows and
   the Full map's influence lines are a darker shade of the paper (`LINE_SHADE`,
   `MAP_LINE`) instead of near-black ink, so the covers and boxes carry the map;
