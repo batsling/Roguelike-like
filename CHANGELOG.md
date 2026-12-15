@@ -28,8 +28,9 @@ For how the project is laid out and how its systems fit together, see
   - *The game card's ✕* is centred on the popup's corner, off the map, where it
     sat on the last column's "step N" head.
   - *On the way home (Fracture 10)* the Optimal Path marks the start 🏠 and its
-    hover says Home, and your character carries the Amulet in a pill at its
-    shoulder, which the token had stopped drawing. A game walked before the
+    hover and its row in the list say Home, it is never dimmed, and you carry
+    the Amulet in a pill centred on your cover's top-right corner (off the
+    character, and hopping with it), which the token had stopped drawing. A game walked before the
     turnaround is no longer dimmed: the Collapse turned it into one you have not
     played.
   - *The Punch Off flake* (`test_events2`) asks the gates rather than 60 rolls,

@@ -783,10 +783,11 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	var dist := Label.new()
 	dist.name = "Steps"
 	if bool(row.get("amulet", false)):
-		dist.text = "🏆 The Amulet — the run ends here"
+		dist.text = ("🏠 Home — the run ends here" if GameState.carrying_amulet
+			else "🏆 The Amulet — the run ends here")
 		dist.add_theme_color_override("font_color", UITheme.GOLD)
 	elif steps < 0:
-		dist.text = "⛔ No route to the Amulet"
+		dist.text = "⛔ No route home" if GameState.carrying_amulet else "⛔ No route to the Amulet"
 		dist.add_theme_color_override("font_color", UITheme.DANGER)
 	elif steps == best:
 		dist.text = "★ %s" % Plural.count(steps + 1, "step")

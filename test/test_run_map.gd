@@ -990,8 +990,16 @@ func test_the_way_home_marks_home_and_carries_the_amulet() -> void:
 	var origin: Node = canvas.get_node_or_null("Origin")
 	assert_not_null(origin, "you stand ahead of the road")
 	if origin != null:
-		assert_not_null(origin.find_child("CarriedAmulet", true, false),
-			"with the Amulet in hand")
+		var held: Control = origin.find_child("CarriedAmulet", true, false)
+		assert_not_null(held, "with the Amulet in hand")
+		var cover: Control = origin.get_node_or_null("Frame")
+		var who: Control = origin.find_child("Character", true, false)
+		if held != null and cover != null:
+			var mid: Vector2 = held.get_global_rect().get_center()
+			var corner: Vector2 = cover.get_global_rect().position + Vector2(cover.size.x, 0.0)
+			assert_almost_eq(mid, corner, Vector2(1, 1), "centred on the cover's top-right corner")
+			if who != null:
+				assert_false(who.get_global_rect().has_point(mid), "not on the character")
 
 # …and a game you walked before the turnaround is not dimmed on the way home:
 # it has been transmuted into one you have not played.
@@ -1008,11 +1016,11 @@ func test_the_way_home_does_not_dim_what_the_collapse_transmuted() -> void:
 	var seen: Array = GameState.visited_games.duplicate()
 	var t: Dictionary = GameLoop2.transmuted.duplicate()
 	GameState.visited_games.append(mid)
-	var dims := func() -> bool:
+	var dims := func(at: StringName = mid, depth: int = 1) -> bool:
 		var canvas: Control = RouteLadder.build({"data": data, "current": a, "amulet": c})
 		add_child_autofree(canvas)
 		for box in canvas.get_children():
-			if box is Panel and String(box.get_meta("route_key", "")) == RouteLadder.node_key(1, mid):
+			if box is Panel and String(box.get_meta("route_key", "")) == RouteLadder.node_key(depth, at):
 				for k in box.get_children():
 					if k is TextureRect:
 						return (k as CanvasItem).modulate.a < 0.9
@@ -1021,11 +1029,14 @@ func test_the_way_home_does_not_dim_what_the_collapse_transmuted() -> void:
 	GameLoop2.transmuted[mid] = other
 	GameState.carrying_amulet = true
 	var on_way_home: bool = dims.call()
+	GameState.visited_games.append(c)
+	var home_dim: bool = dims.call(c, 2)
 	GameState.carrying_amulet = was
 	GameState.visited_games = seen
 	GameLoop2.transmuted = t
 	assert_true(before_turn, "a game you have been to is dimmed")
 	assert_false(on_way_home, "but not once the Collapse has turned it into one you haven't played")
+	assert_false(home_dim, "and home, where you started, is the goal and never dimmed")
 
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})

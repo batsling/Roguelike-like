@@ -343,8 +343,9 @@ back.
   every transmute and not only the Collapse's — it used to show the game a
   transmute had replaced.
 - **The Optimal Path on the way home** (15 Dec 2026) marks the start with 🏠
-  where it marks the Amulet with 🏆, its hover says Home, and your character
-  carries the Amulet in a pill at its shoulder. A node walked before the
+  where it marks the Amulet with 🏆, its hover and its row say Home, it is never
+  dimmed, and the Amulet you carry sits in a pill on your cover's top-right
+  corner (off the character; it hops with the token). A node walked before the
   turnaround is not dimmed as been-there, since it holds a game you have not
   played; it is once you play what stands on it now. It still reads left to right,
   you on the left and home on the right, rather than turning round as §7.2 has

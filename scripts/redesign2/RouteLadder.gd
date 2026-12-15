@@ -1157,6 +1157,10 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 	if is_visited and GameState.carrying_amulet:
 		var now: GameData = GameLoop2.game_at(id)
 		is_visited = now != null and GameState.has_played_game(now.id)
+	# The goal is never dimmed: on the way home it is the START, which you have
+	# been to by definition, and it is where the road is going.
+	if is_amulet:
+		is_visited = false
 	# Standing on it (not a preview): your token, not the cover.
 	var is_you: bool = is_current and not preview
 
@@ -1464,8 +1468,8 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
 		token.size = Vector2(side, side)
 		mark.add_child(token)
 	if with_amulet and GameState.carrying_amulet:
-		# The Amulet in hand, on the way home: the goal mark's own dark pill, at
-		# the character's shoulder, scaled with the cover like every other mark.
+		# The Amulet in hand, on the way home: the goal mark's own dark pill,
+		# scaled with the cover like every other mark.
 		# It was a gold FONT_SMALL glyph with no backing, lost on a busy cover.
 		var amulet := Label.new()
 		amulet.name = "CarriedAmulet"
@@ -1476,7 +1480,12 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
 		amulet.add_theme_stylebox_override("normal", UITheme.flat(Color(UITheme.WELL, 0.92), 4, 0))
 		amulet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		amulet.size = Vector2(26.0, 24.0)
-		amulet.position = Vector2(side * 0.8, side * 0.05) - amulet.size * 0.5
+		# ON THE COVER, NOT THE CHARACTER (the owner, 15 Dec 2026: at the
+		# character's shoulder it sat on the picture). Centred on the cover's
+		# top-right corner, where the goal's own mark sits. A child of the token
+		# all the same, so it hops with the character and lands on the same
+		# corner of the next cover; its place is given in the token's space.
+		amulet.position = Vector2(area.end.x, area.position.y) - mark.position - amulet.size * 0.5
 		size_mark(amulet, area.size.x, amulet.size * 0.5)
 		Cosmetics.apply_glyph(amulet)
 		mark.add_child(amulet)
