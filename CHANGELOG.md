@@ -11,6 +11,11 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Lighter lines on both maps (15 Dec 2026).** The Optimal Path's arrows and
+  the Full map's influence lines are a darker shade of the paper (`LINE_SHADE`,
+  `MAP_LINE`) instead of near-black ink, so the covers and boxes carry the map;
+  the route, rifts, dev links and a clicked game's lines keep their colours.
+
 - **The map window is one bar and the map (15 Dec 2026).** The Optimal path /
   Full map switch, −, +, Reset and the step count all sit in the title bar, so
   the map gets the height their two rows used to take.

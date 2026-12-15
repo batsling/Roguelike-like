@@ -44,8 +44,11 @@ const PAPER := Color(0.910, 0.851, 0.710)
 const PAPER_RULE := Color(0.835, 0.769, 0.616)
 const INK := Color(0.227, 0.149, 0.078)
 const CAPTION_BG := Color(0.953, 0.902, 0.784)
-# The arrows are the paper's own ink (the owner, 14 Dec 2026: green read oddly).
-const ARROW_ON_PAPER := Color(INK, 0.85)
+# The arrows are a darker shade of the paper itself (the owner, 15 Dec 2026:
+# lighter than the near-black ink they were, which itself replaced a green that
+# read oddly), so the covers carry the map and the lines sit back.
+const LINE_SHADE := 0.55
+const ARROW_ON_PAPER := Color(PAPER * LINE_SHADE, 1.0)
 const KEY_ON_PAPER := Color(0.70, 0.48, 0.05)
 const RULE_EVERY := 28.0
 

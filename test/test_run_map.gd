@@ -686,7 +686,8 @@ func test_clicking_a_longer_row_draws_that_road_alone() -> void:
 		if int(row["steps"]) >= 0:
 			best = mini(best, int(row["steps"]))
 	var longer: StringName = rows[rows.size() - 1]["slot"]
-	if int(rows[rows.size() - 1]["steps"]) <= best:
+	var made_longer: bool = int(rows[rows.size() - 1]["steps"]) <= best
+	if made_longer:
 		rows[rows.size() - 1]["steps"] = best + 2
 	var host := Node.new()
 	add_child_autofree(host)
@@ -701,7 +702,9 @@ func test_clicking_a_longer_row_draws_that_road_alone() -> void:
 	assert_eq(layers.size(), dag.size(), "the map is as deep as that game's road")
 	assert_true((layers[layers.size() - 1] as Array).has(GameState.goal_game_id()),
 		"and still ends at the Amulet")
-	assert_ne(modal.longer_reason(longer), "", "the row says why it is longer")
+	# A road only made longer for the test has no real reason to give.
+	if not made_longer:
+		assert_ne(modal.longer_reason(longer), "", "the row says why it is longer")
 
 func test_travel_on_a_row_picks_that_game() -> void:
 	var modal = _ranked()
