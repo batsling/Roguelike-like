@@ -448,7 +448,9 @@ ordinary scene.
     15 Dec 2026: the cover is whole, so it is the name, and the name is the hover;
     the Amulet wears a 🏆 on its cover), and a 🛒 **shop marker as a badge on its top-right
     corner** where the player opened a shop (`shop_marker`). **The game you stand
-    on is drawn as its cover in your green, with your CHARACTER standing on it**
+    on is drawn as its cover in your green, with your CHARACTER standing at its
+    bottom-left, half off it** (the Amulet's 🏆 and a bundle's count likewise sit
+    centred on the cover's top-right corner, so no mark covers a cover)
     (`_token_into`, `PlayerMark`: the character, never the player, and the part
     that hops on Travel); a preview is given `origin` (where you stand) and draws
     that in a column of its own ahead of the game being considered, with the road

@@ -719,7 +719,15 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	pill.content_margin_left = 5
 	pill.content_margin_right = 5
 	count.add_theme_stylebox_override("normal", pill)
-	count.position = top.position + Vector2(3, 2)
+	# Centred on the top card's TOP-RIGHT corner, half off it (the owner, 15 Dec
+	# 2026), so the cover under it shows whole.
+	# A fixed size from its text, so the centre holds once the theme's font lands
+	# (a Label's measured size changes when it enters the tree).
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count.custom_minimum_size = Vector2(12.0 + 8.0 * count.text.length(), 24.0)
+	count.size = count.custom_minimum_size
+	count.position = Vector2(top.end.x, top.position.y) - count.size * 0.5
 	box.add_child(count)
 	box.show_cover(0)
 	return box
@@ -1235,8 +1243,9 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 		cup.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
 		cup.add_theme_stylebox_override("normal", UITheme.flat(Color(UITheme.WELL, 0.92), 4, 0))
 		cup.size = Vector2(26.0, 24.0)
-		cup.position = Vector2(art_rect.position.x + (art_rect.size.x - cup.size.x) * 0.5,
-			art_rect.end.y - cup.size.y - 4.0)
+		# CENTRED ON THE COVER'S TOP-RIGHT CORNER (the owner, 15 Dec 2026): half
+		# off it, so the cover is not covered.
+		cup.position = Vector2(art_rect.end.x, art_rect.position.y) - cup.size * 0.5
 		Cosmetics.apply_glyph(cup)
 		panel.add_child(cup)
 	return panel
@@ -1386,13 +1395,13 @@ static func _token_into(parent: Control, area: Rect2, with_amulet: bool,
 		# Dimmed a little, so the one standing on it is what the eye finds.
 		art.modulate = Color(0.78, 0.78, 0.78)
 		parent.add_child(art)
-	var side: float = area.size.x * 0.72
+	var side: float = area.size.x * 0.62
 	var mark := Control.new()
 	mark.name = "PlayerMark"
 	mark.size = Vector2(side, side)
-	# Feet a little above the cover's foot, the figure over its lower half.
-	mark.position = Vector2(area.position.x + (area.size.x - side) * 0.5,
-		area.end.y - side - area.size.y * 0.04)
+	# AT THE COVER'S BOTTOM-LEFT (the owner, 15 Dec 2026), standing half off it,
+	# so the cover is not covered: feet on its foot, out past its left edge.
+	mark.position = Vector2(area.position.x - side * 0.42, area.end.y - side * 0.9)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(mark)
 	var shadow := Panel.new()

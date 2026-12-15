@@ -11,6 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Marks stand off the covers (15 Dec 2026).** The Amulet's 🏆 and a bundle's
+  "+N" are centred on the cover's top-right corner, and your character stands at
+  its bottom-left, each half off the cover so the cover shows whole.
+
 - **Bundles lose their "X to Y" title on the map (15 Dec 2026).** A bundle is a
   stack with its "+N", the size of any game's box; its name is its hover and the
   head of the page it opens. Columns no longer make room for titles.

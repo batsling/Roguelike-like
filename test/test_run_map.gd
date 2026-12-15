@@ -912,6 +912,31 @@ func test_set_current_game_keeps_what_each_stop_was_picked_from() -> void:
 	assert_eq(GameState.path_offers[1], [&"noita", &"balatro", &"ftl"])
 	GameState.reset_run()
 
+func test_marks_stand_off_the_covers_so_the_covers_show() -> void:
+	# The owner, 15 Dec 2026: the Amulet's 🏆 and a bundle's +N centred on the
+	# cover's top-right corner, the character at its bottom-left, each half off it.
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var bundle: Control = canvas.find_child("Bundle", true, false)
+	var count: Control = bundle.find_child("Count", true, false)
+	var top: Control = bundle.find_child("Frame", true, false)
+	assert_almost_eq(count.position + count.size * 0.5,
+		Vector2(top.position.x + top.size.x, top.position.y), Vector2(1, 1),
+		"the count is centred on the top card's top-right corner")
+	for c in canvas.get_children():
+		var cup: Control = c.get_node_or_null("AmuletMark") if c is Panel else null
+		if cup != null:
+			var f: Control = c.get_node("Frame")
+			assert_almost_eq(cup.position + cup.size * 0.5,
+				Vector2(f.position.x + f.size.x, f.position.y), Vector2(1, 1),
+				"the 🏆 is centred on the Amulet's top-right corner")
+		var mark: Control = c.get_node_or_null("PlayerMark") if c is Panel else null
+		if mark != null:
+			var f: Control = c.get_node("Frame")
+			assert_lt(mark.position.x, f.position.x, "the character stands out past the cover's left")
+			assert_gt(mark.position.y + mark.size.y, f.position.y + f.size.y * 0.9,
+				"at its foot")
+
 func test_a_bundle_flickers_through_its_games() -> void:
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
 	add_child_autofree(canvas)
