@@ -397,11 +397,11 @@ func _build_floating_panel() -> PanelContainer:
 	add_child(panel)
 	return panel
 
-# The header, in two rows: the TITLE BAR — which doubles as the window's grab
-# handle, so pressing anywhere on it that isn't a button picks the panel up — and
-# a tools row under it. Two rows rather than one because the title bar's width
-# would otherwise set the window's minimum width, and over a star chart every
-# pixel the window doesn't take is sky the route can be framed in.
+# The header, in ONE row (the owner, 15 Dec 2026: the zoom buttons join the bar so
+# the map gets their row's height): the TITLE BAR — which doubles as the window's
+# grab handle, so pressing anywhere on it that isn't a button picks the panel up —
+# holding the title, the step count, the zoom tools and the window's own buttons.
+# The title is what gives ground when the bar is narrow: it trims, the rest stay.
 func _build_header() -> Control:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", UITheme.GAP_SNUG)
@@ -469,13 +469,14 @@ func _build_header() -> Control:
 
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", UITheme.GAP)
-	stack.add_child(tools)
+	# In the bar, after the title and ahead of the window's own buttons.
+	title_row.add_child(tools)
+	title_row.move_child(tools, title.get_index() + 1)
 	_header_tools = tools
 
 	_dist_label = Label.new()
-	_dist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dist_label.clip_text = true
-	_dist_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_dist_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_dist_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dist_label.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 	_dist_label.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	tools.add_child(_dist_label)
@@ -603,12 +604,11 @@ func _frame_route() -> void:
 func _refresh_distance_label() -> void:
 	var d: int = shortest_distance()
 	if map_data().get("layers", []).is_empty():
-		_dist_label.text = "No route — the Amulet isn't connected from here."
+		_dist_label.text = "No route from here"
 	else:
-		# SHORT, because this row shares a 380px floor with the zoom buttons and the
-		# ✦ Star chart button and it is the only thing on it that can give ground.
-		# "Optimal path from there" spent the whole row saying what the window's own
-		# title says, and then clipped to "Optimal …".
+		# SHORT, because it sits in the title bar beside the title and the zoom
+		# buttons, and it is never trimmed: "Optimal path from there" spent its
+		# room saying what the window's own title says.
 		_dist_label.text = "%s: %s" % [
 			"From there" if _preview else "Shortest path",
 			Plural.count(d, "step")]

@@ -11,6 +11,10 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The map window's zoom buttons moved into its title bar (15 Dec 2026).**
+  −, +, Reset and the step count sit beside the title, so the map gets the
+  height their row used to take.
+
 - **No names under the covers on the Optimal Path (15 Dec 2026).** With the
   covers whole, the owner had the name chips taken off: each box is all cover,
   so the covers are bigger, and a game's name is its hover. The Amulet wears a
