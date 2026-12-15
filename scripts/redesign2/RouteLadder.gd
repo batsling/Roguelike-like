@@ -67,6 +67,10 @@ const RULE_EVERY := 28.0
 # (`cover_rect`) rather than cropped to the box.
 const BOX := Vector2(116, 150)
 const COVER_ASPECT := 0.75
+# EVERY COVER IS DRAWN A LITTLE SMALLER THAN ITS BOX (the owner, 15 Dec 2026: "a
+# little smaller so it looks cleaner"), centred in it: the paper round each one
+# is the air between them. Roads, frames and markers meet the cover (cover_rect).
+const COVER_SCALE := 0.82
 const COL_GAP := 40.0          # between columns, at the natural size
 const COL_GAP_MIN := 18.0      # …squeezed to no less than this when room is tight
 const COL_GAP_MAX := 160.0     # …and never spread wider than this when it isn't
@@ -738,7 +742,7 @@ static func more_box(cfg: Dictionary, bundle: Dictionary, rect: Rect2, depth: in
 	count.add_theme_stylebox_override("normal", pill)
 	count.position = top.position + Vector2(3, 2)
 	box.add_child(count)
-	title_chip.position = Vector2((rect.size.x - title_chip.size.x) * 0.5, art_rect.end.y + 2.0)
+	title_chip.position = Vector2((rect.size.x - title_chip.size.x) * 0.5, cover.end.y + 4.0)
 	box.add_child(title_chip)
 	box.show_cover(0)
 	return box
@@ -1341,8 +1345,8 @@ static func caption_avail(box: Vector2, cap_h: float) -> Vector2:
 # all meet the cover here, not the box around it.
 static func cover_rect(rect: Rect2, cap_h: float) -> Rect2:
 	var art_h: float = maxf(8.0, rect.size.y - cap_h - 2.0)
-	var w: float = minf(rect.size.x, art_h * COVER_ASPECT)
-	var h: float = minf(art_h, w / COVER_ASPECT)
+	var w: float = minf(rect.size.x, art_h * COVER_ASPECT) * COVER_SCALE
+	var h: float = minf(art_h * COVER_SCALE, w / COVER_ASPECT)
 	return Rect2(rect.position + Vector2((rect.size.x - w) * 0.5, (art_h - h) * 0.5), Vector2(w, h))
 
 # Where a road meets a box: level with the middle of its cover, not of the cover
@@ -1355,14 +1359,9 @@ static func cover_mid_y(rect: Rect2, cap_h: float) -> float:
 static func token_right(rect: Rect2, cap_h: float) -> float:
 	return you_cover(rect, cap_h).end.x
 
-# YOUR GAME'S COVER is drawn a little smaller than a box's (the owner, 15 Dec
-# 2026: "a little smaller so it looks cleaner"), centred where it would be, so
-# the character on it and the roads round it have air.
-const YOU_SCALE := 0.8
+# YOUR GAME'S COVER: the same as any game's (COVER_SCALE).
 static func you_cover(rect: Rect2, cap_h: float) -> Rect2:
-	var full: Rect2 = cover_rect(rect, cap_h)
-	var size: Vector2 = full.size * YOU_SCALE
-	return Rect2(full.get_center() - size * 0.5, size)
+	return cover_rect(rect, cap_h)
 
 # YOUR TOKEN AHEAD OF A PREVIEW (`origin`): where you stand now, in a column of its
 # own, with the road out of it into the game being considered.

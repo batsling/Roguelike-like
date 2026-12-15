@@ -844,7 +844,7 @@ func test_a_games_cover_is_its_name() -> void:
 		return
 	assert_null(box.find_child("Caption", true, false), "with no name chip under its cover")
 	var cover: Control = box.find_child("Frame", false, false)
-	assert_almost_eq(cover.size.y, minf(box.size.y - 2.0, box.size.x / RouteLadder.COVER_ASPECT), 0.5,
+	assert_almost_eq(cover.size.y, minf(box.size.y - 2.0, box.size.x / RouteLadder.COVER_ASPECT) * RouteLadder.COVER_SCALE, 0.5,
 		"the cover is as big as its box allows, with no room kept for a name")
 	var amulet: Control = null
 	for c in canvas.get_children():
@@ -863,12 +863,12 @@ func test_a_box_is_its_covers_shape_in_any_room() -> void:
 		var canvas: Control = autofree(LADDER.build(cfg))
 		for c in canvas.get_children():
 			var frame: Control = c.get_node_or_null("Frame") if c is Panel else null
-			# Your own game is drawn smaller on purpose (RouteLadder.YOU_SCALE).
-			if frame == null or c.get_node_or_null("PlayerMark") != null:
+			if frame == null:
 				continue
-			assert_almost_eq(frame.size.y, (c as Control).size.y - 2.0, 1.0,
-				"in a %s room the cover fills its box's height" % str(room))
-			assert_almost_eq(frame.size.x, (c as Control).size.x, 1.0, "and its width")
+			var k: float = RouteLadder.COVER_SCALE
+			assert_almost_eq(frame.size.y, ((c as Control).size.y - 2.0) * k, 1.0,
+				"in a %s room the cover is its box's height, less the air round it" % str(room))
+			assert_almost_eq(frame.size.x, (c as Control).size.x * k, 1.0, "and its width")
 
 func _history_cfg() -> Dictionary:
 	# Three stops behind the fork's first game: a start with no offering, then two

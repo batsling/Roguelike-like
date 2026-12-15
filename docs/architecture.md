@@ -461,7 +461,8 @@ ordinary scene.
     scrolled to you and is fitted to the road ahead only (`GraphCanvas.ahead_size`).
     The arrows run from the middle of one cover's right edge to the middle of the
     next one's left. **Every cover is whole**, 3:4 and never cropped
-    (`COVER_ASPECT`, `cover_rect`: the roads and markers meet the cover, not the
+    (`COVER_ASPECT`, drawn at `COVER_SCALE` of its box with paper round it,
+    `cover_rect`: the roads and markers meet the cover, not the
     box), and the box is all cover. A bundle's "X to Y" is the one name drawn on
     the map, whole and wrapped (`_name_chip`), with its column making the room.
     Given a `room`, the map

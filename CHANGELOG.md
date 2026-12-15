@@ -18,8 +18,9 @@ For how the project is laid out and how its systems fit together, see
   in its offering when you picked it, the others dimmed beside it, joined by a
   green road; `GameState.path_offers` keeps what each stop was picked from and
   is saved. On the board the frame is now the character and the round badge the
-  player (the 13 Nov layout, turned round). Your game's cover is drawn at 80% of
-  a box (`YOU_SCALE`) and the character at 72% of it, so it reads cleaner.
+  player (the 13 Nov layout, turned round). Every cover is drawn at 82% of its box
+  (`COVER_SCALE`), with paper round it, and the character at 72% of its cover,
+  so the map reads cleaner.
 
 - **Travel hops, the bar loses its title, and boxes are the cover's shape
   (15 Dec 2026).** Pressing Travel on the Optimal Path walks your token along
