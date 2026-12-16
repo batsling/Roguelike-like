@@ -552,7 +552,7 @@ static func _ch_board() -> Dictionary:
 				+ "ground alike, and the CLICK is what spends the charge. Bare "
 				+ "ground is worth bombing once the pack has made a blast leave "
 				+ "something behind or reach past its own square."),
-			_kv("💨 Push", "Shove a follower one cell. Arm the verb, click the "
+			_kv("➠ Push", "Shove a follower one cell. Arm the verb, click the "
 				+ "body, then press one of the arrows that appear. Nothing is "
 				+ "spent until you press an arrow."),
 			_note("Both verbs are armed first and aimed second, and arming either "
@@ -741,7 +741,7 @@ static func _ch_verbs() -> Dictionary:
 				+ "At a node with no spare neighbours the games hold and only the "
 				+ "enemies change, which is still often what you wanted."),
 			_h("On the board"),
-			_kv("💨 Push", "Shove one follower one cell in any direction. See §5."),
+			_kv("➠ Push", "Shove one follower one cell in any direction. See §5."),
 			_h("What they are actually for"),
 			_p("All of them are answers to a goal you cannot or will not do. Read "
 				+ "the enemy on a card BEFORE deciding — that is the moment a "

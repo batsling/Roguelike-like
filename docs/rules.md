@@ -328,7 +328,7 @@ Each body carries what it does on the next game you report — ×2 for two swing
 ### The two things you can do to the board
 
 - **✸ Bomb** — 1 damage. Kills a normal enemy, does nothing to a boss except spend the charge. Arm the verb, then click the SQUARE you want it on — every square lights up, bodies and bare ground alike, and the CLICK is what spends the charge. Bare ground is worth bombing once the pack has made a blast leave something behind or reach past its own square.
-- **💨 Push** — Shove a follower one cell. Arm the verb, click the body, then press one of the arrows that appear. Nothing is spent until you press an arrow.
+- **➠ Push** — Shove a follower one cell. Arm the verb, click the body, then press one of the arrows that appear. Nothing is spent until you press an arrow.
 
 > Both verbs are armed first and aimed second, and arming either puts the other away. Cancel costs nothing.
 
@@ -392,7 +392,7 @@ Verbs are how you change the board instead of playing it. They are small integer
 
 ### On the board
 
-- **💨 Push** — Shove one follower one cell in any direction. See §5.
+- **➠ Push** — Shove one follower one cell in any direction. See §5.
 
 ### What they are actually for
 

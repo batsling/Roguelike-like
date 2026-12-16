@@ -1415,7 +1415,7 @@ func armed_targets() -> Array:
 func aim_hint() -> String:
 	match aim_use():
 		&"push":
-			return "💨 Push — click a body:"
+			return "%s Push — click a body:" % PUSH_GLYPH
 		&"bomb":
 			return "✸ Bomb — click a square:"
 		&"item":
@@ -1498,7 +1498,15 @@ func throw_request(entry: Dictionary = throwing_loot) -> Dictionary:
 # that has run out is not drawn at all — the same "only what you have" rule the
 # verbs under the offering follow — except while it is armed, when it is the way
 # back out.
-const PUSH_GLYPH := "💨"
+#
+# THE ARROW WITH MOTION LINES (the owner, 16 Dec 2026, off a sheet of six arrows
+# drawn on this button; it was 💨). Drawn A STEP BIGGER than the count beside it
+# (PUSH_GLYPH_SIZE): at the count's size its speed lines ran together. So it is a
+# Label of its own over the button's left padding (`_push_glyph`), and the
+# button's text is the count alone — "✕" while armed, when the arrow is hidden.
+const PUSH_GLYPH := "➠"
+const PUSH_GLYPH_SIZE := UITheme.FONT_SUB
+var _push_glyph: Label
 const BOMB_GLYPH := "✸"
 
 func _build_hero_verbs() -> Control:
@@ -1508,11 +1516,53 @@ func _build_hero_verbs() -> Control:
 	_hero_verbs.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
 	push_btn = _hero_verb_button(UITheme.ACCENT)
 	push_btn.pressed.connect(toggle_push_mode)
+	_push_glyph = Label.new()
+	_push_glyph.name = "PushGlyph"
+	_push_glyph.text = PUSH_GLYPH
+	_push_glyph.add_theme_font_override("font", UITheme.glyph_font())
+	_push_glyph.add_theme_font_size_override("font_size", PUSH_GLYPH_SIZE)
+	_push_glyph.add_theme_color_override("font_color", UITheme.ACCENT.lerp(Color.WHITE, 0.45))
+	_push_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_push_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Full height, from the button's own left padding: centred on the count's line.
+	_push_glyph.anchor_bottom = 1.0
+	_push_glyph.offset_left = PUSH_PAD
+	push_btn.add_child(_push_glyph)
+	# Room for it: the padding on the left grows by the arrow's width and a gap,
+	# in every state, so the count sits where it would beside a glyph in the text.
+	var room: float = PUSH_PAD + _push_glyph.get_minimum_size().x + UITheme.GAP_TIGHT
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		if not push_btn.has_theme_stylebox_override(state):
+			continue
+		var plain: StyleBox = push_btn.get_theme_stylebox(state)
+		var box: StyleBox = plain.duplicate()
+		box.content_margin_left = room
+		push_btn.set_meta("pad_" + state, box)
+		push_btn.set_meta("plain_" + state, plain)
+	# Whitens with the count on hover, as the button's own text does.
+	push_btn.mouse_entered.connect(func():
+		_push_glyph.add_theme_color_override("font_color", Color.WHITE))
+	push_btn.mouse_exited.connect(func():
+		_push_glyph.add_theme_color_override("font_color", UITheme.ACCENT.lerp(Color.WHITE, 0.45)))
 	_hero_verbs.add_child(push_btn)
 	bomb_btn = _hero_verb_button(UITheme.DANGER)
 	bomb_btn.pressed.connect(toggle_bomb_mode)
 	_hero_verbs.add_child(bomb_btn)
 	return _hero_verbs
+
+# The padding a verb button's plates carry (UITheme.flat's margin below).
+const PUSH_PAD := 5
+
+# The arrow shown, with the room for it, or neither (armed: the button says ✕).
+func _show_push_glyph(on: bool) -> void:
+	if _push_glyph == null:
+		return
+	_push_glyph.visible = on
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		if not push_btn.has_meta("pad_" + state):
+			continue
+		push_btn.add_theme_stylebox_override(state,
+			push_btn.get_meta(("pad_" if on else "plain_") + state))
 
 func _hero_verb_button(tint: Color) -> Button:
 	var b := HoverButton.new()
@@ -1522,10 +1572,10 @@ func _hero_verb_button(tint: Color) -> Button:
 	b.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.45))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_stylebox_override("normal",
-		UITheme.flat(tint.lerp(UITheme.BG, 0.72), 5, 5, 1, tint.lerp(UITheme.BG, 0.3)))
+		UITheme.flat(tint.lerp(UITheme.BG, 0.72), 5, PUSH_PAD, 1, tint.lerp(UITheme.BG, 0.3)))
 	for state in ["hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(state,
-			UITheme.flat(tint.lerp(UITheme.BG, 0.5), 5, 5, 1, tint))
+			UITheme.flat(tint.lerp(UITheme.BG, 0.5), 5, PUSH_PAD, 1, tint))
 	return b
 
 # The hover of one verb under the portrait: its name, its picture and how many
@@ -1611,7 +1661,8 @@ func refresh_toolbar() -> void:
 	# out. Gone at zero, and stood aside while an item or a throw is aiming (arming
 	# either would only put that away, and its Cancel is on the bar saying so).
 	push_btn.visible = not armed_aside and (GameState.push > 0 or push_mode)
-	push_btn.text = "✕" if push_mode else "%s %d" % [PUSH_GLYPH, GameState.push]
+	push_btn.text = "✕" if push_mode else "%d" % GameState.push
+	_show_push_glyph(not push_mode)
 	push_btn.disabled = not push_mode and GameState.push <= 0
 	HoverCard.attach(push_btn, hero_verb_hover(&"push"))
 
@@ -2406,8 +2457,8 @@ const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
 const FROZEN_ICE_TILE := &"ice"
 const FROZEN_ICE_OVER: float = 0.45
 # The pill's icon: an ARROW (the owner, 30 Nov 2026, off a sheet of 21 drawn on the
-# pill), since it is a push. The Push verb under the portrait keeps its 💨, which
-# at this size was a smudge.
+# pill), since it is a push. The Push verb under the portrait has its own arrow,
+# ➠ with motion lines (PUSH_GLYPH), which at this size would be a smudge.
 const FROZEN_PUSH_GLYPH := "➜"
 const FROZEN_ICE_ALPHA: float = 0.55
 # The enemy is fitted, centred, into the glass inside the rim, grown by this much
@@ -2521,7 +2572,7 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR, UITheme.GAP_HAIR)
 		holder.add_child(hp_badge)
 	# ITS PUSH, AS A BUTTON along the bottom of the ice (the owner, 29 Nov 2026):
-	# "💨 Push 1", the Push verb's own glyph and the one push it has, while that
+	# "➜ Push 3", an arrow and the one push it has, while that
 	# push is left. Pressing it brings up the arrows (toggle_frozen_target), as a
 	# click on the ice does. It rides on the holder's meta and is mounted in the
 	# BADGE layer by _rebuild_ground, above the ground's hover boxes that would
@@ -2569,7 +2620,7 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 		if box is StyleBoxFlat:
 			(box as StyleBoxFlat).set_corner_radius_all(4)
 		b.add_theme_stylebox_override(state, box)
-	# The tight face carries no symbols, so the 💨 is a label of its own in the
+	# The tight face carries no symbols, so the arrow is a label of its own in the
 	# glyph chain beside the words, and the button's own text stays empty (which
 	# also keeps the rogue rule's Px437 off it).
 	b.add_theme_font_override("font", UITheme.tight_font())
