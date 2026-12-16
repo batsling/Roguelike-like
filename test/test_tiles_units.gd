@@ -539,6 +539,48 @@ func test_a_square_with_a_unit_and_a_tile_answers_with_one_card() -> void:
 		pips += String(pip.get("text", "")) + " "
 	assert_string_contains(pips, "⏱", "and the tile's clock rides along: %s" % pips)
 
+# --- the tile view ---------------------------------------------------------
+
+func test_the_tile_views_chip_shows_only_while_there_is_ground_to_see() -> void:
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.refresh()
+	assert_false(board._tile_view_chip.visible, "a bare board has nothing to show")
+	GameLoop2.apply_tile(Vector2i(2, 1), &"fire")
+	board.refresh()
+	assert_true(board._tile_view_chip.visible, "a burning square brings the chip up")
+
+func test_the_tile_view_draws_each_tile_over_its_whole_square() -> void:
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	GameLoop2.apply_tile(Vector2i(2, 1), &"fire")
+	board.refresh()
+	assert_false(board.is_tile_view(), "down until asked for")
+	board.set_tile_view(true)
+	assert_true(board.is_tile_view())
+	var cells: Array = board._tile_view_layer.get_children()
+	assert_eq(cells.size(), 1, "one square of ground, one square in the view")
+	var sq: Control = cells[0]
+	assert_eq(sq.size, Vector2(board._cell, board._cell), "the whole square, not a strip")
+	assert_lt(board._enemy_layer.modulate.a, 0.5, "the bodies fade out of the way")
+	board.set_tile_view(false)
+	assert_false(board.is_tile_view())
+	assert_eq(board._enemy_layer.modulate.a, 1.0, "and come back when it is let go")
+
+func test_holding_ctrl_holds_the_tile_view_up() -> void:
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	GameLoop2.apply_tile(Vector2i(2, 1), &"fire")
+	board.refresh()
+	var key := InputEventKey.new()
+	key.keycode = KEY_CTRL
+	key.pressed = true
+	board._input(key)
+	assert_true(board.is_tile_view(), "Ctrl down")
+	key.pressed = false
+	board._input(key)
+	assert_false(board.is_tile_view(), "Ctrl up")
+
 func test_bare_ground_has_nothing_to_say() -> void:
 	var board := BattlefieldView.new()
 	add_child_autofree(board)

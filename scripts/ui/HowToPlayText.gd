@@ -1024,7 +1024,11 @@ static func _ch_pack() -> Dictionary:
 				+ "reacts. Wherever an item or a scroll names one, hover the chip "
 				+ "under its description to read it. An enemy that FLIES passes over "
 				+ "the ground: Ice, Web, Glass and Landmines do nothing to it. Fire "
-				+ "still burns it, and a poop or a frozen body still blocks it."),
+				+ "still burns it, and a poop or a frozen body still blocks it. "
+				+ "A tile is drawn across the bottom of its square so the body on it "
+				+ "stays readable; to see the ground clearly, hover the Tiles chip "
+				+ "above the board or hold Ctrl, and every tile fills its square "
+				+ "with its name while the bodies fade."),
 			_kv("Fire (a tile effect)", "Anything that walks into it, or starts its "
 				+ "turn standing in it, takes +1 Burn — and so does anything the "
 				+ "fire is lit UNDER, on the spot. A big body pays for every "

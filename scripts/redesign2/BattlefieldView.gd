@@ -884,6 +884,10 @@ func _build_pressure_bar() -> Control:
 	# — the way INTO a shop is the 🛒 button on the offering, between games. The
 	# page builds the chip and owns it (Overworld2._build_shop_bar_chip); the board
 	# only keeps the place.
+	# THE TILE VIEW'S CHIP (the owner, 16 Dec 2026): hover it, or hold Ctrl, and
+	# the board shows its ground clearly (see `set_tile_view`).
+	head.add_child(_build_tile_view_chip())
+
 	shop_bar_slot = HBoxContainer.new()
 	shop_bar_slot.name = "ShopBarSlot"
 	shop_bar_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1795,6 +1799,16 @@ func _build() -> void:
 	_flash_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_field.add_child(_flash_layer)
 
+	# THE TILE VIEW (`set_tile_view`): every tile on the board drawn over its whole
+	# square with its name, while the bodies above fade. Empty and hidden the rest
+	# of the time, and never clickable, so the arrows below stay pressable.
+	_tile_view_layer = Control.new()
+	_tile_view_layer.name = "TileView"
+	_tile_view_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tile_view_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tile_view_layer.visible = false
+	_field.add_child(_tile_view_layer)
+
 	# The push arrows go above even the badges — while the verb is armed they are
 	# the only thing on the board that can be pressed, and an arrow half-hidden
 	# under a health badge is an arrow that gets mis-clicked. Empty (and so
@@ -1992,6 +2006,7 @@ func _paint() -> void:
 	# the cell hovers into the layer under them, the tile strips into the layer
 	# over them (see _rebuild_ground).
 	_rebuild_ground()
+	_refresh_tile_view()
 
 	var placed: Array = []
 	for entry in GameLoop2.stack:
@@ -2223,6 +2238,150 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(art)
+	return holder
+
+# --- the tile view -------------------------------------------------------------
+#
+# THE GROUND, SEEN CLEARLY (the owner, 16 Dec 2026). A tile is drawn as a strip
+# across the bottom half of its square so the body on it stays readable, which
+# makes the ground itself hard to read on a crowded board. The tile view turns
+# that round for as long as it is asked for: the bodies, their badges and the
+# strips fade to TILE_VIEW_FADE, and every tile is drawn over its WHOLE square on
+# a dark plate, with its name along the bottom — a tile on top (Glass) over the
+# ground it lies on. Asked for two ways, either of which holds it up: the mouse on
+# the chip above the grid, or Ctrl held down anywhere.
+const TILE_VIEW_FADE: float = 0.15
+const TILE_VIEW_PLATE := Color(UITheme.BG_DEEP, 0.85)
+var _tile_view_layer: Control
+var _tile_view_chip: Button
+var _tile_view_hover: bool = false
+var _tile_view_ctrl: bool = false
+
+func _build_tile_view_chip() -> Control:
+	_tile_view_chip = Button.new()
+	_tile_view_chip.name = "TileViewChip"
+	_tile_view_chip.text = "Tiles · Ctrl"
+	_tile_view_chip.focus_mode = Control.FOCUS_NONE
+	_tile_view_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tile_view_chip.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_tile_view_chip.add_theme_color_override("font_color", UITheme.TEXT_DIM)
+	# Hidden while the board has no tiles: there is nothing for it to show.
+	_tile_view_chip.visible = false
+	_tile_view_chip.mouse_entered.connect(func():
+		_tile_view_hover = true
+		_update_tile_view())
+	_tile_view_chip.mouse_exited.connect(func():
+		_tile_view_hover = false
+		_update_tile_view())
+	return _tile_view_chip
+
+# Ctrl, held anywhere, holds the view up; let go and it is gone. Read and never
+# consumed, so a Ctrl+key shortcut elsewhere still gets the key.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or key.echo:
+		return
+	if key.keycode != KEY_CTRL and key.physical_keycode != KEY_CTRL:
+		return
+	if _tile_view_ctrl != key.pressed:
+		_tile_view_ctrl = key.pressed
+		_update_tile_view()
+
+# A Ctrl let go in another window never arrives here, so leaving the window
+# drops the view rather than leaving it stuck up.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _tile_view_ctrl:
+		_tile_view_ctrl = false
+		_update_tile_view()
+
+func is_tile_view() -> bool:
+	return _tile_view_layer != null and _tile_view_layer.visible
+
+# For a caller (and a test) that wants the view up or down directly; the same as
+# the mouse on the chip.
+func set_tile_view(on: bool) -> void:
+	_tile_view_hover = on
+	_update_tile_view()
+
+func _board_has_tiles() -> bool:
+	return not GameLoop2.tiles.is_empty() or not GameLoop2.tiles_top.is_empty()
+
+func _update_tile_view() -> void:
+	if _tile_view_layer == null:
+		return
+	var on: bool = _tile_view_hover or _tile_view_ctrl
+	if on != _tile_view_layer.visible:
+		_tile_view_layer.visible = on
+		var a: float = TILE_VIEW_FADE if on else 1.0
+		for layer in [_ground_layer, _enemy_layer, _badge_layer, _tile_layer]:
+			if layer != null:
+				layer.modulate.a = a
+	if on:
+		_fill_tile_view()
+
+# Called on every paint: the chip follows whether there is ground to show, and an
+# open view is redrawn against the board as it now stands.
+func _refresh_tile_view() -> void:
+	if _tile_view_chip != null:
+		var any: bool = _board_has_tiles()
+		if not any and _tile_view_hover:
+			# A chip hidden under the mouse sends no mouse_exited.
+			_tile_view_hover = false
+		_tile_view_chip.visible = any
+	_update_tile_view()
+
+func _fill_tile_view() -> void:
+	for c in _tile_view_layer.get_children():
+		_tile_view_layer.remove_child(c)
+		c.queue_free()
+	var cells: Dictionary = {}
+	for cell in GameLoop2.tiles.keys():
+		cells[cell] = true
+	for cell in GameLoop2.tiles_top.keys():
+		cells[cell] = true
+	for cell in cells.keys():
+		var shown: Array = []
+		var ground: TileEffectData = GameLoop2.tile_at(cell)
+		if ground != null:
+			shown.append(ground)
+		var top: TileEffectData = GameLoop2.top_tile_at(cell)
+		if top != null:
+			shown.append(top)
+		if not shown.is_empty():
+			_tile_view_layer.add_child(_tile_view_cell(cell, shown))
+
+# One square of the view: the plate, each tile's art over the whole square (the
+# ground first, what lies on it over that), and their names along the bottom.
+func _tile_view_cell(cell: Vector2i, shown: Array) -> Control:
+	var holder := Panel.new()
+	holder.name = "TileViewCell"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = _cell_pos(cell.y, cell.x)
+	holder.size = Vector2(_cell, _cell)
+	holder.add_theme_stylebox_override("panel",
+		UITheme.flat(TILE_VIEW_PLATE, 4, 0, 1, UITheme.BORDER))
+	holder.set_meta("cell", cell)
+	var names: PackedStringArray = []
+	for t in shown:
+		var tile: TileEffectData = t
+		names.append(tile.display_name)
+		if tile.image == null:
+			continue
+		var art := UITheme.crisp_tex(tile.image, _cell)
+		art.size = Vector2(_cell, _cell)
+		holder.add_child(art)
+	var label := Label.new()
+	label.text = " / ".join(names)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.clip_text = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
+	label.add_theme_color_override("font_color", UITheme.TEXT)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	label.add_theme_constant_override("outline_size", 4)
+	label.size = Vector2(_cell, _cell - 2)
+	holder.add_child(label)
 	return holder
 
 # Where a picture of `tex_size` is drawn in a strip `width` x `height`: as big as
