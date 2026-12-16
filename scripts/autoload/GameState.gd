@@ -95,6 +95,13 @@ var path_taken: Array[StringName] = []
 # is a stop the player walked away from — a missed goal, an escape, or a
 # teleport that passed straight through without playing at all.
 var path_beaten: Array[bool] = []
+# WHAT WAS ON OFFER AT EACH STOP, one entry per entry in `path_taken`: the games
+# the player chose that stop from, in the order they stood (an Array of
+# StringName), or [] for a stop that was not chosen from an offering — the start,
+# a teleport, a save from before this was kept. The Optimal Path draws the road
+# behind you with it, each game in the spot it was picked from (the owner,
+# 15 Dec 2026).
+var path_offers: Array = []
 var beaten_games: Array[StringName] = []
 # Every game the run has actually PLAYED — one entry per game, added the moment
 # it is reported, whatever the report said. Beaten, failed or walked away from:
@@ -1628,6 +1635,7 @@ func reset_run() -> void:
 	visited_games.clear()
 	path_taken.clear()
 	path_beaten.clear()
+	path_offers.clear()
 	beaten_games.clear()
 	played_games.clear()
 	total_games_beaten = 0
@@ -1988,7 +1996,7 @@ func _reset_item_tracking() -> void:
 # streak against the hit target; switching targets or whiffing resets it; the
 # streak's count is folded into outgoing player attacks vs the same target.
 
-func set_current_game(id: StringName) -> void:
+func set_current_game(id: StringName, offered: Array = []) -> void:
 	# Record the game we're leaving so the map's journey trail can show where the
 	# player has been (mirrors the old web build's gameState.visitedGames). The
 	# first placement (current_game_id == "") and no-op re-sets add nothing.
@@ -2004,6 +2012,14 @@ func set_current_game(id: StringName) -> void:
 		# missed goal and a teleport that only passed through all read alike on
 		# the road — because to the road they are the same thing.
 		path_beaten.append(false)
+		# Kept in step with the walk: a save from before this list leaves it
+		# short, and it is padded with "not chosen from an offering".
+		while path_offers.size() < path_taken.size() - 1:
+			path_offers.append([])
+		var offer: Array = []
+		for o in offered:
+			offer.append(StringName(o))
+		path_offers.append(offer)
 	current_game_id = id
 	emit_signal("current_game_changed", id)
 

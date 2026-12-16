@@ -290,10 +290,11 @@ func _ready() -> void:
 # and it is still what the header's small chip uses (Overworld2._build_character_chip)
 # — a token IS the right art in a 26px box, where a full figure would be a smudge.
 #
-# THE PLAYER, SINCE 13 NOV 2026 (docs/players-design.md §6): the frame shows the
-# PLAYER's art, and the character is the round badge on it. A player with no art
-# (the basic player) leaves the frame to the character's portrait, as before, and
-# then needs no badge.
+# THE CHARACTER, WITH THE PLAYER ON IT (docs/players-design.md §6; the owner,
+# 15 Dec 2026, turning round the 13 Nov layout): the frame shows the CHARACTER
+# going through the level, and the player is the round badge at its top-left. A
+# player with no art (the basic player) has no badge. The player's art fills the
+# frame only for a character with none.
 func _hero_texture() -> Texture2D:
 	# The worn hat is part of the key: changing it changes the picture.
 	var id: StringName = StringName("%s/%s/%s" % [GameState.player_id, GameState.character_id,
@@ -302,15 +303,17 @@ func _hero_texture() -> Texture2D:
 		_hero_id = id
 		var pl: PlayerData = GameState.player()
 		var ch: CharacterData = Data.get_character2(GameState.character_id)
-		_hero_tex = pl.shown_portrait() if pl != null else null
-		if _hero_tex == null and ch != null:
-			_hero_tex = ch.shown_portrait()
+		_hero_tex = ch.shown_portrait() if ch != null else null
+		if _hero_tex == null and pl != null:
+			_hero_tex = pl.shown_portrait()
 	return _hero_tex
 
-# Whether the frame is drawing the PLAYER (and so wears the character's badge).
+# Whether the frame wears the PLAYER's badge: a player with art of their own, on
+# a character whose portrait fills the frame.
 func shows_player() -> bool:
 	var pl: PlayerData = GameState.player()
-	return pl != null and pl.portrait != null
+	var ch: CharacterData = Data.get_character2(GameState.character_id)
+	return pl != null and pl.portrait != null and ch != null and ch.shown_portrait() != null
 
 # The grid cell edge, in px. It is NOT a constant, because the board is not a
 # constant size: every difficulty step adds a column and a row (4x4 at Low up to
@@ -1688,7 +1691,7 @@ func _build() -> void:
 	_hero_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_hero_icon.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_frame.add_child(_hero_icon)
-	# The character's round badge rides the portrait's top-left corner. A child of
+	# The player's round badge rides the portrait's top-left corner. A child of
 	# the TextureRect, which is not a container, so it sits where it is put and
 	# shakes with the hero when a hit lands (_punch_hero).
 	_hero_badge = CharacterBadge.new()
@@ -4067,34 +4070,29 @@ func refresh_hero() -> void:
 		STATUS_PIP_HERO)
 	_fill_shields()
 
-# Who is on the board, for the two hovers. The badge is the character (CharacterBadge
-# draws their card); the frame is the player — their name and what they add — or,
-# for a player with no art, the character again, since that is who it shows.
+# Who is on the board, for the two hovers. The frame is the character (their full
+# card); the badge is the player — their name, who they play as, and what they add.
 func _paint_hero_cards() -> void:
 	var ch: CharacterData = Data.get_character2(GameState.character_id)
 	var pl: PlayerData = GameState.player()
 	if _hero_badge != null:
-		_hero_badge.character = ch
-		_hero_badge.visible = ch != null and shows_player()
+		_hero_badge.player = pl
+		_hero_badge.visible = shows_player()
+		if shows_player():
+			var lines: Array = []
+			for m in pl.mechanics:
+				lines.append("%s: %s" % [PlayerData.mechanic_name(m), PlayerData.mechanic_line(m)])
+			if lines.is_empty():
+				lines.append("No extra rules: the game as it is.")
+			HoverCard.attach(_hero_badge, {"title": pl.display_name, "accent": UITheme.ACCENT,
+				"subtitle": "Playing as %s" % ch.display_name if ch != null else "",
+				"lines": lines})
 	if _hero_frame == null:
 		return
-	if shows_player():
-		var lines: Array = []
-		for m in pl.mechanics:
-			lines.append("%s: %s" % [PlayerData.mechanic_name(m), PlayerData.mechanic_line(m)])
-		if lines.is_empty():
-			lines.append("No extra rules: the game as it is.")
-		HoverCard.attach(_hero_frame, {"title": pl.display_name, "accent": UITheme.ACCENT,
-			"subtitle": "Playing as %s" % ch.display_name if ch != null else "",
-			"lines": lines,
-			"note": "Hover the round badge for %s." % (ch.display_name if ch != null
-				else "the character")})
-		_hero_frame.set_meta(&"character_card", false)
-	else:
-		if _hero_frame.has_meta(HoverCard.META):
-			_hero_frame.remove_meta(HoverCard.META)
-		_hero_frame.tooltip_text = ch.display_name if ch != null else ""
-		_hero_frame.set_meta(&"character_card", ch != null)
+	if _hero_frame.has_meta(HoverCard.META):
+		_hero_frame.remove_meta(HoverCard.META)
+	_hero_frame.tooltip_text = ch.display_name if ch != null else ""
+	_hero_frame.set_meta(&"character_card", ch != null)
 
 # THE HERO'S PIPS — the shields over the portrait and the statuses beside them —
 # ARE ONE SIZE. The two rows are read in one glance, and a shield drawn larger

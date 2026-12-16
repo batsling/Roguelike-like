@@ -328,6 +328,7 @@ const OWN_DARK_COLOURS := {
 	"res://scripts/ui/MapView.gd": ["Color(0.32, 0.30, 0.28)",        # a modulate that darkens art
 		"Color(0.227, 0.149, 0.078)",                                   # the parchment map's brown INK (MAP_INK), drawn on paper
 		"Color(0.353, 0.239, 0.133)"],                                  # the parchment sheet's wooden FRAME line, not a surface
+	"res://scripts/redesign2/RouteLadder.gd": ["Color(0.227, 0.149, 0.078)"],  # the same parchment INK as MapView's: the route is drawn on the drawn map's paper
 	"res://scripts/ui/Collection.gd": ["Color(0.10, 0.16, 0.26, 0.9)",  # Steam's own blue on its button
 		"Color(0.32, 0.30, 0.30)"],                                     # UNSEEN_COVER "dim": a modulate that darkens art
 	"res://scripts/ui/LoadingTile.gd": ["Color(0.32, 0.32, 0.34)"],    # the owner's neutral GRAY placeholder, not a themed surface
@@ -441,6 +442,7 @@ func test_the_layer_registry_reads_bottom_to_top() -> void:
 		["POST_COMBAT", UITheme.Layer.POST_COMBAT], ["MAP", UITheme.Layer.MAP],
 		["POST_COMBAT_CARD", UITheme.Layer.POST_COMBAT_CARD],
 		["CURSE", UITheme.Layer.CURSE], ["CURSE_USE", UITheme.Layer.CURSE_USE],
+		["PEEK", UITheme.Layer.PEEK],
 		["HEADER", UITheme.Layer.HEADER], ["START", UITheme.Layer.START],
 		["START_MODAL", UITheme.Layer.START_MODAL],
 		["FULL_SCREEN", UITheme.Layer.FULL_SCREEN], ["CONFIRM", UITheme.Layer.CONFIRM],
@@ -460,6 +462,8 @@ func test_the_layers_that_have_to_outrank_each_other_do() -> void:
 		"and what the start screen opens lands over it, not behind it")
 	assert_gt(UITheme.Layer.HEADER, UITheme.Layer.MAP,
 		"Health stays readable over every gameplay modal, the map included")
+	assert_gt(UITheme.Layer.PEEK, UITheme.Layer.MAP,
+		"the inventory looked at mid-hop opens over the map the hop is on")
 	assert_gt(UITheme.Layer.POST_COMBAT_CARD, UITheme.Layer.POST_COMBAT,
 		"a card opened off the haul screen lands over it")
 	assert_gt(UITheme.Layer.VERDICT, UITheme.Layer.FULL_SCREEN,

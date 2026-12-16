@@ -187,6 +187,7 @@ func _build_payload() -> Dictionary:
 		"visited_games": _stringnames_to_strings(GameState.visited_games),
 		"path_taken": _stringnames_to_strings(GameState.path_taken),
 		"path_beaten": GameState.path_beaten.duplicate(),
+		"path_offers": GameState.path_offers.map(func(o): return _stringnames_to_strings(o)),
 		"beaten_games": _stringnames_to_strings(GameState.beaten_games),
 		"played_games": _stringnames_to_strings(GameState.played_games),
 		"total_games_beaten": GameState.total_games_beaten,
@@ -450,6 +451,13 @@ func _apply_save_data(data: Dictionary) -> void:
 		GameState.path_beaten = walk_won
 	else:
 		GameState.path_beaten.clear()
+	# What each stop was chosen from; a save from before has none (every stop then
+	# reads as not chosen from an offering).
+	GameState.path_offers.clear()
+	var offers: Array = data.get("path_offers", [])
+	if offers.size() == GameState.path_taken.size():
+		for o in offers:
+			GameState.path_offers.append(Array(_strings_to_stringnames(o)))
 	GameState.beaten_games = _strings_to_stringnames(data.get("beaten_games", []))
 	# A save written before this list existed falls back to the games it BEAT,
 	# which is the part of "where have I been" that old save knew about.

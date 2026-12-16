@@ -6007,7 +6007,9 @@ func test_the_popups_map_runs_the_full_column_with_the_close_on_it() -> void:
 	# The route badge ("★ OPTIMAL — N steps left") and the sentence under it used to
 	# head the map, and the title row ran across the whole popup over both. Both
 	# went to give the map the column's whole height: the map's frame is the
-	# column's only child, and the popup's ✕ rides its corner.
+	# column's only child. The popup's ✕ rode the map's corner until 15 Dec 2026,
+	# when it moved onto the popup's own corner, off the map (it sat on the last
+	# column's "step N" head).
 	_ui._render_choices()
 	for i in range(_ui._choices.size()):
 		var modal = _ui.open_choice(i)
@@ -6017,7 +6019,8 @@ func test_the_popups_map_runs_the_full_column_with_the_close_on_it() -> void:
 		var close: Node = modal.find_child("Close", true, false)
 		assert_not_null(close, "the popup has its ✕")
 		if close != null:
-			assert_true(frame.is_ancestor_of(close), "on the map, not in a title row")
+			assert_false(frame.is_ancestor_of(close), "off the map")
+			assert_eq(close.get_parent(), modal, "on the popup's corner, not in a title row")
 		_ui._choice_modal._close()
 
 # ---------------------------------------------------------------------------

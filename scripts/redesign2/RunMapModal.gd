@@ -91,11 +91,13 @@ const PANEL_MARGIN := Vector2(44, 96)
 const VIEW_MARGIN := Vector2(60, 72)
 # Clear space kept between the ladder and the window's left and right edges.
 const LADDER_PAD_X := 54.0
-# How far the opening fit is allowed to shrink the ladder. Past this the game
-# names stop being readable and scrolling a bigger ladder is the better deal.
-# The node labels hold a 9px floor of their own (RouteLadder), so a route squeezed
-# this far is still a route with names on it.
-const FIT_ZOOM_MIN := 0.40
+# How far the opening fit is allowed to shrink the ladder. Past this the covers
+# and names stop being readable and scrolling a bigger ladder is the better deal —
+# the owner asked for exactly that (13 Dec 2026: "allow scrolling so it can fit a
+# larger thing"), so the floor came up from 0.40, where a big route was a page of
+# postage stamps, to where a box is still a cover with a name under it. The map
+# can be dragged as well as wheeled (RouteLadder.GraphCanvas).
+const FIT_ZOOM_MIN := 0.80
 const FIT_SLACK := 0.96
 
 func _init() -> void:
@@ -122,6 +124,33 @@ var _offer_chart: bool = true
 # window opens with the Optimal / Full toggle on top and offers no star chart.
 var _to_full: Callable = Callable()
 
+# THE RANKED MAP (the owner, 14 Dec 2026, mockup C): while the offering is up, the
+# Optimal Path shows ALL the offered games at once — ranked best first in a list
+# beside the map, the best road drawn in full (every tied one, each in its own
+# colour), and the others as stubs out of your token with how much longer they
+# are. Clicking a row draws that game's road instead; the chosen row carries a
+# Travel button. `options.choices` turns it on, one row per offered card, built by
+# the run page (Overworld2._ranked_rows): {index, slot, steps, pace, shields,
+# shield_color}. `options.travel` is Callable(index) — the page's own `pick`.
+var _ranked: Array = []          # the rows, best first
+var _selected: Array = []        # the slots whose roads are drawn
+var _travel: Callable = Callable()
+var _hopping: bool = false       # the token is on its way: one Travel at a time
+# How long the token takes to walk the road into the chosen game. Long enough to
+# change your mind in (the owner, 15 Dec 2026, after Mewgenics): Esc or Stay
+# turns back, and Tab or Inventory opens the full inventory with the hop held.
+const HOP_TIME := 0.9
+var _hop_tween: Tween = null
+var _hop_undo: Callable = Callable()   # puts the token back where it stood
+var _hop_bar: Control = null            # Stay / Inventory, in the bar while it hops
+var _peek: Callable = Callable()        # options.inventory: opens the full inventory
+var _peeking: Node = null               # …which is open now, the hop held under it
+# A headless run has no frames to see a hop in, so travel is instant there; a
+# test of the hop itself turns this on.
+var animate_headless: bool = false
+var _list_box: VBoxContainer = null
+const LIST_W := 300.0
+
 func start(host: Node, current: StringName, amulet: StringName, choice_ids: Array = [],
 		options: Dictionary = {}) -> void:
 	_current = current
@@ -131,6 +160,11 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 	_atlas = options.get("atlas")
 	_offer_chart = bool(options.get("offer_chart", true))
 	_to_full = options.get("to_full", Callable())
+	_ranked = rank_rows(options.get("choices", []))
+	_travel = options.get("travel", Callable())
+	_peek = options.get("inventory", Callable())
+	var best: Array = best_slots()
+	_selected = [best[0]] if not best.is_empty() else []
 	_choice_ids.clear()
 	for id in choice_ids:
 		_choice_ids[StringName(id)] = true
@@ -158,11 +192,133 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 func map_data() -> Dictionary:
 	if _current == &"" or _amulet == &"":
 		return {"layers": [], "edges": []}
+	if is_ranked():
+		return ranked_data()
 	return RunGraph.open_path_dag(_current, _amulet)
 
 func shortest_distance() -> int:
+	if is_ranked():
+		var best: int = best_steps()
+		return best + 1 if best >= 0 else 0
 	var layers: Array = map_data().get("layers", [])
 	return maxi(0, layers.size() - 1)
+
+# --- the ranked map ---------------------------------------------------------
+
+func is_ranked() -> bool:
+	return not _ranked.is_empty()
+
+# Best first: fewest steps to the Amulet, a card with no route last, and the
+# offering's own order between equals.
+static func rank_rows(rows: Array) -> Array:
+	var out: Array = rows.duplicate()
+	out.sort_custom(func(a, b):
+		var sa: int = int(a.get("steps", -1))
+		var sb: int = int(b.get("steps", -1))
+		sa = 1 << 20 if sa < 0 else sa
+		sb = 1 << 20 if sb < 0 else sb
+		if sa != sb:
+			return sa < sb
+		return int(a.get("index", 0)) < int(b.get("index", 0)))
+	return out
+
+# The fewest steps any offered game leaves to the Amulet, or -1 when none reaches it.
+func best_steps() -> int:
+	var best: int = -1
+	for row in _ranked:
+		var st: int = int(row.get("steps", -1))
+		if st >= 0 and (best < 0 or st < best):
+			best = st
+	return best
+
+# Every offered game that ties for best: the roads the map opens on.
+func best_slots() -> Array:
+	var best: int = best_steps()
+	var out: Array = []
+	if best < 0:
+		return out
+	for row in _ranked:
+		if int(row.get("steps", -1)) == best:
+			out.append(StringName(row["slot"]))
+	return out
+
+func row_for(slot: StringName) -> Dictionary:
+	for row in _ranked:
+		if StringName(row["slot"]) == slot:
+			return row
+	return {}
+
+# How a row and its first-column box are marked: ember for the road on the map,
+# dim for the rest. ONE colour, not one per card (the owner, 14 Dec 2026): blue is
+# the rifts' and the map draws a single road at a time.
+func road_color(slot: StringName) -> Color:
+	return UITheme.ACCENT if _selected.has(slot) else UITheme.TEXT_DIM
+
+# The drawn game's road as one DAG behind a first column of every offered game
+# (best first). Written over `_selected` so it holds one road; it is one at a time
+# because three on one map was too cluttered to read (the owner, 14 Dec 2026).
+func ranked_data() -> Dictionary:
+	var first: Array = []
+	for row in _ranked:
+		first.append(StringName(row["slot"]))
+	var layers: Array = [first]
+	var edges: Array = []
+	var seen: Dictionary = {}
+	for slot in _selected:
+		var dag: Dictionary = RunGraph.open_path_dag(StringName(slot), _amulet)
+		var dl: Array = dag.get("layers", [])
+		for d in range(1, dl.size()):
+			while layers.size() <= d:
+				layers.append([])
+			for id in dl[d]:
+				if not (layers[d] as Array).has(id):
+					(layers[d] as Array).append(id)
+		for e in dag.get("edges", []):
+			var k: String = RouteLadder.road_key(e)
+			if not seen.has(k):
+				seen[k] = true
+				edges.append(e)
+	return {"layers": layers, "edges": edges}
+
+# Which offered game's frame is marked as drawn, and what the other games' stubs
+# say. The road itself keeps the map's own colours, rifts included.
+func _road_cfg() -> Dictionary:
+	var frame_colors: Dictionary = {}
+	var stubs: Dictionary = {}
+	var best: int = best_steps()
+	for row in _ranked:
+		var slot := StringName(row["slot"])
+		if _selected.has(slot):
+			frame_colors[slot] = UITheme.ACCENT
+			continue
+		# Plain ink, so the one ember frame in the column is the road being drawn.
+		frame_colors[slot] = RouteLadder.INK
+		var st: int = int(row.get("steps", -1))
+		stubs[slot] = "no route" if st < 0 else ("+%d" % (st - best) if st > best else "")
+	return {"frame_colors": frame_colors, "stubs": stubs}
+
+# Draw this offered game's road, alone. Public: it is what a click on a row does.
+func select_choice(slot: StringName) -> void:
+	if not is_ranked() or row_for(slot).is_empty():
+		return
+	_selected = [slot]
+	close_node_card()
+	_fill_choice_list()
+	_set_zoom(_zoom)
+
+# Why a game that is not the best is longer, in words: most often its own best
+# road runs back through the game you are standing on.
+func longer_reason(slot: StringName) -> String:
+	var st: int = int(row_for(slot).get("steps", -1))
+	if st < 0:
+		return "Nothing connects it to the Amulet any more."
+	var best: int = best_steps()
+	if st <= best:
+		return ""
+	var dl: Array = RunGraph.open_path_dag(slot, _amulet).get("layers", [])
+	if dl.size() > 1 and (dl[1] as Array).has(_current):
+		return "Its best road goes back through %s first." % node_name(_current)
+	return "%s further than the best." % Plural.count(st - best, "step")
 
 # --- UI construction ------------------------------------------------------
 
@@ -197,21 +353,19 @@ func _build() -> void:
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		root.add_child(note)
 
-	# Journey trail — the games already behind the player (visited_games).
-	var journey: Array = [] if _preview else GameState.visited_games
-	if not journey.is_empty():
-		var trail := Label.new()
-		trail.text = "Journey:  " + " → ".join(_names(journey)) + "  → 📍"
-		trail.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-		trail.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
-		trail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		root.add_child(trail)
-
 	# The scrollable graph area.
 	var scroller := ScrollContainer.new()
 	scroller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(scroller)
+	if is_ranked():
+		var split := HBoxContainer.new()
+		split.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
+		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		split.add_child(_build_choice_list())
+		split.add_child(scroller)
+		root.add_child(split)
+	else:
+		root.add_child(scroller)
 	_scroller = scroller
 	_canvas_holder = _build_graph()
 	scroller.add_child(_canvas_holder)
@@ -247,20 +401,15 @@ func _build_floating_panel() -> PanelContainer:
 	add_child(panel)
 	return panel
 
-# The header, in two rows: the TITLE BAR — which doubles as the window's grab
-# handle, so pressing anywhere on it that isn't a button picks the panel up — and
-# a tools row under it. Two rows rather than one because the title bar's width
-# would otherwise set the window's minimum width, and over a star chart every
-# pixel the window doesn't take is sky the route can be framed in.
+# The header, in ONE row (the owner, 15 Dec 2026: the zoom buttons join the bar so
+# the map gets their row's height): the TITLE BAR — which doubles as the window's
+# grab handle, so pressing anywhere on it that isn't a button picks the panel up —
+# holding the Optimal path / Full map switch, the title, the step count, the zoom
+# tools and the window's own buttons.
+# The title is what gives ground when the bar is narrow: it trims, the rest stay.
 func _build_header() -> Control:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", UITheme.GAP_SNUG)
-
-	if _to_full.is_valid():
-		var go: Callable = _to_full
-		stack.add_child(MapView.map_mode_toggle(false, Callable(), func():
-			_finish()
-			go.call()))
 
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel",
@@ -281,12 +430,25 @@ func _build_header() -> Control:
 	grip.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 	title_row.add_child(grip)
 
+	# The Optimal path / Full map switch, in the bar too (the owner, 15 Dec 2026),
+	# at the size the full map's own strip draws it.
+	if _to_full.is_valid():
+		var go: Callable = _to_full
+		title_row.add_child(MapView.map_mode_toggle(false, Callable(), func():
+			_finish()
+			go.call(), true))
+
 	var title := Label.new()
 	# THE WINDOW IS THE OPTIMAL PATH, so it says so. It used to be titled `Map to
 	# the Amulet` while the star chart it opens over is also called the Map — and
 	# the ladder is not a map of anything, it is the one shortest road drawn rung
 	# by rung. `🗺 Map` now means the chart and nothing else.
 	title.text = _title if _title != "" else "→  Optimal Path to the Amulet"
+	# With the Optimal path / Full map switch in the bar, the lit switch is the
+	# title (the owner, 15 Dec 2026: it said it twice); the label stays, empty, as
+	# the bar's stretch. A window given a title of its own keeps it.
+	if _to_full.is_valid() and _title == "":
+		title.text = ""
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -319,13 +481,14 @@ func _build_header() -> Control:
 
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", UITheme.GAP)
-	stack.add_child(tools)
+	# In the bar, after the title and ahead of the window's own buttons.
+	title_row.add_child(tools)
+	title_row.move_child(tools, title.get_index() + 1)
 	_header_tools = tools
 
 	_dist_label = Label.new()
-	_dist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dist_label.clip_text = true
-	_dist_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_dist_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_dist_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dist_label.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 	_dist_label.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	tools.add_child(_dist_label)
@@ -453,12 +616,11 @@ func _frame_route() -> void:
 func _refresh_distance_label() -> void:
 	var d: int = shortest_distance()
 	if map_data().get("layers", []).is_empty():
-		_dist_label.text = "No route — the Amulet isn't connected from here."
+		_dist_label.text = "No route from here"
 	else:
-		# SHORT, because this row shares a 380px floor with the zoom buttons and the
-		# ✦ Star chart button and it is the only thing on it that can give ground.
-		# "Optimal path from there" spent the whole row saying what the window's own
-		# title says, and then clipped to "Optimal …".
+		# SHORT, because it sits in the title bar beside the title and the zoom
+		# buttons, and it is never trimmed: "Optimal path from there" spent its
+		# room saying what the window's own title says.
 		_dist_label.text = "%s: %s" % [
 			"From there" if _preview else "Shortest path",
 			Plural.count(d, "step")]
@@ -470,6 +632,23 @@ func _build_graph() -> Control:
 
 # This window's model, in the shape RouteLadder reads.
 func _ladder_cfg() -> Dictionary:
+	if is_ranked():
+		# The first column is the offering, so where you stand is the ORIGIN token
+		# ahead of it, and no first-column box is "you".
+		var cfg: Dictionary = {
+			"data": map_data(),
+			"current": &"",
+			"amulet": _amulet,
+			"choice_ids": _choice_ids,
+			"zoom": _zoom,
+			"preview": false,
+			"origin": _current,
+			"on_node": func(id: StringName, depth: int): open_node_card(id, depth),
+			"room": spread_room(),
+			"history": run_history(),
+		}
+		cfg.merge(_road_cfg())
+		return cfg
 	return {
 		"data": map_data(),
 		"current": _current,
@@ -477,9 +656,24 @@ func _ladder_cfg() -> Dictionary:
 		"choice_ids": _choice_ids,
 		"zoom": _zoom,
 		"preview": _preview,
+		# A preview's road starts from your token (RouteLadder `origin`).
+		"origin": GameState.current_game_id if _preview else &"",
 		"on_node": func(id: StringName, depth: int): open_node_card(id, depth),
 		"room": spread_room(),
+		"history": [] if _preview else run_history(),
 	}
+
+# THE ROAD BEHIND YOU, for RouteLadder `history`: one {options, chosen} per stop
+# of the run's walk (GameState.path_taken / path_offers), the last the game you
+# stand on. None when this map is not drawn from where you stand.
+func run_history() -> Array:
+	if _current != GameState.current_game_id:
+		return []
+	var out: Array = []
+	for k in range(GameState.path_taken.size()):
+		var offered: Array = GameState.path_offers[k] if k < GameState.path_offers.size() else []
+		out.append({"options": offered.duplicate(), "chosen": GameState.path_taken[k]})
+	return out
 
 # The room the map is SIZED TO (RouteLadder `room`): everything the window may
 # give it, when the window is on its own. Over the star chart it is none — every
@@ -489,7 +683,11 @@ func spread_room() -> Vector2:
 	if not is_inside_tree() or _panel == null or (_atlas != null and is_instance_valid(_atlas)):
 		return Vector2.ZERO
 	var c: Vector2 = view_ceiling()
-	return Vector2(c.x - LADDER_PAD_X, c.y - _chrome().y)
+	return Vector2(c.x - LADDER_PAD_X - _list_room(), c.y - _chrome().y)
+
+# The width the ranked list takes beside the map, gap included; none without it.
+func _list_room() -> float:
+	return LIST_W + UITheme.GAP_LOOSE if is_ranked() else 0.0
 
 # Fly the chart behind to one game on the ladder. Public so a test can ask for
 # the same thing a click asks for.
@@ -497,6 +695,143 @@ func show_on_chart(id: StringName) -> bool:
 	if _atlas == null or not is_instance_valid(_atlas):
 		return false
 	return _atlas.focus_game(id)
+
+# --- the ranked list -----------------------------------------------------------
+
+func _build_choice_list() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = "ChoiceList"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(LIST_W, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	scroll.add_child(_list_box)
+	_fill_choice_list()
+	return scroll
+
+func _fill_choice_list() -> void:
+	if _list_box == null or not is_instance_valid(_list_box):
+		return
+	for c in _list_box.get_children():
+		_list_box.remove_child(c)
+		c.queue_free()
+	for i in range(_ranked.size()):
+		_list_box.add_child(_choice_row(_ranked[i], i + 1))
+
+# One offered game: its cover and name (each opens its card, as a box on the map
+# does), how far it leaves you, why a longer one is longer, its Shields and its
+# pace. The row itself draws that game's road; the drawn one carries Travel.
+func _choice_row(row: Dictionary, rank: int) -> Control:
+	var slot := StringName(row["slot"])
+	var drawn: bool = _selected.has(slot)
+	var color: Color = road_color(slot)
+	var steps: int = int(row.get("steps", -1))
+	var best: int = best_steps()
+	var panel := PanelContainer.new()
+	panel.name = "Choice_%s" % slot
+	panel.add_theme_stylebox_override("panel", UITheme.flat(
+		UITheme.PANEL if drawn else UITheme.BG, 7, 8, 3 if drawn else 1, color))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.tooltip_text = "Draw %s's road on the map." % node_name(slot)
+	panel.gui_input.connect(func(event):
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			select_choice(slot))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", UITheme.GAP_WIDE)
+	panel.add_child(line)
+
+	var game: GameData = GameLoop2.game_at(slot)
+	var cover := TextureRect.new()
+	cover.name = "Cover"
+	# The WHOLE cover (the owner, 15 Dec 2026), at its own 3:4.
+	cover.custom_minimum_size = Vector2(60, 80)
+	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	cover.texture = game.cover_image if game != null else null
+	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	cover.tooltip_text = "%s — click for the details." % node_name(slot)
+	cover.gui_input.connect(func(event):
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			cover.accept_event()
+			open_node_card(slot, 0))
+	line.add_child(cover)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	line.add_child(col)
+	var name_btn := Button.new()
+	name_btn.name = "Name"
+	name_btn.text = "%d. %s" % [rank, node_name(slot)]
+	name_btn.flat = true
+	name_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# The WHOLE name (the owner, 15 Dec 2026): wrapped, never trimmed.
+	name_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_btn.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
+	name_btn.add_theme_color_override("font_color", UITheme.TEXT)
+	name_btn.tooltip_text = "%s — click for the details." % node_name(slot)
+	name_btn.pressed.connect(func(): open_node_card(slot, 0))
+	col.add_child(name_btn)
+
+	var dist := Label.new()
+	dist.name = "Steps"
+	if bool(row.get("amulet", false)):
+		dist.text = ("🏠 Home — the run ends here" if GameState.carrying_amulet
+			else "🏆 The Amulet — the run ends here")
+		dist.add_theme_color_override("font_color", UITheme.GOLD)
+	elif steps < 0:
+		dist.text = "⛔ No route home" if GameState.carrying_amulet else "⛔ No route to the Amulet"
+		dist.add_theme_color_override("font_color", UITheme.DANGER)
+	elif steps == best:
+		dist.text = "★ %s" % Plural.count(steps + 1, "step")
+		dist.add_theme_color_override("font_color", UITheme.GOLD)
+	else:
+		dist.text = "%s · +%d" % [Plural.count(steps + 1, "step"), steps - best]
+		dist.add_theme_color_override("font_color", UITheme.TEXT)
+	dist.tooltip_text = "Steps from where you stand to the Amulet, this game included."
+	dist.mouse_filter = Control.MOUSE_FILTER_PASS
+	dist.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
+	col.add_child(dist)
+
+	var why: String = longer_reason(slot)
+	if why != "":
+		col.add_child(_row_line(why, UITheme.TEXT_DIM, ""))
+	var shields: int = int(row.get("shields", 0))
+	if shields > 0:
+		col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
+			row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
+	var pace: Dictionary = row.get("pace", {})
+	if String(pace.get("text", "")) != "":
+		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
+			String(pace.get("tip", ""))))
+	if drawn and _travel.is_valid():
+		var go := Button.new()
+		go.name = "Travel"
+		go.text = "▶ Travel to %s" % node_name(slot)
+		go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		go.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+		var idx: int = int(row["index"])
+		go.pressed.connect(func(): travel_to(idx, slot))
+		col.add_child(go)
+	return panel
+
+func _row_line(text: String, color: Color, tip: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	l.add_theme_color_override("font_color", color)
+	l.tooltip_text = tip
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	Cosmetics.apply_glyph(l)
+	return l
 
 # What a node is called on this map. Every rung is named as itself, the Amulet
 # included — the start picker used to draw the destination unnamed and no longer
@@ -553,6 +888,11 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 		facts.append(["From here to the Amulet", Plural.count(left, "step")])
 
 	var actions: Array = []
+	# An offered game's card can take you there, as its row can.
+	if is_ranked() and _travel.is_valid() and not row_for(id).is_empty() and depth == 0:
+		var idx: int = int(row_for(id)["index"])
+		actions.append({"text": "▶  Travel to %s" % node_name(id),
+			"action": func(): travel_to(idx, id)})
 	if _atlas != null and is_instance_valid(_atlas):
 		actions.append({"text": "✦  Find it on the star chart",
 			"action": func(): show_on_chart(id)})
@@ -586,10 +926,16 @@ func close_node_card() -> void:
 
 # Which rung this is, in words.
 func _node_role_text(id: StringName, depth: int) -> String:
+	# A stop on the road behind you (RouteLadder.past_box: depth -N is game N).
+	if depth < 0:
+		return "Game %d of this run." % -depth
 	if id == _current and depth == 0:
 		return "Where you'd be standing." if _preview else "You are here."
 	if id == _amulet:
-		return "The Amulet — the end of the run."
+		return ("Home — arriving here with the Amulet wins the run."
+			if GameState.carrying_amulet else "The Amulet — the end of the run.")
+	if is_ranked() and id == _current:
+		return "Where you are standing: this road comes back through it."
 	if _choice_ids.has(id):
 		return "Offered right now — you can take this one next."
 	if not _preview and GameState.visited_games.has(id):
@@ -641,6 +987,10 @@ func _open_atlas() -> void:
 
 func _set_zoom(z: float) -> void:
 	_zoom = clampf(z, 0.4, 2.5)
+	# A REDRAW TURNS A HOP BACK. Rebuilding frees the token the hop is moving,
+	# and a hop that went on would pick a game the player has just clicked away
+	# from (another row) or simply resized past.
+	cancel_hop()
 	if _canvas_holder != null:
 		var scroller := _canvas_holder.get_parent()
 		_canvas_holder.queue_free()
@@ -676,15 +1026,36 @@ func _settle() -> void:
 			return
 	if _atlas != null and is_instance_valid(_atlas):
 		_frame_route()
+	_show_origin()
+
+# A ranked map tall enough to scroll opens on YOUR TOKEN, not on its top edge: it
+# stands halfway down a stage as tall as the widest step, which on a route with a
+# dozen games in one step is below the window.
+func _show_origin() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree() or _canvas_holder == null or not is_instance_valid(_canvas_holder):
+		return
+	var sc := _canvas_holder.get_parent() as ScrollContainer
+	var tok := _canvas_holder.find_child("Origin", true, false) as Control
+	if tok == null:
+		var mark: Node = _canvas_holder.find_child("PlayerMark", true, false)
+		tok = mark.get_parent() as Control if mark != null else null
+	if sc == null or tok == null:
+		return
+	var y: float = tok.global_position.y - _canvas_holder.global_position.y + tok.size.y * 0.5
+	sc.scroll_vertical = int(maxf(0.0, y - sc.size.y * 0.5))
+	# …and across to it: the road behind you is to its LEFT, scrolled back to.
+	var x: float = tok.global_position.x - _canvas_holder.global_position.x
+	sc.scroll_horizontal = int(maxf(0.0, x - RouteLadder.PAD))
 
 # THE ROUTE IS FITTED BEFORE THE WINDOW HAS FINISHED LAYING OUT. The room it is
-# fitted to is the window's ceiling less its furniture (_chrome), and one piece
-# of that furniture wraps: the Journey line, every game behind you by name. It is
-# measured at the width the window has THEN, which is the inflated one this whole
-# dance exists to undo; once the window is put back to size, the line wraps onto
-# more rows and takes height the route had already been given. A route sized to
-# fill its room opened 11-95px too tall for it, with a scrollbar — more often the
-# longer the journey (test_run_map's fit test failed on it intermittently).
+# fitted to is the window's ceiling less its furniture (_chrome), and furniture
+# that wraps (the preview's note, the ranked list's rows) is measured at the
+# width the window has THEN, which is the inflated one this whole dance exists
+# to undo; once the window is put back to size, it can wrap onto more rows and
+# take height the route had already been given. (The old Journey line, every
+# game behind you by name, did exactly that until it was taken out on 15 Dec
+# 2026 — the road behind you is drawn on the map itself now.)
 #
 # So once the window HAS laid out, look again: alone, build the route once more to
 # the room there really is; over the chart, or if the room still cannot take it,
@@ -694,7 +1065,7 @@ func _refit_after_layout() -> void:
 		await get_tree().process_frame
 		if not is_inside_tree() or _canvas_holder == null or _scroller == null or _minimized:
 			return
-		var ladder: Vector2 = _canvas_holder.custom_minimum_size
+		var ladder: Vector2 = _ahead(_canvas_holder)
 		var room: Vector2 = _scroller.size
 		if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
 			return
@@ -729,11 +1100,11 @@ func _fit_panel() -> void:
 		return
 	var ceiling: Vector2 = view_ceiling()
 	var chrome: Vector2 = _chrome()
-	var ladder: Vector2 = _canvas_holder.custom_minimum_size
+	var ladder: Vector2 = _ahead(_canvas_holder)
 	# Height stacks (the rows sit under each other); width overlays (the widest
 	# row wins, and the ladder needs its margins on top of its own width).
 	var want := Vector2(
-		clampf(maxf(chrome.x, ladder.x + LADDER_PAD_X), 380.0, ceiling.x),
+		clampf(maxf(chrome.x, ladder.x + LADDER_PAD_X + _list_room()), 380.0, ceiling.x),
 		clampf(chrome.y + ladder.y, 280.0, ceiling.y))
 	want = want.ceil()             # whole pixels, so the border doesn't blur
 	_panel.custom_minimum_size = want
@@ -770,21 +1141,166 @@ func _chrome() -> Vector2:
 # against the scroll area's current size — the scroll area is whatever the last
 # layout pass made it, which on the first build is the inflated one this whole
 # dance exists to undo.
+# The map's size less the road behind you, which is scrolled back to rather than
+# fitted (RouteLadder.GraphCanvas.ahead_size).
+static func _ahead(canvas: Control) -> Vector2:
+	if canvas != null and canvas.has_method("ahead_size"):
+		return canvas.ahead_size()
+	return canvas.custom_minimum_size if canvas != null else Vector2.ZERO
+
 func _fit_zoom() -> float:
 	if _canvas_holder == null:
 		return 1.0
 	var ceiling: Vector2 = view_ceiling()
-	var room := Vector2(ceiling.x - LADDER_PAD_X, ceiling.y - _chrome().y)
+	var room := Vector2(ceiling.x - LADDER_PAD_X - _list_room(), ceiling.y - _chrome().y)
 	# `ladder` is measured at the CURRENT zoom, so RouteLadder scales it from there.
-	return RouteLadder.fit_zoom(_canvas_holder.custom_minimum_size, room, _zoom,
+	return RouteLadder.fit_zoom(_ahead(_canvas_holder), room, _zoom,
 		FIT_ZOOM_MIN, FIT_SLACK)
 
-func _names(ids: Array) -> Array:
-	var out: Array = []
-	for id in ids:
-		var g: GameData = Data.get_game(StringName(id))
-		out.append(g.display_name if g != null else String(id))
-	return out
+# TRAVEL, SEEN (the owner, 15 Dec 2026): your token walks the road from where you
+# stand into the chosen game's cover, and only then is the game picked — the pick
+# itself is the page's own `pick`, unchanged and undelayed in what it does, so the
+# turn order (docs/turn-order.md) is untouched. Instant with no window to see it
+# in (a headless run: the suite, the bot), or when the map has no token or box.
+func travel_to(idx: int, slot: StringName) -> void:
+	if _hopping or not _travel.is_valid():
+		return
+	var mark: Control = null
+	var target: Control = null
+	if _canvas_holder != null and is_instance_valid(_canvas_holder):
+		var origin: Node = _canvas_holder.get_node_or_null("Origin")
+		if origin != null:
+			mark = origin.get_node_or_null("PlayerMark") as Control
+		for c in _canvas_holder.get_children():
+			if c is Control and String(c.get_meta("route_key", "")) == RouteLadder.node_key(0, slot):
+				target = c
+	if mark == null or target == null or not is_inside_tree() \
+			or (DisplayServer.get_name() == "headless" and not animate_headless):
+		_travel.call(idx)
+		return
+	_hopping = true
+	var origin_node: Control = mark.get_parent() as Control
+	var cover: Control = target.get_node_or_null("Frame") as Control
+	var aim: Rect2 = Rect2(target.position, target.size)
+	if cover != null:
+		aim = Rect2(target.position + cover.position, cover.size)
+	# The token's own coordinates are its holder's; the cover's are the canvas's.
+	# The character lands where it stands on yours: the same spot on the new cover.
+	var own: Control = origin_node.get_node_or_null("Frame") as Control
+	var rel: Vector2 = (mark.position - own.position) if own != null else (aim.size - mark.size) * 0.5
+	var to: Vector2 = aim.position + rel - origin_node.position
+	var from: Vector2 = mark.position
+	var z: int = mark.z_index
+	mark.z_index = 10
+	mark.pivot_offset = mark.size * 0.5
+	_hop_undo = func() -> void:
+		if is_instance_valid(mark):
+			mark.position = from
+			mark.scale = Vector2.ONE
+			mark.z_index = z
+	_show_hop_bar(true)
+	var tw := create_tween()
+	_hop_tween = tw
+	# A hop: along the road with a lift in the middle, landing a touch large.
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(mark):
+			return
+		mark.position = from.lerp(to, t) + Vector2(0.0, -28.0 * sin(PI * t))
+		mark.scale = Vector2.ONE * (1.0 + 0.18 * sin(PI * t)),
+		0.0, 1.0, HOP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.12)
+	tw.tween_callback(func():
+		_hopping = false
+		_hop_tween = null
+		_show_hop_bar(false)
+		_travel.call(idx))
+
+func is_hopping() -> bool:
+	return _hopping
+
+# TURN BACK: the hop stops, the token is put back on your game, and nothing is
+# picked — the pick is the hop's last step, so a hop that never lands has
+# changed nothing.
+func cancel_hop() -> void:
+	if not _hopping:
+		return
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.kill()
+	_hop_tween = null
+	_hopping = false
+	if _hop_undo.is_valid():
+		_hop_undo.call()
+	_hop_undo = Callable()
+	if _peeking != null and is_instance_valid(_peeking) and _peeking.has_method("close"):
+		_peeking.close()
+	_peeking = null
+	_show_hop_bar(false)
+
+# A LOOK AT THE INVENTORY MID-HOP: the hop holds where it is while the full
+# inventory is open and carries on when it closes. Nothing to look at without
+# a page that can open one (options.inventory).
+func peek_inventory() -> Node:
+	if not _hopping or not _peek.is_valid():
+		return null
+	if _peeking != null and is_instance_valid(_peeking):
+		return _peeking
+	var inv: Node = _peek.call()
+	if inv == null:
+		return null
+	_peeking = inv
+	if _hop_tween != null and _hop_tween.is_valid():
+		_hop_tween.pause()
+	if inv.has_signal("closed"):
+		inv.closed.connect(func():
+			_peeking = null
+			if _hop_tween != null and _hop_tween.is_valid():
+				_hop_tween.play())
+	return inv
+
+func hop_is_held() -> bool:
+	return _hop_tween != null and _hop_tween.is_valid() and not _hop_tween.is_running()
+
+# Stay and Inventory, in the bar for as long as the hop runs, in place of the
+# zoom buttons (a zoom would rebuild the map under the moving token).
+func _show_hop_bar(on: bool) -> void:
+	if _hop_bar != null and is_instance_valid(_hop_bar):
+		_hop_bar.queue_free()
+	_hop_bar = null
+	if _header_tools == null or not is_instance_valid(_header_tools):
+		return
+	for c in _header_tools.get_children():
+		if c != _dist_label:
+			(c as CanvasItem).visible = not on
+	if not on:
+		return
+	var bar := HBoxContainer.new()
+	bar.name = "HopBar"
+	bar.add_theme_constant_override("separation", UITheme.GAP)
+	var stay := Button.new()
+	stay.name = "Stay"
+	stay.text = "Stay  (Esc)"
+	stay.tooltip_text = "Turn back — nothing is picked."
+	stay.pressed.connect(cancel_hop)
+	bar.add_child(stay)
+	if _peek.is_valid():
+		var look := Button.new()
+		look.name = "Inventory"
+		look.text = "Inventory  (Tab)"
+		look.tooltip_text = "Hold the hop and look at your inventory; it carries on when you close it."
+		look.pressed.connect(func(): peek_inventory())
+		bar.add_child(look)
+	_header_tools.add_child(bar)
+	_hop_bar = bar
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _hopping or (_peeking != null and is_instance_valid(_peeking)):
+		return
+	if event.is_action_pressed("ui_cancel"):
+		cancel_hop()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("backpack"):
+		if peek_inventory() != null:
+			get_viewport().set_input_as_handled()
 
 func _finish() -> void:
 	finished.emit()

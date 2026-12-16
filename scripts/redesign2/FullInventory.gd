@@ -152,32 +152,60 @@ func _column(width: float) -> VBoxContainer:
 	col.custom_minimum_size = Vector2(width, 0)
 	return col
 
+# THE CHARACTER AND THE PLAYER, WHOLE (the owner, 15 Dec 2026: show the full
+# character and player picture, so the hats are seen more often). Side by side,
+# each in half the column and kept to its own shape — never cropped to a square.
+# The player is drawn with `shown_portrait()`, which is where a worn hat is put
+# on; the run board only shows the player as a small round badge, hatless.
+const PORTRAIT_H := 132.0
+
+func _portraits(ch: CharacterData, pl: PlayerData, width: float) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Portraits"
+	row.add_theme_constant_override("separation", UITheme.GAP)
+	var pics: Array = [[ch.shown_portrait() if ch != null else null, "Character",
+		ch.display_name if ch != null else ""]]
+	if pl != null and pl.shown_portrait() != null:
+		pics.append([pl.shown_portrait(), "Player", pl.display_name])
+	var w: float = floorf((width - UITheme.GAP * (pics.size() - 1)) / pics.size())
+	for p in pics:
+		if p[0] == null:
+			continue
+		var pic: TextureRect = UITheme.crisp_tex(p[0], int(w))
+		pic.name = String(p[1])
+		pic.custom_minimum_size = Vector2(w, PORTRAIT_H)
+		pic.tooltip_text = "%s — %s" % [p[1], p[2]]
+		pic.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.add_child(pic)
+	return row
+
 # WHO, HOW STRONG, AND WHAT THEY HAVE TO SPEND: the character and level, the
 # stats, the resources, then the statuses and curses on the player.
 func _character_column(width: float = 250.0) -> Control:
 	var col := _column(width)
 	var ch: CharacterData = Data.get_character2(GameState.character_id)
 	if ch != null:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", UITheme.GAP)
-		row.add_child(UITheme.crisp_tex(ch.shown_portrait(), 64))
+		col.add_child(_portraits(ch, GameState.player(), width))
 		var who := VBoxContainer.new()
 		who.add_theme_constant_override("separation", UITheme.GAP_HAIR)
-		# THE NAME WRAPS beside the portrait rather than widening the column:
-		# "The Makeshift Sisyphus" needs 248px of the haul's 220 and stood the
-		# haul's frame 40px past a 720p window (the suite, 10 Dec 2026, a shard in
-		# which an earlier test had left that character chosen).
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# THE NAME WRAPS rather than widening the column: "The Makeshift Sisyphus"
+		# needs 248px of the haul's 220 and stood the haul's frame 40px past a 720p
+		# window (the suite, 10 Dec 2026, a shard in which an earlier test had left
+		# that character chosen).
 		var name := Label.new()
 		name.text = ch.display_name
 		name.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
 		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name.custom_minimum_size = Vector2(width, 0)
 		who.add_child(name)
-		who.add_child(_line("Level %d" % maxi(1, GameState.player_level), UITheme.GOLD))
+		var pl: PlayerData = GameState.player()
+		var level := "Level %d" % maxi(1, GameState.player_level)
+		if pl != null:
+			level += "   ·   %s" % pl.display_name
+		who.add_child(_line(level, UITheme.GOLD))
 		if Fracture.level() > 0:
 			who.add_child(_line("Fracture %d" % Fracture.level(), Fracture.COLOR))
-		row.add_child(who)
-		col.add_child(row)
+		col.add_child(who)
 		if ch.level_up_condition != "":
 			var how := _line("Levels up by: %s" % ch.level_up_condition, UITheme.TEXT_DIM)
 			how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

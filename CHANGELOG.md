@@ -11,6 +11,138 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Loose ends from the Optimal Path work (15 Dec 2026).**
+  - *The hop can be stopped.* Travel from the Optimal Path now takes 0.9s, and
+    while the token is on its way the bar shows **Stay (Esc)**, which turns back
+    and picks nothing, and **Inventory (Tab)**, which opens the full inventory
+    over the map (`UITheme.Layer.PEEK`) with the hop held until it closes
+    (`RunMapModal.cancel_hop` / `peek_inventory`, `Overworld2.peek_inventory`).
+    The pick is still the hop's last step, so the turn order is unchanged.
+    Anything that redraws the map mid-hop (another row clicked, a zoom, a refit)
+    turns the hop back too: it would otherwise drive a freed token and pick a
+    game you had clicked away from.
+  - *The full inventory shows the character and the player whole*, side by
+    side, the player with its hat (`shown_portrait()`), so a worn hat is seen
+    outside the Customization screen. Hats stay on the player.
+  - *Marks scale with the cover.* The 🏆, a bundle's "+N", the ⚔ / ⛓ badge, the
+    shop and key pills and a stub's chip are scaled with their cover's width
+    (`RouteLadder.size_mark`, 0.6× to 1.35×) instead of a fixed size.
+  - *No "Journey:" line* over the map: the road behind you is drawn on it.
+  - *The game card's ✕* is centred on the popup's corner, off the map, where it
+    sat on the last column's "step N" head.
+  - *On the way home (Fracture 10)* the Optimal Path marks the start 🏠 and its
+    hover and its row in the list say Home, it is never dimmed, and you carry
+    the Amulet in a pill centred on your cover's top-right corner (off the
+    character, and hopping with it), which the token had stopped drawing. A game walked before the
+    turnaround is no longer dimmed: the Collapse turned it into one you have not
+    played.
+  - *The Punch Off flake* (`test_events2`) asks the gates rather than 60 rolls,
+    which missed it about one run in 200 (`docs/test-flakes.md`).
+
+- **Marks stand off the covers (15 Dec 2026).** The Amulet's 🏆 and a bundle's
+  "+N" are centred on the cover's top-right corner, and your character stands at
+  its bottom-left, each half off the cover so the cover shows whole.
+
+- **Bundles lose their "X to Y" title on the map (15 Dec 2026).** A bundle is a
+  stack with its "+N", the size of any game's box; its name is its hover and the
+  head of the page it opens. Columns no longer make room for titles.
+
+- **You stand on your game, the road behind you, and the character in the frame
+  (15 Dec 2026).** On the Optimal Path your game is its cover with your character
+  standing on it, not a circle, and the hop lands on the same spot of the next
+  cover. Scrolling left shows every game of the run so far, each where it stood
+  in its offering when you picked it, the others dimmed beside it, joined by a
+  green road; `GameState.path_offers` keeps what each stop was picked from and
+  is saved. On the board the frame is now the character and the round badge the
+  player (the 13 Nov layout, turned round). Every cover is drawn at 82% of its box
+  (`COVER_SCALE`), with paper round it, and the character at 72% of its cover,
+  so the map reads cleaner.
+
+- **Travel hops, the bar loses its title, and boxes are the cover's shape
+  (15 Dec 2026).** Pressing Travel on the Optimal Path walks your token along
+  the road into the chosen cover before the game is picked
+  (`RunMapModal.travel_to`; instant in a headless run). The bar's "Optimal Path
+  to the Amulet" went, since the lit switch beside it said the same. Each box is
+  now the cover's 3:4, so a tall window draws wider covers instead of paper
+  above and below them.
+
+- **Lighter lines on both maps (15 Dec 2026).** The Optimal Path's arrows and
+  the Full map's influence lines are a darker shade of the paper (`LINE_SHADE`,
+  `MAP_LINE`) instead of near-black ink, so the covers and boxes carry the map;
+  the route, rifts, dev links and a clicked game's lines keep their colours.
+
+- **The map window is one bar and the map (15 Dec 2026).** The Optimal path /
+  Full map switch, −, +, Reset and the step count all sit in the title bar, so
+  the map gets the height their two rows used to take.
+
+- **No names under the covers on the Optimal Path (15 Dec 2026).** With the
+  covers whole, the owner had the name chips taken off: each box is all cover,
+  so the covers are bigger, and a game's name is its hover. The Amulet wears a
+  🏆 on its cover; a bundle keeps its "X to Y".
+
+- **Whole covers and whole names on the Optimal Path (15 Dec 2026).** Every
+  cover on the map is drawn whole at 3:4 instead of cropped to a box, and the
+  boxes grew to fit them; every game's name wraps in full (its column makes the
+  room) instead of ending in "…". In the ranked list beside it the covers are
+  whole too, and a long name or Travel button wraps.
+
+- **Every shared connection is bundled, and the count is bigger (14 Dec 2026).**
+  The owner chose the "every one-road game" version: `THROUGH_LIMIT` is 0, so any
+  two or more games that are each the only road between the same X and Y share a
+  bundle. The "+N" on a bundle's corner is now gold and larger.
+
+- **A bundle's title is always whole (14 Dec 2026).** "X to Y" wraps onto as
+  many lines as it needs under the stack, and its column makes the room, so it is
+  never cut off and never runs onto the game below.
+
+- **Bundles flicker, open a page, and start at three (14 Dec 2026).** The
+  limit is 3. A bundle is drawn as a small stack of cards whose cover flickers
+  through its games' covers, "+N" on the corner and "X to Y" on its chip; clicked,
+  it opens a little page of every game in it, and a game there opens its card.
+
+- **A crowded Optimal Path folds into bundles (14 Dec 2026).** The owner's
+  rule: a column is capped only when one game X reaches one specific game Y two
+  steps on through more than six games. The seventh and on go into a bundle of
+  their own, one per X and Y, named "X to Y", whose hover lists them. Only a game with one road in and one out is ever folded,
+  even when that leaves more than six. `RouteLadder.THROUGH_LIMIT`
+  is the six. Tests in `test_run_map.gd`.
+
+- **The Optimal Path's arrows are ink, not green (14 Dec 2026).** The owner:
+  green read oddly on the paper. `RouteLadder.ARROW_ON_PAPER` is the paper's own
+  ink; rifts and key roads keep their colours.
+
+- **The ranked Optimal Path draws one road at a time (14 Dec 2026).** Several
+  roads on one map, one colour per card, was too cluttered, and the blue clashed
+  with the rifts'. It now draws the best game's road only, and a click on a row
+  swaps in that game's road. The drawn game is framed in ember, the others in
+  plain ink, and the road keeps the map's own colours.
+
+- **The Optimal Path compares the offered games (14 Dec 2026).** The owner
+  picked the "ranked" mockup: while the offering is up, `→ Optimal Path` (and the
+  header's map) opens with the offered games listed beside the map, best first,
+  each row with its steps to the Amulet (★ for the best, `+N` for the rest, and
+  why: "its best road goes back through X first"), its Shields and its pace. The
+  map starts from your token with every offered game in the first column in its
+  own colour; the roads tied for best are drawn together, a shared game once,
+  and the others are dashed stubs. Clicking a row draws that game's road; the
+  drawn row has a Travel button, and so does an offered game's card on the map.
+  Covers and names in the list open the game's card, as on the map. Tests in
+  `test_run_map.gd`.
+
+- **The Optimal Path is drawn on paper (13 Dec 2026).** The owner picked a
+  mockup ("a cleaner version of the optimal map") and asked for the real map to
+  look like it, scrolling where a route is too big to fit. `RouteLadder` now
+  draws the route on the drawn map's ruled parchment: covers in role-coloured
+  frames with their names on paper chips underneath, a `step N` chip over every
+  column, and your character as a round token on the game you stand on. A
+  preview (the popup a card opens, and the map from it) starts from your token,
+  with the road from where you are into the game being considered. Columns no
+  longer nudge sideways, which also stopped arrows being bent out round a whole
+  column along the paper's edge. A big route is no longer shrunk to postage
+  stamps: boxes stop at `BOX_MIN`, the map window's opening fit stops at 0.8
+  instead of 0.4, and the rest scrolls, wheeled or dragged across the paper.
+  Tests in `test_run_map.gd`.
+
 - **The 12 Dec upload: seven games, Freeze on the board, Flying, the Coven as
   a boss, and the weapon sheet tidied (12 Dec 2026).**
   - **Seven new games** from the owner's sheet: Drunken Goddess Reflux, Sparrow

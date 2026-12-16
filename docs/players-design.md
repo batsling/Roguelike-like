@@ -213,21 +213,28 @@ pack entry is made (`WeaponSystem.new_entry`): **−2 to +2 Stun**, weighted
   potions, loot and destroys stop at 0; a lifted curse holds each at 1.
   `WeaponSystem.is_rollable` is the one place that says which kinds roll.
 
-## 6. On the board: the player, with the character on it
+## 6. On the board: the character, with the player on it
 
-The hero frame at the head of the board (`BattlefieldView`) draws the **player's**
-art, and the character the run is played as rides on it as a round badge at its
-top-left (`scripts/redesign2/CharacterBadge.gd`): their icon clipped to a circle
-and ringed in gold. The owner, 13 Nov 2026.
+The hero frame at the head of the board (`BattlefieldView`) draws the
+**character** — the one going through the level — and the player rides on it as
+a round badge at its top-left (`scripts/redesign2/CharacterBadge.gd`, its
+`player`): their bare token (`icon`, never the hat) clipped to a circle and ringed
+in gold. The owner, 15 Dec 2026, turning round the 13 Nov layout (which had the
+player in the frame and the character on the badge). The Optimal Path's token is
+the character too.
 
-- **Hovering the badge** opens the character's card (`CharacterBadge.card`): the
+- **Hovering the frame** opens the character's card (`CharacterBadge.card`): the
   full portrait, then their name and game, level and Health, how they level up
   and what it pays, the gold and loot they started with, and their line.
-- **Hovering the frame** is the player: their name, who they are playing as, and
+- **Hovering the badge** is the player: their name, who they are playing as, and
   each mechanic in a line.
-- **A player with no art** (the basic player) leaves the frame to the character's
-  full portrait, as it always was. There is then no badge, and hovering the frame
-  opens the character's card.
+- **A player with no art** (the basic player) has no badge. A character with no
+  portrait leaves the frame to the player's art.
+- **The full inventory** (`FullInventory._portraits`) shows both WHOLE, side by
+  side: the character's portrait and the player's full picture with its hat
+  (`shown_portrait()`). The badge on the board is too small for a hat, so this is
+  where a worn hat is seen in a run (the owner, 15 Dec 2026: hats are cosmetic
+  and stay on the player).
 
 **The header** (top left of the page) reads left to right the way the run was
 picked: the PLAYER's token, then the character's, then the level. A player's token

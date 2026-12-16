@@ -385,9 +385,15 @@ ordinary scene.
   answers "where does this road go", arrived as a window on top of it. The chart
   is the **Map** and it is the header's, open from anywhere including mid-game;
   the ladder is the **Optimal Path** (`Overworld2.open_optimal_path`, and the
-  per-road buttons on the start screen) and it opens alone. `RunMapModal`'s own
-  title says `→ Optimal Path to the Amulet` for the same reason — it is not a map
-  of anything, it is one shortest road drawn rung by rung.
+  per-road buttons on the start screen) and it opens alone. `RunMapModal`'s bar
+  says `Optimal path` on its lit switch for the same reason — it is not a map
+  of anything, it is one shortest road drawn rung by rung. **Travel from it
+  hops** your token into the chosen cover (`travel_to`, 0.9s) and picks the game
+  when it lands; while it hops the bar shows Stay (Esc, `cancel_hop`: turns back,
+  picks nothing) and Inventory (Tab, `peek_inventory`: the full inventory on
+  `UITheme.Layer.PEEK` over the map, the hop held until it closes). The marks on
+  its covers (🏆 / 🏠, a bundle's +N, ⚔ / ⛓, shop and key pills, stub chips) are
+  scaled with the cover (`RouteLadder.size_mark`).
   - **`StartPicker.gd`** — **the opening screen of a run**: what the Amulet is,
     and which road you open on. Three starts (`RunGraph.NUM_START_OPTIONS`),
     across genres and where the map allows at different distances, all 4–8 games
@@ -433,20 +439,77 @@ ordinary scene.
     clicked), and the room it gives back goes to the enemy and its goal. It decides
     nothing itself; every answer calls the overworld's `pick` / `bash_choice` /
     `transmute_choice`.
-  - **`RouteLadder.gd`** — the shortest-path DAG as a **left-to-right map**: one
-    column per step of the road, each column's games spread over the height it is
-    given and nudged a little off the grid (by a hash of the game, so the same
-    route always looks the same), ordered to cross as few arrows as possible, with
-    green arrows between them. Each game is a **box filled with its cover**, its
-    name along the bottom on a fade in the box's role colour (blue for you, ember
-    for the Amulet, gold for an offer, near-black otherwise), and a 🛒 **shop
-    marker as a badge on its top-right corner** where the player opened a shop
-    (`shop_marker`); the arrows run from the
-    middle of one box's right edge to the middle of the next one's left. Every name on a map shares
-    one size. Given a `room`, the map is sized to it on both axes. Shared: the 🗺
-    map window (`RunMapModal`) and `GameChoiceModal` draw the same map from it; the
-    window spreads to its room when it is on its own, and draws at the map's
-    natural size over the full map, where the map needs the space.
+  - **`RouteLadder.gd`** — the shortest-path DAG as a **left-to-right map on
+    paper** (the owner, 13 Dec 2026: "a cleaner version of the optimal map"): the
+    drawn map's ruled parchment and brown ink, one column per step of the road
+    with a **`step N` chip over each**, counted from where you stand so the number
+    over the Amulet is the distance every card quotes. A column's games are spread
+    over the height it is given and nudged up or down off the grid (by a hash of
+    the game, so the same route always looks the same) but never sideways — a
+    column shares its left and right edges, so no arrow leaving it can clip a
+    neighbour — ordered to cross as few arrows as possible, with ink arrows
+    between them. Each game is its **cover in a frame of its role colour** (ember
+    for an offer or the game a preview is about, gold for the Amulet, the rift's
+    colour for a rift game, ink otherwise), **with no name under it** (the owner,
+    15 Dec 2026: the cover is whole, so it is the name, and the name is the hover;
+    the Amulet wears a 🏆 on its cover), and a 🛒 **shop marker as a badge on its top-right
+    corner** where the player opened a shop (`shop_marker`). **The game you stand
+    on is drawn as its cover in your green, with your CHARACTER standing at its
+    bottom-left, half off it** (the Amulet's 🏆 and a bundle's count likewise sit
+    centred on the cover's top-right corner, so no mark covers a cover)
+    (`_token_into`, `PlayerMark`: the character, never the player, and the part
+    that hops on Travel); a preview is given `origin` (where you stand) and draws
+    that in a column of its own ahead of the game being considered, with the road
+    between them. **The road behind you** (`history`, from `GameState.path_taken`
+    and `path_offers` — what each stop was picked from, saved with the run) hangs
+    off the map's left, scrolled back to: a column per earlier game headed
+    `game N`, each game in the spot it stood in when picked, the others it was
+    picked over dimmed beside it, joined by the walked road in green
+    (`WALKED_ON_PAPER`); your own game stands in its spot too. The window opens
+    scrolled to you and is fitted to the road ahead only (`GraphCanvas.ahead_size`).
+    The arrows run from the middle of one cover's right edge to the middle of the
+    next one's left. **Every cover is whole**, 3:4 and never cropped
+    (`COVER_ASPECT`, drawn at `COVER_SCALE` of its box with paper round it,
+    `cover_rect`: the roads and markers meet the cover, not the
+    box), and the box is all cover; no name is drawn on the map at all, a
+    bundle's included — every one is its hover.
+    Given a `room`, the map
+    is sized to it on both axes, but **never below `BOX_MIN`**: a route bigger than
+    that scrolls, and the paper can be **dragged** as well as wheeled
+    (`GraphCanvas.pan`). Shared: the 🗺 map window (`RunMapModal`, whose opening
+    fit stops at `FIT_ZOOM_MIN` 0.8 for the same reason) and `GameChoiceModal`
+    draw the same map from it; the window spreads to its room when it is on its
+    own, and draws at the map's natural size over the full map, where the map
+    needs the space.
+    **A crowded crossing is folded** (`RouteLadder.tuck`, the owner, 14 Dec
+    2026): when one game reaches one specific game two steps on through more
+    than `THROUGH_LIMIT` games, the ones past it go into a **bundle** of
+    their own in that column, one per pair, named "X to Y" (`Bundle`): a small
+    stack whose cover flickers through its games' covers (`BUNDLE_FLICKER`) with
+    the count on its corner — its "X to Y" is its hover and the head of its page,
+    not drawn on the map (the owner, 15 Dec 2026) — and which opens, clicked, a
+    little page of all of
+    them, each opening its game's card. The road from X to Y runs through it.
+    The limit is **0**, which bundles every one-road game of any pair with two
+    or more (the owner, 14 Dec 2026: "only connections with exact shares should
+    be bundled"). The count on its corner is gold, at `FONT_LEAD`.
+    Only a game with one road in and one road out is ever folded, even when
+    that leaves more than the limit on the map.
+    **While the offering is up the window is RANKED** (the owner, 14 Dec 2026):
+    `Overworld2._rank_into` hands it the cards (`choices`: distance, Shields,
+    pace) and a `travel` callable (`pick`), and it opens with a list beside the
+    map, best first, and the map's first column every offered game behind your
+    token. **One road is drawn at a time** (the owner, 14 Dec 2026: several on
+    one map was too cluttered), the best first: its game framed in ember
+    (`frame_colors`), the others in plain ink with dashed stubs marked `+N`
+    (`stubs`), and the road itself in the map's own colours, so blue still means
+    a rift. A click on a row draws that game's road instead (`select_choice`);
+    the drawn row, and an
+    offered game's card on the map, carry ▶ Travel, which **hops your token**
+    along the road into that cover before `pick` runs (`travel_to`, `HOP_TIME`;
+    instant in a headless run, so the suite and the bot are not slowed and the
+    turn order is untouched). A tall map opens scrolled to
+    your token. Not for the go-back question, nor mid-game.
     Over the full map the map window has **no Close of its own** — the map
     owns the screen and its Close takes the window with it — so the button in its
     corner rolls it up to its title bar instead. Opened without a chart under it

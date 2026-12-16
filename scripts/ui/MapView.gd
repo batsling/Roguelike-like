@@ -73,6 +73,10 @@ const MAP_PAPER_EDGE := Color(0.420, 0.278, 0.137)   # its darkened, aged edges
 const MAP_BOX := Color(0.953, 0.910, 0.800)          # a game's box, a lighter card
 const MAP_PAPER_DIM := Color(0.835, 0.769, 0.616)    # a game the run can't enter
 const MAP_INK := Color(0.227, 0.149, 0.078)
+# THE INFLUENCE LINES are a darker shade of the paper, not the ink (the owner,
+# 15 Dec 2026): ~1,250 of them overlap into a mass at any zoom, and in ink they
+# drowned the boxes. The same shade as the Optimal Path's arrows.
+const MAP_LINE := Color(MAP_PAPER * 0.55, 1.0)   # RouteLadder.LINE_SHADE
 const MAP_BLUE := Color(0.173, 0.310, 0.525)
 const MAP_RULE := Color(0.420, 0.278, 0.137, 0.30)
 const MAP_FRAME := Color(0.353, 0.239, 0.133)
@@ -2349,7 +2353,7 @@ class StarCanvas extends Control:
 			var pb: Vector2 = view.to_screen(ends[1])
 			if not vis.grow(head).intersects(Rect2(pa, Vector2.ZERO).expand(pb)):
 				continue
-			var col: Color = MapView.MAP_BLUE if lay.is_dev_edge(pair) else MapView.MAP_INK
+			var col: Color = MapView.MAP_BLUE if lay.is_dev_edge(pair) else MapView.MAP_LINE
 			if focused and (a == view._selected or b == view._selected):
 				picked_lines.append([pa, pb, view.on_optimal_path(a, b)])
 				continue

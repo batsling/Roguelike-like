@@ -220,40 +220,17 @@ func test_the_route_fits_the_window_it_opens_in() -> void:
 	assert_lte(ladder.x, room.x + 1.0, "the whole route is visible across")
 	assert_lte(ladder.y, room.y + 1.0, "and all the way down")
 
-# The Journey line names every game behind you and wraps, and it is measured
-# before the window has laid out: put back to size, it can wrap onto more rows
-# and take height the route was already sized to (a 70-run stress caught it at 3
-# and 6 rows, the route 91-103px too tall). Which runs hit that is a race, so
-# this stands the end state up on purpose — the line grown after the route was
-# fitted — and asks the refit to put the route back inside the window.
-func test_a_journey_line_that_grows_after_the_fit_is_refitted() -> void:
-	# A road behind you, so there is a Journey line at all: the opening game is
-	# where you stand, not where you have been.
+# The road behind you is drawn on the map (its own columns), so the window no
+# longer spells it out in a line of names above the map as well.
+func test_there_is_no_journey_line_over_the_map() -> void:
 	GameState.visited_games.clear()
 	GameState.visited_games.append((Data.all_games()[0] as GameData).id)
 	var modal = _open_map()
 	await _settled(modal)
-	var trail: Label = null
 	for c in modal._scroller.get_parent().get_children():
-		if c is Label and (c as Label).text.begins_with("Journey:"):
-			trail = c
-	if trail == null:
-		pending("this run has no journey line to grow")
-		return
-	var names: Array = Data.all_games().slice(0, 60).map(func(g): return g.display_name)
-	trail.text = "Journey:  " + " → ".join(names) + "  → 📍"
-	for _i in range(2):
-		await get_tree().process_frame
-	var room: Vector2 = modal._scroller.size
-	assert_gt(modal._canvas_holder.custom_minimum_size.y, room.y + 1.0,
-		"the grown line has pushed the route past its room — the case being fixed")
-	modal._refit_after_layout()
-	await _settled(modal)
-	await _settled(modal)
-	var ladder: Vector2 = modal._canvas_holder.custom_minimum_size
-	room = modal._scroller.size
-	assert_lte(ladder.y, room.y + 1.0, "and the refit fits it back down: ladder %s in %s" % [ladder, room])
-	assert_lte(ladder.x, room.x + 1.0, "and across")
+		if c is Label:
+			assert_false((c as Label).text.begins_with("Journey:"), "no Journey line")
+	assert_true(true)
 
 func test_a_short_route_is_never_blown_up() -> void:
 	# Fit only ever shrinks. A two-rung ladder in a 760px window should stay at
@@ -550,3 +527,638 @@ func test_a_bend_takes_the_gap_between_two_boxes() -> void:
 		for k in ["1|top", "1|mid", "1|low"]:
 			assert_false(LADDER._segment_hits_rect(pts[i], pts[i + 1], rects[k]),
 				"clear of %s" % k)
+
+# --- the paper map (the owner, 13 Dec 2026) -------------------------------------
+# "a cleaner version of the optimal map … allow scrolling so it can fit a larger
+# thing": covers on ruled paper, a step count over each column, your token ahead
+# of a preview, and a route bigger than its window dragged rather than shrunk.
+
+# A small route of real games: one start, a fork of two, one end.
+func _fork_cfg(preview: bool, origin: StringName = &"") -> Dictionary:
+	var g: Array = Data.all_games().slice(0, 5).map(func(x): return (x as GameData).id)
+	return {"data": {"layers": [[g[0]], [g[1], g[2]], [g[3]]], "edges": [
+		{"from": g[0], "to": g[1], "from_depth": 0, "to_depth": 1},
+		{"from": g[0], "to": g[2], "from_depth": 0, "to_depth": 1},
+		{"from": g[1], "to": g[3], "from_depth": 1, "to_depth": 2},
+		{"from": g[2], "to": g[3], "from_depth": 1, "to_depth": 2}]},
+		"current": g[0], "amulet": g[3], "preview": preview, "origin": origin}
+
+func _heads(canvas: Node) -> Array:
+	return canvas.get_children().filter(func(c): return String(c.name).begins_with("StepHead"))
+
+func test_a_preview_starts_from_your_token() -> void:
+	var here: StringName = (Data.all_games()[4] as GameData).id
+	var plain = autofree(LADDER.build(_fork_cfg(true)))
+	var from_you = autofree(LADDER.build(_fork_cfg(true, here)))
+	assert_null(plain.get_node_or_null("Origin"), "no origin given, no token")
+	assert_not_null(from_you.get_node_or_null("Origin"), "your token stands ahead of the considered game")
+	assert_eq(from_you.segments.size(), plain.segments.size() + 1,
+		"with one road from you into the game being considered")
+	assert_eq(_heads(from_you).size(), 3, "and the steps count from you: three columns after yours")
+	assert_eq(_heads(plain).size(), 2)
+
+func test_the_game_you_stand_on_is_your_token_and_is_not_a_step() -> void:
+	var canvas = autofree(LADDER.build(_fork_cfg(false)))
+	assert_eq(_heads(canvas).size(), 2, "steps 1 and 2: the column you stand on has no step")
+	var labels: Array = _heads(canvas).map(func(h): return (h as Label).text)
+	assert_eq(labels, ["step 1", "step 2"])
+	var yours: Panel = null
+	for c in canvas.get_children():
+		if c is Panel and c.get_node_or_null("PlayerMark") != null:
+			yours = c
+	assert_not_null(yours, "you stand on your game")
+	if yours != null:
+		assert_not_null(yours.get_node_or_null("Cover"), "drawn as its cover, not a circle")
+		assert_null(yours.get_node_or_null("Ring"))
+
+func test_a_columns_covers_line_up() -> void:
+	# A sideways nudge let a steep arrow clip its own column's neighbour and be
+	# bent out round the whole column (route_around), along the paper's edge.
+	var canvas = autofree(LADDER.build(_fork_cfg(false)))
+	var xs: Dictionary = {}
+	for c in canvas.get_children():
+		if c is Panel and c.tooltip_text != "" and not String(c.name).begins_with("StepHead"):
+			xs[int(round((c as Panel).position.x))] = true
+	assert_eq(xs.size(), 3, "three columns, three left edges: %s" % str(xs.keys()))
+	for seg in canvas.segments:
+		assert_lte((seg as Array).size(), 4, "and no road needed bending round a box")
+
+func test_the_paper_can_be_dragged_when_the_route_is_bigger_than_its_window() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size = Vector2(200, 150)
+	add_child_autofree(scroll)
+	var canvas = LADDER.build(_fork_cfg(false))
+	canvas.custom_minimum_size = Vector2(900, 600)
+	scroll.add_child(canvas)
+	await wait_frames(2)
+	assert_true(canvas.can_pan(), "a map bigger than its window can be dragged")
+	canvas.pan(Vector2(-120, -40))
+	await wait_frames(1)
+	assert_eq(scroll.scroll_horizontal, 120, "dragging left moves the view right")
+	assert_eq(scroll.scroll_vertical, 40, "and up moves it down")
+
+# --- the ranked view: the Optimal Path while the offering is up ---------------
+
+func _ranked():
+	var modal = _ui.open_optimal_path()
+	if not modal.is_ranked():
+		pending("the opening left fewer than two cards on offer")
+	return modal
+
+func test_the_optimal_path_ranks_the_offered_games_while_the_offering_is_up() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var rows: Array = modal._ranked
+	assert_eq(rows.size(), _ui._choices.size(), "one row per offered game")
+	var last: int = -1
+	for row in rows:
+		var st: int = int(row["steps"])
+		var key: int = 1 << 20 if st < 0 else st
+		assert_true(key >= last, "the rows run best first")
+		last = key
+	var first: Array = modal.map_data()["layers"][0]
+	for c in _ui._choices:
+		assert_true(first.has(c["slot"]), "every offered game stands in the first column")
+	assert_eq(modal.shortest_distance(), modal.best_steps() + 1,
+		"the window counts the best road from where you stand")
+	assert_not_null(modal.find_child("Origin", true, false),
+		"where you stand is the token ahead of the offering")
+
+func test_the_map_opens_on_one_road_the_best() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	assert_eq(modal._selected, [modal.best_slots()[0]], "one road is drawn: the best")
+	for row in modal._ranked:
+		var slot: StringName = row["slot"]
+		var panel: Node = modal.find_child("Choice_%s" % slot, true, false)
+		assert_not_null(panel, "%s has a row" % slot)
+		assert_eq(panel.find_child("Travel", true, false) != null, modal._selected.has(slot),
+			"only the drawn road's row offers Travel")
+
+func test_a_game_tied_for_best_is_drawn_on_its_own_too() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var other: StringName = modal._ranked[modal._ranked.size() - 1]["slot"]
+	modal.select_choice(other)
+	assert_eq(modal._selected, [other], "a click draws that game's road and no other")
+	var first: Array = modal.map_data()["layers"][0]
+	assert_eq(first.size(), modal._ranked.size(), "the offering still stands in the first column")
+
+func test_clicking_a_longer_row_draws_that_road_alone() -> void:
+	# The rows are the page's own, with the last one made LONGER when this run's
+	# offering happens to tie: which game is longer is the case under test, not luck.
+	var rows: Array = _ui._ranked_rows()
+	var best: int = 1 << 20
+	for row in rows:
+		if int(row["steps"]) >= 0:
+			best = mini(best, int(row["steps"]))
+	var longer: StringName = rows[rows.size() - 1]["slot"]
+	var made_longer: bool = int(rows[rows.size() - 1]["steps"]) <= best
+	if made_longer:
+		rows[rows.size() - 1]["steps"] = best + 2
+	var host := Node.new()
+	add_child_autofree(host)
+	var modal = MAP_MODAL.new()
+	modal.start(host, GameState.current_game_id, GameState.goal_game_id(), _choice_slots(),
+		{"choices": rows})
+	assert_false(modal._selected.has(longer), "the longer game is not drawn at first")
+	modal.select_choice(longer)
+	assert_eq(modal._selected, [longer], "a longer game is drawn on its own")
+	var dag: Array = RunGraph.open_path_dag(longer, GameState.goal_game_id())["layers"]
+	var layers: Array = modal.map_data()["layers"]
+	assert_eq(layers.size(), dag.size(), "the map is as deep as that game's road")
+	assert_true((layers[layers.size() - 1] as Array).has(GameState.goal_game_id()),
+		"and still ends at the Amulet")
+	# A road only made longer for the test has no real reason to give.
+	if not made_longer:
+		assert_ne(modal.longer_reason(longer), "", "the row says why it is longer")
+
+func test_travel_on_a_row_picks_that_game() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var row: Dictionary = modal._ranked[0]
+	var panel: Node = modal.find_child("Choice_%s" % row["slot"], true, false)
+	var go: Button = panel.find_child("Travel", true, false)
+	go.pressed.emit()
+	assert_eq(GameState.current_game_id, StringName(row["slot"]), "Travel took the run there")
+	assert_null(_ui._route_map, "and the map closed behind it")
+
+# THE HOP CAN BE STOPPED (the owner, 15 Dec 2026, after Mewgenics): Stay turns
+# back and picks nothing; Inventory holds the hop under the full inventory and
+# lets it carry on when that closes. A headless run hops instantly, so these
+# turn the animation on.
+func _hop_on_first_row():
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return null
+	await _settled(modal)
+	modal.animate_headless = true
+	var row: Dictionary = modal._ranked[0]
+	modal.travel_to(int(row["index"]), StringName(row["slot"]))
+	return modal
+
+func test_stay_turns_the_hop_back_and_picks_nothing() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	assert_true(modal.is_hopping(), "the token is on its way")
+	var stay: Button = modal.find_child("Stay", true, false)
+	assert_not_null(stay, "with a Stay button in the bar while it is")
+	var mark: Control = modal._canvas_holder.get_node("Origin").get_node("PlayerMark")
+	var from: Vector2 = mark.position
+	await get_tree().create_timer(modal.HOP_TIME * 0.4).timeout
+	stay.pressed.emit()
+	assert_false(modal.is_hopping(), "Stay ends the hop")
+	assert_eq(mark.position, from, "the token is back on your game")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, before, "and nothing was picked")
+	assert_null(modal.find_child("Stay", true, false), "the bar is the bar again")
+
+func test_the_inventory_holds_the_hop_until_it_closes() -> void:
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var slot: StringName = StringName(modal._ranked[0]["slot"])
+	var inv = modal.peek_inventory()
+	assert_not_null(inv, "the inventory opens mid-hop")
+	assert_true(modal.hop_is_held(), "and the hop holds under it")
+	assert_gt((inv.get_parent() as CanvasLayer).layer, UITheme.Layer.MAP,
+		"over the map, not behind it")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_true(modal.is_hopping(), "a held hop does not land")
+	assert_ne(GameState.current_game_id, slot, "nor pick")
+	inv.close()
+	assert_false(modal.hop_is_held(), "closing the inventory lets it carry on")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, slot, "and land where it was going")
+
+# A redraw mid-hop (another row clicked, a zoom, a refit) rebuilds the map and
+# frees the token the hop is moving. It turns the hop back rather than leaving
+# a tween driving a freed node and then picking a game you clicked away from.
+func test_choosing_another_row_mid_hop_turns_the_hop_back() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var other: StringName = StringName(modal._ranked[1]["slot"])
+	await get_tree().create_timer(modal.HOP_TIME * 0.3).timeout
+	modal.select_choice(other)
+	assert_false(modal.is_hopping(), "the hop is turned back")
+	await get_tree().create_timer(modal.HOP_TIME + 0.3).timeout
+	assert_eq(GameState.current_game_id, before, "and nothing was picked")
+	assert_eq(modal._selected, [other], "the road you clicked is drawn")
+
+func _key(action: StringName) -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	return ev
+
+func test_esc_and_tab_are_the_hops_keys() -> void:
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	modal._unhandled_input(_key(&"backpack"))
+	assert_true(modal.hop_is_held(), "Tab holds the hop under the inventory")
+	var inv = modal._peeking
+	assert_not_null(inv, "and opens it")
+	modal._unhandled_input(_key(&"ui_cancel"))
+	assert_true(modal.is_hopping(), "Esc with the inventory open is the inventory's, not the hop's")
+	inv.close()
+	modal._unhandled_input(_key(&"ui_cancel"))
+	assert_false(modal.is_hopping(), "Esc turns the hop back once it is closed")
+
+func test_closing_the_map_mid_hop_picks_nothing() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var wait: float = modal.HOP_TIME + 0.3
+	modal._finish()
+	await get_tree().create_timer(wait).timeout
+	assert_eq(GameState.current_game_id, before, "a map closed mid-hop picks nothing")
+
+func test_closing_the_map_with_the_inventory_open_leaves_no_dangling_hop() -> void:
+	var before: StringName = GameState.current_game_id
+	var modal = await _hop_on_first_row()
+	if modal == null:
+		return
+	var inv = modal.peek_inventory()
+	var wait: float = modal.HOP_TIME + 0.3
+	modal._finish()
+	await get_tree().process_frame
+	inv.close()
+	await get_tree().create_timer(wait).timeout
+	assert_eq(GameState.current_game_id, before, "nothing picked, and no error from the freed map")
+
+func test_the_header_map_mid_game_is_not_ranked() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	_ui.pick(0)
+	var later = _ui.open_optimal_path()
+	assert_false(later.is_ranked(), "with no offering up, the map is the plain route")
+
+# --- the tuck: a crowded crossing folded into bundles ---------------------------
+
+# A → B0..Bn → C, plus whatever `extra` edges ([from, from_depth, to]) are given.
+func _fan(n: int, extra: Array = []) -> Dictionary:
+	var mids: Array = []
+	var edges: Array = []
+	for i in range(n):
+		var b := StringName("b%d" % i)
+		mids.append(b)
+		edges.append({"from": &"a", "to": b, "from_depth": 0, "to_depth": 1})
+		edges.append({"from": b, "to": &"c", "from_depth": 1, "to_depth": 2})
+	var last: Array = [&"c"]
+	for e in extra:
+		edges.append({"from": e[0], "to": e[2], "from_depth": e[1], "to_depth": e[1] + 1})
+		if int(e[1]) == 1 and not last.has(e[2]):
+			last.append(e[2])
+	return {"layers": [[&"a"], mids, last], "edges": edges}
+
+func test_six_ways_through_are_left_alone() -> void:
+	var data: Dictionary = _fan(6)
+	var out: Dictionary = RouteLadder.tuck(data, 6)
+	assert_false(out.has("tucked"), "six games between the same two is not too many")
+	assert_eq((out["layers"][1] as Array).size(), 6)
+
+func test_the_seventh_way_through_goes_into_a_bundle() -> void:
+	var out: Dictionary = RouteLadder.tuck(_fan(9), 6)
+	var mid: Array = out["layers"][1]
+	assert_eq(mid.size(), 7, "six games stay, and one bundle holds the rest")
+	var more: StringName = _bundle_in(mid)
+	assert_ne(more, &"", "the bundle stands in the column")
+	assert_eq(out["tucked"][more]["from"], &"a", "it is the road from a…")
+	assert_eq(out["tucked"][more]["to"], &"c", "…to c")
+	assert_eq((out["tucked"][more]["games"] as Array).size(), 3, "three games are in it")
+	var into: bool = false
+	var out_of: bool = false
+	for e in out["edges"]:
+		into = into or (e["from"] == &"a" and e["to"] == more)
+		out_of = out_of or (e["from"] == more and e["to"] == &"c")
+	assert_true(into and out_of, "the road through the folded games runs through the box")
+
+func test_a_game_with_more_connections_stays_on_the_map() -> void:
+	# b8 also leads to d, and it alone does: folding it would strand d.
+	# b7 also leads to e beside b6, so it has more roads than a one-path game.
+	var out: Dictionary = RouteLadder.tuck(_fan(9, [[&"b8", 1, &"d"], [&"b7", 1, &"e"], [&"b6", 1, &"e"]]), 6)
+	var mid: Array = out["layers"][1]
+	for keep in [&"b6", &"b7", &"b8"]:
+		assert_true(mid.has(keep), "%s has more than one road, so it stays" % keep)
+	var folded: Array = _folded(out)
+	for id in folded:
+		assert_false([&"b6", &"b7", &"b8"].has(id), "only one-path games are folded")
+
+func test_a_game_with_two_roads_is_never_folded_even_past_the_limit() -> void:
+	# Nine ways through, and only two of them (b0, b1) have one road each: the
+	# other seven all also lead to e, so they stay and the column keeps nine-ish.
+	var extra: Array = []
+	for i in range(2, 9):
+		extra.append([StringName("b%d" % i), 1, &"e"])
+	var out: Dictionary = RouteLadder.tuck(_fan(9, extra), 6)
+	var folded: Array = _folded(out)
+	folded.sort_custom(func(x, y): return String(x) < String(y))
+	assert_eq(folded, [&"b0", &"b1"], "only the one-road games are folded")
+
+func test_each_pair_gets_its_own_bundle() -> void:
+	# a → c through nine games, and a → f through nine more: two bundles, one each.
+	var data: Dictionary = _fan(9)
+	for i in range(9):
+		var b := StringName("g%d" % i)
+		(data["layers"][1] as Array).append(b)
+		data["edges"].append({"from": &"a", "to": b, "from_depth": 0, "to_depth": 1})
+		data["edges"].append({"from": b, "to": &"f", "from_depth": 1, "to_depth": 2})
+	(data["layers"][2] as Array).append(&"f")
+	var out: Dictionary = RouteLadder.tuck(data, 6)
+	assert_eq(out["tucked"].size(), 2, "one bundle per pair of games")
+	var ends: Array = []
+	for k in out["tucked"]:
+		ends.append("%s>%s" % [out["tucked"][k]["from"], out["tucked"][k]["to"]])
+	ends.sort()
+	assert_eq(ends, ["a>c", "a>f"])
+
+func test_the_map_draws_a_bundle_named_x_to_y() -> void:
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	assert_not_null(box, "the folded games have their bundle")
+	assert_eq((box.bundle["games"] as Array).size(), 9,
+		"every one-road game between the two is bundled")
+	assert_eq(box.title(box.bundle), "a to c", "named for the two games it runs between")
+
+func test_a_games_cover_is_its_name() -> void:
+	# The owner, 15 Dec 2026: with the cover whole, no name chip under it; the box
+	# is all cover and the name is the hover.
+	var cfg: Dictionary = _fork_cfg(false)
+	cfg["through_limit"] = 6    # the fork's two middle games, not a bundle of them
+	var canvas: Control = LADDER.build(cfg)
+	add_child_autofree(canvas)
+	var g1: GameData = GameLoop2.game_at(cfg["data"]["layers"][1][0])
+	var box: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c.tooltip_text.contains(g1.display_name):
+			box = c
+	assert_not_null(box, "the game is on the map, named in its hover")
+	if box == null:
+		return
+	assert_null(box.find_child("Caption", true, false), "with no name chip under its cover")
+	var cover: Control = box.find_child("Frame", false, false)
+	assert_almost_eq(cover.size.y, minf(box.size.y - 2.0, box.size.x / RouteLadder.COVER_ASPECT) * RouteLadder.COVER_SCALE, 0.5,
+		"the cover is as big as its box allows, with no room kept for a name")
+	var amulet: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c.find_child("AmuletMark", false, false) != null:
+			amulet = c
+	assert_not_null(amulet, "the Amulet keeps its 🏆, on its cover")
+
+func test_a_box_is_its_covers_shape_in_any_room() -> void:
+	# The owner, 15 Dec 2026: no paper above and below a cover in a tall window;
+	# the box takes the cover's 3:4 and a tall room draws wider covers.
+	for room in [Vector2(900, 700), Vector2(900, 300), Vector2(400, 700), Vector2.ZERO]:
+		var cfg: Dictionary = _fork_cfg(false)
+		cfg["through_limit"] = 6
+		if room != Vector2.ZERO:
+			cfg["room"] = room
+		var canvas: Control = autofree(LADDER.build(cfg))
+		for c in canvas.get_children():
+			var frame: Control = c.get_node_or_null("Frame") if c is Panel else null
+			if frame == null:
+				continue
+			var k: float = RouteLadder.COVER_SCALE
+			assert_almost_eq(frame.size.y, ((c as Control).size.y - 2.0) * k, 1.0,
+				"in a %s room the cover is its box's height, less the air round it" % str(room))
+			assert_almost_eq(frame.size.x, (c as Control).size.x * k, 1.0, "and its width")
+
+func _history_cfg() -> Dictionary:
+	# Three stops behind the fork's first game: a start with no offering, then two
+	# picks from offerings of three, each from a different spot.
+	var cfg: Dictionary = _fork_cfg(false)
+	var g: Array = Data.all_games().slice(5, 12).map(func(x): return (x as GameData).id)
+	var here: StringName = cfg["current"]
+	cfg["history"] = [
+		{"options": [], "chosen": g[0]},
+		{"options": [g[1], g[2], g[3]], "chosen": g[3]},
+		{"options": [g[4], here, g[5]], "chosen": here},
+	]
+	return cfg
+
+func test_the_road_behind_you_is_drawn_to_the_left_in_the_spots_you_picked_from() -> void:
+	var cfg: Dictionary = _history_cfg()
+	var canvas: Control = autofree(LADDER.build(cfg))
+	var plain: Control = autofree(LADDER.build(_fork_cfg(false)))
+	var past: Array = canvas.get_children().filter(func(c): return c.has_meta("past_step"))
+	# game 1 (alone), game 2 (three), and your own game's two rivals.
+	assert_eq(past.size(), 1 + 3 + 2, "every stop behind you, with what it was picked over")
+	var you: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c.get_node_or_null("PlayerMark") != null:
+			you = c
+	var g2: Array = past.filter(func(c): return int(c.get_meta("past_step")) == 2)
+	g2.sort_custom(func(a, b): return a.position.y < b.position.y)
+	assert_true(String(g2[2].name).ends_with(String(cfg["history"][1]["chosen"])),
+		"game 2 was picked from the bottom, and stands at the bottom")
+	for c in past:
+		assert_lt(c.position.x, you.position.x + 1.0, "behind you: to the left (or beside your game)")
+	var mine: Array = past.filter(func(c): return int(c.get_meta("past_step")) == 3)
+	var ys: Array = mine.map(func(c): return c.position.y)
+	ys.append(you.position.y)
+	ys.sort()
+	assert_almost_eq(float(ys[1]), you.position.y, 0.5, "your game in the middle, where you picked it")
+	assert_eq(canvas.segments.size(), plain.segments.size() + 2, "and the two roads you walked")
+	assert_almost_eq(canvas.ahead_size().x, plain.custom_minimum_size.x, 1.0,
+		"the window is fitted to the road ahead; the road behind is scrolled back to")
+
+func test_set_current_game_keeps_what_each_stop_was_picked_from() -> void:
+	GameState.reset_run()
+	GameState.current_game_id = &""
+	GameState.set_current_game(&"hades")
+	GameState.set_current_game(&"balatro", [&"noita", &"balatro", &"ftl"])
+	assert_eq(GameState.path_offers.size(), GameState.path_taken.size(), "one per stop")
+	assert_eq(GameState.path_offers[0], [], "the start was not picked from an offering")
+	assert_eq(GameState.path_offers[1], [&"noita", &"balatro", &"ftl"])
+	# …and a save carries it back.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveSystem._build_payload()))
+	GameState.path_offers.clear()
+	SaveSystem._apply_save_data(saved)
+	assert_eq(GameState.path_offers.size(), 2, "the save keeps every stop's offering")
+	assert_eq(GameState.path_offers[1], [&"noita", &"balatro", &"ftl"])
+	GameState.reset_run()
+
+func test_marks_stand_off_the_covers_so_the_covers_show() -> void:
+	# The owner, 15 Dec 2026: the Amulet's 🏆 and a bundle's +N centred on the
+	# cover's top-right corner, the character at its bottom-left, each half off it.
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var bundle: Control = canvas.find_child("Bundle", true, false)
+	var count: Control = bundle.find_child("Count", true, false)
+	var top: Control = bundle.find_child("Frame", true, false)
+	assert_almost_eq(count.position + count.size * 0.5,
+		Vector2(top.position.x + top.size.x, top.position.y), Vector2(1, 1),
+		"the count is centred on the top card's top-right corner")
+	for c in canvas.get_children():
+		var cup: Control = c.get_node_or_null("AmuletMark") if c is Panel else null
+		if cup != null:
+			var f: Control = c.get_node("Frame")
+			assert_almost_eq(cup.position + cup.size * 0.5,
+				Vector2(f.position.x + f.size.x, f.position.y), Vector2(1, 1),
+				"the 🏆 is centred on the Amulet's top-right corner")
+		var mark: Control = c.get_node_or_null("PlayerMark") if c is Panel else null
+		if mark != null:
+			var f: Control = c.get_node("Frame")
+			assert_lt(mark.position.x, f.position.x, "the character stands out past the cover's left")
+			assert_gt(mark.position.y + mark.size.y, f.position.y + f.size.y * 0.9,
+				"at its foot")
+
+# Marks are scaled with the cover they sit on (the owner, 15 Dec 2026: "size
+# them properly on zooms"), within a floor and a ceiling, and still centred on
+# the corner they straddle.
+func test_marks_scale_with_the_zoom() -> void:
+	var seen: Array = []
+	for z in [0.5, 1.0, 1.5]:
+		var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
+			"zoom": z})
+		add_child_autofree(canvas)
+		var count: Control = canvas.find_child("Bundle", true, false).find_child("Count", true, false)
+		seen.append(count.scale.x)
+		assert_almost_eq(count.pivot_offset, count.size * 0.5, Vector2(0.01, 0.01),
+			"scaled about its centre, so it stays on the corner")
+	assert_lt(seen[0], seen[1], "smaller zoomed out")
+	assert_gt(seen[2], seen[1], "bigger zoomed in")
+	assert_gte(seen[0], RouteLadder.MARK_SCALE_MIN, "never below the floor")
+	assert_lte(seen[2], RouteLadder.MARK_SCALE_MAX + 0.001, "nor past the ceiling")
+
+# FRACTURE 10's way home: the goal is the start, marked 🏠, and the token you
+# stand on carries the Amulet (docs/fracture-design.md §7.5).
+func test_the_way_home_marks_home_and_carries_the_amulet() -> void:
+	var was: bool = GameState.carrying_amulet
+	GameState.carrying_amulet = true
+	var canvas: Control = RouteLadder.build({"data": _fan(2), "current": &"a", "amulet": &"c",
+		"origin": &"z", "preview": true})
+	add_child_autofree(canvas)
+	GameState.carrying_amulet = was
+	var cup: Label = canvas.find_child("AmuletMark", true, false)
+	assert_not_null(cup, "the goal is marked")
+	if cup != null:
+		assert_eq(cup.text, "🏠", "as home")
+	var origin: Node = canvas.get_node_or_null("Origin")
+	assert_not_null(origin, "you stand ahead of the road")
+	if origin != null:
+		var held: Control = origin.find_child("CarriedAmulet", true, false)
+		assert_not_null(held, "with the Amulet in hand")
+		var cover: Control = origin.get_node_or_null("Frame")
+		var who: Control = origin.find_child("Character", true, false)
+		if held != null and cover != null:
+			var mid: Vector2 = held.get_global_rect().get_center()
+			var corner: Vector2 = cover.get_global_rect().position + Vector2(cover.size.x, 0.0)
+			assert_almost_eq(mid, corner, Vector2(1, 1), "centred on the cover's top-right corner")
+			if who != null:
+				assert_false(who.get_global_rect().has_point(mid), "not on the character")
+
+# …and a game you walked before the turnaround is not dimmed on the way home:
+# it has been transmuted into one you have not played.
+func test_the_way_home_does_not_dim_what_the_collapse_transmuted() -> void:
+	var games: Array = Data.all_games().slice(0, 4)
+	var a: StringName = games[0].id
+	var mid: StringName = games[1].id
+	var c: StringName = games[2].id
+	var other: StringName = games[3].id
+	var data := {"layers": [[a], [mid], [c]], "edges": [
+		{"from": a, "to": mid, "from_depth": 0, "to_depth": 1},
+		{"from": mid, "to": c, "from_depth": 1, "to_depth": 2}]}
+	var was: bool = GameState.carrying_amulet
+	var seen: Array = GameState.visited_games.duplicate()
+	var t: Dictionary = GameLoop2.transmuted.duplicate()
+	GameState.visited_games.append(mid)
+	var dims := func(at: StringName = mid, depth: int = 1) -> bool:
+		var canvas: Control = RouteLadder.build({"data": data, "current": a, "amulet": c})
+		add_child_autofree(canvas)
+		for box in canvas.get_children():
+			if box is Panel and String(box.get_meta("route_key", "")) == RouteLadder.node_key(depth, at):
+				for k in box.get_children():
+					if k is TextureRect:
+						return (k as CanvasItem).modulate.a < 0.9
+		return false
+	var before_turn: bool = dims.call()
+	GameLoop2.transmuted[mid] = other
+	GameState.carrying_amulet = true
+	var on_way_home: bool = dims.call()
+	GameState.visited_games.append(c)
+	var home_dim: bool = dims.call(c, 2)
+	GameState.carrying_amulet = was
+	GameState.visited_games = seen
+	GameLoop2.transmuted = t
+	assert_true(before_turn, "a game you have been to is dimmed")
+	assert_false(on_way_home, "but not once the Collapse has turned it into one you haven't played")
+	assert_false(home_dim, "and home, where you started, is the goal and never dimmed")
+
+func test_a_bundle_flickers_through_its_games() -> void:
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	var first: int = box.shown_index()
+	box._process(RouteLadder.BUNDLE_FLICKER + 0.01)
+	assert_eq(box.shown_index(), (first + 1) % box.games().size(), "the next game's cover shows")
+
+func test_clicking_a_bundle_opens_a_page_of_its_games_that_open_their_cards() -> void:
+	var clicked: Array = []
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
+		"on_node": func(id: StringName, depth: int): clicked.append([id, depth])})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	var page: Window = box.open_page()
+	assert_true(page.visible, "the page opens")
+	for id in box.games():
+		assert_not_null(page.find_child("Game_%s" % id, true, false), "%s is on it" % id)
+	var pick: StringName = box.games()[0]
+	(page.find_child("Game_%s" % pick, true, false) as Button).pressed.emit()
+	assert_eq(clicked, [[pick, 1]], "a game on the page opens its card")
+
+func test_a_bundle_draws_no_title_and_is_named_in_its_hover() -> void:
+	# The owner, 15 Dec 2026: the "X to Y" under the stack took room and read badly
+	# zoomed out; the bundle is a box like any game's, named in its hover.
+	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
+		"room": Vector2(500, 400)})
+	add_child_autofree(canvas)
+	var box: Control = canvas.find_child("Bundle", true, false)
+	assert_null(box.find_child("Caption", true, false), "no title chip under the stack")
+	assert_true(box.tooltip_text.begins_with("a to c"), "its name is the hover")
+	var game_box: Control = null
+	for c in canvas.get_children():
+		if c is Panel and c != box and c.get_node_or_null("Frame") != null:
+			game_box = c
+	assert_almost_eq(box.size.y, game_box.size.y, 0.5, "and it is no taller than a game's box")
+
+func _bundle_in(layer: Array) -> StringName:
+	for id in layer:
+		if RouteLadder.is_more(id):
+			return id
+	return &""
+
+func _folded(out: Dictionary) -> Array:
+	var ids: Array = []
+	for k in out.get("tucked", {}):
+		ids.append_array(out["tucked"][k]["games"])
+	return ids
+
+func test_every_shared_connection_is_bundled_by_default() -> void:
+	assert_eq(RouteLadder.THROUGH_LIMIT, 0, "the owner chose to bundle every shared connection")
+	var canvas: Control = RouteLadder.build({"data": _fan(2), "current": &"a", "amulet": &"c"})
+	add_child_autofree(canvas)
+	var box = canvas.find_child("Bundle", true, false)
+	assert_not_null(box, "two games between the same pair are already a bundle")
+	var count: Label = box.find_child("Count", true, false)
+	assert_eq(count.text, "+2")
+	assert_eq(count.get_theme_font_size("font_size"), UITheme.FONT_LEAD, "the count reads at a glance")
+
+func test_a_limit_of_zero_bundles_every_one_road_game() -> void:
+	# Two ways through: under the usual limit they stay; at 0 both are bundled.
+	assert_false(RouteLadder.tuck(_fan(2), 3).has("tucked"))
+	var out: Dictionary = RouteLadder.tuck(_fan(2), 0)
+	assert_eq(_folded(out).size(), 2, "both one-road games go into the bundle")
+	assert_false(RouteLadder.tuck(_fan(1), 0).has("tucked"), "a bundle of one is never made")

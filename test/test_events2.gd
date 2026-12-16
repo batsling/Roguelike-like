@@ -607,21 +607,25 @@ func test_an_event_is_not_staged_when_its_tag_has_no_games() -> void:
 func test_punch_off_is_staged_when_mecha_games_do_exist() -> void:
 	# The other half of the same rule — the gate must not be so eager that it
 	# hides the event when the pool is fine.
+	#
+	# Asked of the GATES, not of the dice. This used to roll 60 arrivals and
+	# expect Punch Off among them; it is one Common of ten eligible, and 60 rolls
+	# miss it about one run in two hundred (measured 1/200, 15 Dec 2026) — the
+	# "Punch Off should reach the board" flake. Whether an eligible event is
+	# drawn is the shuffle bag's job, tested below; this is whether it is
+	# eligible at all.
 	assert_false(EventSystem.games_with_tag(&"mecha").is_empty(),
 		"the catalog carries mecha games")
 	var node: StringName = _some_dead_end()
 	if node == &"":
+		pending("the filtered catalog has no dead end to stage it at")
 		return
 	GameState.games_played = 10   # its other gate — see the test above
 	var ev: EventData2 = _event(PUNCH)
-	var staged: bool = false
-	for _i in range(60):
-		GameState.events_seen.clear()
-		GameState.event_nodes_fired.clear()
-		if EventSystem.roll_for_arrival(node) == ev:
-			staged = true
-			break
-	assert_true(staged, "Punch Off should reach the board when mecha games exist")
+	assert_eq(EventSystem.blockers_for(ev, node), PackedStringArray(),
+		"nothing gates Punch Off off a dead end when mecha games exist")
+	assert_true(EventSystem._eligible_for(node).has(ev),
+		"so it is in the pool an arrival draws from")
 
 
 func test_every_authored_event_has_its_art() -> void:
