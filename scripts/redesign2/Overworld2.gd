@@ -500,14 +500,17 @@ var _select_head: Label
 # The Optimal Path button at the other end of its line (_fit_select_head).
 var _select_head_btn: Button
 # THE OFFERING IS THE OPTIMAL PATH (the owner, 17 Dec 2026). While a game is being
-# chosen, the left column holds the Optimal Path itself (RunMapModal, embedded)
-# in place of the three cards, which are gone; Hide takes it away and shows the
-# goals checklist that was under it. Only the stay-or-return pair (§10), which is
-# not a routing choice, is still drawn as cards.
-var _offer_path_host: Control = null     # where it is mounted, in the select panel
-var _offer_path: Control = null          # the embedded RunMapModal, while it is up
-var _offer_path_hidden: bool = false     # the player pressed Hide
+# chosen, the Optimal Path opens by itself as a window over the page, in place of
+# the three cards, which are gone; behind it the left column is the goals
+# checklist as it always was ("The optimal path should still be a popup, behind
+# it should still be the checklist as if that section didn't change"). Its own
+# Close (or Hide in the heading) puts it away for this offering; → Optimal Path
+# brings it back. Only the stay-or-return pair (§10), which is not a routing
+# choice, is still drawn as cards.
+var _offer_path: Control = null          # the window, while it is up
+var _offer_path_hidden: bool = false     # the player put it away
 var _offer_path_sig: String = ""         # what it was built for (see _render_offer_path)
+var _offer_path_for: String = ""         # which offering the Hide was for
 var _hover_row: Control = null           # the cards' hover line, which goes with them
 # What holds the title in from the button's side when the line is short.
 var _select_head_box: MarginContainer
@@ -803,6 +806,7 @@ func start_run(character_id: StringName = &"", player_id: StringName = Data.BASI
 	# already exists, so without this the player answers the wrong question).
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	_close_start_picker()
 	# …and the run's own record, which is about to be a record of a run that no
 	# longer exists (GameLog is cleared with the run).
@@ -1082,6 +1086,7 @@ func choose_start(index: int) -> void:
 	# a player.
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	_close_start_picker()
 	GameState.start_game_id = game.id
 	GameState.set_current_game(game.id)
@@ -1576,6 +1581,7 @@ func pick(index: int) -> void:
 	# describing.
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	# A Dash pick spends a charge (§4) — it's the "select any connected game" verb.
 	_dashed_here = _dash_mode
 	if _dash_mode:
@@ -2334,6 +2340,11 @@ func open_map() -> Node:
 # are different questions and they now open different things, and the button says
 # which one it is rather than both saying `Map`.
 func open_optimal_path() -> Node:
+	# While the offering is up, the offering's own window IS the Optimal Path.
+	if _offer_path_wanted():
+		set_offer_path_hidden(false)
+		_render_offer_path()
+		return offer_path()
 	var choice_ids: Array = []
 	if _phase == Phase.SELECT:
 		for c in _choices:
@@ -3452,6 +3463,7 @@ func _open_post_game() -> void:
 	# layer above this screen — it would otherwise sit on top of the haul with the
 	# chests and the payout hidden behind it.
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	# …and so does the XP card. Its climb is the summary's first page, drawn there
 	# in full; left up, the corner card sat over the summary's own buttons (the
 	# test bot's look at the screen, 10 Dec 2026: "Rank-up reward" half hidden).
@@ -7119,9 +7131,7 @@ func _refresh_stage() -> void:
 	if select_wrap is Control:
 		(select_wrap as Control).visible = choosing
 	_play_panel.visible = _phase != Phase.OVER or _resolving
-	# The goals checklist is BEHIND the Optimal Path: shown when it is hidden.
-	_report_panel.visible = (_phase != Phase.OVER or _resolving) \
-		and not (choosing and offer_path_shown())
+	_report_panel.visible = _phase != Phase.OVER or _resolving
 	# The report-only parts of the panel: without a game in hand there is nothing to
 	# launch, retry or complete.
 	var playing: bool = _phase == Phase.PLAYING
@@ -7236,7 +7246,7 @@ func _offer_path_wanted() -> bool:
 	return _phase == Phase.SELECT and not _asking_return() and not _choices.is_empty() \
 		and GameState.goal_game_id() != &""
 
-# Whether the Optimal Path is showing in the left column right now. An armed verb
+# Whether the Optimal Path window is up over the page right now. An armed verb
 # shows it even after a Hide: the verb's targets are its rows.
 func offer_path_shown() -> bool:
 	return _offer_path_wanted() and (not _offer_path_hidden or _armed_verb != &"")
@@ -7265,16 +7275,19 @@ func _refresh_select_head_btn() -> void:
 		_select_head_btn.tooltip_text = "The shortest road from here to the Amulet, rung by rung."
 	elif offer_path_shown():
 		_select_head_btn.text = "Hide"
-		_select_head_btn.tooltip_text = "Put the Optimal Path away and show your goals."
+		_select_head_btn.tooltip_text = "Put the Optimal Path window away."
 	else:
 		_select_head_btn.text = "→  Optimal Path"
 		_select_head_btn.tooltip_text = "Show the Optimal Path again: the games on offer, best first, and their roads."
 
 func _render_offer_path() -> void:
+	# A NEW OFFERING opens it again: a Hide is for the offering it was pressed on.
+	var here: String = "%s|%d" % [String(GameState.current_game_id), GameState.games_played]
+	if here != _offer_path_for:
+		_offer_path_for = here
+		_offer_path_hidden = false
 	_refresh_select_head_btn()
-	var shown: bool = offer_path_shown()
-	_offer_path_host.visible = shown
-	if not shown:
+	if not offer_path_shown():
 		_dismiss_offer_path()
 		return
 	var rows: Array = _offer_rows()
@@ -7286,18 +7299,21 @@ func _render_offer_path() -> void:
 		return
 	_offer_path_sig = sig
 	var keep: StringName = &""
+	var at: Variant = null
+	var mini: bool = false
 	if offer_path() != null:
 		var sel: Array = _offer_path.get("_selected")
 		keep = StringName(sel[0]) if not sel.is_empty() else &""
-		_offer_path.queue_free()
-		_offer_path_host.remove_child(_offer_path)
+		at = _offer_path.panel_position()
+		mini = bool(_offer_path.get("_minimized"))
+		_drop_offer_path()
 	var choice_ids: Array = rows.map(func(r): return r["slot"])
 	var m = load(RUN_MAP_MODAL_SCRIPT).new()
 	m.name = "OfferPath"
-	m.start_embedded(_offer_path_host, GameState.current_game_id, GameState.goal_game_id(),
-		choice_ids, {
+	m.start(self, GameState.current_game_id, GameState.goal_game_id(), choice_ids, {
 			"choices": rows,
 			"selected": keep,
+			"offer_chart": false,
 			"travel": func(i: int): pick(i),
 			"open": func(i: int): open_choice(i),
 			"armed": func() -> StringName: return _armed_verb,
@@ -7305,19 +7321,36 @@ func _render_offer_path() -> void:
 			"inventory": func(): return peek_inventory(),
 			"to_full": func(): open_full_map(),
 		})
+	# Its own Close (or Escape) is a Hide: the checklist behind it stays.
+	m.finished.connect(func():
+		if _offer_path == m:
+			_offer_path = null
+			_offer_path_sig = ""
+			_offer_path_hidden = true
+			_refresh_select_head_btn())
 	_offer_path = m
-	_queue_fit_offer_path()
+	# Bound to the window, so a call it is freed before is dropped with it.
+	if at != null:
+		m.place_at.call_deferred(at)
+	if mini:
+		m.set_minimized.call_deferred(true)
+
+# Take the window down without counting it as the player's Hide.
+func _drop_offer_path() -> void:
+	var m = _offer_path
+	_offer_path = null
+	if m == null or not is_instance_valid(m):
+		return
+	m.close_node_card()
+	var layer: Node = m.get_parent()
+	if layer is CanvasLayer:
+		layer.queue_free()
+	else:
+		m.queue_free()
 
 func _dismiss_offer_path() -> void:
-	if offer_path() != null:
-		_offer_path.close_node_card()
-		_offer_path.queue_free()
-		if _offer_path.get_parent() != null:
-			_offer_path.get_parent().remove_child(_offer_path)
-	_offer_path = null
+	_drop_offer_path()
 	_offer_path_sig = ""
-	if _offer_path_host != null:
-		_offer_path_host.visible = false
 
 # Every offered game as a row: the ranked rows (`_ranked_rows`), plus the line
 # that says what the card's badges used to.
@@ -7369,34 +7402,6 @@ func _offer_flag(choice: Dictionary) -> Array:
 	if bits.is_empty():
 		return []
 	return ["  ".join(bits), color, tip]
-
-# The Optimal Path's height: everything the window leaves the left column once
-# the rest of it (the heading, the chips) is paid for, the way the checklist's
-# ceiling is worked out (_fit_checklist).
-const OFFER_PATH_MIN_H := 320.0
-var _fit_offer_path_queued: bool = false
-
-func _queue_fit_offer_path() -> void:
-	if _fit_offer_path_queued:
-		return
-	_fit_offer_path_queued = true
-	_fit_offer_path.call_deferred()
-
-func _fit_offer_path() -> void:
-	_fit_offer_path_queued = false
-	if _offer_path_host == null or not _offer_path_host.visible or _scroll == null \
-			or _left_col == null or _scroll.get_child_count() == 0:
-		return
-	var room: float = _scroll.size.y
-	if room <= 0.0:
-		return
-	var page: Control = _scroll.get_child(0)
-	var main_row: Control = _left_col.get_parent()
-	var outside: float = page.get_combined_minimum_size().y - main_row.get_combined_minimum_size().y
-	var beside: float = _left_col.get_combined_minimum_size().y - _offer_path_host.custom_minimum_size.y
-	var want: float = floorf(maxf(OFFER_PATH_MIN_H, room - outside - beside))
-	if absf(want - _offer_path_host.custom_minimum_size.y) >= 1.0:
-		_offer_path_host.custom_minimum_size.y = want
 
 func _show_preview(index: int) -> void:
 	if _offering != null:
@@ -9311,14 +9316,6 @@ func _build_ui() -> void:
 	_choices_row.add_theme_constant_override("h_separation", UITheme.GAP_LOOSE)
 	_choices_row.add_theme_constant_override("v_separation", UITheme.GAP_WIDE)
 	_select_box.add_child(_choices_row)
-	# …and where the Optimal Path stands instead of them (_render_offer_path). A
-	# bare Control the page gives a height (_fit_offer_path); the map fills it.
-	_offer_path_host = Control.new()
-	_offer_path_host.name = "OfferPathHost"
-	_offer_path_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_offer_path_host.mouse_filter = Control.MOUSE_FILTER_PASS
-	_offer_path_host.visible = false
-	_select_box.add_child(_offer_path_host)
 
 	# Hover preview: the enemy's PORTRAIT and one line about it, side by side.
 	#
@@ -9623,7 +9620,6 @@ func _build_ui() -> void:
 	_left_col.minimum_size_changed.connect(_queue_fit_checklist)
 	# …and the window: a resize is a different amount of room.
 	_scroll.resized.connect(_queue_fit_checklist)
-	_scroll.resized.connect(_queue_fit_offer_path)
 	_scroll.resized.connect(_queue_fit_board)
 	_right_col.minimum_size_changed.connect(_queue_fit_board)
 	# Built here rather than in _ready: it fills these two containers, so it cannot

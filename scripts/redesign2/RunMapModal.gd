@@ -149,32 +149,21 @@ var _peeking: Node = null               # …which is open now, the hop held und
 # A headless run has no frames to see a hop in, so travel is instant there; a
 # test of the hop itself turns this on.
 var animate_headless: bool = false
-var _list_box: BoxContainer = null
+var _list_box: VBoxContainer = null
 const LIST_W := 300.0
 
-# EMBEDDED ON THE RUN PAGE (the owner, 17 Dec 2026: "i'd like this module to appear
-# instead of the original selecting three on the same page as the grid"). The
-# offering's three cards are gone; while a game is being chosen, the Optimal Path
-# IS the offering, mounted in the page's left column beside the board at the size
-# the column gives it (`start_embedded`). Same model, same list, same map, same
-# Travel; what differs is the furniture: no title bar to drag, no minimise or
-# Close (the page's own Hide does that), the list a strip ACROSS THE TOP so the
-# map under it has the column's whole width, and the game card a popup on a
-# layer of its own so it can open over the board beside the column.
-var _embedded: bool = false
-# options.open: Callable(index) — the page's `open_choice`, the full game card
-# (and where an armed Bash or Transmute is fired). A selected row's cover opens it.
+# THE OFFERING'S OWN WINDOW (the owner, 17 Dec 2026): while a game is being chosen
+# the page opens this by itself with the offered games as rows, and hands it
+# what a card used to do.
+# options.open: Callable(index) — the page's `open_choice`, which is also where an
+# armed Bash or Transmute is fired.
 var _open_game: Callable = Callable()
 # options.armed: Callable() -> StringName — the verb the page has armed, if any.
 # While one is up, a click on any row is that verb's aim, not a selection.
 var _armed: Callable = Callable()
-# The layer the game card opens on when embedded: above the page and the board.
-var _popup_layer: CanvasLayer = null
 # options.aim_colors: {verb: Color} — a row under an armed verb wears its colour,
 # as the cards did, so a click that fires something looks like it will.
 var _aim_colors: Dictionary = {}
-# A strip row's width when the list runs across the top.
-const STRIP_ROW_W := 182.0
 
 func start(host: Node, current: StringName, amulet: StringName, choice_ids: Array = [],
 		options: Dictionary = {}) -> void:
@@ -192,44 +181,13 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 	_layer.add_child(self)
 	_build()
 
-# THE OFFERING ON THE PAGE: the same map, mounted IN `host` (a Control the page
-# sizes) rather than floating on a layer of its own. See `_embedded`.
-func start_embedded(host: Control, current: StringName, amulet: StringName,
-		choice_ids: Array = [], options: Dictionary = {}) -> void:
-	_embedded = true
-	_setup(current, amulet, choice_ids, options)
-	_open_game = options.get("open", Callable())
-	_armed = options.get("armed", Callable())
-	mouse_filter = Control.MOUSE_FILTER_PASS
-	host.add_child(self)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_aim_colors = options.get("aim_colors", {})
-	_popup_layer = CanvasLayer.new()
-	_popup_layer.name = "OfferPathPopups"
-	_popup_layer.layer = UITheme.Layer.MAP
-	add_child(_popup_layer)
-	_build()
-	resized.connect(_on_embed_resized)
+# Where the window stands, and putting it back there: the page rebuilds the
+# offering's window when the offering changes (a Bash, a Scramble), and a window
+# the player dragged aside should not jump back over the checklist.
+func place_at(at: Vector2) -> void:
+	_move_panel(at)
 
-# The page gave the column a new height (its fit runs after it lays out): fit
-# the road to the new room, from the top, as if it had just opened.
-var _embed_size: Vector2 = Vector2.ZERO
-func _on_embed_resized() -> void:
-	_hold_panel_to_size()
-	if size.y < 2.0 or (size - _embed_size).abs().x + (size - _embed_size).abs().y < 4.0:
-		return
-	var first: bool = _embed_size == Vector2.ZERO
-	_embed_size = size
-	if first and not _auto_zoomed:
-		return              # the first build's own _settle is on its way
-	_auto_zoomed = false
-	_settle_waits = 0
-	_set_zoom(1.0)
-
-func is_embedded() -> bool:
-	return _embedded
-
-# What both ways in share: the model, and which game's road is drawn first.
+# The model, and which game's road is drawn first.
 func _setup(current: StringName, amulet: StringName, choice_ids: Array, options: Dictionary) -> void:
 	_current = current
 	_amulet = amulet
@@ -241,6 +199,9 @@ func _setup(current: StringName, amulet: StringName, choice_ids: Array, options:
 	_ranked = rank_rows(options.get("choices", []))
 	_travel = options.get("travel", Callable())
 	_peek = options.get("inventory", Callable())
+	_open_game = options.get("open", Callable())
+	_armed = options.get("armed", Callable())
+	_aim_colors = options.get("aim_colors", {})
 	var best: Array = best_slots()
 	_selected = [best[0]] if not best.is_empty() else []
 	# Kept across a rebuild of the same offering (options.selected): the road the
@@ -395,21 +356,17 @@ func longer_reason(slot: StringName) -> String:
 
 func _build() -> void:
 	for c in get_children():
-		if c != _popup_layer:
-			c.queue_free()
-	_panel = _build_embedded_panel() if _embedded else _build_floating_panel()
+		c.queue_free()
+	_panel = _build_floating_panel()
 
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	_rows = root
 	var margin := MarginContainer.new()
-	var m: int = 0 if _embedded else 16
-	margin.add_theme_constant_override("margin_left", m)
-	margin.add_theme_constant_override("margin_right", m)
-	margin.add_theme_constant_override("margin_top", 0 if _embedded else 10)
-	margin.add_theme_constant_override("margin_bottom", 0 if _embedded else 14)
-	if _embedded:
-		root.add_theme_constant_override("separation", UITheme.GAP_SNUG)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	margin.add_child(root)
 	_panel.add_child(margin)
 
@@ -432,12 +389,7 @@ func _build() -> void:
 	var scroller := ScrollContainer.new()
 	scroller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if is_ranked() and _embedded:
-		# The list ACROSS THE TOP, so the map under it has the column's width:
-		# the road runs left to right, a column per step, and width is what it spends.
-		root.add_child(_build_choice_list())
-		root.add_child(scroller)
-	elif is_ranked():
+	if is_ranked():
 		var split := HBoxContainer.new()
 		split.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -455,17 +407,6 @@ func _build() -> void:
 	# claim as they go in — sizing the window before Godot has run its layout
 	# pass just gets overwritten by the ladder on the way through.
 	_settle.call_deferred()
-
-# Embedded, the "window" is a plain frame filling what the page gave it: the
-# select panel around it is already the box.
-func _build_embedded_panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = "OfferPathPanel"
-	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return panel
 
 # The window itself: a free-floating panel, positioned rather than anchored, so
 # it can be dragged anywhere over the chart underneath.
@@ -506,30 +447,27 @@ func _build_header() -> Control:
 	bar.add_theme_stylebox_override("panel",
 		UITheme.flat(UITheme.PANEL_HI.lerp(UITheme.BG, 0.35), 6, 6, 0))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	if not _embedded:
-		bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
-		bar.tooltip_text = "Drag to move the map out of the way of the chart."
-		bar.gui_input.connect(_on_header_input)
+	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	bar.tooltip_text = "Drag to move the map out of the way of the chart."
+	bar.gui_input.connect(_on_header_input)
 	stack.add_child(bar)
 
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	bar.add_child(title_row)
 
-	if not _embedded:
-		var grip := Label.new()
-		grip.text = "⣿"
-		grip.add_theme_font_size_override("font_size", UITheme.FONT_SUB)
-		grip.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
-		title_row.add_child(grip)
+	var grip := Label.new()
+	grip.text = "⣿"
+	grip.add_theme_font_size_override("font_size", UITheme.FONT_SUB)
+	grip.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
+	title_row.add_child(grip)
 
 	# The Optimal path / Full map switch, in the bar too (the owner, 15 Dec 2026),
 	# at the size the full map's own strip draws it.
 	if _to_full.is_valid():
 		var go: Callable = _to_full
 		title_row.add_child(MapView.map_mode_toggle(false, Callable(), func():
-			if not _embedded:
-				_finish()
+			_finish()
 			go.call(), true))
 
 	var title := Label.new()
@@ -557,17 +495,16 @@ func _build_header() -> Control:
 	# moment", not "throw the map away" — the chart's own Close already takes both
 	# down together. So the corner rolls the window up to its title bar and unrolls
 	# it again, and the only Close is on the screen that owns the screen.
-	if not _embedded:
-		_min_btn = Button.new()
-		_min_btn.pressed.connect(toggle_minimized)
-		title_row.add_child(_min_btn)
-		_refresh_min_button()
+	_min_btn = Button.new()
+	_min_btn.pressed.connect(toggle_minimized)
+	title_row.add_child(_min_btn)
+	_refresh_min_button()
 
 	# Opened WITHOUT a chart under it — the start picker, or a project with no
 	# baked atlas — this panel is the only thing on screen, and a window that can
 	# only be rolled up is a window with no way out. There, and only there, it
 	# keeps a Close of its own.
-	if _atlas == null and not _embedded:
+	if _atlas == null:
 		var close := Button.new()
 		close.text = "Close"
 		close.tooltip_text = "Close the map."
@@ -590,9 +527,7 @@ func _build_header() -> Control:
 
 	tools.add_child(_zoom_button("−", func(): _set_zoom(_zoom / 1.25)))
 	tools.add_child(_zoom_button("+", func(): _set_zoom(_zoom * 1.25)))
-	# Embedded, the bar is the column's width: − and + are enough there.
-	if not _embedded:
-		tools.add_child(_zoom_button("Reset", func(): _set_zoom(1.0)))
+	tools.add_child(_zoom_button("Reset", func(): _set_zoom(1.0)))
 	if _atlas != null:
 		# Put the whole corridor back in frame on the chart behind — the window is
 		# a second view of the same route, and it should be able to point at it.
@@ -687,7 +622,7 @@ func _reserved_right() -> float:
 # Keep a dragged panel reachable: its header can never leave the viewport, so it
 # can always be grabbed again.
 func _move_panel(to: Vector2) -> void:
-	if _panel == null or _embedded:
+	if _panel == null:
 		return
 	var free: Rect2 = ModalScaffold.free_rect(self)
 	# The title bar has to stay grabbable AND stay out from under the run's header
@@ -718,7 +653,7 @@ func _refresh_distance_label() -> void:
 		# SHORT, because it sits in the title bar beside the title and the zoom
 		# buttons, and it is never trimmed: "Optimal path from there" spent its
 		# room saying what the window's own title says.
-		_dist_label.text = ("Best: %s" % Plural.count(d, "step")) if _embedded else "%s: %s" % [
+		_dist_label.text = "%s: %s" % [
 			"From there" if _preview else "Shortest path",
 			Plural.count(d, "step")]
 
@@ -779,14 +714,12 @@ func run_history() -> Array:
 func spread_room() -> Vector2:
 	if not is_inside_tree() or _panel == null or (_atlas != null and is_instance_valid(_atlas)):
 		return Vector2.ZERO
-	if _embedded and size.y <= 1.0:
-		return Vector2.ZERO
 	var c: Vector2 = view_ceiling()
 	return Vector2(c.x - LADDER_PAD_X - _list_room(), c.y - _chrome().y)
 
 # The width the ranked list takes beside the map, gap included; none without it.
 func _list_room() -> float:
-	return LIST_W + UITheme.GAP_LOOSE if is_ranked() and not _embedded else 0.0
+	return LIST_W + UITheme.GAP_LOOSE if is_ranked() else 0.0
 
 # Fly the chart behind to one game on the ladder. Public so a test can ask for
 # the same thing a click asks for.
@@ -800,54 +733,15 @@ func show_on_chart(id: StringName) -> bool:
 func _build_choice_list() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ChoiceList"
-	if _embedded:
-		# A strip across the top: as tall as its tallest row, scrolling sideways
-		# when the offering is wider than the column (a Dash's whole neighbourhood).
-		# SHOW_NEVER rather than DISABLED: a disabled axis makes the scroll ask
-		# for its child's whole height, and rows measured before they have their
-		# width (every wrapped line a word) asked for a thousand pixels the panel
-		# around them then never gave back. The height is set by `_fit_strip`.
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_list_box = HBoxContainer.new()
-	else:
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(LIST_W, 0)
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_list_box = VBoxContainer.new()
-		_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(LIST_W, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	scroll.add_child(_list_box)
 	_fill_choice_list()
-	if _embedded:
-		_fit_strip.call_deferred(scroll)
 	return scroll
-
-# A ScrollContainer asks for no height on the axis it scrolls, and the strip
-# scrolls sideways only — but it is told its height anyway, so a horizontal
-# scrollbar never eats into the rows: the rows' own height, plus the bar's.
-func _fit_strip(scroll: ScrollContainer, passes: int = 3) -> void:
-	if not is_instance_valid(scroll) or _list_box == null or not is_instance_valid(_list_box):
-		return
-	# Measured again a frame on, once the rows have their width and their text
-	# has wrapped to it.
-	if passes > 0 and is_inside_tree():
-		get_tree().process_frame.connect(_fit_strip.bind(scroll, passes - 1), CONNECT_ONE_SHOT)
-	var h: float = _list_box.get_combined_minimum_size().y
-	var bar: float = 0.0
-	if _list_box.get_combined_minimum_size().x > scroll.size.x + 1.0:
-		bar = scroll.get_h_scroll_bar().get_combined_minimum_size().y + 2.0
-	if absf(scroll.custom_minimum_size.y - (h + bar)) >= 1.0:
-		scroll.custom_minimum_size = Vector2(0, h + bar)
-	_hold_panel_to_size()
-
-# A PanelContainer keeps the biggest size its children ever claimed. Embedded,
-# the panel is exactly what the page gave this, every time something re-asks.
-func _hold_panel_to_size() -> void:
-	if not _embedded or _panel == null or not is_instance_valid(_panel):
-		return
-	_panel.custom_minimum_size = Vector2.ZERO
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _fill_choice_list() -> void:
 	if _list_box == null or not is_instance_valid(_list_box):
@@ -873,13 +767,11 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "Choice_%s" % slot
 	panel.add_theme_stylebox_override("panel", UITheme.flat(
-		UITheme.PANEL if drawn else UITheme.BG, 7, 6 if _embedded else 8,
+		UITheme.PANEL if drawn else UITheme.BG, 7, 8,
 		3 if drawn or verb != &"" else 1, color))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	panel.tooltip_text = _row_tip(slot, drawn)
-	if _embedded:
-		panel.custom_minimum_size = Vector2(STRIP_ROW_W, 0)
 	panel.gui_input.connect(func(event):
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -892,7 +784,7 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	var cover := TextureRect.new()
 	cover.name = "Cover"
 	# The WHOLE cover (the owner, 15 Dec 2026), at its own 3:4.
-	cover.custom_minimum_size = Vector2(39, 52) if _embedded else Vector2(60, 80)
+	cover.custom_minimum_size = Vector2(60, 80)
 	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -922,15 +814,13 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	name_btn.add_theme_color_override("font_color", UITheme.TEXT)
 	name_btn.tooltip_text = _row_tip(slot, drawn)
 	name_btn.pressed.connect(func(): click_row(slot))
-	if _embedded:
-		name_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	col.add_child(name_btn)
 	# What the card's badges used to say at a glance (the Amulet, a shop, a
 	# rift, a repeat's Dash, a Rift Key's roads): one line, from the page.
 	var flag: String = String(row.get("flag", ""))
 	if flag != "":
 		col.add_child(_row_line(flag, row.get("flag_color", UITheme.GOLD),
-			String(row.get("flag_tip", "")) if String(row.get("flag_tip", "")) != "" else flag, _embedded))
+			String(row.get("flag_tip", "")) if String(row.get("flag_tip", "")) != "" else flag))
 
 	var dist := Label.new()
 	dist.name = "Steps"
@@ -949,36 +839,24 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		dist.add_theme_color_override("font_color", UITheme.TEXT)
 	dist.tooltip_text = "Steps from where you stand to the Amulet, this game included."
 	dist.mouse_filter = Control.MOUSE_FILTER_PASS
-	dist.add_theme_font_size_override("font_size", UITheme.FONT_LABEL if _embedded else UITheme.FONT_LEAD)
+	dist.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
 	col.add_child(dist)
 
 	var why: String = longer_reason(slot)
 	var shields: int = int(row.get("shields", 0))
 	var pace: Dictionary = row.get("pace", {})
-	if _embedded:
-		# ONE LINE EACH, trimmed, the whole of it on the hover: the strip is paid
-		# for out of the map's height.
-		if why != "":
-			dist.tooltip_text = why
-		if shields > 0:
-			col.add_child(_row_line("🛡 +%s" % GameState.temp_shields_text(shields),
-				row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields), true))
-		if String(pace.get("text", "")) != "":
-			col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
-				String(pace["text"]) + ("\n" + String(pace.get("tip", "")) if String(pace.get("tip", "")) != "" else ""), true))
-	else:
-		if why != "":
-			col.add_child(_row_line(why, UITheme.TEXT_DIM, ""))
-		if shields > 0:
-			col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
-				row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
-		if String(pace.get("text", "")) != "":
-			col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
-				String(pace.get("tip", ""))))
+	if why != "":
+		col.add_child(_row_line(why, UITheme.TEXT_DIM, ""))
+	if shields > 0:
+		col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
+			row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
+	if String(pace.get("text", "")) != "":
+		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
+			String(pace.get("tip", ""))))
 	if drawn and _travel.is_valid():
 		var go := Button.new()
 		go.name = "Travel"
-		go.text = ("▶ Travel" if _embedded else "▶ Travel to %s" % node_name(slot))
+		go.text = "▶ Travel to %s" % node_name(slot)
 		go.tooltip_text = "Travel to %s." % node_name(slot)
 		go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		go.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
@@ -992,8 +870,8 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 # paths. right now it opens the game thing"):
 #   • a verb armed (Bash, Transmute)  -> that row is its aim (the page fires it);
 #   • a row whose road is not drawn   -> draw its road, nothing else;
-#   • the row whose road IS drawn     -> open the game: the page's full card when
-#     embedded, this map's own card on a window.
+#   • the row whose road IS drawn     -> open this map's own card on that game,
+#     beside its box (the page's full card would open on a layer under this one).
 # Public: it is what a click does, for the tests.
 func click_row(slot: StringName) -> void:
 	var row: Dictionary = row_for(slot)
@@ -1006,10 +884,7 @@ func click_row(slot: StringName) -> void:
 	if not _selected.has(slot):
 		select_choice(slot)
 		return
-	if _open_game.is_valid():
-		_open_game.call(idx)
-	else:
-		open_node_card(slot, 0)
+	open_node_card(slot, 0)
 
 func _row_tip(slot: StringName, drawn: bool) -> String:
 	if _armed.is_valid() and StringName(_armed.call()) == &"bash":
@@ -1019,15 +894,10 @@ func _row_tip(slot: StringName, drawn: bool) -> String:
 	return ("%s — click for the details." % node_name(slot)) if drawn \
 		else ("Draw %s's road on the map." % node_name(slot))
 
-func _row_line(text: String, color: Color, tip: String, one_line: bool = false) -> Label:
+func _row_line(text: String, color: Color, tip: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	if one_line:
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.custom_minimum_size = Vector2(16, 0)
-	else:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	l.add_theme_color_override("font_color", color)
 	l.tooltip_text = tip
@@ -1069,11 +939,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	_node_card = card
 	_node_card_id = id
 	_node_card_at = _box_rect(id, depth)
-	if _embedded and _popup_layer != null and is_instance_valid(_popup_layer):
-		UITheme.dress(card)     # a theme does not cross a CanvasLayer
-		_popup_layer.add_child(card)
-	else:
-		add_child(card)
+	add_child(card)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1203,11 +1069,6 @@ func _place_node_card() -> void:
 			origin = (parent as Control).get_global_rect().position
 		_node_card.position = Vector2(gx, gy) - origin
 		return
-	if _embedded:
-		var at: Rect2 = get_global_rect()
-		_node_card.position = Vector2(clampf(at.end.x + CARD_GAP, 8.0, maxf(8.0, free.end.x - CARD_W - 8.0)),
-			clampf(at.position.y, free.position.y + 8.0, maxf(free.position.y + 8.0, free.end.y - h - 8.0)))
-		return
 	var right: float = _panel.position.x + _panel.size.x + CARD_GAP
 	var x: float = right if right + CARD_W <= free.size.x - 8.0 \
 		else _panel.position.x - CARD_W - CARD_GAP
@@ -1255,15 +1116,7 @@ func _set_zoom(z: float) -> void:
 func _settle() -> void:
 	if _panel == null or not is_inside_tree():
 		return
-	# Embedded, the room is whatever the page's layout gives this, which it has
-	# not done yet on the frame it was mounted: wait for it, a few frames at most.
-	if _embedded and size.y < 2.0:
-		if _settle_waits < 10:
-			_settle_waits += 1
-			_next_frame(_settle)
-		return
 	_fit_panel()
-	_hold_panel_to_size()
 	# Opening on a route too big for the window: shrink the ladder until the whole
 	# thing is visible, rather than handing the player a scrollbar and a quarter
 	# of their route. Only on the way in — after that the zoom is theirs.
@@ -1335,6 +1188,8 @@ func _next_frame(cb: Callable) -> void:
 		get_tree().process_frame.connect(cb, CONNECT_ONE_SHOT)
 
 func _refit_step() -> void:
+	if is_hopping():
+		return              # a redraw would turn the hop back; the zoom is settled enough
 	if _refit_pass >= REFIT_PASSES or not _refit_once(_refit_pass):
 		_unbend()
 		return
@@ -1367,7 +1222,6 @@ func _refit_once(i: int) -> bool:
 # − / + after that are the player's.
 const UNBEND_ZOOM_MIN := 0.45
 const UNBEND_STEP := 0.88
-var _settle_waits: int = 0
 
 func has_bent_arrows() -> bool:
 	return bent_arrow_count() > 0
@@ -1399,7 +1253,7 @@ func _unbend() -> void:
 	_unbend_step(true)
 
 func _unbend_step(first: bool = false) -> void:
-	if not is_inside_tree() or _canvas_holder == null:
+	if not is_inside_tree() or _canvas_holder == null or is_hopping():
 		return
 	if not first:
 		var n: int = bent_arrow_count()
@@ -1433,10 +1287,9 @@ func _unbend_step(first: bool = false) -> void:
 # shrink to a small ladder, so a − press, a narrower road or another row clicked
 # resized the window under the mouse. Alone it is now always its ceiling; over
 # the star chart (which frames the route in what the window leaves) it still
-# fits the route, since there the window's size is sky. Embedded, the page sizes
-# it and this does nothing.
+# fits the route, since there the window's size is sky.
 func _fit_panel() -> void:
-	if _panel == null or _canvas_holder == null or _rows == null or _embedded:
+	if _panel == null or _canvas_holder == null or _rows == null:
 		return
 	# Rolled up, the window IS its title bar; sizing it to a ladder nobody can see
 	# would unroll it behind the player's back.
@@ -1464,8 +1317,6 @@ func _fit_panel() -> void:
 # the ladder has nowhere to go. Public, because it is also what the fit-zoom
 # measures the route against and what a test checks the window against.
 func view_ceiling() -> Vector2:
-	if _embedded:
-		return size
 	var free: Vector2 = ModalScaffold.free_rect(self).size
 	return Vector2(
 		minf(PANEL_SIZE.x, maxf(360.0, free.x - VIEW_MARGIN.x)),

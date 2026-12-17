@@ -671,11 +671,13 @@ across two places to keep the old shape would be worse than moving it.
 
 > **Since 17 Dec 2026 the offering is the Optimal Path, not three cards** (the
 > owner: "i'd like this module to appear instead of the original selecting three
-> on the same page as the grid. (you should be allowed to hide it)"). The left
-> column holds `RunMapModal` built into the page (`start_embedded`,
-> `Overworld2._render_offer_path`): a strip of the offered games, best first,
-> over the map of the drawn road. Hide puts the checklist in front; an armed
-> Bash or Transmute shows it regardless. A row carries what the card below
+> on the same page as the grid. (you should be allowed to hide it)", then "The
+> optimal path should still be a popup, behind it should still be the checklist
+> as if that section didn't change"). The offering opens `RunMapModal`'s ranked
+> window over the page by itself (`Overworld2._render_offer_path`): the offered
+> games, best first, beside the map of the drawn road, with the checklist behind
+> it as always. Its Close (or Hide in the heading) puts it away for that
+> offering; an armed Bash or Transmute brings it back regardless. A row carries what the card below
 > carried (the distance, the Amulet, shields, pace, and a flag line for a boss,
 > a rift, a shop, a repeat's Dash or a Rift Key's roads); a click on an undrawn
 > row draws its road, a click on the drawn one opens the popup this section

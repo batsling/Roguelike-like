@@ -1235,34 +1235,41 @@ func test_a_box_card_stands_beside_its_box() -> void:
 
 # --- on the run page, in place of the three cards ----------------------------
 
-func test_the_offering_shows_the_optimal_path_in_place_of_the_cards() -> void:
+# A WINDOW OVER THE PAGE, with the checklist behind it as it always was (the
+# owner, 17 Dec 2026: "The optimal path should still be a popup, behind it should
+# still be the checklist as if that section didn't change").
+func test_the_offering_opens_the_optimal_path_over_the_checklist() -> void:
 	if not _ui._offer_path_wanted():
 		pending("the opening left no offering to route")
 		return
 	var path = _ui.offer_path()
-	assert_not_null(path, "the offering opens on the Optimal Path")
-	assert_true(path.is_embedded(), "drawn in the page, not as a window")
+	assert_not_null(path, "the offering opens the Optimal Path by itself")
+	assert_not_null(path.get("_layer"), "as a window on a layer of its own, not in the page")
+	assert_true(path.is_ranked(), "ranking the games on offer")
 	assert_false(_ui._choices_row.visible, "the three cards are gone")
+	assert_true(_ui._report_panel.visible, "and the checklist is there behind it")
 
-func test_hiding_the_optimal_path_shows_the_checklist_behind_it() -> void:
-	if not _ui._offer_path_wanted():
+func test_closing_the_window_hides_it_until_the_button_brings_it_back() -> void:
+	var path = _ui.offer_path()
+	if path == null:
 		pending("the opening left no offering to route")
 		return
-	_ui.set_offer_path_hidden(true)
-	assert_false(_ui.offer_path_shown(), "Hide takes it away")
-	assert_false(_ui._choices_row.visible, "and does not bring the cards back")
-	assert_true(_ui._report_panel.visible, "the checklist is what is behind it")
-	_ui.set_offer_path_hidden(false)
-	assert_true(_ui.offer_path_shown(), "and the button brings it back")
-	assert_not_null(_ui.offer_path())
+	path._finish()
+	await get_tree().process_frame
+	assert_null(_ui.offer_path(), "its Close puts it away")
+	assert_false(_ui.offer_path_shown())
+	_ui._refresh()
+	assert_null(_ui.offer_path(), "and it stays away while the page redraws")
+	assert_true(_ui._report_panel.visible, "the checklist is still there")
+	_ui._on_select_head_btn()
+	assert_not_null(_ui.offer_path(), "→ Optimal Path brings it back")
 
-func test_travel_from_the_page_strip_travels() -> void:
+func test_travel_from_the_offering_window_travels() -> void:
 	var path = _ui.offer_path()
 	if path == null or _ui._choices.is_empty():
 		pending("the opening left no offering to route")
 		return
 	var slot: StringName = StringName(_ui._choices[0]["slot"])
-	var before: StringName = GameState.current_game_id
 	path._travel.call(int(path.row_for(slot)["index"]))
 	assert_eq(GameState.current_game_id, slot, "Travel on a row is the page's pick")
-	assert_ne(GameState.current_game_id, before)
+	assert_null(_ui.offer_path(), "and the window goes with the offering")

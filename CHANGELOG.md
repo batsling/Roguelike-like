@@ -15,11 +15,15 @@ For how the project is laid out and how its systems fit together, see
   module to appear instead of the original selecting three on the same page as
   the grid. (you should be allowed to hide it)", and, of hiding it, "what will
   show behind it is the original checklist screen". So while an offering is up
-  the left column holds the Optimal Path, built in the page
-  (`RunMapModal.start_embedded`, `Overworld2._render_offer_path`): a strip of the
-  offered games over the map. **Hide** in the heading puts the checklist back in
-  front and **→ Optimal Path** brings the strip back; an armed Bash or Transmute
-  shows it even when hidden, its rows tinted as aims. The three cards are gone;
+  the Optimal Path opens by itself as a window over the page
+  (`Overworld2._render_offer_path`). A first version built it into the left
+  column in the checklist's place; the owner: "The optimal path should still be
+  a popup, behind it should still be the checklist as if that section didn't
+  change", so the left column is the checklist as it was. Its Close (or **Hide**
+  in the heading) puts it away for that offering and **→ Optimal Path** brings
+  it back; an armed Bash or Transmute shows it even when hidden, its rows tinted
+  as aims. A rebuild (after a Bash, say) keeps where it was dragged to.
+  The in-page form was taken out again. The three cards are gone;
   `OfferingCards` still draws the stay-or-go-back pair, which is not a routing
   choice. Everything a card carried is a row: the distance, the shields, the
   pace (one line each, the rest on hover), and a flag line for a boss, a rift, a
