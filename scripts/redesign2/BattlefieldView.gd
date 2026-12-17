@@ -3023,6 +3023,25 @@ func highlight(instances: Array = []) -> void:
 		var fn: Variant = _repaint_fns.get(inst)
 		if fn is Callable and (fn as Callable).is_valid():
 			(fn as Callable).call()
+		_lift(int(inst), _is_lit(int(inst)))
+
+# A LIT BODY IS LIFTED OVER ITS NEIGHBOURS, however it was lit (the owner, 17 Dec
+# 2026). A body's ♥/⚔ row hangs below its own cells, over the top of the body
+# underneath, and is part of its node: so a body lit from a checklist row, left
+# where it stood in the layer, had the neighbour above's numbers drawn over its
+# picture. The mouse's hover always lifted it (see `_add_enemy_node`); this is
+# the same reorder for every other way of lighting one, and the same way back.
+func _lift(inst: int, up: bool) -> void:
+	if _repainting or _enemy_layer == null:
+		return
+	var node: Control = _enemy_nodes.get(inst)
+	if node == null or not is_instance_valid(node) or node.get_parent() != _enemy_layer:
+		return
+	if up:
+		_enemy_layer.move_child(node, -1)
+	elif _hovered_instance != inst:
+		var rest: int = int(node.get_meta("resting_index", node.get_index()))
+		_enemy_layer.move_child(node, mini(rest, _enemy_layer.get_child_count() - 1))
 
 # Clicking an enemy. What that means depends on whether a verb is armed: with a
 # Push armed it AIMS, with a Bomb armed it FIRES, and WITH NEITHER IT OPENS THE
@@ -3714,6 +3733,7 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 	# reorder within the enemy layer, not a z_index, so a hovered body still stays
 	# under the badges and under anything mounted above the battlefield.
 	var resting_index: int = node.get_index()
+	node.set_meta("resting_index", resting_index)
 	# Both guards matter. `_repainting` catches the exit fired BY the repaint that
 	# is deleting this node; the parent check catches a node already detached by
 	# anything else, since move_child on a foster parent is equally invalid.
@@ -3732,7 +3752,8 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 			return
 		if _hovered_instance == inst:
 			_hovered_instance = 0
-		_enemy_layer.move_child(node, mini(resting_index, _enemy_layer.get_child_count() - 1))
+		if not _highlighted.has(inst):
+			_enemy_layer.move_child(node, mini(resting_index, _enemy_layer.get_child_count() - 1))
 		repaint.call()
 		enemy_hovered.emit(inst, false))
 	node.gui_input.connect(func(ev: InputEvent):

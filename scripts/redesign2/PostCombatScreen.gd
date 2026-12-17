@@ -188,7 +188,8 @@ static func open(page: Node, snapshot: Dictionary, drops: Array,
 			if not items.is_empty():
 				var roll: Dictionary = drop.get("roll", {}) if drop.get("roll") is Dictionary else {}
 				screen._loot.insert(screen._table_chest_count,
-					ChestLoot.make(items, bool(roll.get("boss", false)), String(roll.get("pool", ""))))
+					ChestLoot.make(items, bool(roll.get("boss", false)), String(roll.get("pool", "")),
+						drop.has("roll")))
 				screen._table_chest_count += 1
 	screen._layer = CanvasLayer.new()
 	screen._layer.layer = LAYER
@@ -1076,7 +1077,7 @@ func reroll_chests() -> void:
 			String(entry.get("pool", "")), bool(entry.get("boss", false)))
 		if not fresh.is_empty():
 			var made: Dictionary = ChestLoot.make(fresh, bool(entry.get("boss", false)),
-				String(entry.get("pool", "")))
+				String(entry.get("pool", "")), true)
 			entry["offer"] = made["offer"]
 	_sync_chest_head()
 
@@ -1239,7 +1240,7 @@ func add_chests(chests: Array) -> void:
 	for c in chests:
 		var items: Array = c.get("offer", [])
 		if not items.is_empty():
-			entries.append(ChestLoot.make(items, false, String(c.get("pool", ""))))
+			entries.append(ChestLoot.make(items, false, String(c.get("pool", "")), true))
 	if not entries.is_empty():
 		add_loot(entries)
 

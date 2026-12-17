@@ -11,6 +11,27 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Small fixes from the owner's 17 Dec list.**
+  - *The checklist's confirm is its question.* Every tick (an enemy, a level-up,
+    a status) asks **Are you sure?** with no sentence under it and no caption on
+    the note field, whose empty box says **Notes...**
+    (`ReportChecklist.CONFIRM_TITLE`, `NOTE_PLACEHOLDER`).
+  - *Luck counts when a chest opens.* A random chest rolls its relics again on
+    Open, keeping its size, so the Luck you hold then picks them
+    (`ChestLoot.rolls_on_open`). A chest of named relics opens as it was made.
+  - *One of each letter on the rank-up wheel.* Uma Musume's logo has two
+    pictures of "e" and both came up on one wheel; a wheel now shows a letter
+    once, prize included, and fills a short wheel with other unique pieces
+    before it repeats anything (`RankRewardPage.letter_of`).
+  - *The wheel's ♪ is a note, upright.* It turned with its slice (on its side or
+    upside down on the left half) and its flag read as a squiggle; it is drawn
+    level, bigger, with a proper head, stem and flag.
+  - *A body lit from the checklist is lifted* over its neighbours as a hovered
+    one always was, so the ♥/⚔ row of the body above does not sit over it
+    (`BattlefieldView._lift`).
+  - *The full inventory is centred under the header*, which had covered its
+    title, and scrolls inside its card if the build is taller than the room.
+
 - **Loose ends from the Optimal Path work (15 Dec 2026).**
   - *The hop can be stopped.* Travel from the Optimal Path now takes 0.9s, and
     while the token is on its way the bar shows **Stay (Esc)**, which turns back

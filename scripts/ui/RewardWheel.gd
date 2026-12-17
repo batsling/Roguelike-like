@@ -443,11 +443,18 @@ func _draw_art(pixel_layer: bool) -> void:
 		if tex != null and glyph == "♪":
 			# A SONG'S BADGE on its cover's corner, drawn as a shape: a glyph this
 			# small, turned and smoothed, comes out as a blur.
+			# UPRIGHT whichever way the slice faces (the owner, 17 Dec 2026: the
+			# note "looks off"): turned with the slice, a note on the left half of
+			# the wheel stood on its side or upside down. The badge keeps its
+			# corner of the cover; only the note inside it is drawn level.
 			var b: Vector2 = drawn * 0.5 - Vector2(4, 4)
-			var rad: float = maxf(10.0, side * 0.2)
-			on.draw_circle(b, rad, UITheme.BG_DEEP)
-			on.draw_arc(b, rad, 0.0, TAU, 32, UITheme.GOLD, 1.5, true)
-			_draw_note(on, b, rad * 0.11)
+			var rad: float = maxf(11.0, side * 0.22)
+			var where: Vector2 = at + b.rotated(mid + PI * 0.5)
+			on.draw_set_transform(where, 0.0, Vector2.ONE)
+			on.draw_circle(Vector2.ZERO, rad, UITheme.BG_DEEP)
+			on.draw_arc(Vector2.ZERO, rad, 0.0, TAU, 40, UITheme.GOLD, maxf(1.5, rad * 0.1), true)
+			_draw_note(on, Vector2.ZERO, rad)
+			on.draw_set_transform(at, mid + PI * 0.5, Vector2.ONE)
 			continue
 		var font: Font = UITheme.glyph_font()
 		var fs: int = UITheme.FONT_HERO
@@ -456,17 +463,31 @@ func _draw_art(pixel_layer: bool) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UITheme.GOLD)
 	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-# A quaver centred on `at`, `u` pixels to the unit (about 13 units tall).
-func _draw_note(on: CanvasItem, at: Vector2, u: float) -> void:
-	var head: Vector2 = at + Vector2(-1.5, 3.5) * u
+# A quaver (♪) centred in a badge of radius `r` at `at`: a solid tilted oval
+# head low on the left, a stem up its right side, and one flag curling down to
+# the right — drawn as shapes, since a glyph this small comes out as a blur.
+func _draw_note(on: CanvasItem, at: Vector2, r: float) -> void:
+	var head_c: Vector2 = at + Vector2(-0.16, 0.30) * r
 	var pts := PackedVector2Array()
-	for k in range(16):
-		var t: float = TAU * float(k) / 16.0
-		pts.append(head + Vector2(cos(t) * 2.6, sin(t) * 1.9).rotated(-0.4) * u)
+	for k in range(20):
+		var t: float = TAU * float(k) / 20.0
+		pts.append(head_c + Vector2(cos(t) * 0.27, sin(t) * 0.19).rotated(-0.45) * r)
 	on.draw_colored_polygon(pts, UITheme.GOLD)
-	var top: Vector2 = at + Vector2(0.9, -6.0) * u
-	on.draw_line(at + Vector2(0.9, 3.0) * u, top, UITheme.GOLD, maxf(1.5, u * 0.9), true)
-	on.draw_line(top, at + Vector2(3.6, -2.6) * u, UITheme.GOLD, maxf(1.5, u * 0.9), true)
+	var w: float = maxf(1.5, r * 0.11)
+	var stem_x: float = 0.08
+	var foot: Vector2 = at + Vector2(stem_x, 0.26) * r
+	var top: Vector2 = at + Vector2(stem_x, -0.52) * r
+	on.draw_line(foot, top, UITheme.GOLD, w, true)
+	# The flag: a curve from the stem's top, out and down to the right.
+	var flag := PackedVector2Array()
+	for k in range(9):
+		var t: float = float(k) / 8.0
+		var p0: Vector2 = Vector2(stem_x, -0.52)
+		var p1: Vector2 = Vector2(stem_x + 0.36, -0.30)
+		var p2: Vector2 = Vector2(stem_x + 0.26, 0.02)
+		var q: Vector2 = p0.lerp(p1, t).lerp(p1.lerp(p2, t), t)
+		flag.append(at + q * r)
+	on.draw_polyline(flag, UITheme.GOLD, w, true)
 
 # WHICH WAY IT TURNS (the owner, 28 Nov 2026: "make sure the player knows which
 # way to spin it by using an arrow"). Two curved arrows just outside the rim,

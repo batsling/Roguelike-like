@@ -4520,7 +4520,7 @@ func _redeem_pending_chests() -> void:
 		var pool: String = GameState.last_chest_pool
 		var offer: Array = _drops.roll_chest(false, maxi(1, count), pool)
 		if not offer.is_empty():
-			entries.append(ChestLoot.make(offer, false, pool))
+			entries.append(ChestLoot.make(offer, false, pool, true))
 	if entries.is_empty():
 		_redeem_pending_masks()
 		return

@@ -35,6 +35,14 @@ var _page: Node = null
 var _closing: bool = false
 var _body: HBoxContainer = null
 var _dirty: bool = false
+var _center: CenterContainer = null
+var _scroll: ScrollContainer = null
+var _head: Control = null
+# The gap kept between the card and the room's edges, above and below.
+const FIT_MARGIN := 12.0
+# The card's own padding and its rows' gaps, top and bottom: UITheme.flat's 14
+# twice, plus the gap between the head and the body.
+const CARD_CHROME := 28.0
 
 func setup(page: Node) -> void:
 	_page = page
@@ -54,10 +62,17 @@ func setup(page: Node) -> void:
 				and ev.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			close())
 
+	# CENTRED UNDER THE HEADER, not on the window (the owner, 17 Dec 2026: "the
+	# top is cut off a bit"): the run's pinned header bar floats over this page,
+	# and a card centred on the whole window slid its title under it. The room
+	# starts below the bar (ModalScaffold.reserved_top), and a build too tall for
+	# that room scrolls inside the card (`_fit`) rather than off the screen.
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.offset_top = ModalScaffold.reserved_top
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
+	_center = center
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(WIDTH, 0)
@@ -81,10 +96,15 @@ func setup(page: Node) -> void:
 	x.pressed.connect(close)
 	head.add_child(x)
 
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_scroll)
+	_head = head
 	_body = HBoxContainer.new()
 	_body.add_theme_constant_override("separation", UITheme.GAP_SECTION)
-	box.add_child(_body)
+	_scroll.add_child(_body)
 	refill()
+	resized.connect(_fit_soon)
 	# Whatever changes the pack or the floor while this is up — a Use screen
 	# opened over it, a piece taken off the floor — redraws it.
 	GameState.inventory_changed.connect(_mark_dirty)
@@ -116,6 +136,24 @@ func refill() -> void:
 	_body.add_child(_character_column())
 	_body.add_child(_items_column())
 	_body.add_child(_loot_column())
+	_fit_soon()
+
+func _fit_soon() -> void:
+	_fit.call_deferred()
+
+# The body as tall as it is, up to the room under the header; past that it
+# scrolls. A ScrollContainer asks for no height of its own, so it is told.
+func _fit() -> void:
+	if _scroll == null or not is_instance_valid(_scroll) or _body == null:
+		return
+	if _center != null:
+		_center.offset_top = ModalScaffold.reserved_top
+	var room: float = size.y - ModalScaffold.reserved_top - FIT_MARGIN * 2.0 - CARD_CHROME \
+		- UITheme.GAP_LOOSE - (_head.get_combined_minimum_size().y if _head != null else 0.0)
+	var want: float = _body.get_combined_minimum_size().y
+	_scroll.custom_minimum_size = Vector2(0, minf(want, maxf(120.0, room)))
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if want > room \
+		else ScrollContainer.SCROLL_MODE_DISABLED
 
 func close() -> void:
 	if _closing:
