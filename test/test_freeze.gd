@@ -280,7 +280,7 @@ func test_the_push_button_says_how_far() -> void:
 	var board := BattlefieldView.new()
 	add_child_autofree(board)
 	board.refresh()
-	var word: Label = board._badge_layer.find_child("Word", true, false)
+	var word: Control = board._badge_layer.find_child("Word", true, false)
 	assert_eq(word.text, "Push %d" % GameLoop2.FROZEN_PUSH_TILES, "Push 3")
 
 func test_the_ice_survives_a_save_and_load() -> void:
@@ -392,9 +392,9 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	# ground's hover boxes so it takes its own press.
 	var push: Button = board._badge_layer.find_child("FrozenPush", true, false)
 	assert_not_null(push, "it has a Push button")
-	var glyph: Label = push.find_child("Glyph", true, false)
-	var word: Label = push.find_child("Word", true, false)
-	assert_eq(glyph.text, BattlefieldView.FROZEN_PUSH_GLYPH, "it carries an arrow, since it is a push")
+	var glyph: Control = push.find_child("Glyph", true, false)
+	var word: Control = push.find_child("Word", true, false)
+	assert_eq(glyph.text, BattlefieldView.PUSH_GLYPH, "it carries the push icon, since it is a push")
 	assert_eq(word.text, "Push 3", "and says Push, with how far it goes")
 	assert_eq(word.get_theme_font("font"), UITheme.tight_font(),
 		"in the face for a small button over a picture, as a pack cell's Use is")

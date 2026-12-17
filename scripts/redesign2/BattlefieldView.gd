@@ -1499,15 +1499,29 @@ func throw_request(entry: Dictionary = throwing_loot) -> Dictionary:
 # verbs under the offering follow — except while it is armed, when it is the way
 # back out.
 #
-# THE ARROW WITH MOTION LINES (the owner, 16 Dec 2026, off a sheet of six arrows
-# drawn on this button; it was 💨). Drawn A STEP BIGGER than the count beside it
-# (PUSH_GLYPH_SIZE): at the count's size its speed lines ran together. So it is a
-# Label of its own over the button's left padding (`_push_glyph`), and the
-# button's text is the count alone — "✕" while armed, when the arrow is hidden.
+# THE PUSH ICON: THE ARROW WITH MOTION LINES (the owner, 16 Dec 2026, off a sheet
+# of six arrows drawn on this button; it was 💨), on every Push in the game — this
+# button, its hover, the aim hint, the enemy card, the inventory and the frozen
+# body's pill. Here it is drawn BIGGER than the count beside it (PUSH_GLYPH_SIZE,
+# 20 to the count's 16): at the count's size its speed lines ran together. As a
+# glyph in the button's text it could not be: the rogue rule snaps a button's
+# text to Px437's 16 px, and the arrow fell back at that size whatever was asked.
+#
+# CENTRED ON THE INK (the owner: "make sure it's properly centered in the
+# button"). The arrow and the count are each an InkText — text laid out by the
+# shape it draws rather than by its font's line box — in a row centred on the
+# plate. As a glyph in the button's own text the arrow sat 1.5 px low and the
+# count 2 px high. So the button's own text is empty while the face is up, and
+# is "✕" while Push is armed, when the face is hidden.
 const PUSH_GLYPH := "➠"
-const PUSH_GLYPH_SIZE := UITheme.FONT_SUB
-var _push_glyph: Label
+const PUSH_GLYPH_SIZE := UITheme.FONT_TITLE
+const InkText := preload("res://scripts/ui/InkText.gd")
+var _push_face: HBoxContainer
+var _push_glyph: Control      # an InkText
+var _push_count: Control      # an InkText
 const BOMB_GLYPH := "✸"
+# The padding a verb button's plates carry (UITheme.flat's margin below).
+const PUSH_PAD := 5
 
 func _build_hero_verbs() -> Control:
 	_hero_verbs = HBoxContainer.new()
@@ -1516,53 +1530,66 @@ func _build_hero_verbs() -> Control:
 	_hero_verbs.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
 	push_btn = _hero_verb_button(UITheme.ACCENT)
 	push_btn.pressed.connect(toggle_push_mode)
-	_push_glyph = Label.new()
+	_push_face = HBoxContainer.new()
+	_push_face.name = "PushFace"
+	_push_face.alignment = BoxContainer.ALIGNMENT_CENTER
+	_push_face.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	_push_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_push_face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_push_glyph = InkText.new()
 	_push_glyph.name = "PushGlyph"
 	_push_glyph.text = PUSH_GLYPH
 	_push_glyph.add_theme_font_override("font", UITheme.glyph_font())
 	_push_glyph.add_theme_font_size_override("font_size", PUSH_GLYPH_SIZE)
-	_push_glyph.add_theme_color_override("font_color", UITheme.ACCENT.lerp(Color.WHITE, 0.45))
-	_push_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_push_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Full height, from the button's own left padding: centred on the count's line.
-	_push_glyph.anchor_bottom = 1.0
-	_push_glyph.offset_left = PUSH_PAD
-	push_btn.add_child(_push_glyph)
-	# Room for it: the padding on the left grows by the arrow's width and a gap,
-	# in every state, so the count sits where it would beside a glyph in the text.
-	var room: float = PUSH_PAD + _push_glyph.get_minimum_size().x + UITheme.GAP_TIGHT
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		if not push_btn.has_theme_stylebox_override(state):
-			continue
-		var plain: StyleBox = push_btn.get_theme_stylebox(state)
-		var box: StyleBox = plain.duplicate()
-		box.content_margin_left = room
-		push_btn.set_meta("pad_" + state, box)
-		push_btn.set_meta("plain_" + state, plain)
-	# Whitens with the count on hover, as the button's own text does.
-	push_btn.mouse_entered.connect(func():
-		_push_glyph.add_theme_color_override("font_color", Color.WHITE))
-	push_btn.mouse_exited.connect(func():
-		_push_glyph.add_theme_color_override("font_color", UITheme.ACCENT.lerp(Color.WHITE, 0.45)))
+	_push_count = InkText.new()
+	_push_count.name = "PushCount"
+	# The face the button's own text is set in: Rogue's font at its crisp size
+	# (UITheme.use_rogue), which an InkText — neither a Label nor a Button — is not
+	# given by the rule.
+	_push_count.add_theme_font_override("font", UITheme.rogue_font())
+	_push_count.add_theme_font_size_override("font_size", UITheme.rogue_size(UITheme.FONT_TEXT))
+	for part: Control in [_push_glyph, _push_count]:
+		part.size_flags_vertical = Control.SIZE_FILL
+		_push_face.add_child(part)
+	_tint_push_face(false)
+	push_btn.add_child(_push_face)
+	# Whitens on hover, as a button's own text does.
+	push_btn.mouse_entered.connect(func(): _tint_push_face(true))
+	push_btn.mouse_exited.connect(func(): _tint_push_face(false))
 	_hero_verbs.add_child(push_btn)
 	bomb_btn = _hero_verb_button(UITheme.DANGER)
 	bomb_btn.pressed.connect(toggle_bomb_mode)
 	_hero_verbs.add_child(bomb_btn)
 	return _hero_verbs
 
-# The padding a verb button's plates carry (UITheme.flat's margin below).
-const PUSH_PAD := 5
+func _tint_push_face(hot: bool) -> void:
+	var c: Color = Color.WHITE if hot else UITheme.ACCENT.lerp(Color.WHITE, 0.45)
+	for part: Control in [_push_glyph, _push_count]:
+		part.add_theme_color_override("font_color", c)
 
-# The arrow shown, with the room for it, or neither (armed: the button says ✕).
-func _show_push_glyph(on: bool) -> void:
-	if _push_glyph == null:
+# What the Push button shows: "✕" while armed, else the arrow and the count.
+# Public so a test can read it (the button's own text is empty under the face).
+func push_face_text() -> String:
+	if _push_face == null or not _push_face.visible:
+		return push_btn.text
+	return "%s %s" % [_push_glyph.text, _push_count.text]
+
+# The face up with `count`, or down (armed: the button's own text says ✕). The
+# plate is sized to the face: its ink, a gap, and the plates' padding either side
+# plus a hair, at the Bomb button's height so the two stand level.
+func _show_push_face(on: bool, count: int = 0) -> void:
+	if _push_face == null:
 		return
-	_push_glyph.visible = on
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		if not push_btn.has_meta("pad_" + state):
-			continue
-		push_btn.add_theme_stylebox_override(state,
-			push_btn.get_meta(("pad_" if on else "plain_") + state))
+	_push_face.visible = on
+	if not on:
+		push_btn.custom_minimum_size = Vector2.ZERO
+		return
+	push_btn.text = ""
+	_push_count.text = "%d" % count
+	var face: Vector2 = _push_face.get_combined_minimum_size()
+	var tall: float = bomb_btn.get_combined_minimum_size().y if bomb_btn != null else 0.0
+	push_btn.custom_minimum_size = Vector2(
+		face.x + 2 * (PUSH_PAD + UITheme.GAP_HAIR), maxf(tall, face.y + 2 * PUSH_PAD))
 
 func _hero_verb_button(tint: Color) -> Button:
 	var b := HoverButton.new()
@@ -1661,8 +1688,9 @@ func refresh_toolbar() -> void:
 	# out. Gone at zero, and stood aside while an item or a throw is aiming (arming
 	# either would only put that away, and its Cancel is on the bar saying so).
 	push_btn.visible = not armed_aside and (GameState.push > 0 or push_mode)
-	push_btn.text = "✕" if push_mode else "%d" % GameState.push
-	_show_push_glyph(not push_mode)
+	if push_mode:
+		push_btn.text = "✕"
+	_show_push_face(not push_mode, GameState.push)
 	push_btn.disabled = not push_mode and GameState.push <= 0
 	HoverCard.attach(push_btn, hero_verb_hover(&"push"))
 
@@ -2456,10 +2484,9 @@ const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
 # at this much, over it.
 const FROZEN_ICE_TILE := &"ice"
 const FROZEN_ICE_OVER: float = 0.45
-# The pill's icon: an ARROW (the owner, 30 Nov 2026, off a sheet of 21 drawn on the
-# pill), since it is a push. The Push verb under the portrait has its own arrow,
-# ➠ with motion lines (PUSH_GLYPH), which at this size would be a smudge.
-const FROZEN_PUSH_GLYPH := "➜"
+# The pill's icon: THE PUSH ICON (the owner, 16 Dec 2026: "this should be the new
+# default push icon"), the same ➠ as the verb under the portrait. It was ➜.
+const FROZEN_PUSH_GLYPH := PUSH_GLYPH
 const FROZEN_ICE_ALPHA: float = 0.55
 # The enemy is fitted, centred, into the glass inside the rim, grown by this much
 # of a cell under it (the owner: "it's fine if the black line covers a little").
@@ -2625,37 +2652,40 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	# also keeps the rogue rule's Px437 off it).
 	b.add_theme_font_override("font", UITheme.tight_font())
 	b.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	# Each an InkText, centred on what it draws rather than on its font's line
+	# box (see PUSH_GLYPH), in a row centred on the pill both ways.
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	row.name = "Face"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var glyph := Label.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var glyph: Control = InkText.new()
 	glyph.name = "Glyph"
 	glyph.text = FROZEN_PUSH_GLYPH
 	glyph.add_theme_font_override("font", UITheme.glyph_font())
 	# A step bigger than the words, which is where the arrow reads cleanly. It may
 	# stand a hair proud of the pill; it is centred on it.
 	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	var word := Label.new()
+	var word: Control = InkText.new()
 	word.name = "Word"
 	# How FAR its push goes (the owner, 30 Nov 2026: "Push 3, meaning it goes up
 	# to 3 tiles"); the button is there only while its one push is left.
 	word.text = "Push %d" % GameLoop2.FROZEN_PUSH_TILES
 	word.add_theme_font_override("font", UITheme.tight_font())
 	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
-	for l: Label in [glyph, word]:
+	for l: Control in [glyph, word]:
 		l.add_theme_color_override("font_color", FROZEN_PUSH_TINT.lerp(Color.WHITE, 0.55))
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.size_flags_vertical = Control.SIZE_FILL
 		row.add_child(l)
 	b.add_child(row)
 	b.set_meta("frozen_group", group)
+	# Its fonts are overridden on the parts, so the ink is known before the pill
+	# is in the tree: 3 px either side of it, at the pack's button height.
 	var inner: Vector2 = row.get_combined_minimum_size()
-	var at := Vector2(inner.x + 6, LootSlot.USE_H)
-	# The row is centred on the pill even where the glyph's line is taller.
+	var at := Vector2(inner.x + 2 * (3 + UITheme.GAP_HAIR), LootSlot.USE_H)
 	b.custom_minimum_size = at
 	b.size = at
-	row.position = Vector2(3, (at.y - inner.y) * 0.5)
-	row.size = inner
 	# ON THE BOTTOM LINE (the owner, 30 Nov 2026): centred on the ice's rim along
 	# the bottom of its bottom row, straddling it.
 	var rim_y: float = ice.end.y - (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM * 0.5) * _cell
