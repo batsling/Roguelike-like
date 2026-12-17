@@ -780,8 +780,8 @@ func test_arming_push_starts_unaimed_and_disarms_on_cancel() -> void:
 	_ui._board.begin_push()
 	assert_true(_ui._board.push_mode, "the verb is armed")
 	assert_eq(_ui._board.push_target, 0, "and nothing is aimed at yet")
-	assert_true(_ui._board.push_btn.text.contains("✕"),
-		"the button becomes the way out: %s" % _ui._board.push_btn.text)
+	assert_true(_ui._board.push_face_text().contains("✕"),
+		"the button becomes the way out: %s" % _ui._board.push_face_text())
 	_ui._board.cancel_push()
 	assert_false(_ui._board.push_mode, "cancel disarms it")
 	assert_eq(GameState.push, 1, "and nothing was spent on arming or cancelling")
@@ -2408,13 +2408,15 @@ func test_the_board_draws_its_own_verbs_and_tier() -> void:
 	GameState.push = 2
 	GameState.bombs = 4
 	_ui._refresh()
-	assert_true(_ui._board.push_btn.text.contains("2"),
-		"the button under the portrait carries the Push count: %s" % _ui._board.push_btn.text)
+	assert_true(_ui._board.push_face_text().contains("2"),
+		"the button under the portrait carries the Push count: %s" % _ui._board.push_face_text())
+	assert_true(_ui._board.push_face_text().contains(BattlefieldView.PUSH_GLYPH),
+		"beside the push icon: %s" % _ui._board.push_face_text())
 	assert_true(_ui._board.bomb_btn.text.contains("4"),
 		"and the Bomb count: %s" % _ui._board.bomb_btn.text)
 	# The owner, 11 Nov 2026: no words, an icon and the number; the name is the
 	# hover's to say.
-	assert_false(_ui._board.push_btn.text.contains("Push"), "no word on the button")
+	assert_false(_ui._board.push_face_text().contains("Push"), "no word on the button")
 	assert_false(_ui._board.bomb_btn.text.contains("Bomb"), "nor on the bomb")
 	assert_true(String(_ui._board.hero_verb_hover(&"push").get("title", "")).contains("Push"),
 		"the hover names it")

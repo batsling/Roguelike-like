@@ -884,6 +884,10 @@ func _build_pressure_bar() -> Control:
 	# — the way INTO a shop is the 🛒 button on the offering, between games. The
 	# page builds the chip and owns it (Overworld2._build_shop_bar_chip); the board
 	# only keeps the place.
+	# THE TILE VIEW'S CHIP (the owner, 16 Dec 2026): hover it, or hold Ctrl, and
+	# the board shows its ground clearly (see `set_tile_view`).
+	head.add_child(_build_tile_view_chip())
+
 	shop_bar_slot = HBoxContainer.new()
 	shop_bar_slot.name = "ShopBarSlot"
 	shop_bar_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1411,7 +1415,7 @@ func armed_targets() -> Array:
 func aim_hint() -> String:
 	match aim_use():
 		&"push":
-			return "💨 Push — click a body:"
+			return "%s Push — click a body:" % PUSH_GLYPH
 		&"bomb":
 			return "✸ Bomb — click a square:"
 		&"item":
@@ -1494,8 +1498,30 @@ func throw_request(entry: Dictionary = throwing_loot) -> Dictionary:
 # that has run out is not drawn at all — the same "only what you have" rule the
 # verbs under the offering follow — except while it is armed, when it is the way
 # back out.
-const PUSH_GLYPH := "💨"
+#
+# THE PUSH ICON: THE ARROW WITH MOTION LINES (the owner, 16 Dec 2026, off a sheet
+# of six arrows drawn on this button; it was 💨), on every Push in the game — this
+# button, its hover, the aim hint, the enemy card, the inventory and the frozen
+# body's pill. Here it is drawn BIGGER than the count beside it (PUSH_GLYPH_SIZE,
+# 20 to the count's 16): at the count's size its speed lines ran together. As a
+# glyph in the button's text it could not be: the rogue rule snaps a button's
+# text to Px437's 16 px, and the arrow fell back at that size whatever was asked.
+#
+# CENTRED ON THE INK (the owner: "make sure it's properly centered in the
+# button"). The arrow and the count are each an InkText — text laid out by the
+# shape it draws rather than by its font's line box — in a row centred on the
+# plate. As a glyph in the button's own text the arrow sat 1.5 px low and the
+# count 2 px high. So the button's own text is empty while the face is up, and
+# is "✕" while Push is armed, when the face is hidden.
+const PUSH_GLYPH := "➠"
+const PUSH_GLYPH_SIZE := UITheme.FONT_TITLE
+const InkText := preload("res://scripts/ui/InkText.gd")
+var _push_face: HBoxContainer
+var _push_glyph: Control      # an InkText
+var _push_count: Control      # an InkText
 const BOMB_GLYPH := "✸"
+# The padding a verb button's plates carry (UITheme.flat's margin below).
+const PUSH_PAD := 5
 
 func _build_hero_verbs() -> Control:
 	_hero_verbs = HBoxContainer.new()
@@ -1504,11 +1530,66 @@ func _build_hero_verbs() -> Control:
 	_hero_verbs.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
 	push_btn = _hero_verb_button(UITheme.ACCENT)
 	push_btn.pressed.connect(toggle_push_mode)
+	_push_face = HBoxContainer.new()
+	_push_face.name = "PushFace"
+	_push_face.alignment = BoxContainer.ALIGNMENT_CENTER
+	_push_face.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	_push_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_push_face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_push_glyph = InkText.new()
+	_push_glyph.name = "PushGlyph"
+	_push_glyph.text = PUSH_GLYPH
+	_push_glyph.add_theme_font_override("font", UITheme.glyph_font())
+	_push_glyph.add_theme_font_size_override("font_size", PUSH_GLYPH_SIZE)
+	_push_count = InkText.new()
+	_push_count.name = "PushCount"
+	# The face the button's own text is set in: Rogue's font at its crisp size
+	# (UITheme.use_rogue), which an InkText — neither a Label nor a Button — is not
+	# given by the rule.
+	_push_count.add_theme_font_override("font", UITheme.rogue_font())
+	_push_count.add_theme_font_size_override("font_size", UITheme.rogue_size(UITheme.FONT_TEXT))
+	for part: Control in [_push_glyph, _push_count]:
+		part.size_flags_vertical = Control.SIZE_FILL
+		_push_face.add_child(part)
+	_tint_push_face(false)
+	push_btn.add_child(_push_face)
+	# Whitens on hover, as a button's own text does.
+	push_btn.mouse_entered.connect(func(): _tint_push_face(true))
+	push_btn.mouse_exited.connect(func(): _tint_push_face(false))
 	_hero_verbs.add_child(push_btn)
 	bomb_btn = _hero_verb_button(UITheme.DANGER)
 	bomb_btn.pressed.connect(toggle_bomb_mode)
 	_hero_verbs.add_child(bomb_btn)
 	return _hero_verbs
+
+func _tint_push_face(hot: bool) -> void:
+	var c: Color = Color.WHITE if hot else UITheme.ACCENT.lerp(Color.WHITE, 0.45)
+	for part: Control in [_push_glyph, _push_count]:
+		part.add_theme_color_override("font_color", c)
+
+# What the Push button shows: "✕" while armed, else the arrow and the count.
+# Public so a test can read it (the button's own text is empty under the face).
+func push_face_text() -> String:
+	if _push_face == null or not _push_face.visible:
+		return push_btn.text
+	return "%s %s" % [_push_glyph.text, _push_count.text]
+
+# The face up with `count`, or down (armed: the button's own text says ✕). The
+# plate is sized to the face: its ink, a gap, and the plates' padding either side
+# plus a hair, at the Bomb button's height so the two stand level.
+func _show_push_face(on: bool, count: int = 0) -> void:
+	if _push_face == null:
+		return
+	_push_face.visible = on
+	if not on:
+		push_btn.custom_minimum_size = Vector2.ZERO
+		return
+	push_btn.text = ""
+	_push_count.text = "%d" % count
+	var face: Vector2 = _push_face.get_combined_minimum_size()
+	var tall: float = bomb_btn.get_combined_minimum_size().y if bomb_btn != null else 0.0
+	push_btn.custom_minimum_size = Vector2(
+		face.x + 2 * (PUSH_PAD + UITheme.GAP_HAIR), maxf(tall, face.y + 2 * PUSH_PAD))
 
 func _hero_verb_button(tint: Color) -> Button:
 	var b := HoverButton.new()
@@ -1518,10 +1599,10 @@ func _hero_verb_button(tint: Color) -> Button:
 	b.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.45))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_stylebox_override("normal",
-		UITheme.flat(tint.lerp(UITheme.BG, 0.72), 5, 5, 1, tint.lerp(UITheme.BG, 0.3)))
+		UITheme.flat(tint.lerp(UITheme.BG, 0.72), 5, PUSH_PAD, 1, tint.lerp(UITheme.BG, 0.3)))
 	for state in ["hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(state,
-			UITheme.flat(tint.lerp(UITheme.BG, 0.5), 5, 5, 1, tint))
+			UITheme.flat(tint.lerp(UITheme.BG, 0.5), 5, PUSH_PAD, 1, tint))
 	return b
 
 # The hover of one verb under the portrait: its name, its picture and how many
@@ -1607,7 +1688,9 @@ func refresh_toolbar() -> void:
 	# out. Gone at zero, and stood aside while an item or a throw is aiming (arming
 	# either would only put that away, and its Cancel is on the bar saying so).
 	push_btn.visible = not armed_aside and (GameState.push > 0 or push_mode)
-	push_btn.text = "✕" if push_mode else "%s %d" % [PUSH_GLYPH, GameState.push]
+	if push_mode:
+		push_btn.text = "✕"
+	_show_push_face(not push_mode, GameState.push)
 	push_btn.disabled = not push_mode and GameState.push <= 0
 	HoverCard.attach(push_btn, hero_verb_hover(&"push"))
 
@@ -1794,6 +1877,16 @@ func _build() -> void:
 	_flash_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_field.add_child(_flash_layer)
+
+	# THE TILE VIEW (`set_tile_view`): every tile on the board drawn over its whole
+	# square with its name, while the bodies above fade. Empty and hidden the rest
+	# of the time, and never clickable, so the arrows below stay pressable.
+	_tile_view_layer = Control.new()
+	_tile_view_layer.name = "TileView"
+	_tile_view_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tile_view_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tile_view_layer.visible = false
+	_field.add_child(_tile_view_layer)
 
 	# The push arrows go above even the badges — while the verb is armed they are
 	# the only thing on the board that can be pressed, and an arrow half-hidden
@@ -1992,6 +2085,7 @@ func _paint() -> void:
 	# the cell hovers into the layer under them, the tile strips into the layer
 	# over them (see _rebuild_ground).
 	_rebuild_ground()
+	_refresh_tile_view()
 
 	var placed: Array = []
 	for entry in GameLoop2.stack:
@@ -2225,6 +2319,150 @@ func _tile_strip(cell: Vector2i, tile: TileEffectData) -> Control:
 		holder.add_child(art)
 	return holder
 
+# --- the tile view -------------------------------------------------------------
+#
+# THE GROUND, SEEN CLEARLY (the owner, 16 Dec 2026). A tile is drawn as a strip
+# across the bottom half of its square so the body on it stays readable, which
+# makes the ground itself hard to read on a crowded board. The tile view turns
+# that round for as long as it is asked for: the bodies, their badges and the
+# strips fade to TILE_VIEW_FADE, and every tile is drawn over its WHOLE square on
+# a dark plate, with its name along the bottom — a tile on top (Glass) over the
+# ground it lies on. Asked for two ways, either of which holds it up: the mouse on
+# the chip above the grid, or Ctrl held down anywhere.
+const TILE_VIEW_FADE: float = 0.15
+const TILE_VIEW_PLATE := Color(UITheme.BG_DEEP, 0.85)
+var _tile_view_layer: Control
+var _tile_view_chip: Button
+var _tile_view_hover: bool = false
+var _tile_view_ctrl: bool = false
+
+func _build_tile_view_chip() -> Control:
+	_tile_view_chip = Button.new()
+	_tile_view_chip.name = "TileViewChip"
+	_tile_view_chip.text = "Tiles · Ctrl"
+	_tile_view_chip.focus_mode = Control.FOCUS_NONE
+	_tile_view_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tile_view_chip.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_tile_view_chip.add_theme_color_override("font_color", UITheme.TEXT_DIM)
+	# Hidden while the board has no tiles: there is nothing for it to show.
+	_tile_view_chip.visible = false
+	_tile_view_chip.mouse_entered.connect(func():
+		_tile_view_hover = true
+		_update_tile_view())
+	_tile_view_chip.mouse_exited.connect(func():
+		_tile_view_hover = false
+		_update_tile_view())
+	return _tile_view_chip
+
+# Ctrl, held anywhere, holds the view up; let go and it is gone. Read and never
+# consumed, so a Ctrl+key shortcut elsewhere still gets the key.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or key.echo:
+		return
+	if key.keycode != KEY_CTRL and key.physical_keycode != KEY_CTRL:
+		return
+	if _tile_view_ctrl != key.pressed:
+		_tile_view_ctrl = key.pressed
+		_update_tile_view()
+
+# A Ctrl let go in another window never arrives here, so leaving the window
+# drops the view rather than leaving it stuck up.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _tile_view_ctrl:
+		_tile_view_ctrl = false
+		_update_tile_view()
+
+func is_tile_view() -> bool:
+	return _tile_view_layer != null and _tile_view_layer.visible
+
+# For a caller (and a test) that wants the view up or down directly; the same as
+# the mouse on the chip.
+func set_tile_view(on: bool) -> void:
+	_tile_view_hover = on
+	_update_tile_view()
+
+func _board_has_tiles() -> bool:
+	return not GameLoop2.tiles.is_empty() or not GameLoop2.tiles_top.is_empty()
+
+func _update_tile_view() -> void:
+	if _tile_view_layer == null:
+		return
+	var on: bool = _tile_view_hover or _tile_view_ctrl
+	if on != _tile_view_layer.visible:
+		_tile_view_layer.visible = on
+		var a: float = TILE_VIEW_FADE if on else 1.0
+		for layer in [_ground_layer, _enemy_layer, _badge_layer, _tile_layer]:
+			if layer != null:
+				layer.modulate.a = a
+	if on:
+		_fill_tile_view()
+
+# Called on every paint: the chip follows whether there is ground to show, and an
+# open view is redrawn against the board as it now stands.
+func _refresh_tile_view() -> void:
+	if _tile_view_chip != null:
+		var any: bool = _board_has_tiles()
+		if not any and _tile_view_hover:
+			# A chip hidden under the mouse sends no mouse_exited.
+			_tile_view_hover = false
+		_tile_view_chip.visible = any
+	_update_tile_view()
+
+func _fill_tile_view() -> void:
+	for c in _tile_view_layer.get_children():
+		_tile_view_layer.remove_child(c)
+		c.queue_free()
+	var cells: Dictionary = {}
+	for cell in GameLoop2.tiles.keys():
+		cells[cell] = true
+	for cell in GameLoop2.tiles_top.keys():
+		cells[cell] = true
+	for cell in cells.keys():
+		var shown: Array = []
+		var ground: TileEffectData = GameLoop2.tile_at(cell)
+		if ground != null:
+			shown.append(ground)
+		var top: TileEffectData = GameLoop2.top_tile_at(cell)
+		if top != null:
+			shown.append(top)
+		if not shown.is_empty():
+			_tile_view_layer.add_child(_tile_view_cell(cell, shown))
+
+# One square of the view: the plate, each tile's art over the whole square (the
+# ground first, what lies on it over that), and their names along the bottom.
+func _tile_view_cell(cell: Vector2i, shown: Array) -> Control:
+	var holder := Panel.new()
+	holder.name = "TileViewCell"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = _cell_pos(cell.y, cell.x)
+	holder.size = Vector2(_cell, _cell)
+	holder.add_theme_stylebox_override("panel",
+		UITheme.flat(TILE_VIEW_PLATE, 4, 0, 1, UITheme.BORDER))
+	holder.set_meta("cell", cell)
+	var names: PackedStringArray = []
+	for t in shown:
+		var tile: TileEffectData = t
+		names.append(tile.display_name)
+		if tile.image == null:
+			continue
+		var art := UITheme.crisp_tex(tile.image, _cell)
+		art.size = Vector2(_cell, _cell)
+		holder.add_child(art)
+	var label := Label.new()
+	label.text = " / ".join(names)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.clip_text = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", UITheme.FONT_TINY)
+	label.add_theme_color_override("font_color", UITheme.TEXT)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	label.add_theme_constant_override("outline_size", 4)
+	label.size = Vector2(_cell, _cell - 2)
+	holder.add_child(label)
+	return holder
+
 # Where a picture of `tex_size` is drawn in a strip `width` x `height`: as big as
 # fits without cropping, centred across, its bottom edge on the strip's.
 static func strip_art_rect(tex_size: Vector2, width: int, height: int) -> Rect2:
@@ -2246,10 +2484,9 @@ const FROZEN_PUSH_TINT := Color(0.45, 0.76, 1.0)
 # at this much, over it.
 const FROZEN_ICE_TILE := &"ice"
 const FROZEN_ICE_OVER: float = 0.45
-# The pill's icon: an ARROW (the owner, 30 Nov 2026, off a sheet of 21 drawn on the
-# pill), since it is a push. The Push verb under the portrait keeps its 💨, which
-# at this size was a smudge.
-const FROZEN_PUSH_GLYPH := "➜"
+# The pill's icon: THE PUSH ICON (the owner, 16 Dec 2026: "this should be the new
+# default push icon"), the same ➠ as the verb under the portrait. It was ➜.
+const FROZEN_PUSH_GLYPH := PUSH_GLYPH
 const FROZEN_ICE_ALPHA: float = 0.55
 # The enemy is fitted, centred, into the glass inside the rim, grown by this much
 # of a cell under it (the owner: "it's fine if the black line covers a little").
@@ -2362,7 +2599,7 @@ func _frozen_node(group: int, unit: UnitData) -> Control:
 		hp_badge.position = Vector2(cube_rect.position.x + UITheme.GAP_HAIR, UITheme.GAP_HAIR)
 		holder.add_child(hp_badge)
 	# ITS PUSH, AS A BUTTON along the bottom of the ice (the owner, 29 Nov 2026):
-	# "💨 Push 1", the Push verb's own glyph and the one push it has, while that
+	# "➜ Push 3", an arrow and the one push it has, while that
 	# push is left. Pressing it brings up the arrows (toggle_frozen_target), as a
 	# click on the ice does. It rides on the holder's meta and is mounted in the
 	# BADGE layer by _rebuild_ground, above the ground's hover boxes that would
@@ -2410,42 +2647,45 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 		if box is StyleBoxFlat:
 			(box as StyleBoxFlat).set_corner_radius_all(4)
 		b.add_theme_stylebox_override(state, box)
-	# The tight face carries no symbols, so the 💨 is a label of its own in the
+	# The tight face carries no symbols, so the arrow is a label of its own in the
 	# glyph chain beside the words, and the button's own text stays empty (which
 	# also keeps the rogue rule's Px437 off it).
 	b.add_theme_font_override("font", UITheme.tight_font())
 	b.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	# Each an InkText, centred on what it draws rather than on its font's line
+	# box (see PUSH_GLYPH), in a row centred on the pill both ways.
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	row.name = "Face"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var glyph := Label.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var glyph: Control = InkText.new()
 	glyph.name = "Glyph"
 	glyph.text = FROZEN_PUSH_GLYPH
 	glyph.add_theme_font_override("font", UITheme.glyph_font())
 	# A step bigger than the words, which is where the arrow reads cleanly. It may
 	# stand a hair proud of the pill; it is centred on it.
 	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	var word := Label.new()
+	var word: Control = InkText.new()
 	word.name = "Word"
 	# How FAR its push goes (the owner, 30 Nov 2026: "Push 3, meaning it goes up
 	# to 3 tiles"); the button is there only while its one push is left.
 	word.text = "Push %d" % GameLoop2.FROZEN_PUSH_TILES
 	word.add_theme_font_override("font", UITheme.tight_font())
 	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
-	for l: Label in [glyph, word]:
+	for l: Control in [glyph, word]:
 		l.add_theme_color_override("font_color", FROZEN_PUSH_TINT.lerp(Color.WHITE, 0.55))
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.size_flags_vertical = Control.SIZE_FILL
 		row.add_child(l)
 	b.add_child(row)
 	b.set_meta("frozen_group", group)
+	# Its fonts are overridden on the parts, so the ink is known before the pill
+	# is in the tree: 3 px either side of it, at the pack's button height.
 	var inner: Vector2 = row.get_combined_minimum_size()
-	var at := Vector2(inner.x + 6, LootSlot.USE_H)
-	# The row is centred on the pill even where the glyph's line is taller.
+	var at := Vector2(inner.x + 2 * (3 + UITheme.GAP_HAIR), LootSlot.USE_H)
 	b.custom_minimum_size = at
 	b.size = at
-	row.position = Vector2(3, (at.y - inner.y) * 0.5)
-	row.size = inner
 	# ON THE BOTTOM LINE (the owner, 30 Nov 2026): centred on the ice's rim along
 	# the bottom of its bottom row, straddling it.
 	var rim_y: float = ice.end.y - (FROZEN_ICE.MARGIN + FROZEN_ICE.RIM * 0.5) * _cell

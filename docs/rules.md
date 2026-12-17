@@ -328,7 +328,7 @@ Each body carries what it does on the next game you report — ×2 for two swing
 ### The two things you can do to the board
 
 - **✸ Bomb** — 1 damage. Kills a normal enemy, does nothing to a boss except spend the charge. Arm the verb, then click the SQUARE you want it on — every square lights up, bodies and bare ground alike, and the CLICK is what spends the charge. Bare ground is worth bombing once the pack has made a blast leave something behind or reach past its own square.
-- **💨 Push** — Shove a follower one cell. Arm the verb, click the body, then press one of the arrows that appear. Nothing is spent until you press an arrow.
+- **➠ Push** — Shove a follower one cell. Arm the verb, click the body, then press one of the arrows that appear. Nothing is spent until you press an arrow.
 
 > Both verbs are armed first and aimed second, and arming either puts the other away. Cancel costs nothing.
 
@@ -392,7 +392,7 @@ Verbs are how you change the board instead of playing it. They are small integer
 
 ### On the board
 
-- **💨 Push** — Shove one follower one cell in any direction. See §5.
+- **➠ Push** — Shove one follower one cell in any direction. See §5.
 
 ### What they are actually for
 
@@ -519,7 +519,7 @@ The six of them, and what they do in a fight:
 
 ### The ground: tiles and units
 
-Two things can be on a square of the board that are not a body, and they layer — a unit stands on top of a tile effect. Mostly they do not BLOCK anything: an enemy walks in and whatever is there reacts. Wherever an item or a scroll names one, hover the chip under its description to read it. An enemy that FLIES passes over the ground: Ice, Web, Glass and Landmines do nothing to it. Fire still burns it, and a poop or a frozen body still blocks it.
+Two things can be on a square of the board that are not a body, and they layer — a unit stands on top of a tile effect. Mostly they do not BLOCK anything: an enemy walks in and whatever is there reacts. Wherever an item or a scroll names one, hover the chip under its description to read it. An enemy that FLIES passes over the ground: Ice, Web, Glass and Landmines do nothing to it. Fire still burns it, and a poop or a frozen body still blocks it. A tile is drawn across the bottom of its square so the body on it stays readable; to see the ground clearly, hover the Tiles chip above the board or hold Ctrl, and every tile fills its square with its name while the bodies fade.
 
 - **Fire (a tile effect)** — Anything that walks into it, or starts its turn standing in it, takes +1 Burn — and so does anything the fire is lit UNDER, on the spot. A big body pays for every burning square it covers. It burns for 3 GAMES — not turns — wherever it is lit. Scroll of Fire lights the whole front column, Red Candle lights one square you pick in columns 2-3, and Hot Bombs leaves it on every square a bomb went off over.
 - **Ice (a tile effect)** — Anything that walks onto it, or is pushed onto it, gains +1 Freeze and SLIDES on the way it came until something stops it or it is off the ice — and every square of ice it slides onto adds another Freeze. A frozen body pushed onto ice slides on past its 3 squares. It stays until something removes it. A BURNING enemy loses 1 Burn instead of freezing, and the square melts; fire laid on ice melts it and leaves nothing there.
