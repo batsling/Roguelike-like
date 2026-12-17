@@ -2156,6 +2156,11 @@ func _paint() -> void:
 	_refresh_push_arrows()
 	_refresh_aim_cells()
 	_repainting = false
+	# A rebuild while a body is lit keeps it lit, and its neighbours' numbers
+	# out of its way (`_uncover_lifted`).
+	for inst in _highlighted:
+		_lift(int(inst), true)
+	_uncover_lifted()
 	repainted.emit()
 
 # --- the ground: tile effects and units (§17) ------------------------------
@@ -3042,6 +3047,53 @@ func _lift(inst: int, up: bool) -> void:
 	elif _hovered_instance != inst:
 		var rest: int = int(node.get_meta("resting_index", node.get_index()))
 		_enemy_layer.move_child(node, mini(rest, _enemy_layer.get_child_count() - 1))
+	_uncover_lifted()
+
+# …AND OVER ITS NEIGHBOURS' NUMBERS (the owner, 17 Dec 2026: "when you hover over
+# an enemy the enemy above's health and attack are layered on top of the enemy
+# you're highlighting"). Every body's ♥/⚔ row and status corner live on the BADGE
+# layer, drawn over every body, so a lift inside the enemy layer cannot put a
+# picture over them: the row of the body above, which hangs over this one's top
+# edge, stayed on top. So while a body is lifted (hovered, or lit from the
+# checklist), any OTHER body's badge that overlaps it steps aside, and comes back
+# when it is let go. Its rings stay: they are only up when that body is lit too.
+const LIFT_HIDDEN := &"lift_hidden"
+
+func _uncover_lifted() -> void:
+	var lifted: Array[Rect2] = []
+	var lifted_ids: Dictionary = {}
+	for inst in _highlighted.keys() + [_hovered_instance]:
+		var n: Control = _enemy_nodes.get(int(inst))
+		if int(inst) > 0 and n != null and is_instance_valid(n):
+			lifted.append(n.get_global_rect())
+			lifted_ids[int(inst)] = true
+	for inst in _enemy_nodes:
+		var node: Control = _enemy_nodes[inst]
+		if node == null or not is_instance_valid(node) or not node.has_meta("badges"):
+			continue
+		var badges: Control = node.get_meta("badges")
+		if badges == null or not is_instance_valid(badges):
+			continue
+		for c in badges.get_children():
+			if not (c is Control) or String(c.name).contains("Ring"):
+				continue
+			var hide: bool = false
+			if not lifted_ids.has(int(inst)):
+				var at: Rect2 = (c as Control).get_global_rect()
+				for r in lifted:
+					if r.intersects(at):
+						hide = true
+						break
+			if hide:
+				(c as Control).modulate.a = 0.0
+				c.set_meta(LIFT_HIDDEN, true)
+			elif c.has_meta(LIFT_HIDDEN):
+				(c as Control).modulate.a = 1.0
+				c.remove_meta(LIFT_HIDDEN)
+
+# Whether a badge is stepped aside for a lifted body. Public for the tests.
+func badge_hidden_by_lift(badge: Control) -> bool:
+	return badge != null and badge.has_meta(LIFT_HIDDEN)
 
 # Clicking an enemy. What that means depends on whether a verb is armed: with a
 # Push armed it AIMS, with a Bomb armed it FIRES, and WITH NEITHER IT OPENS THE
@@ -3746,6 +3798,7 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 		_hovered_instance = inst
 		_enemy_layer.move_child(node, -1)
 		repaint.call()
+		_uncover_lifted()
 		enemy_hovered.emit(inst, true))
 	node.mouse_exited.connect(func():
 		if not can_reorder.call():
@@ -3755,6 +3808,7 @@ func _add_enemy_node(entry: Dictionary) -> Control:
 		if not _highlighted.has(inst):
 			_enemy_layer.move_child(node, mini(resting_index, _enemy_layer.get_child_count() - 1))
 		repaint.call()
+		_uncover_lifted()
 		enemy_hovered.emit(inst, false))
 	node.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:

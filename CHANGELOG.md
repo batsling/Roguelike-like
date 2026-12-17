@@ -11,6 +11,24 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A hovered body is over its neighbours' numbers, and a longer road's chip is
+  not a bundle (17 Dec 2026).**
+  - The owner: "when you hover over an enemy the enemy above's health and attack
+    are layered on top of the enemy you're highlighting". The lift on a hover (and
+    on a light from the checklist) only reordered the enemy layer, and every
+    body's ♥/⚔ row and status corner are on the badge layer over all of them; the
+    row of the body above hangs over the top edge of the one below. While a body
+    is lifted, any other body's badge that overlaps it now steps aside, and comes
+    back when it is let go (`BattlefieldView._uncover_lifted`).
+  - The owner, of the Optimal Path: "make sure if there is a bundle on the
+    optimal map no matter where it is it should be flickering". Every bundle did
+    flicker (checked over 14 maps, three bundles on some, and now held by a test
+    on the real clock); what did not was an offered game's `+1` chip, a gold
+    number on a dark pill on its cover, which is exactly what a bundle's count
+    looks like. It says `+1 step` now.
+  - The no-bend zoom no longer takes a route that already scrolls at the
+    legibility floor (`FIT_ZOOM_MIN`) below it.
+
 - **The offering IS the Optimal Path (17 Dec 2026).** The owner: "i'd like this
   module to appear instead of the original selecting three on the same page as
   the grid. (you should be allowed to hide it)", and, of hiding it, "what will

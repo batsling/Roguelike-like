@@ -12844,3 +12844,27 @@ func test_pressing_plus_does_not_shrink_the_checklist() -> void:
 		assert_gte(_ui.checklist_scale(), before - 0.01,
 			"press %d left the checklist at %.2f (was %.2f)" % [press + 1,
 				_ui.checklist_scale(), before])
+
+# A LIT BODY'S PICTURE IS OVER ITS NEIGHBOURS' NUMBERS (the owner, 17 Dec 2026:
+# "when you hover over an enemy the enemy above's health and attack are layered
+# on top of the enemy you're highlighting"). The ♥/⚔ row of the body above hangs
+# over this one's top edge, on the badge layer over every body, so while this one
+# is lit that row steps aside, and comes back when it is let go.
+func test_a_lit_body_is_not_drawn_under_the_numbers_of_the_body_above() -> void:
+	GameLoop2.stack.clear()
+	var upper: int = Fixtures.body(Vector2i(2, 0))
+	var lower: int = Fixtures.body(Vector2i(2, 1))
+	_ui._board.refresh()
+	await get_tree().process_frame
+	var badges: Control = _ui._board._enemy_nodes[upper].get_meta("badges")
+	var row: Control = badges.find_child("StatRow", true, false)
+	assert_not_null(row, "the body above has its ♥/⚔ row")
+	assert_false(_ui._board.badge_hidden_by_lift(row), "on show while nothing is lit")
+	_ui._board.highlight([lower])
+	assert_true(_ui._board.badge_hidden_by_lift(row),
+		"lighting the body below steps the row over its picture aside")
+	var own: Control = _ui._board._enemy_nodes[lower].get_meta("badges").find_child("StatRow", true, false)
+	assert_false(_ui._board.badge_hidden_by_lift(own), "the lit body keeps its own numbers")
+	_ui._board.highlight([])
+	assert_false(_ui._board.badge_hidden_by_lift(row), "and it comes back when let go")
+	assert_eq(row.modulate.a, 1.0)

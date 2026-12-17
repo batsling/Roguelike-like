@@ -326,7 +326,11 @@ func _road_cfg() -> Dictionary:
 		# Plain ink, so the one ember frame in the column is the road being drawn.
 		frame_colors[slot] = RouteLadder.INK
 		var st: int = int(row.get("steps", -1))
-		stubs[slot] = "no route" if st < 0 else ("+%d" % (st - best) if st > best else "")
+		# "+1 STEP", never a bare "+1": a gold number on a dark pill on a cover is
+		# what a BUNDLE's count looks like, and the owner took a longer road's chip
+		# for a bundle that would not flicker (17 Dec 2026).
+		stubs[slot] = "no route" if st < 0 else \
+			("+%s" % Plural.count(st - best, "step") if st > best else "")
 	return {"frame_colors": frame_colors, "stubs": stubs}
 
 # Draw this offered game's road, alone. Public: it is what a click on a row does.
@@ -1244,12 +1248,21 @@ func bent_arrow_count() -> int:
 # game in the same column) is not worth shrinking the whole map for.
 var _unbend_best_zoom: float = 1.0
 var _unbend_best_n: int = 0
+var _unbend_floor: float = UNBEND_ZOOM_MIN
 
 func _unbend() -> void:
 	if not is_inside_tree() or _minimized:
 		return
 	_unbend_best_zoom = _zoom
 	_unbend_best_n = bent_arrow_count()
+	# A route that already scrolls at the legibility floor (FIT_ZOOM_MIN) is not
+	# shrunk past it to straighten an arrow: the boxes would stop being readable
+	# and the route would still not fit.
+	_unbend_floor = UNBEND_ZOOM_MIN
+	if _canvas_holder != null and _scroller != null:
+		var ladder: Vector2 = _ahead(_canvas_holder)
+		if ladder.x > _scroller.size.x + 1.0 or ladder.y > _scroller.size.y + 1.0:
+			_unbend_floor = maxf(UNBEND_ZOOM_MIN, minf(_zoom, FIT_ZOOM_MIN))
 	_unbend_step(true)
 
 func _unbend_step(first: bool = false) -> void:
@@ -1260,8 +1273,8 @@ func _unbend_step(first: bool = false) -> void:
 		if n < _unbend_best_n:
 			_unbend_best_n = n
 			_unbend_best_zoom = _zoom
-	if _unbend_best_n > 0 and _zoom > UNBEND_ZOOM_MIN + 0.001:
-		_set_zoom(maxf(UNBEND_ZOOM_MIN, _zoom * UNBEND_STEP))
+	if _unbend_best_n > 0 and _zoom > _unbend_floor + 0.001:
+		_set_zoom(maxf(_unbend_floor, _zoom * UNBEND_STEP))
 		_next_frame(_unbend_step)
 		return
 	if not is_equal_approx(_zoom, _unbend_best_zoom):

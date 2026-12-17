@@ -1131,6 +1131,46 @@ func test_a_bundle_flickers_through_its_games() -> void:
 	box._process(RouteLadder.BUNDLE_FLICKER + 0.01)
 	assert_eq(box.shown_index(), (first + 1) % box.games().size(), "the next game's cover shows")
 
+# EVERY BUNDLE ON THE MAP FLICKERS, wherever it stands (the owner, 17 Dec 2026),
+# on the real clock rather than a hand-driven _process: two crossings, two bundles.
+func test_every_bundle_on_a_map_flickers_on_its_own() -> void:
+	var layers: Array = [[&"a"], [], [&"c"], [], [&"e"]]
+	var edges: Array = []
+	for i in range(3):
+		var b := StringName("b%d" % i)
+		var d := StringName("d%d" % i)
+		layers[1].append(b)
+		layers[3].append(d)
+		edges.append({"from": &"a", "to": b, "from_depth": 0, "to_depth": 1})
+		edges.append({"from": b, "to": &"c", "from_depth": 1, "to_depth": 2})
+		edges.append({"from": &"c", "to": d, "from_depth": 2, "to_depth": 3})
+		edges.append({"from": d, "to": &"e", "from_depth": 3, "to_depth": 4})
+	var canvas: Control = RouteLadder.build({"data": {"layers": layers, "edges": edges},
+		"current": &"a", "amulet": &"e"})
+	add_child_autofree(canvas)
+	# By what it is, not by name: two siblings cannot both be called "Bundle".
+	var boxes: Array = canvas.find_children("*", "Panel", true, false).filter(
+		func(n): return n.has_method("shown_index"))
+	assert_eq(boxes.size(), 2, "one bundle at each crossing")
+	var first: Array = boxes.map(func(b): return b.shown_index())
+	await get_tree().create_timer(RouteLadder.BUNDLE_FLICKER * 1.5).timeout
+	for i in range(boxes.size()):
+		assert_ne(boxes[i].shown_index(), first[i], "bundle %d has moved on to its next game" % i)
+
+# A LONGER ROAD'S CHIP SAYS "+N STEP(S)", never a bare "+N": a number on a pill
+# on a cover is what a bundle's count looks like, and the owner took one for a
+# bundle that would not flicker.
+func test_a_longer_roads_chip_does_not_read_as_a_bundle_count() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	# Draw the best row, and make the last one longer, so a chip is there to read.
+	modal.select_choice(StringName(modal._ranked[0]["slot"]))
+	var last: Dictionary = modal._ranked[modal._ranked.size() - 1]
+	last["steps"] = modal.best_steps() + 1
+	var text: String = String(modal._road_cfg().get("stubs", {}).get(StringName(last["slot"]), ""))
+	assert_eq(text, "+1 step", "the chip says what the number counts")
+
 func test_clicking_a_bundle_opens_a_page_of_its_games_that_open_their_cards() -> void:
 	var clicked: Array = []
 	var canvas: Control = RouteLadder.build({"data": _fan(9), "current": &"a", "amulet": &"c",
