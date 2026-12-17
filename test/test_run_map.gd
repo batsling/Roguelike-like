@@ -188,8 +188,21 @@ func test_the_route_fits_the_window_it_opens_in() -> void:
 	# quarter of it and a scrollbar.
 	var modal = _open_map()
 	await _settled(modal)
+	for _i in range(20):    # the unbend steps a frame at a time
+		await get_tree().process_frame
 	var ladder: Vector2 = modal._canvas_holder.custom_minimum_size
 	var room: Vector2 = modal._scroller.size
+	# UNDER THE FLOOR ONLY TO STRAIGHTEN ARROWS (the owner, 17 Dec 2026: a route
+	# with bent arrows "should also have been zoomed out automatically"): the
+	# opening zoom then steps on down while that unbends them, to UNBEND_ZOOM_MIN.
+	if modal._zoom < modal.FIT_ZOOM_MIN - 0.001:
+		assert_gte(modal._zoom, modal.UNBEND_ZOOM_MIN - 0.001, "never past the unbend floor")
+		var opened: int = modal.bent_arrow_count()
+		modal._set_zoom(modal.FIT_ZOOM_MIN)
+		await get_tree().process_frame
+		assert_lt(opened, modal.bent_arrow_count(),
+			"it went under the legibility floor only because that straightened arrows")
+		return
 	if modal._zoom <= modal.FIT_ZOOM_MIN + 0.001:
 		# A route too big to fit LEGIBLY. Scrolling is the right answer there, and
 		# the thing worth pinning is that the fit went all the way to the floor and
@@ -1231,6 +1244,23 @@ func test_a_limit_of_zero_bundles_every_one_road_game() -> void:
 
 
 # --- clicking a row, and the card beside its box --------------------------------
+
+# PICKING ANOTHER ROW FITS AND STRAIGHTENS ITS ROAD as if it had just opened (the
+# owner, 17 Dec 2026): the zoom the last road was fitted to is not kept.
+func test_another_rows_road_opens_with_no_more_bends_than_a_bigger_zoom() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var other: StringName = StringName(modal._ranked[modal._ranked.size() - 1]["slot"])
+	modal._set_zoom(2.0)          # a zoom the player chose, on the last road
+	modal.select_choice(other)
+	for _i in range(30):
+		await get_tree().process_frame
+	assert_lt(modal._zoom, 2.0, "the new road is fitted afresh")
+	var opened: int = modal.bent_arrow_count()
+	modal._set_zoom(modal._zoom / modal.UNBEND_STEP)
+	await get_tree().process_frame
+	assert_lte(opened, modal.bent_arrow_count(), "at a zoom with no more bent arrows than a bigger one")
 
 # A row not drawn yet draws its road and opens nothing (the owner, 17 Dec 2026:
 # "if the player clicks on the game on the left that isn't already selected, it

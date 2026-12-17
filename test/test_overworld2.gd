@@ -12847,24 +12847,33 @@ func test_pressing_plus_does_not_shrink_the_checklist() -> void:
 
 # A LIT BODY'S PICTURE IS OVER ITS NEIGHBOURS' NUMBERS (the owner, 17 Dec 2026:
 # "when you hover over an enemy the enemy above's health and attack are layered
-# on top of the enemy you're highlighting"). The ♥/⚔ row of the body above hangs
-# over this one's top edge, on the badge layer over every body, so while this one
-# is lit that row steps aside, and comes back when it is let go.
-func test_a_lit_body_is_not_drawn_under_the_numbers_of_the_body_above() -> void:
+# on top of the enemy you're highlighting" — "make sure that the image of the
+# enemy you're highlighting is above the icons"). The ♥/⚔ row of the body above
+# hangs over this one's top edge, on the badge layer over every body; a lit body's
+# picture and its own badges go up to the lift layer over that, and back down
+# when it is let go. Nothing is hidden.
+func test_a_lit_body_is_drawn_over_the_numbers_of_the_body_above() -> void:
 	GameLoop2.stack.clear()
 	var upper: int = Fixtures.body(Vector2i(2, 0))
 	var lower: int = Fixtures.body(Vector2i(2, 1))
-	_ui._board.refresh()
+	var board = _ui._board
+	board.refresh()
 	await get_tree().process_frame
-	var badges: Control = _ui._board._enemy_nodes[upper].get_meta("badges")
-	var row: Control = badges.find_child("StatRow", true, false)
+	var row: Control = board._enemy_nodes[upper].get_meta("badges").find_child("StatRow", true, false)
+	var art: Control = board._enemy_nodes[lower].get_meta("holder")
 	assert_not_null(row, "the body above has its ♥/⚔ row")
-	assert_false(_ui._board.badge_hidden_by_lift(row), "on show while nothing is lit")
-	_ui._board.highlight([lower])
-	assert_true(_ui._board.badge_hidden_by_lift(row),
-		"lighting the body below steps the row over its picture aside")
-	var own: Control = _ui._board._enemy_nodes[lower].get_meta("badges").find_child("StatRow", true, false)
-	assert_false(_ui._board.badge_hidden_by_lift(own), "the lit body keeps its own numbers")
-	_ui._board.highlight([])
-	assert_false(_ui._board.badge_hidden_by_lift(row), "and it comes back when let go")
-	assert_eq(row.modulate.a, 1.0)
+	board.highlight([lower])
+	assert_true(board.is_lifted(lower), "the lit body is lifted")
+	assert_true(_drawn_after(art, row), "its picture draws after the row of the body above")
+	var own: Control = board._enemy_nodes[lower].get_meta("badges").find_child("StatRow", true, false)
+	assert_true(_drawn_after(own, art), "and its own numbers after its own picture")
+	assert_true(row.is_visible_in_tree() and row.modulate.a == 1.0, "the row above is not hidden")
+	board.highlight([])
+	assert_false(board.is_lifted(lower), "let go, it goes back down")
+	assert_false(_drawn_after(art, row), "under the row above again, as it rests")
+	assert_true(board._enemy_nodes[lower].is_ancestor_of(art), "with its picture back in its own node")
+
+# Whether `a` draws after `b`: their order in the tree, since the board layers by
+# tree order alone.
+func _drawn_after(a: Node, b: Node) -> bool:
+	return b.is_greater_than(a) == false and a != b and a.is_greater_than(b)

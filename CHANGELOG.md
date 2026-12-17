@@ -17,17 +17,24 @@ For how the project is laid out and how its systems fit together, see
     are layered on top of the enemy you're highlighting". The lift on a hover (and
     on a light from the checklist) only reordered the enemy layer, and every
     body's ♥/⚔ row and status corner are on the badge layer over all of them; the
-    row of the body above hangs over the top edge of the one below. While a body
-    is lifted, any other body's badge that overlaps it now steps aside, and comes
-    back when it is let go (`BattlefieldView._uncover_lifted`).
+    row of the body above hangs over the top edge of the one below. A first fix
+    hid the overlapping badges; the owner: "instead of hiding the icons, just
+    make sure that the image of the enemy you're highlighting is above the
+    icons". So a lifted body's frame, picture and own badges now move up to a
+    layer over every other body's badges, and back down when it is let go
+    (`BattlefieldView._set_lifted`). The body's node stays where it is and keeps
+    the mouse; only what is drawn moves.
   - The owner, of the Optimal Path: "make sure if there is a bundle on the
     optimal map no matter where it is it should be flickering". Every bundle did
     flicker (checked over 14 maps, three bundles on some, and now held by a test
     on the real clock); what did not was an offered game's `+1` chip, a gold
     number on a dark pill on its cover, which is exactly what a bundle's count
     looks like. It says `+1 step` now.
-  - The no-bend zoom no longer takes a route that already scrolls at the
-    legibility floor (`FIT_ZOOM_MIN`) below it.
+  - *Picking another row fits and straightens its road* as if the window had
+    just opened (the owner: it "should also have been zoomed out automatically
+    since the arrows bent"); it used to keep the zoom the last road was fitted
+    to. The no-bend zoom may go under the legibility floor (`FIT_ZOOM_MIN`) to
+    straighten arrows, down to `UNBEND_ZOOM_MIN`.
 
 - **The offering IS the Optimal Path (17 Dec 2026).** The owner: "i'd like this
   module to appear instead of the original selecting three on the same page as
