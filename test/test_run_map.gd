@@ -239,11 +239,37 @@ func test_a_short_route_is_never_blown_up() -> void:
 	await _settled(modal)
 	assert_almost_eq(modal._zoom, 1.0, 0.001, "nothing to shrink, so no zoom")
 
-func test_a_short_route_shrinks_the_window_to_match() -> void:
-	var modal = _open_map_to(GameState.current_game_id)
+# ONE SIZE, WHATEVER IS IN IT (the owner, 17 Dec 2026: "make sure the module has
+# a fixed size, shrinking the map view changes the size of the popup"). It used
+# to shrink to a short route, and so to every zoom-out.
+func test_the_window_is_one_size_whatever_the_route() -> void:
+	var short = _open_map_to(GameState.current_game_id)
+	await _settled(short)
+	var long = _open_map()
+	await _settled(long)
+	assert_almost_eq(short._panel.size, long._panel.size, Vector2(1, 1),
+		"a one-column route gets the same window as a long one")
+
+func test_zooming_out_leaves_the_window_its_size() -> void:
+	var modal = _open_map()
 	await _settled(modal)
-	assert_lt(modal._panel.size.x, modal.PANEL_SIZE.x,
-		"a one-column route doesn't need the full window hiding the chart")
+	var before: Vector2 = modal._panel.size
+	modal._set_zoom(modal._zoom * 0.6)
+	await _settled(modal)
+	assert_almost_eq(modal._panel.size, before, Vector2(1, 1),
+		"the − button shrinks the map, not the window")
+
+# The map OPENS at a zoom with no more bent arrows than a bigger one would have
+# (the owner, 17 Dec 2026: "defaulted to a zoom size that doesn't make any
+# bending arrows"). A bend no zoom can straighten is not paid for by shrinking.
+func test_the_opening_zoom_bends_no_more_arrows_than_a_bigger_one() -> void:
+	var modal = _open_map()
+	for _i in range(20):
+		await get_tree().process_frame
+	var opened: int = modal.bent_arrow_count()
+	modal._set_zoom(modal._zoom / modal.UNBEND_STEP)
+	await get_tree().process_frame
+	assert_lte(opened, modal.bent_arrow_count(), "zooming in never straightens an arrow it opened bent")
 
 
 # ---------------------------------------------------------------------------
@@ -1162,3 +1188,81 @@ func test_a_limit_of_zero_bundles_every_one_road_game() -> void:
 	var out: Dictionary = RouteLadder.tuck(_fan(2), 0)
 	assert_eq(_folded(out).size(), 2, "both one-road games go into the bundle")
 	assert_false(RouteLadder.tuck(_fan(1), 0).has("tucked"), "a bundle of one is never made")
+
+
+# --- clicking a row, and the card beside its box --------------------------------
+
+# A row not drawn yet draws its road and opens nothing (the owner, 17 Dec 2026:
+# "if the player clicks on the game on the left that isn't already selected, it
+# should show the other paths. right now it opens the game thing"). A second
+# click, on the drawn one, opens it.
+func test_a_click_on_an_undrawn_row_draws_its_road_and_opens_nothing() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	var other: StringName = &""
+	for row in modal._ranked:
+		if not modal._selected.has(StringName(row["slot"])):
+			other = StringName(row["slot"])
+			break
+	if other == &"":
+		pending("every row was already drawn")
+		return
+	modal.click_row(other)
+	assert_true(modal._selected.has(other), "the click draws that game's road")
+	assert_null(modal._node_card, "and opens no card")
+
+# The card on a clicked box stands BESIDE that box (the owner, 17 Dec 2026: "when
+# i click on a game make sure the popup appears next to it and not randomly to
+# the side").
+func test_a_box_card_stands_beside_its_box() -> void:
+	var modal = _open_map()
+	await _settled(modal)
+	var id: StringName = GameState.amulet_game_id
+	var depth: int = modal.shortest_distance()
+	var box: Rect2 = modal._box_rect(id, depth)
+	if not box.has_area():
+		pending("the Amulet's box is folded into a bundle on this map")
+		return
+	var card = modal.open_node_card(id, depth)
+	await get_tree().process_frame
+	var at: Rect2 = card.get_global_rect()
+	assert_true(at.position.x >= box.end.x - 1.0 or at.end.x <= box.position.x + 1.0,
+		"the card is to the box's right or left, not over it")
+	var gap: float = maxf(at.position.x - box.end.x, box.position.x - at.end.x)
+	assert_lt(gap, 60.0, "and right next to it")
+
+
+# --- on the run page, in place of the three cards ----------------------------
+
+func test_the_offering_shows_the_optimal_path_in_place_of_the_cards() -> void:
+	if not _ui._offer_path_wanted():
+		pending("the opening left no offering to route")
+		return
+	var path = _ui.offer_path()
+	assert_not_null(path, "the offering opens on the Optimal Path")
+	assert_true(path.is_embedded(), "drawn in the page, not as a window")
+	assert_false(_ui._choices_row.visible, "the three cards are gone")
+
+func test_hiding_the_optimal_path_shows_the_checklist_behind_it() -> void:
+	if not _ui._offer_path_wanted():
+		pending("the opening left no offering to route")
+		return
+	_ui.set_offer_path_hidden(true)
+	assert_false(_ui.offer_path_shown(), "Hide takes it away")
+	assert_false(_ui._choices_row.visible, "and does not bring the cards back")
+	assert_true(_ui._report_panel.visible, "the checklist is what is behind it")
+	_ui.set_offer_path_hidden(false)
+	assert_true(_ui.offer_path_shown(), "and the button brings it back")
+	assert_not_null(_ui.offer_path())
+
+func test_travel_from_the_page_strip_travels() -> void:
+	var path = _ui.offer_path()
+	if path == null or _ui._choices.is_empty():
+		pending("the opening left no offering to route")
+		return
+	var slot: StringName = StringName(_ui._choices[0]["slot"])
+	var before: StringName = GameState.current_game_id
+	path._travel.call(int(path.row_for(slot)["index"]))
+	assert_eq(GameState.current_game_id, slot, "Travel on a row is the page's pick")
+	assert_ne(GameState.current_game_id, before)

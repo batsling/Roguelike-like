@@ -11,6 +11,32 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The offering IS the Optimal Path (17 Dec 2026).** The owner: "i'd like this
+  module to appear instead of the original selecting three on the same page as
+  the grid. (you should be allowed to hide it)", and, of hiding it, "what will
+  show behind it is the original checklist screen". So while an offering is up
+  the left column holds the Optimal Path, built in the page
+  (`RunMapModal.start_embedded`, `Overworld2._render_offer_path`): a strip of the
+  offered games over the map. **Hide** in the heading puts the checklist back in
+  front and **→ Optimal Path** brings the strip back; an armed Bash or Transmute
+  shows it even when hidden, its rows tinted as aims. The three cards are gone;
+  `OfferingCards` still draws the stay-or-go-back pair, which is not a routing
+  choice. Everything a card carried is a row: the distance, the shields, the
+  pace (one line each, the rest on hover), and a flag line for a boss, a rift, a
+  shop, a repeat's Dash or a Rift Key's roads (`_offer_flag`). A row's cover or a
+  second click opens the same `GameChoiceModal`; ▶ Travel is `pick`.
+  - *A click on a row not drawn yet draws its road* and opens nothing; only the
+    drawn row opens the game (`RunMapModal.click_row`).
+  - *The window is one size.* The floating Optimal Path no longer shrinks to a
+    short route, so zooming out no longer shrinks the window with it.
+  - *It opens with no bent arrows* where a smaller zoom can straighten them, and
+    otherwise at the largest zoom with the fewest (`_unbend`), so a bend no zoom
+    can remove does not cost the whole map its size.
+  - *A box's card stands beside the box* that was clicked, to its right, or to
+    its left near the screen edge (`_place_node_card`).
+  - The map's frame waits are signal callbacks rather than `await`s, since the
+    page can take the embedded map down between two frames.
+
 - **Small fixes from the owner's 17 Dec list.**
   - *The checklist's confirm is its question.* Every tick (an enemy, a level-up,
     a status) asks **Are you sure?** with no sentence under it and no caption on

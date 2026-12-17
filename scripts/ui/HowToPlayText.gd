@@ -154,15 +154,19 @@ static func _ch_choosing() -> Dictionary:
 		"id": &"choosing", "icon": "🗺", "title": "Choosing where to go",
 		"blurb": "The offering, the card, and the route to the Amulet.",
 		"blocks": [
-			_p("After every game you are shown an OFFERING: a few cover cards, "
-				+ "drawn from the games connected to the one you are standing on. "
-				+ "This is the only decision the app actually asks you to make, so "
-				+ "it is the one with everything behind it."),
-			_h("Click the card, do not just take it"),
-			_p("Clicking a card OPENS it rather than travelling to it. The card "
-				+ "itself is only the cover, the name, and a flag if it is the "
-				+ "Amulet or a game you opened a shop at. Everything you need is "
-				+ "inside."),
+			_p("After every game you are shown an OFFERING: a few games, drawn "
+				+ "from the games connected to the one you are standing on. This "
+				+ "is the only decision the app actually asks you to make, so it "
+				+ "is the one with everything behind it."),
+			_p("The offering is the OPTIMAL PATH, in the left column where the "
+				+ "checklist was: a strip of the offered games, best first, over "
+				+ "the map of the road each one leaves you. Hide puts the "
+				+ "checklist back in front; → Optimal Path brings it back."),
+			_h("Click a game twice, do not just take it"),
+			_p("Clicking a game in the strip draws ITS road on the map. Clicking "
+				+ "the one already drawn OPENS it, and ▶ Travel takes it. Clicking "
+				+ "a game's box on the map opens a card beside it. Everything you "
+				+ "need is inside."),
 			_kv("The route", "The optimal path from that game to the Amulet, drawn "
 				+ "as the real ladder — so you can see what taking this card does "
 				+ "to the road, not just where it puts you."),
@@ -1351,9 +1355,9 @@ static func _ch_screen() -> Dictionary:
 			_kv("What is chasing you", "The board, right column."),
 			_h("Elsewhere in the menus"),
 			_kv("→ Optimal Path", "The shortest road from where you stand to the "
-				+ "Amulet, rung by rung, with your shops marked. It lives in the "
-				+ "offering's heading row, and on every offered card — a card's "
-				+ "own button routes the path as it would be if you took it."),
+				+ "Amulet, rung by rung, with your shops marked. While the offering "
+				+ "is up it IS the offering, in the left column; Hide puts the "
+				+ "checklist back in front of it."),
 			_kv("🗺 Map", "The Optimal Path from where you stand. It lives in the "
 				+ "header, so it opens from anywhere in a run, mid-game included. "
 				+ "The switch at its top flips to the Full map: the whole drawn "

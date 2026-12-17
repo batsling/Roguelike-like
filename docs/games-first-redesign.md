@@ -669,6 +669,19 @@ across two places to keep the old shape would be worse than moving it.
 
 ### 4.2 Choosing a game is a screen, not a click
 
+> **Since 17 Dec 2026 the offering is the Optimal Path, not three cards** (the
+> owner: "i'd like this module to appear instead of the original selecting three
+> on the same page as the grid. (you should be allowed to hide it)"). The left
+> column holds `RunMapModal` built into the page (`start_embedded`,
+> `Overworld2._render_offer_path`): a strip of the offered games, best first,
+> over the map of the drawn road. Hide puts the checklist in front; an armed
+> Bash or Transmute shows it regardless. A row carries what the card below
+> carried (the distance, the Amulet, shields, pace, and a flag line for a boss,
+> a rift, a shop, a repeat's Dash or a Rift Key's roads); a click on an undrawn
+> row draws its road, a click on the drawn one opens the popup this section
+> describes, and ▶ Travel is `pick`. The card description below is kept for the
+> stay-or-go-back pair, which still draws as cards, and for its reasoning.
+
 The offering is a **routing decision**, and a routing decision cannot be made off
 a cover. Clicking an offered card therefore **opens it** rather than taking it,
 and the card is only the **cover art, the game's name, its NODE KIND** (§19.1 —
