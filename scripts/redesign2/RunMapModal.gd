@@ -57,6 +57,7 @@ var _dist_label: Label = null
 var _node_card: PanelContainer = null   # the open rung's card, if any
 var _node_card_id: StringName = &""
 var _node_card_body: VBoxContainer = null   # what the card is sized against
+var _node_card_at: Rect2 = Rect2()   # the clicked box, on screen; empty = beside the window
 # Rolled up to its title bar (see toggle_minimized). The window stays where it
 # is and keeps its width; everything under the title bar is hidden.
 var _minimized: bool = false
@@ -151,23 +152,22 @@ var animate_headless: bool = false
 var _list_box: VBoxContainer = null
 const LIST_W := 300.0
 
+# THE OFFERING'S OWN WINDOW (the owner, 17 Dec 2026): while a game is being chosen
+# the page opens this by itself with the offered games as rows, and hands it
+# what a card used to do.
+# options.open: Callable(index) — the page's `open_choice`, which is also where an
+# armed Bash or Transmute is fired.
+var _open_game: Callable = Callable()
+# options.armed: Callable() -> StringName — the verb the page has armed, if any.
+# While one is up, a click on any row is that verb's aim, not a selection.
+var _armed: Callable = Callable()
+# options.aim_colors: {verb: Color} — a row under an armed verb wears its colour,
+# as the cards did, so a click that fires something looks like it will.
+var _aim_colors: Dictionary = {}
+
 func start(host: Node, current: StringName, amulet: StringName, choice_ids: Array = [],
 		options: Dictionary = {}) -> void:
-	_current = current
-	_amulet = amulet
-	_preview = bool(options.get("preview", false))
-	_title = String(options.get("title", ""))
-	_atlas = options.get("atlas")
-	_offer_chart = bool(options.get("offer_chart", true))
-	_to_full = options.get("to_full", Callable())
-	_ranked = rank_rows(options.get("choices", []))
-	_travel = options.get("travel", Callable())
-	_peek = options.get("inventory", Callable())
-	var best: Array = best_slots()
-	_selected = [best[0]] if not best.is_empty() else []
-	_choice_ids.clear()
-	for id in choice_ids:
-		_choice_ids[StringName(id)] = true
+	_setup(current, amulet, choice_ids, options)
 	UITheme.dress(self)     # a theme does not cross the CanvasLayer below
 	_layer = CanvasLayer.new()
 	# 130 unless the caller says otherwise, the same escape hatch GameChoiceModal
@@ -180,6 +180,38 @@ func start(host: Node, current: StringName, amulet: StringName, choice_ids: Arra
 	host.add_child(_layer)
 	_layer.add_child(self)
 	_build()
+
+# Where the window stands, and putting it back there: the page rebuilds the
+# offering's window when the offering changes (a Bash, a Scramble), and a window
+# the player dragged aside should not jump back over the checklist.
+func place_at(at: Vector2) -> void:
+	_move_panel(at)
+
+# The model, and which game's road is drawn first.
+func _setup(current: StringName, amulet: StringName, choice_ids: Array, options: Dictionary) -> void:
+	_current = current
+	_amulet = amulet
+	_preview = bool(options.get("preview", false))
+	_title = String(options.get("title", ""))
+	_atlas = options.get("atlas")
+	_offer_chart = bool(options.get("offer_chart", true))
+	_to_full = options.get("to_full", Callable())
+	_ranked = rank_rows(options.get("choices", []))
+	_travel = options.get("travel", Callable())
+	_peek = options.get("inventory", Callable())
+	_open_game = options.get("open", Callable())
+	_armed = options.get("armed", Callable())
+	_aim_colors = options.get("aim_colors", {})
+	var best: Array = best_slots()
+	_selected = [best[0]] if not best.is_empty() else []
+	# Kept across a rebuild of the same offering (options.selected): the road the
+	# player chose to look at stays drawn when the page repaints under it.
+	var keep: StringName = StringName(options.get("selected", &""))
+	if keep != &"" and not row_for(keep).is_empty():
+		_selected = [keep]
+	_choice_ids.clear()
+	for id in choice_ids:
+		_choice_ids[StringName(id)] = true
 
 # --- graph model ----------------------------------------------------------
 
@@ -294,7 +326,11 @@ func _road_cfg() -> Dictionary:
 		# Plain ink, so the one ember frame in the column is the road being drawn.
 		frame_colors[slot] = RouteLadder.INK
 		var st: int = int(row.get("steps", -1))
-		stubs[slot] = "no route" if st < 0 else ("+%d" % (st - best) if st > best else "")
+		# "+1 STEP", never a bare "+1": a gold number on a dark pill on a cover is
+		# what a BUNDLE's count looks like, and the owner took a longer road's chip
+		# for a bundle that would not flicker (17 Dec 2026).
+		stubs[slot] = "no route" if st < 0 else \
+			("+%s" % Plural.count(st - best, "step") if st > best else "")
 	return {"frame_colors": frame_colors, "stubs": stubs}
 
 # Draw this offered game's road, alone. Public: it is what a click on a row does.
@@ -304,7 +340,12 @@ func select_choice(slot: StringName) -> void:
 	_selected = [slot]
 	close_node_card()
 	_fill_choice_list()
-	_set_zoom(_zoom)
+	# A NEW ROAD IS FITTED AND STRAIGHTENED AS IF IT HAD JUST OPENED (the owner,
+	# 17 Dec 2026: a road drawn from another row "should also have been zoomed out
+	# automatically since the arrows bent"). It used to keep the zoom the last
+	# road was fitted to, so a wider road opened bent and scrolling.
+	_auto_zoomed = false
+	_set_zoom(1.0)
 
 # Why a game that is not the best is longer, in words: most often its own best
 # road runs back through the game you are standing on.
@@ -729,17 +770,21 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	var color: Color = road_color(slot)
 	var steps: int = int(row.get("steps", -1))
 	var best: int = best_steps()
+	var verb: StringName = StringName(_armed.call()) if _armed.is_valid() else &""
+	if verb != &"" and _aim_colors.has(verb) and not (verb == &"bash" and bool(row.get("amulet", false))):
+		color = _aim_colors[verb]
 	var panel := PanelContainer.new()
 	panel.name = "Choice_%s" % slot
 	panel.add_theme_stylebox_override("panel", UITheme.flat(
-		UITheme.PANEL if drawn else UITheme.BG, 7, 8, 3 if drawn else 1, color))
+		UITheme.PANEL if drawn else UITheme.BG, 7, 8,
+		3 if drawn or verb != &"" else 1, color))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	panel.tooltip_text = "Draw %s's road on the map." % node_name(slot)
+	panel.tooltip_text = _row_tip(slot, drawn)
 	panel.gui_input.connect(func(event):
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			select_choice(slot))
+			click_row(slot))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	panel.add_child(line)
@@ -755,12 +800,12 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	cover.texture = game.cover_image if game != null else null
 	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	cover.tooltip_text = "%s — click for the details." % node_name(slot)
+	cover.tooltip_text = _row_tip(slot, drawn)
 	cover.gui_input.connect(func(event):
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			cover.accept_event()
-			open_node_card(slot, 0))
+			click_row(slot))
 	line.add_child(cover)
 
 	var col := VBoxContainer.new()
@@ -776,9 +821,15 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	name_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_btn.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
 	name_btn.add_theme_color_override("font_color", UITheme.TEXT)
-	name_btn.tooltip_text = "%s — click for the details." % node_name(slot)
-	name_btn.pressed.connect(func(): open_node_card(slot, 0))
+	name_btn.tooltip_text = _row_tip(slot, drawn)
+	name_btn.pressed.connect(func(): click_row(slot))
 	col.add_child(name_btn)
+	# What the card's badges used to say at a glance (the Amulet, a shop, a
+	# rift, a repeat's Dash, a Rift Key's roads): one line, from the page.
+	var flag: String = String(row.get("flag", ""))
+	if flag != "":
+		col.add_child(_row_line(flag, row.get("flag_color", UITheme.GOLD),
+			String(row.get("flag_tip", "")) if String(row.get("flag_tip", "")) != "" else flag))
 
 	var dist := Label.new()
 	dist.name = "Steps"
@@ -801,13 +852,13 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	col.add_child(dist)
 
 	var why: String = longer_reason(slot)
+	var shields: int = int(row.get("shields", 0))
+	var pace: Dictionary = row.get("pace", {})
 	if why != "":
 		col.add_child(_row_line(why, UITheme.TEXT_DIM, ""))
-	var shields: int = int(row.get("shields", 0))
 	if shields > 0:
 		col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
 			row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
-	var pace: Dictionary = row.get("pace", {})
 	if String(pace.get("text", "")) != "":
 		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
 			String(pace.get("tip", ""))))
@@ -815,12 +866,42 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		var go := Button.new()
 		go.name = "Travel"
 		go.text = "▶ Travel to %s" % node_name(slot)
+		go.tooltip_text = "Travel to %s." % node_name(slot)
 		go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		go.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 		var idx: int = int(row["index"])
 		go.pressed.connect(func(): travel_to(idx, slot))
 		col.add_child(go)
 	return panel
+
+# A CLICK ON A ROW, anywhere on it (the owner, 17 Dec 2026: "if the player clicks
+# on the game on the left that isn't already selected, it should show the other
+# paths. right now it opens the game thing"):
+#   • a verb armed (Bash, Transmute)  -> that row is its aim (the page fires it);
+#   • a row whose road is not drawn   -> draw its road, nothing else;
+#   • the row whose road IS drawn     -> open this map's own card on that game,
+#     beside its box (the page's full card would open on a layer under this one).
+# Public: it is what a click does, for the tests.
+func click_row(slot: StringName) -> void:
+	var row: Dictionary = row_for(slot)
+	if row.is_empty():
+		return
+	var idx: int = int(row.get("index", -1))
+	if _armed.is_valid() and StringName(_armed.call()) != &"" and _open_game.is_valid():
+		_open_game.call(idx)
+		return
+	if not _selected.has(slot):
+		select_choice(slot)
+		return
+	open_node_card(slot, 0)
+
+func _row_tip(slot: StringName, drawn: bool) -> String:
+	if _armed.is_valid() and StringName(_armed.call()) == &"bash":
+		return "⛏ Bash %s." % node_name(slot)
+	if _armed.is_valid() and StringName(_armed.call()) == &"transmute":
+		return "⚗ Transmute %s." % node_name(slot)
+	return ("%s — click for the details." % node_name(slot)) if drawn \
+		else ("Draw %s's road on the map." % node_name(slot))
 
 func _row_line(text: String, color: Color, tip: String) -> Label:
 	var l := Label.new()
@@ -866,6 +947,7 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_node_card = card
 	_node_card_id = id
+	_node_card_at = _box_rect(id, depth)
 	add_child(card)
 
 	var scroll := ScrollContainer.new()
@@ -917,12 +999,33 @@ func open_node_card(id: StringName, depth: int = 0) -> Control:
 	_place_node_card.call_deferred()
 	return card
 
+# Where the clicked box is on screen, so its card opens BESIDE IT (the owner,
+# 17 Dec 2026: "make sure the popup appears next to it and not randomly to the
+# side"). A game inside a bundle's page answers with the bundle's box; anything
+# with no box of its own (your token, a stop behind you) gives an empty rect, and
+# the card is parked beside the window as before.
+func _box_rect(id: StringName, depth: int) -> Rect2:
+	if _canvas_holder == null or not is_instance_valid(_canvas_holder):
+		return Rect2()
+	var want: String = RouteLadder.node_key(depth, id)
+	for c in _canvas_holder.get_children():
+		if not (c is Control):
+			continue
+		if String(c.get_meta("route_key", "")) == want:
+			return (c as Control).get_global_rect()
+		if c.has_method("games"):
+			var list: Array = c.games()
+			if list.has(String(id)) or list.has(id):
+				return (c as Control).get_global_rect()
+	return Rect2()
+
 func close_node_card() -> void:
 	if _node_card != null and is_instance_valid(_node_card):
 		_node_card.queue_free()
 	_node_card = null
 	_node_card_id = &""
 	_node_card_body = null
+	_node_card_at = Rect2()
 
 # Which rung this is, in words.
 func _node_role_text(id: StringName, depth: int) -> String:
@@ -959,6 +1062,22 @@ func _place_node_card() -> void:
 		want = _node_card_body.get_combined_minimum_size().y + 34.0
 	var h: float = clampf(want, 240.0, maxf(240.0, free.size.y - 40.0))
 	_node_card.size = Vector2(CARD_W, h)
+	if _node_card_at.has_area():
+		# BESIDE THE BOX: to its right if the screen has room, else to its left;
+		# level with its top, kept on screen and under the header bar.
+		var box: Rect2 = _node_card_at
+		var gx: float = box.end.x + CARD_GAP
+		if gx + CARD_W > free.end.x - 8.0:
+			gx = box.position.x - CARD_W - CARD_GAP
+		gx = clampf(gx, free.position.x + 8.0, maxf(free.position.x + 8.0, free.end.x - CARD_W - 8.0))
+		var gy: float = clampf(box.position.y, free.position.y + 8.0,
+			maxf(free.position.y + 8.0, free.end.y - h - 8.0))
+		var origin: Vector2 = Vector2.ZERO
+		var parent := _node_card.get_parent() as CanvasItem
+		if parent is Control:
+			origin = (parent as Control).get_global_rect().position
+		_node_card.position = Vector2(gx, gy) - origin
+		return
 	var right: float = _panel.position.x + _panel.size.x + CARD_GAP
 	var x: float = right if right + CARD_W <= free.size.x - 8.0 \
 		else _panel.position.x - CARD_W - CARD_GAP
@@ -1024,6 +1143,7 @@ func _settle() -> void:
 			_set_zoom(fit)          # rebuilds, and settles again behind it
 			_refit_after_layout()
 			return
+		_unbend()
 	if _atlas != null and is_instance_valid(_atlas):
 		_frame_route()
 	_show_origin()
@@ -1032,7 +1152,9 @@ func _settle() -> void:
 # stands halfway down a stage as tall as the widest step, which on a route with a
 # dozen games in one step is below the window.
 func _show_origin() -> void:
-	await get_tree().process_frame
+	_next_frame(_show_origin_now)
+
+func _show_origin_now() -> void:
 	if not is_inside_tree() or _canvas_holder == null or not is_instance_valid(_canvas_holder):
 		return
 	var sc := _canvas_holder.get_parent() as ScrollContainer
@@ -1061,21 +1183,98 @@ func _show_origin() -> void:
 # the room there really is; over the chart, or if the room still cannot take it,
 # shrink. Each pass a frame later, so it measures a laid-out window.
 func _refit_after_layout() -> void:
-	for i in range(REFIT_PASSES):
-		await get_tree().process_frame
-		if not is_inside_tree() or _canvas_holder == null or _scroller == null or _minimized:
-			return
-		var ladder: Vector2 = _ahead(_canvas_holder)
-		var room: Vector2 = _scroller.size
-		if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
-			return
-		if i == 0 and spread_room() != Vector2.ZERO:
-			_set_zoom(_zoom)        # the room is measured afresh in the rebuild
-			continue
-		if _zoom <= FIT_ZOOM_MIN + 0.001:
-			return
-		var fit: float = RouteLadder.fit_zoom(ladder, room, _zoom, FIT_ZOOM_MIN, FIT_SLACK)
-		_set_zoom(maxf(FIT_ZOOM_MIN, minf(fit, _zoom - 0.02)))
+	_refit_pass = 0
+	_next_frame(_refit_step)
+
+# One frame apart, a pass at a time, each through _next_frame rather than an
+# await: the page can take this map down between two frames, and a coroutine
+# waiting on the tree would wake inside a freed object. A callable bound to a
+# freed node is simply dropped.
+var _refit_pass: int = 0
+
+func _next_frame(cb: Callable) -> void:
+	if is_inside_tree() and not get_tree().process_frame.is_connected(cb):
+		get_tree().process_frame.connect(cb, CONNECT_ONE_SHOT)
+
+func _refit_step() -> void:
+	if is_hopping():
+		return              # a redraw would turn the hop back; the zoom is settled enough
+	if _refit_pass >= REFIT_PASSES or not _refit_once(_refit_pass):
+		_unbend()
+		return
+	_refit_pass += 1
+	_next_frame(_refit_step)
+
+# One refit pass; false when there is nothing left to do.
+func _refit_once(i: int) -> bool:
+	if not is_inside_tree() or _canvas_holder == null or _scroller == null or _minimized:
+		return false
+	var ladder: Vector2 = _ahead(_canvas_holder)
+	var room: Vector2 = _scroller.size
+	if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
+		return false
+	if i == 0 and spread_room() != Vector2.ZERO:
+		_set_zoom(_zoom)        # the room is measured afresh in the rebuild
+		return true
+	if _zoom <= FIT_ZOOM_MIN + 0.001:
+		return false
+	var fit: float = RouteLadder.fit_zoom(ladder, room, _zoom, FIT_ZOOM_MIN, FIT_SLACK)
+	_set_zoom(maxf(FIT_ZOOM_MIN, minf(fit, _zoom - 0.02)))
+	return true
+
+# NO BENT ARROWS AT THE ZOOM IT OPENS ON (the owner, 17 Dec 2026). An arrow that
+# would cross a box it does not start or end at is bent round it
+# (RouteLadder.route_around), and at a large zoom the boxes fill their columns
+# and leave the straight lines nowhere to go. So the opening zoom keeps stepping
+# down while any arrow is bent, to UNBEND_ZOOM_MIN at most — past that the boxes
+# are too small to read and a bend is the better deal. Only on the way in; the
+# − / + after that are the player's.
+const UNBEND_ZOOM_MIN := 0.45
+const UNBEND_STEP := 0.88
+
+func has_bent_arrows() -> bool:
+	return bent_arrow_count() > 0
+
+func bent_arrow_count() -> int:
+	if _canvas_holder == null or not is_instance_valid(_canvas_holder):
+		return 0
+	var segs = _canvas_holder.get("segments")
+	if not (segs is Array):
+		return 0
+	var n: int = 0
+	for seg in segs:
+		if seg is Array and (seg as Array).size() > 4 and seg[4] is PackedVector2Array \
+				and (seg[4] as PackedVector2Array).size() > 2:
+			n += 1
+	return n
+
+# Steps down while that straightens arrows, and settles on the LARGEST zoom with
+# the fewest bends: a bend no zoom can straighten (a stub out of your token past a
+# game in the same column) is not worth shrinking the whole map for.
+var _unbend_best_zoom: float = 1.0
+var _unbend_best_n: int = 0
+
+func _unbend() -> void:
+	if not is_inside_tree() or _minimized:
+		return
+	_unbend_best_zoom = _zoom
+	_unbend_best_n = bent_arrow_count()
+	_unbend_step(true)
+
+func _unbend_step(first: bool = false) -> void:
+	if not is_inside_tree() or _canvas_holder == null or is_hopping():
+		return
+	if not first:
+		var n: int = bent_arrow_count()
+		if n < _unbend_best_n:
+			_unbend_best_n = n
+			_unbend_best_zoom = _zoom
+	if _unbend_best_n > 0 and _zoom > UNBEND_ZOOM_MIN + 0.001:
+		_set_zoom(maxf(UNBEND_ZOOM_MIN, _zoom * UNBEND_STEP))
+		_next_frame(_unbend_step)
+		return
+	if not is_equal_approx(_zoom, _unbend_best_zoom):
+		_set_zoom(_unbend_best_zoom)
 
 # Size the window to what is inside it — and, more to the point, size it OURSELVES.
 #
@@ -1091,6 +1290,13 @@ func _refit_after_layout() -> void:
 # It still SHRINKS to a small ladder: a single-file route down one column doesn't
 # need 760px of chart hidden behind it, and over the star chart every pixel this
 # window doesn't take is sky the route can be framed in.
+#
+# ONE SIZE, WHATEVER IS IN IT (the owner, 17 Dec 2026: "make sure the module has a
+# fixed size, shrinking the map view changes the size of the popup"). It used to
+# shrink to a small ladder, so a − press, a narrower road or another row clicked
+# resized the window under the mouse. Alone it is now always its ceiling; over
+# the star chart (which frames the route in what the window leaves) it still
+# fits the route, since there the window's size is sky.
 func _fit_panel() -> void:
 	if _panel == null or _canvas_holder == null or _rows == null:
 		return
@@ -1099,13 +1305,15 @@ func _fit_panel() -> void:
 	if _minimized:
 		return
 	var ceiling: Vector2 = view_ceiling()
-	var chrome: Vector2 = _chrome()
-	var ladder: Vector2 = _ahead(_canvas_holder)
-	# Height stacks (the rows sit under each other); width overlays (the widest
-	# row wins, and the ladder needs its margins on top of its own width).
-	var want := Vector2(
-		clampf(maxf(chrome.x, ladder.x + LADDER_PAD_X + _list_room()), 380.0, ceiling.x),
-		clampf(chrome.y + ladder.y, 280.0, ceiling.y))
+	var want: Vector2 = ceiling
+	if _atlas != null and is_instance_valid(_atlas):
+		var chrome: Vector2 = _chrome()
+		var ladder: Vector2 = _ahead(_canvas_holder)
+		# Height stacks (the rows sit under each other); width overlays (the widest
+		# row wins, and the ladder needs its margins on top of its own width).
+		want = Vector2(
+			clampf(maxf(chrome.x, ladder.x + LADDER_PAD_X + _list_room()), 380.0, ceiling.x),
+			clampf(chrome.y + ladder.y, 280.0, ceiling.y))
 	want = want.ceil()             # whole pixels, so the border doesn't blur
 	_panel.custom_minimum_size = want
 	_panel.size = want
@@ -1303,6 +1511,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _finish() -> void:
+	close_node_card()
 	finished.emit()
 	# Only this window goes: whatever it was floating over (the star chart) is a
 	# screen in its own right and closes on its own terms.

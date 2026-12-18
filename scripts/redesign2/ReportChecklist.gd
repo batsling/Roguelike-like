@@ -946,9 +946,7 @@ func _count_up(instance: int, enemy: GoalEnemyData) -> void:
 		else:
 			_resolve_goal_now(instance, enemy)
 			_rebuild_soon()
-	ConfirmPanel.ask(_page, "Confirm this",
-		CONFIRM_BODY % ("That is %d of %d for %s's goal — the last one."
-			% [target, target, name_of]),
+	ConfirmPanel.ask(_page, CONFIRM_TITLE, "",
 		# NO `on_cancel`: a declined press was never banked in the first place
 		# (`advance_goal` is inside the Yes), so there is nothing to put back —
 		# unlike a tick box, which has to be un-pressed.
@@ -1561,13 +1559,13 @@ func _lock_row(cb: CheckBox) -> void:
 	cb.tooltip_text = "Done this game — it resolved when you confirmed it."
 
 # Wire one row's box to the confirm. `key` is what GameLoop2 remembers it by (see
-# row_answered); `what` is the sentence the confirm asks about; `on_yes` is what
+# row_answered); `_what` is the row's sentence (the confirm no longer prints it); `on_yes` is what
 # resolving it actually does, and runs exactly once.
 # `note` is the optional write-up the confirm also asks for: {read, write,
 # placeholder}, the same accessors EnemyNoteModal is built on. Given one, the
 # panel carries an editor under the question and saves it on Yes — a No throws it
 # away with the panel, exactly as a No throws away the tick.
-func _arm_row(cb: CheckBox, key: String, what: String, on_yes: Callable,
+func _arm_row(cb: CheckBox, key: String, _what: String, on_yes: Callable,
 		note: Dictionary = {}) -> void:
 	if cb == null:
 		return
@@ -1598,7 +1596,7 @@ func _arm_row(cb: CheckBox, key: String, what: String, on_yes: Callable,
 		var on_no := func() -> void:
 			if is_instance_valid(cb) and not cb.disabled:
 				cb.button_pressed = false
-		ConfirmPanel.ask(_page, "Confirm this", CONFIRM_BODY % what, "Yes, I did it",
+		ConfirmPanel.ask(_page, CONFIRM_TITLE, "", "Yes, I did it",
 			on_confirm, on_no, _note_block(editor)))
 
 # The note field inside a confirm, pre-loaded with whatever was already written
@@ -1611,33 +1609,22 @@ func _note_editor(note: Dictionary) -> TextEdit:
 	var read: Callable = note["read"]
 	edit.text = String(read.call())
 	edit.set_meta("was", edit.text)
-	edit.placeholder_text = String(note.get("placeholder", ""))
+	edit.placeholder_text = NOTE_PLACEHOLDER
 	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	edit.custom_minimum_size = Vector2(0, NOTE_EDITOR_H)
 	return edit
 
-# The editor with its caption, or null when there is nothing to caption. Says
-# OPTIONAL in as many words: the confirm is about the tick, and a field with no
-# label above a Yes button reads like something that has to be filled in first.
+# The note field as the confirm mounts it, or null when there is none. No
+# caption: the owner (17 Dec 2026) trimmed the confirm to its question, its
+# buttons and a field that says "Notes..." in its own empty space.
 func _note_block(editor: TextEdit) -> Control:
-	if editor == null:
-		return null
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
-	var head := Label.new()
-	head.text = "🗒  Notes — how did you pull it off? (optional)"
-	head.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	head.add_theme_color_override("font_color", UITheme.TEXT_DIM)
-	box.add_child(head)
-	box.add_child(editor)
-	return box
+	return editor
 
-# One wording for all of them, because it is one promise. Says what is about to
-# happen AND that it is final — a player who has to guess which half of that is
-# true will tick nothing until the end of the game, which is the behaviour this
-# whole change exists to stop.
-const CONFIRM_BODY := ("%s\n\nThis resolves right now, while you are still "
-	+ "playing — and it cannot be taken back.")
+# THE CONFIRM IS ITS QUESTION AND ITS BUTTONS (the owner, 17 Dec 2026: "it's got
+# way too much text"). One title for every tick (enemy, level-up, status), no
+# body, and the note field's placeholder is its only label.
+const CONFIRM_TITLE := "Are you sure?"
+const NOTE_PLACEHOLDER := "Notes..."
 
 # The level-up's row key. One row, one character, one game — so it needs nothing
 # in it to tell it apart from anything else.

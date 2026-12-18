@@ -11,6 +11,82 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A hovered body is over its neighbours' numbers, and a longer road's chip is
+  not a bundle (17 Dec 2026).**
+  - The owner: "when you hover over an enemy the enemy above's health and attack
+    are layered on top of the enemy you're highlighting". The lift on a hover (and
+    on a light from the checklist) only reordered the enemy layer, and every
+    body's ♥/⚔ row and status corner are on the badge layer over all of them; the
+    row of the body above hangs over the top edge of the one below. A first fix
+    hid the overlapping badges; the owner: "instead of hiding the icons, just
+    make sure that the image of the enemy you're highlighting is above the
+    icons". So a lifted body's frame, picture and own badges now move up to a
+    layer over every other body's badges, and back down when it is let go
+    (`BattlefieldView._set_lifted`). The body's node stays where it is and keeps
+    the mouse; only what is drawn moves.
+  - The owner, of the Optimal Path: "make sure if there is a bundle on the
+    optimal map no matter where it is it should be flickering". Every bundle did
+    flicker (checked over 14 maps, three bundles on some, and now held by a test
+    on the real clock); what did not was an offered game's `+1` chip, a gold
+    number on a dark pill on its cover, which is exactly what a bundle's count
+    looks like. It says `+1 step` now.
+  - *Picking another row fits and straightens its road* as if the window had
+    just opened (the owner: it "should also have been zoomed out automatically
+    since the arrows bent"); it used to keep the zoom the last road was fitted
+    to. The no-bend zoom may go under the legibility floor (`FIT_ZOOM_MIN`) to
+    straighten arrows, down to `UNBEND_ZOOM_MIN`.
+
+- **The offering IS the Optimal Path (17 Dec 2026).** The owner: "i'd like this
+  module to appear instead of the original selecting three on the same page as
+  the grid. (you should be allowed to hide it)", and, of hiding it, "what will
+  show behind it is the original checklist screen". So while an offering is up
+  the Optimal Path opens by itself as a window over the page
+  (`Overworld2._render_offer_path`). A first version built it into the left
+  column in the checklist's place; the owner: "The optimal path should still be
+  a popup, behind it should still be the checklist as if that section didn't
+  change", so the left column is the checklist as it was. Its Close (or **Hide**
+  in the heading) puts it away for that offering and **→ Optimal Path** brings
+  it back; an armed Bash or Transmute shows it even when hidden, its rows tinted
+  as aims. A rebuild (after a Bash, say) keeps where it was dragged to.
+  The in-page form was taken out again. The three cards are gone;
+  `OfferingCards` still draws the stay-or-go-back pair, which is not a routing
+  choice. Everything a card carried is a row: the distance, the shields, the
+  pace (one line each, the rest on hover), and a flag line for a boss, a rift, a
+  shop, a repeat's Dash or a Rift Key's roads (`_offer_flag`). A row's cover or a
+  second click opens the same `GameChoiceModal`; ▶ Travel is `pick`.
+  - *A click on a row not drawn yet draws its road* and opens nothing; only the
+    drawn row opens the game (`RunMapModal.click_row`).
+  - *The window is one size.* The floating Optimal Path no longer shrinks to a
+    short route, so zooming out no longer shrinks the window with it.
+  - *It opens with no bent arrows* where a smaller zoom can straighten them, and
+    otherwise at the largest zoom with the fewest (`_unbend`), so a bend no zoom
+    can remove does not cost the whole map its size.
+  - *A box's card stands beside the box* that was clicked, to its right, or to
+    its left near the screen edge (`_place_node_card`).
+  - The map's frame waits are signal callbacks rather than `await`s, since the
+    page can take the embedded map down between two frames.
+
+- **Small fixes from the owner's 17 Dec list.**
+  - *The checklist's confirm is its question.* Every tick (an enemy, a level-up,
+    a status) asks **Are you sure?** with no sentence under it and no caption on
+    the note field, whose empty box says **Notes...**
+    (`ReportChecklist.CONFIRM_TITLE`, `NOTE_PLACEHOLDER`).
+  - *Luck counts when a chest opens.* A random chest rolls its relics again on
+    Open, keeping its size, so the Luck you hold then picks them
+    (`ChestLoot.rolls_on_open`). A chest of named relics opens as it was made.
+  - *One of each letter on the rank-up wheel.* Uma Musume's logo has two
+    pictures of "e" and both came up on one wheel; a wheel now shows a letter
+    once, prize included, and fills a short wheel with other unique pieces
+    before it repeats anything (`RankRewardPage.letter_of`).
+  - *The wheel's ♪ is a note, upright.* It turned with its slice (on its side or
+    upside down on the left half) and its flag read as a squiggle; it is drawn
+    level, bigger, with a proper head, stem and flag.
+  - *A body lit from the checklist is lifted* over its neighbours as a hovered
+    one always was, so the ♥/⚔ row of the body above does not sit over it
+    (`BattlefieldView._lift`).
+  - *The full inventory is centred under the header*, which had covered its
+    title, and scrolls inside its card if the build is taller than the room.
+
 - **Loose ends from the Optimal Path work (15 Dec 2026).**
   - *The hop can be stopped.* Travel from the Optimal Path now takes 0.9s, and
     while the token is on its way the bar shows **Stay (Esc)**, which turns back

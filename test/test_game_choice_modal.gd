@@ -255,21 +255,27 @@ func test_the_amulet_cannot_be_bashed_however_it_is_asked() -> void:
 
 # --- the card it opened from ----------------------------------------------
 
-func test_the_card_itself_is_just_the_cover_and_the_name() -> void:
-	# Everything else it used to carry moved into the popup. What must survive on
-	# the card is the game's name and, when it is the one, the Amulet's flag.
-	var choice: Dictionary = _ui._choices[0]
-	var card: Control = _ui._choices_row.get_child(0)
-	var text: String = Page.text_of(card)
-	assert_true(text.contains(choice["game"].display_name), "the name stays: %s" % text)
-	for moved in ["Shield", "Map", "OPTIMAL", "Detour", "Enemies speed up", "Beatable"]:
-		assert_false(text.contains(moved), "'%s' moved into the popup: %s" % [moved, text])
+# The offering is the Optimal Path's strip now (the owner, 17 Dec 2026), and a row
+# is what the card was: the game's name, and the Amulet's flag when it is the one.
+func _row_text(i: int) -> String:
+	var path = _ui.offer_path()
+	if path == null:
+		return ""
+	return Page.text_of(path.find_child("Choice_%s" % String(_ui._choices[i]["slot"]), true, false))
 
-func test_the_amulet_is_flagged_on_the_card_without_opening_anything() -> void:
+func test_the_offering_row_carries_the_name() -> void:
+	if _ui.offer_path() == null:
+		pending("the opening left no offering to route")
+		return
+	var choice: Dictionary = _ui._choices[0]
+	var text: String = _row_text(0)
+	assert_true(text.contains(choice["game"].display_name), "the name stays: %s" % text)
+
+func test_the_amulet_is_flagged_on_its_row_without_opening_anything() -> void:
 	for i in range(_ui._choices.size()):
 		if not bool(_ui._choices[i]["amulet"]):
 			continue
-		assert_true(Page.text_of(_ui._choices_row.get_child(i)).contains("THE AMULET"),
+		assert_true(_row_text(i).contains("The Amulet"),
 			"the run's destination is legible from the offering itself")
 		return
 	pass_test("the Amulet isn't on this offering — nothing to check")

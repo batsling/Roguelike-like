@@ -15,6 +15,14 @@ extends RefCounted
 # Reroll asks the same roll again. They are not shown until it is opened.
 #
 # Its GOLD (Data.chest_gold) is paid as it OPENS, whatever is taken out of it.
+#
+# LUCK COUNTS WHEN IT OPENS, NOT WHEN IT DROPS (the owner, 17 Dec 2026). A chest
+# rolled at random ("rolled": true) rolls its relics AGAIN on Open, as many as it
+# was earned with, so the Luck you carry at that moment is the Luck that picks
+# them: a chest carried until a Luck item turns up is worth more for it. Its SIZE
+# stays what it was earned at — you can see that on the chest. A chest of NAMED
+# relics (an event's Blood Bag, via GameState.offer_items) is not "rolled" and
+# offers exactly what it was made with, as does one from a save made before this.
 
 const TYPE := "chest"
 const ART := {
@@ -25,13 +33,18 @@ const ART := {
 }
 const BOSS_ART := "res://images2.0/general/ChestBoss.png"
 
-static func make(items: Array, boss: bool = false, pool: String = "") -> Dictionary:
+static func make(items: Array, boss: bool = false, pool: String = "",
+		rolled: bool = false) -> Dictionary:
 	var ids: Array = []
 	for it in items:
 		if it is ItemData:
 			ids.append(String((it as ItemData).id))
 	return {"type": TYPE, "id": TYPE, "choices": ids.size(), "boss": boss,
-		"pool": pool, "offer": ids}
+		"pool": pool, "offer": ids, "rolled": rolled}
+
+# Whether `entry` rolls its relics again as it opens (see the top of the file).
+static func rolls_on_open(entry: Dictionary) -> bool:
+	return bool(entry.get("rolled", false))
 
 static func is_chest(entry) -> bool:
 	return entry is Dictionary and String((entry as Dictionary).get("type", "")) == TYPE
@@ -95,6 +108,12 @@ static func open(page: Node, entry: Dictionary, layer: int, on_done: Callable = 
 		GameState.change_gold(paid)
 		GameLog.add("%s: +%d gold." % [display_name(entry), paid], Color(1.0, 0.9, 0.3))
 	var offer: Array = items(entry)
+	if rolls_on_open(entry):
+		var fresh: Array = Data.roll_chest(page.drop_rng(),
+			maxi(1, int(entry.get("choices", offer.size()))),
+			String(entry.get("pool", "")), is_boss(entry))
+		if not fresh.is_empty():
+			offer = fresh
 	if offer.is_empty():
 		if on_done.is_valid():
 			on_done.call()

@@ -366,17 +366,34 @@ func slices_for(e: Dictionary) -> Array:
 		var o: Array = []
 		for k in keys:
 			(o if is_unlocked(kind, String(k)) else l).append(k)
+		if kind == "letter":
+			# ONE OF EACH LETTER (the owner, 17 Dec 2026: "two uma musume e's").
+			# A logo can be cut into two pictures of the same letter, and a
+			# character's wheel draws from every logo, so a letter already on
+			# the wheel (the prize's own included) is not drawn again — a locked
+			# one first, then an owned one.
+			var seen: Dictionary = {}
+			if String(e.get("kind", "")) == "letter":
+				seen[letter_of(prize_key)] = true
+			l = _first_of_each_letter(l, seen)
+			o = _first_of_each_letter(o, seen)
 		locked.append([kind, l])
 		owned.append([kind, o])
 	var taken := {"song": 0, "letter": 0, "look": 0}
 	var picks: Array = []
-	for pool in [locked, owned]:
+	# Each kind's share first, locked then owned; then, if the wheel is still
+	# short (a game with no songs or looks), any kind past its share, so the
+	# wheel fills with different things before anything is shown twice.
+	for pass_ in [[locked, true], [owned, true], [locked, false], [owned, false]]:
+		var pool: Array = pass_[0]
+		var capped: bool = pass_[1]
 		var more: bool = true
 		while picks.size() < RewardWheel.SLICES - 1 and more:
 			more = false
 			for l in pool:
 				var kind: String = String(l[0])
-				if (l[1] as Array).is_empty() or int(taken[kind]) >= int(PER_KIND[kind]) \
+				if (l[1] as Array).is_empty() \
+						or (capped and int(taken[kind]) >= int(PER_KIND[kind])) \
 						or picks.size() >= RewardWheel.SLICES - 1:
 					continue
 				picks.append([kind, (l[1] as Array).pop_front()])
@@ -386,11 +403,37 @@ func slices_for(e: Dictionary) -> Array:
 	var out: Array = []
 	for p in picks:
 		out.append(slice_for(String(p[0]), String(p[1])))
-	var filler: Array = out.duplicate()
-	if filler.is_empty():
+	# A wheel short of slices goes round again — but never on a letter, which
+	# would show it twice, while anything else can fill the gap.
+	var filler: Array = out.filter(func(sl): return String(sl.get("kind", "")) != "letter")
+	if filler.is_empty() and String(e.get("kind", "")) != "letter":
 		filler = [slice_of(e)]
+	if filler.is_empty():
+		# Nothing left that is not a letter: a plain star, never a letter again.
+		filler = [slice_for("", "")]
 	while out.size() < RewardWheel.SLICES:
 		out.append(filler[out.size() % filler.size()])
+	return out
+
+# The letter (or symbol) a title piece's key spells: its folder ("e/hades.png"
+# -> "e", "ampersand/x.png" -> "ampersand"). A decoration or a logo is not a
+# letter, so its whole key stands for it and it never clashes with another.
+const NOT_LETTERS := ["decor_left", "decor_right", "logos"]
+
+static func letter_of(key: String) -> String:
+	var folder: String = key.get_slice("/", 0)
+	return key if folder in NOT_LETTERS or not key.contains("/") else folder
+
+# `keys` with every letter after its first left out, `seen` carrying the letters
+# already on the wheel (and gaining these).
+static func _first_of_each_letter(keys: Array, seen: Dictionary) -> Array:
+	var out: Array = []
+	for k in keys:
+		var letter: String = letter_of(String(k))
+		if seen.has(letter):
+			continue
+		seen[letter] = true
+		out.append(k)
 	return out
 
 # Whether a song, letter or look is already the player's.

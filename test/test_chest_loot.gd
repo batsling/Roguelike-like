@@ -4,6 +4,7 @@ extends GutTest
 # on a summary of the game and its XP (ReportSummary).
 
 const Page := preload("res://test/helpers/run_page.gd")
+const Fixtures := preload("res://test/helpers/fixtures.gd")
 
 var _ui: Node = null
 
@@ -45,6 +46,40 @@ func test_a_chest_carried_in_the_pack_opens_where_you_stand() -> void:
 	if modal != null:
 		modal.take()
 	assert_eq(GameState.inventory.size(), relics + 1, "taking one grants the relic")
+
+# LUCK COUNTS WHEN A CHEST OPENS (the owner, 17 Dec 2026). A chest rolled at
+# random rolls its relics again on Open, keeping its size, so what you hold THEN
+# decides them. The Sacred Orb stands in for Luck here because it is certain: a
+# chest earned holding only Commons, opened once the Orb is held, offers none.
+func test_a_rolled_chest_rolls_its_relics_when_it_opens() -> void:
+	Page.play_opening(_ui)
+	var chest: Dictionary = ChestLoot.make(_relics(2), false, "", true)
+	assert_true(ChestLoot.rolls_on_open(chest))
+	Fixtures.give(self, &"sacred_orb")
+	var commons := 0
+	for i in range(8):
+		var modal = ChestLoot.open(_ui, chest.duplicate(true), 0)
+		assert_not_null(modal)
+		if modal == null:
+			return
+		assert_eq(modal.offer().size(), 2, "it keeps the size it was earned at")
+		for it in modal.offer():
+			if int((it as ItemData).rarity) == ItemData.Rarity.COMMON:
+				commons += 1
+		modal.leave()
+	assert_eq(commons, 0, "the Orb held at Open rerolled every Common the drop had")
+
+func test_a_chest_of_named_relics_opens_as_it_was_made() -> void:
+	Page.play_opening(_ui)
+	var made: Array = _relics(2)
+	var chest: Dictionary = ChestLoot.make(made)
+	assert_false(ChestLoot.rolls_on_open(chest), "named relics are not a roll")
+	var modal = ChestLoot.open(_ui, chest, 0)
+	assert_not_null(modal)
+	if modal == null:
+		return
+	assert_eq(modal.offer().map(func(it): return it.id), made.map(func(it): return it.id))
+	modal.leave()
 
 func test_the_reward_screen_opens_on_the_summary() -> void:
 	Page.play_opening(_ui)

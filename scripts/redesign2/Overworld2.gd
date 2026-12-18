@@ -499,6 +499,19 @@ var _select_box: VBoxContainer
 var _select_head: Label
 # The Optimal Path button at the other end of its line (_fit_select_head).
 var _select_head_btn: Button
+# THE OFFERING IS THE OPTIMAL PATH (the owner, 17 Dec 2026). While a game is being
+# chosen, the Optimal Path opens by itself as a window over the page, in place of
+# the three cards, which are gone; behind it the left column is the goals
+# checklist as it always was ("The optimal path should still be a popup, behind
+# it should still be the checklist as if that section didn't change"). Its own
+# Close (or Hide in the heading) puts it away for this offering; → Optimal Path
+# brings it back. Only the stay-or-return pair (§10), which is not a routing
+# choice, is still drawn as cards.
+var _offer_path: Control = null          # the window, while it is up
+var _offer_path_hidden: bool = false     # the player put it away
+var _offer_path_sig: String = ""         # what it was built for (see _render_offer_path)
+var _offer_path_for: String = ""         # which offering the Hide was for
+var _hover_row: Control = null           # the cards' hover line, which goes with them
 # What holds the title in from the button's side when the line is short.
 var _select_head_box: MarginContainer
 # The STAGE, two columns wide: the report checklist on the left, and on the right
@@ -793,6 +806,7 @@ func start_run(character_id: StringName = &"", player_id: StringName = Data.BASI
 	# already exists, so without this the player answers the wrong question).
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	_close_start_picker()
 	# …and the run's own record, which is about to be a record of a run that no
 	# longer exists (GameLog is cleared with the run).
@@ -1072,6 +1086,7 @@ func choose_start(index: int) -> void:
 	# a player.
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	_close_start_picker()
 	GameState.start_game_id = game.id
 	GameState.set_current_game(game.id)
@@ -1566,6 +1581,7 @@ func pick(index: int) -> void:
 	# describing.
 	_dismiss_choice_modal()
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	# A Dash pick spends a charge (§4) — it's the "select any connected game" verb.
 	_dashed_here = _dash_mode
 	if _dash_mode:
@@ -2324,6 +2340,11 @@ func open_map() -> Node:
 # are different questions and they now open different things, and the button says
 # which one it is rather than both saying `Map`.
 func open_optimal_path() -> Node:
+	# While the offering is up, the offering's own window IS the Optimal Path.
+	if _offer_path_wanted():
+		set_offer_path_hidden(false)
+		_render_offer_path()
+		return offer_path()
 	var choice_ids: Array = []
 	if _phase == Phase.SELECT:
 		for c in _choices:
@@ -3442,6 +3463,7 @@ func _open_post_game() -> void:
 	# layer above this screen — it would otherwise sit on top of the haul with the
 	# chests and the payout hidden behind it.
 	_dismiss_route_map()
+	_dismiss_offer_path()
 	# …and so does the XP card. Its climb is the summary's first page, drawn there
 	# in full; left up, the corner card sat over the summary's own buttons (the
 	# test bot's look at the screen, 10 Dec 2026: "Rank-up reward" half hidden).
@@ -4520,7 +4542,7 @@ func _redeem_pending_chests() -> void:
 		var pool: String = GameState.last_chest_pool
 		var offer: Array = _drops.roll_chest(false, maxi(1, count), pool)
 		if not offer.is_empty():
-			entries.append(ChestLoot.make(offer, false, pool))
+			entries.append(ChestLoot.make(offer, false, pool, true))
 	if entries.is_empty():
 		_redeem_pending_masks()
 		return
@@ -6684,6 +6706,8 @@ func _repaint() -> void:
 	_refresh_stage()
 	if not GameLoop2.last_result.is_empty():
 		_log.text = _result_text(GameLoop2.last_result)
+	if _phase != Phase.SELECT:
+		_dismiss_offer_path()
 	if _phase == Phase.START_SELECT:
 		# NOTHING IS DRAWN INTO THE PAGE HERE ANY MORE. The opening choice is
 		# `StartPicker`, a screen of its own mounted over this one (see
@@ -6701,6 +6725,7 @@ func _repaint() -> void:
 	elif _phase == Phase.SELECT:
 		_select_head.text = ("Stay here, or head back?"
 			if _asking_return() else "Choose a Game")
+		_refresh_select_head_btn()
 		_fit_select_head()
 		_render_controls()
 		# A KEY GAINED OR SPENT WITH THE OFFERING UP (a loot pickup, an item) changes
@@ -7192,8 +7217,191 @@ func _apply_dash_filter() -> void:
 # tests, already call.
 
 func _render_choices() -> void:
+	if _offer_path_wanted():
+		_clear(_choices_row)
+		_choices_row.visible = false
+		if _hover_row != null:
+			_hover_row.visible = false
+		_render_offer_path()
+		return
+	_dismiss_offer_path()
+	_choices_row.visible = true
+	if _hover_row != null:
+		_hover_row.visible = true
 	if _offering != null:
 		_offering.render()
+
+# --- the offering as the Optimal Path ------------------------------------------
+#
+# See `_offer_path`. Everything a card did, the Optimal Path does: a row's cover
+# (or a box's card on the map) opens the same GameChoiceModal (`open_choice`),
+# Travel is the same `pick`, an armed Bash or Transmute is aimed at a row as it
+# was at a card, a Dash lists the whole neighbourhood as rows, and what the
+# card's badges said (the Amulet, a shop, a rift, a repeat's Dash, a Rift Key's
+# roads) is a line on its row (`_offer_flag`).
+
+# The offering is up as games to choose between (not the stay-or-return pair),
+# and there is at least one.
+func _offer_path_wanted() -> bool:
+	return _phase == Phase.SELECT and not _asking_return() and not _choices.is_empty() \
+		and GameState.goal_game_id() != &""
+
+# Whether the Optimal Path window is up over the page right now. An armed verb
+# shows it even after a Hide: the verb's targets are its rows.
+func offer_path_shown() -> bool:
+	return _offer_path_wanted() and (not _offer_path_hidden or _armed_verb != &"")
+
+func offer_path() -> Control:
+	return _offer_path if _offer_path != null and is_instance_valid(_offer_path) else null
+
+# Hide / show it (the heading's button). Public for the tests.
+func set_offer_path_hidden(hidden: bool) -> void:
+	if hidden == _offer_path_hidden:
+		return
+	_offer_path_hidden = hidden
+	_refresh()
+
+func _on_select_head_btn() -> void:
+	if _offer_path_wanted():
+		set_offer_path_hidden(not _offer_path_hidden)
+	else:
+		open_optimal_path()
+
+func _refresh_select_head_btn() -> void:
+	if _select_head_btn == null or not is_instance_valid(_select_head_btn):
+		return
+	if not _offer_path_wanted():
+		_select_head_btn.text = "→  Optimal Path"
+		_select_head_btn.tooltip_text = "The shortest road from here to the Amulet, rung by rung."
+	elif offer_path_shown():
+		_select_head_btn.text = "Hide"
+		_select_head_btn.tooltip_text = "Put the Optimal Path window away."
+	else:
+		_select_head_btn.text = "→  Optimal Path"
+		_select_head_btn.tooltip_text = "Show the Optimal Path again: the games on offer, best first, and their roads."
+
+func _render_offer_path() -> void:
+	# A NEW OFFERING opens it again: a Hide is for the offering it was pressed on.
+	var here: String = "%s|%d" % [String(GameState.current_game_id), GameState.games_played]
+	if here != _offer_path_for:
+		_offer_path_for = here
+		_offer_path_hidden = false
+	_refresh_select_head_btn()
+	if not offer_path_shown():
+		_dismiss_offer_path()
+		return
+	var rows: Array = _offer_rows()
+	var sig: String = "%s|%s|%s|%s|%d|%d" % [String(GameState.current_game_id),
+		String(GameState.goal_game_id()), String(_armed_verb), JSON.stringify(rows.map(func(r):
+			return [String(r["slot"]), r["index"], r["steps"], r.get("flag", ""), r["shields"]])),
+		GameLoop2.bashed.size(), int(GameState.carrying_amulet)]
+	if offer_path() != null and sig == _offer_path_sig:
+		return
+	_offer_path_sig = sig
+	var keep: StringName = &""
+	var at: Variant = null
+	var mini: bool = false
+	if offer_path() != null:
+		var sel: Array = _offer_path.get("_selected")
+		keep = StringName(sel[0]) if not sel.is_empty() else &""
+		at = _offer_path.panel_position()
+		mini = bool(_offer_path.get("_minimized"))
+		_drop_offer_path()
+	var choice_ids: Array = rows.map(func(r): return r["slot"])
+	var m = load(RUN_MAP_MODAL_SCRIPT).new()
+	m.name = "OfferPath"
+	m.start(self, GameState.current_game_id, GameState.goal_game_id(), choice_ids, {
+			"choices": rows,
+			"selected": keep,
+			"offer_chart": false,
+			"travel": func(i: int): pick(i),
+			"open": func(i: int): open_choice(i),
+			"armed": func() -> StringName: return _armed_verb,
+			"aim_colors": {&"bash": BASH_ORANGE, &"transmute": UITheme.ACCENT},
+			"inventory": func(): return peek_inventory(),
+			"to_full": func(): open_full_map(),
+		})
+	# Its own Close (or Escape) is a Hide: the checklist behind it stays.
+	m.finished.connect(func():
+		if _offer_path == m:
+			_offer_path = null
+			_offer_path_sig = ""
+			_offer_path_hidden = true
+			_refresh_select_head_btn())
+	_offer_path = m
+	# Bound to the window, so a call it is freed before is dropped with it.
+	if at != null:
+		m.place_at.call_deferred(at)
+	if mini:
+		m.set_minimized.call_deferred(true)
+
+# Take the window down without counting it as the player's Hide.
+func _drop_offer_path() -> void:
+	var m = _offer_path
+	_offer_path = null
+	if m == null or not is_instance_valid(m):
+		return
+	m.close_node_card()
+	var layer: Node = m.get_parent()
+	if layer is CanvasLayer:
+		layer.queue_free()
+	else:
+		m.queue_free()
+
+func _dismiss_offer_path() -> void:
+	_drop_offer_path()
+	_offer_path_sig = ""
+
+# Every offered game as a row: the ranked rows (`_ranked_rows`), plus the line
+# that says what the card's badges used to.
+func _offer_rows() -> Array:
+	var rows: Array = _ranked_rows()
+	for r in rows:
+		var f: Array = _offer_flag(_choices[int(r["index"])])
+		if not f.is_empty():
+			r["flag"] = f[0]
+			r["flag_color"] = f[1]
+			r["flag_tip"] = f[2]
+	return rows
+
+# [text, colour, tip] for what makes this card stand out, or [] for nothing.
+func _offer_flag(choice: Dictionary) -> Array:
+	var game: GameData = choice.get("game")
+	var slot: StringName = _offering.slot_of(choice) if _offering != null else StringName(choice.get("slot", &""))
+	var bits: Array = []
+	var color: Color = UITheme.GOLD
+	var tip: String = ""
+	if bool(choice.get("boss", false)):
+		bits.append("☠ Boss")
+		color = UITheme.DANGER
+	if choice.has("rift_key"):
+		var dest: GameData = Data.get_game(StringName(choice["rift_key"]))
+		var free: bool = bool(choice.get("free_rift", false))
+		bits.append(("🌀 Rift → %s" if free else "🗝 Rift → %s")
+			% (dest.display_name if dest != null else String(choice["rift_key"])))
+		color = UITheme.RIFT
+		tip = "Free — this place opens it." if free else "Spends a Rift Key."
+	elif RunGraph.is_rift_game(slot):
+		bits.append("🌀 Rift")
+		color = UITheme.RIFT
+		tip = "It came through a rift: no known influence on this map."
+	if ShopSystem.is_shop(slot):
+		bits.append("🛒 Shop")
+		if bits.size() == 1:
+			color = UITheme.SHOP_GREEN
+	if bool(choice.get("repeat", false)):
+		bits.append("⚡ +%d Dash" % REPEAT_BEAT_DASH)
+		if bits.size() == 1:
+			color = DASH_BLUE
+		tip = "You have played %s already this run — beat it again and it pays %s." % [
+			game.display_name if game != null else "it", Plural.count(REPEAT_BEAT_DASH, "Dash charge")]
+	var keys: int = 0 if choice.has("rift_key") or bool(choice.get("amulet", false)) \
+		or _offering == null else _offering.key_road_count(slot)
+	if keys > 0:
+		bits.append("🗝%d" % keys)
+	if bits.is_empty():
+		return []
+	return ["  ".join(bits), color, tip]
 
 func _show_preview(index: int) -> void:
 	if _offering != null:
@@ -9088,7 +9296,7 @@ func _build_ui() -> void:
 	map_btn.tooltip_text = "The shortest road from here to the Amulet, rung by rung."
 	map_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	map_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	map_btn.pressed.connect(open_optimal_path)
+	map_btn.pressed.connect(_on_select_head_btn)
 	btn_line.add_child(map_btn)
 	select_head_row.add_child(btn_line)
 	_select_head_btn = map_btn
@@ -9143,6 +9351,7 @@ func _build_ui() -> void:
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hover_row.add_child(_preview)
 	_select_box.add_child(hover_row)
+	_hover_row = hover_row
 	# Built here rather than in _ready: it fills these three, so it cannot exist
 	# before they do.
 	_offering = OfferingCards.new(self, _choices_row, _preview, _preview_art)

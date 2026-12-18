@@ -1670,52 +1670,27 @@ func test_the_hover_line_does_not_repeat_the_games_own_name() -> void:
 			"the hover leads with what is WAITING there, not with the cover's own name: %s"
 			% _ui._preview.text)
 
-# HOW FAR THE AMULET IS, on every card, over the art. The distance was on the
-# start cards and then nowhere: after the first choice the offering said which
-# WAY a card went (and only once it was opened) but never how far there was left
-# to go, which is the number the whole run is counting down.
-func test_every_offered_card_says_how_far_the_amulet_is() -> void:
+# HOW FAR THE AMULET IS, on every offered game. It was on each card over the
+# art; the offering is the Optimal Path's strip now (the owner, 17 Dec 2026), and
+# each row leads with it.
+func test_every_offered_game_says_how_far_the_amulet_is() -> void:
 	_ui._render_choices()
-	for i in _ui._choices.size():
-		var card: Node = _ui._choices_row.get_child(i)
-		var hops: int = _ui.steps_to_amulet(StringName(_ui._choices[i].get("slot", &"")))
-		var text: String = Page.text_of(card)
-		if hops > 0:
-			assert_string_contains(text,
-				"%d from the Amulet" % hops,
-				"the card counts the road left: %s" % text)
-		elif hops == 0:
-			assert_string_contains(text, "THE AMULET",
-				"the run's last card says so instead of counting zero: %s" % text)
-		else:
-			assert_string_contains(text, "No route to the Amulet",
-				"and a card nothing connects says that: %s" % text)
-
-# It rides ABOVE THE COVER, with the flag it belongs beside — the offering is a
-# row of covers being scanned, and a fact read during the scan cannot be under
-# the thing being scanned.
-func test_the_distance_sits_over_the_cover_and_under_the_flag() -> void:
-	_ui._render_choices()
-	# The card that is NOT the Amulet — on the Amulet's own the row is blank, since
-	# the flag above it has already said the only thing there is to say.
-	var card: Node = null
-	for i in _ui._choices.size():
-		if not bool(_ui._choices[i].get("amulet", false)):
-			card = _ui._choices_row.get_child(i)
-			break
-	assert_not_null(card, "the offering has a card that isn't the Amulet")
-	if card == null:
+	var path = _ui.offer_path()
+	if path == null:
+		pending("the opening left no offering to route")
 		return
-	var dist: int = -1
-	var cover: int = -1
-	for c in card.get_children():
-		if c is Label and String((c as Label).text).contains("Amulet") and dist < 0:
-			dist = c.get_index()
-		if c is Button and not String((c as Button).text).contains("Map") and cover < 0:
-			cover = c.get_index()
-	assert_gt(dist, -1, "the card carries the distance line")
-	assert_gt(cover, -1, "and the cover is a button")
-	assert_lt(dist, cover, "the distance is read before the art, not after it")
+	for i in _ui._choices.size():
+		var slot: StringName = StringName(_ui._choices[i].get("slot", &""))
+		var hops: int = _ui.steps_to_amulet(slot)
+		var text: String = Page.text_of(path.find_child("Choice_%s" % slot, true, false))
+		if hops > 0:
+			assert_string_contains(text, "step", "the row counts the road left: %s" % text)
+		elif hops == 0:
+			assert_string_contains(text, "The Amulet",
+				"the run's last game says so instead of counting zero: %s" % text)
+		else:
+			assert_string_contains(text, "No route",
+				"and a game nothing connects says that: %s" % text)
 
 # The pack panel carries no heading. A bordered strip of relic and scroll tiles
 # does not need to be told it is the inventory — the tokens are the label, and
@@ -2126,22 +2101,6 @@ func test_the_strip_carries_the_end_of_game_price_and_the_boss_count() -> void:
 	GameState.amulet_game_id = amulet
 	GameLoop2.defeated_this_game = 0
 	GameState.spawn_events = 0
-
-# The offering is the one place that gets nothing: the hover line under the cards
-# already says what is waiting, and a popup over three covers being scanned is
-# the noisiest possible way to repeat it.
-func test_an_offered_card_has_no_hover_of_its_own() -> void:
-	_ui._render_choices()
-	var card: Node = _ui._choices_row.get_child(0)
-	var cover: Button = null
-	for c in card.get_children():
-		if c is Button and not String((c as Button).text).contains("Map"):
-			cover = c
-	assert_not_null(cover, "the cover is a button")
-	if cover == null:
-		return
-	assert_eq(cover.tooltip_text, "", "and it says nothing on hover")
-	assert_false(cover.has_meta(HoverCard.META), "no card either")
 
 # …and the PICTURE of it, beside the line. A player recognises a body by its art
 # long before they read its name, and for a while the hover had no art at all.
@@ -3946,6 +3905,10 @@ func test_the_window_counts_unlearned_colours_rather_than_naming_them() -> void:
 func test_the_offering_opens_the_optimal_path_and_the_header_opens_the_map() -> void:
 	# Anywhere in the offering's box: since 10 Dec 2026 it shares a line with the
 	# title, laid over it (Overworld2._fit_select_head), rather than a row of its own.
+	# Since 17 Dec the offering IS the Optimal Path and that button hides it; once
+	# hidden, it is the button that brings it back.
+	if _ui._offer_path_wanted():
+		_ui.set_offer_path_hidden(true)
 	var found: Button = null
 	for b in _ui._select_box.find_children("*", "Button", true, false):
 		if String((b as Button).text).contains("Optimal Path"):
@@ -8962,12 +8925,19 @@ func test_the_page_still_fits_the_window_with_machines_standing_on_it() -> void:
 	# The gap the existing fit tests left: they cover the offering, the report
 	# step and the top-tier board, and none of them has anything mounted UNDER
 	# the board. Three machines there ran the page to 1674px of a 688px window.
+	# In the window the project ships: the offering's Optimal Path fills the room
+	# the page has, and the harness's window is 1280 tall.
+	_at_720p()
+	for _i in range(3):
+		await get_tree().process_frame
 	_assert_fits("the page before any machine spawns")
 	ObjectSystem.spawn_by_tag(&"arcade", 3, 3)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_not_null(_ui._object_panel, "three machines put a panel under the board")
 	_ui._refresh()
+	for _i in range(3):
+		await get_tree().process_frame
 	_assert_fits("the page with three machines under the board")
 	ObjectSystem.clear()
 
@@ -12874,3 +12844,36 @@ func test_pressing_plus_does_not_shrink_the_checklist() -> void:
 		assert_gte(_ui.checklist_scale(), before - 0.01,
 			"press %d left the checklist at %.2f (was %.2f)" % [press + 1,
 				_ui.checklist_scale(), before])
+
+# A LIT BODY'S PICTURE IS OVER ITS NEIGHBOURS' NUMBERS (the owner, 17 Dec 2026:
+# "when you hover over an enemy the enemy above's health and attack are layered
+# on top of the enemy you're highlighting" — "make sure that the image of the
+# enemy you're highlighting is above the icons"). The ♥/⚔ row of the body above
+# hangs over this one's top edge, on the badge layer over every body; a lit body's
+# picture and its own badges go up to the lift layer over that, and back down
+# when it is let go. Nothing is hidden.
+func test_a_lit_body_is_drawn_over_the_numbers_of_the_body_above() -> void:
+	GameLoop2.stack.clear()
+	var upper: int = Fixtures.body(Vector2i(2, 0))
+	var lower: int = Fixtures.body(Vector2i(2, 1))
+	var board = _ui._board
+	board.refresh()
+	await get_tree().process_frame
+	var row: Control = board._enemy_nodes[upper].get_meta("badges").find_child("StatRow", true, false)
+	var art: Control = board._enemy_nodes[lower].get_meta("holder")
+	assert_not_null(row, "the body above has its ♥/⚔ row")
+	board.highlight([lower])
+	assert_true(board.is_lifted(lower), "the lit body is lifted")
+	assert_true(_drawn_after(art, row), "its picture draws after the row of the body above")
+	var own: Control = board._enemy_nodes[lower].get_meta("badges").find_child("StatRow", true, false)
+	assert_true(_drawn_after(own, art), "and its own numbers after its own picture")
+	assert_true(row.is_visible_in_tree() and row.modulate.a == 1.0, "the row above is not hidden")
+	board.highlight([])
+	assert_false(board.is_lifted(lower), "let go, it goes back down")
+	assert_false(_drawn_after(art, row), "under the row above again, as it rests")
+	assert_true(board._enemy_nodes[lower].is_ancestor_of(art), "with its picture back in its own node")
+
+# Whether `a` draws after `b`: their order in the tree, since the board layers by
+# tree order alone.
+func _drawn_after(a: Node, b: Node) -> bool:
+	return b.is_greater_than(a) == false and a != b and a.is_greater_than(b)

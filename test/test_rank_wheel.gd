@@ -491,7 +491,7 @@ func test_the_other_slices_are_still_locked_first() -> void:
 	var page_script = load(PAGE_SCRIPT)
 	# What is still locked of each kind, up to the wheel's share of that kind.
 	var pools := {"song": Radio.game_songs(GAME).map(func(x): return String((x as SongData).id)),
-		"letter": TitleLetters.units_of(GAME), "look": units}
+		"letter": page_script._first_of_each_letter(TitleLetters.units_of(GAME), {}), "look": units}
 	var want: int = 0
 	for kind in pools:
 		var locked: int = (pools[kind] as Array).filter(func(k): return String(k) != String(units[0]) \
@@ -505,6 +505,32 @@ func test_the_other_slices_are_still_locked_first() -> void:
 			shown_locked += 1
 	assert_gt(want, 0)
 	assert_eq(shown_locked, want, "every locked one that fits is on the wheel before anything owned")
+
+# ONE OF EACH LETTER (the owner, 17 Dec 2026): Uma Musume's logo is cut into two
+# pictures of "e", and both came up on one wheel. Neither its own wheel nor a
+# character's (which draws from every logo) shows a letter twice, prize included.
+func _letters_on(w: RewardWheel) -> Array:
+	var page_script = load(PAGE_SCRIPT)
+	var out: Array = []
+	for s in w.slices:
+		if String(s["kind"]) == "letter":
+			out.append(page_script.letter_of(String(s["key"])))
+	return out
+
+func test_no_letter_is_on_the_wheel_twice() -> void:
+	var uma := &"uma_musume_pretty_derby"
+	var es: Array = TitleLetters.units_of(uma).filter(func(k): return String(k).begins_with("e/"))
+	assert_gt(es.size(), 1, "Uma Musume has two e's to clash")
+	var ch: CharacterData = Data.all_characters2()[0]
+	for owner in [RankRewards.game_key(uma), "character:%s" % String(ch.id)]:
+		for i in range(6):
+			var e: Dictionary = {"kind": "letter", "key": es[i % es.size()], "owner": owner,
+				"text": "New letter: e"}
+			var letters: Array = _letters_on(_page([e])._wheel)
+			var seen: Dictionary = {}
+			for l in letters:
+				assert_false(seen.has(l), "%s is on %s's wheel once" % [l, owner])
+				seen[l] = true
 
 # --- held rewards survive a crash -------------------------------------------------
 

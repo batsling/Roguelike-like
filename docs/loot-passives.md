@@ -1127,9 +1127,13 @@ time*. A chest is the ninth kind of loot (`type: "chest"`), and
   and every chest banked while the reward screen is up (a level-up's) lies on that
   screen's **table** (`PostCombatScreen`), first, beside the loot the bodies
   dropped. A chest left on the table is lost with the rest.
-- **What it holds.** Its relics are rolled when it is earned, as they always
-  were, and kept on the entry as ids (`offer`), so a save carries it and the
-  seeded stream is drawn in the same order. `choices` is how many it offers (its
+- **What it holds.** Its relics are rolled when it is earned and kept on the
+  entry as ids (`offer`), so a save carries it and the seeded stream is drawn in
+  the same order. **A random chest rolls them again as it opens** (`rolled`,
+  `ChestLoot.rolls_on_open`; the owner, 17 Dec 2026: Luck counts when the chest
+  is opened, not when it drops), keeping its size, so the Luck held at Open picks
+  them. A chest of named relics (`GameState.offer_items`, an event's Blood Bag)
+  is not `rolled` and opens as it was made. `choices` is how many it offers (its
   size, `ItemDropModal.chest_rank`), `boss` and `pool` how it was rolled — what
   a Reroll asks again (`PostCombatScreen.reroll_chests` for every chest on the
   table, the chest's own Reroll once it is open).

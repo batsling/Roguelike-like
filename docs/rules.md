@@ -97,11 +97,13 @@ No extra rules: the game as it is.
 
 *The offering, the card, and the route to the Amulet.*
 
-After every game you are shown an OFFERING: a few cover cards, drawn from the games connected to the one you are standing on. This is the only decision the app actually asks you to make, so it is the one with everything behind it.
+After every game you are shown an OFFERING: a few games, drawn from the games connected to the one you are standing on. This is the only decision the app actually asks you to make, so it is the one with everything behind it.
 
-### Click the card, do not just take it
+The offering is the OPTIMAL PATH, a window that opens over the page by itself: the offered games, best first, beside the map of the road each one leaves you. Your checklist is behind it as always. Close (or Hide) puts it away; → Optimal Path brings it back.
 
-Clicking a card OPENS it rather than travelling to it. The card itself is only the cover, the name, and a flag if it is the Amulet or a game you opened a shop at. Everything you need is inside.
+### Click a game twice, do not just take it
+
+Clicking a game in the list draws ITS road on the map. Clicking the one already drawn OPENS it, and ▶ Travel takes it. Clicking a game's box on the map opens a card beside it. Everything you need is inside.
 
 - **The route** — The optimal path from that game to the Amulet, drawn as the real ladder — so you can see what taking this card does to the road, not just where it puts you.
 - **The enemy** — Who is waiting there, and the exact goal you would be playing for, written out with any clauses your own statuses add to it — plus a line saying how many bodies walk on: two, or the Amulet's boss alone.
@@ -685,7 +687,7 @@ There is no HUD strip. Every number is drawn once, by whatever owns it, which ta
 
 ### Elsewhere in the menus
 
-- **→ Optimal Path** — The shortest road from where you stand to the Amulet, rung by rung, with your shops marked. It lives in the offering's heading row, and on every offered card — a card's own button routes the path as it would be if you took it.
+- **→ Optimal Path** — The shortest road from where you stand to the Amulet, rung by rung, with your shops marked. While the offering is up it IS the offering, opened as a window over the page.
 - **🗺 Map** — The Optimal Path from where you stand. It lives in the header, so it opens from anywhere in a run, mid-game included. The switch at its top flips to the Full map: the whole drawn map with your route and the run's rifts on it, and back. On the full map, Owned (the default) draws only the games you own and the lines between them; All games draws every one. Each game's box is outlined in its type's colour, and clicking one lights its lines in that colour, cased in orange where a line is a step of the optimal path. Click a line for who inspired whom and its proof. Hover or click a rift's swirl for the game inside it.
 - **🗺 Map (Extras)** — The same full map outside a run, from the main menu's Extras: every game and who inspired whom, with All games / Owned to narrow it. Not a run tool — a thing to look at.
 - **Collection** — Every item, scroll, enemy, event and status in the game, and whether you have met it.
