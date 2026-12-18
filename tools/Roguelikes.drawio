@@ -1,6 +1,6 @@
 <mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36">
   <diagram name="Page-1" id="7ndxkVG6Xf9et4kp1aJq">
-    <mxGraphModel dx="21877" dy="6134" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="26430" dy="8803" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -785,7 +785,7 @@
           <mxGeometry height="40" width="70" x="-18460" y="-3600" as="geometry" />
         </mxCell>
         <mxCell id="8wVvn6oCmSjFue8jIp2x-90" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Beneath Apple Manor" vertex="1">
-          <mxGeometry height="45" width="185" x="14295" y="-3802.5" as="geometry" />
+          <mxGeometry height="45" width="185" x="15650" y="-3802.5" as="geometry" />
         </mxCell>
         <mxCell id="8wVvn6oCmSjFue8jIp2x-93" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Hack" vertex="1">
           <mxGeometry height="45" width="100" x="3620" y="-2602.5" as="geometry" />
@@ -8633,7 +8633,7 @@
           <mxGeometry height="28" width="34" x="-6233" y="5415" as="geometry" />
         </mxCell>
         <mxCell id="pTEr7NnFyML-5zRzJwdm-26" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Dungeon Hack" vertex="1">
-          <mxGeometry height="46" width="73" x="14373" y="-1004" as="geometry" />
+          <mxGeometry height="46" width="73" x="15626" y="-1004" as="geometry" />
         </mxCell>
         <mxCell id="pTEr7NnFyML-5zRzJwdm-27" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Flick Shot Rogues" vertex="1">
           <mxGeometry height="26.25" width="56" x="13825" y="5415" as="geometry" />
@@ -13593,6 +13593,12 @@
         </mxCell>
         <mxCell id="r_T8D9iO-07TkTRqA1VD-17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Antipaint" vertex="1">
           <mxGeometry height="30" width="54" x="15762" y="5207" as="geometry" />
+        </mxCell>
+        <mxCell id="7fCNiFcX3jWZ28J13HY7-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="Towers of Babble" vertex="1">
+          <mxGeometry height="28" width="51" x="16211" y="5606" as="geometry" />
+        </mxCell>
+        <mxCell id="7fCNiFcX3jWZ28J13HY7-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=10;" value="&lt;div&gt;Withering Rooms&lt;/div&gt;" vertex="1">
+          <mxGeometry height="35" width="62" x="15294" y="4799" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
