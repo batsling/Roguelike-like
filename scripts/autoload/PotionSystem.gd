@@ -397,7 +397,7 @@ func _apply_one(op: Dictionary, out: Dictionary, _rng: RandomNumberGenerator) ->
 			# that watches for damage sees it. A potion that subtracted Health
 			# directly would be the one source of damage the run's armour ignored.
 			var dmg: int = _scaled_value(op, "value", 1)
-			GameLoop2.damage_player(dmg)
+			GameLoop2.damage_player(dmg, {}, GameState.HEALTH_SOURCE_SELF)
 			out["logs"].append("You take %d damage." % dmg)
 			return true
 		"gain_hp":

@@ -19,6 +19,6 @@ cover_path = "res://images2.0/games/antipaint.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Antipaint.url"
 steam_page = "https://store.steampowered.com/app/1418390/Antipaint/"
-win_rate = 28.2
+win_rate = 28.1
 win_proof = "https://steamcommunity.com/stats/1418390/achievements/"
 win_note = "No plain win; the easiest is \"Vanilla Victory\": Beat the game with the Vanilla character"

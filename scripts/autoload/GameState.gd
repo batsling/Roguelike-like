@@ -2155,6 +2155,13 @@ const HEALTH_SOURCE_ENEMY_ATTACK := "enemy_attack"
 # survive a burn. A relic that breaks "when an enemy hits you" should not be
 # destroyed by a bill the player ran up themselves.
 const HEALTH_SOURCE_STATUS := "status"
+# DAMAGE THE PLAYER DID TO THEMSELVES that still resolves like a hit (a Shield
+# stops it, statuses scale it): a potion quaffed (Explosive Ampoule, Potion of
+# Self-Mutilation) and a `take_damage` effect off a card, a curse or a relic
+# (Decay). Neither a swing nor a status's bill, so Batsaac's clean game
+# (DealRooms) is not spoiled by it — before this tag it rode HEALTH_SOURCE_STATUS
+# and a drunk potion shut the deal door as surely as an enemy's hit.
+const HEALTH_SOURCE_SELF := "self_damage"
 # The Health that comes WITH a bigger pool — the fill half of `gain_max_hp`, which
 # hands you a container that arrives full. `source` is otherwise only ever read on
 # a LOSS, and this is the one tag on a gain: it is what keeps Rejuvenation Rack
@@ -2195,7 +2202,8 @@ func change_hp(delta: int, source: String = "") -> void:
 	# met the Shields first in GameLoop2._take_hit, and what got past them (Pierce)
 	# is meant to land on Health and nowhere else.
 	if delta < 0 and hp + delta < 0 and bonus_shields > 0 \
-			and source != HEALTH_SOURCE_ENEMY_ATTACK and source != HEALTH_SOURCE_STATUS:
+			and source != HEALTH_SOURCE_ENEMY_ATTACK and source != HEALTH_SOURCE_STATUS \
+			and source != HEALTH_SOURCE_SELF:
 		var past: int = -(hp + delta)
 		var taken: int = mini(past, bonus_shields)
 		bonus_shields -= taken
@@ -3130,11 +3138,8 @@ func restore_event_goals(data: Dictionary) -> void:
 	last_event_id = StringName(data.get("last", ""))
 	ObjectSystem.from_save(data.get("objects", {}))
 	# A save from before the deal rooms has none: a fresh record, every key filled.
-	deals = DealRooms.fresh()
-	var saved_deals = data.get("deals", {})
-	if saved_deals is Dictionary:
-		for k in saved_deals:
-			deals[k] = saved_deals[k]
+	# Through DealRooms.from_save, which puts the save's numbers back as ints.
+	deals = DealRooms.from_save(data.get("deals", {}))
 
 # --- shops (§14) -----------------------------------------------------------
 #

@@ -11,6 +11,40 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The 17 Dec upload, and three fixes to Batsaac's deal rooms (18 Dec 2026).**
+  - **Two new games** from the owner's sheet, Towers of Babble and Withering
+    Rooms, with their covers and their boxes on the drawn map. The owner also
+    marked 15 more games owned (Book of Demons, Cluckmech Oasis, DemonCrawl,
+    Desktop Dungeons, Dog Witch, Force Reboot, HyperRogue, Nitro Kid, Out There,
+    Poker Quest, RogueDiceR, Scarlet Skips, both Touhou games, Vellum) and moved
+    Beneath Apple Manor and Dungeon Hack on the drawio. `map_layout.tres` is
+    baked again (1,030 games, 1,675 lines), `Map Calc` / `Map Analysis` are
+    rewritten, and `RoguelikeMap.svg` is exported again at scale 5 with draw.io's
+    own renderer. The research pass also refreshed the win rates from Steam.
+  - Research covered both games for every kind. No connections: Withering
+    Rooms' developer names Fatal Frame, which is not a roguelike, and Towers of
+    Babble's co-op idea comes from Team 0%. Everybody House Games' Mercury Prime
+    is a lead. Candidates: Ghost Soldier, Warding Candle, Spiked Coffin Shield
+    and the Cholera Clinic (Withering Rooms, from the developer's patch notes,
+    since its wiki is a stub); Doctor, Fort and the Library of Babble (Towers of
+    Babble). Withering Rooms' Whip was left out, because Vampire Survivors' Whip
+    is already live.
+  - **Batsaac's deal rooms** (the owner: "doesn't seem to work as intended").
+    The test bot, playing Batsaac, showed doors opening at 100% after clean boss
+    fights, so the roll itself works. Three things around it were wrong:
+    - *Self-inflicted damage counted as an enemy's.* A drunk Explosive Ampoule
+      or Potion of Self-Mutilation, and the Decay curse's 1 damage, went through
+      `damage_player` tagged as a status's bill, so they ruled the door out for
+      that game. They carry `GameState.HEALTH_SOURCE_SELF` now.
+    - *A reloaded run forgot its doors.* The save is JSON, so `doors` came back
+      as floats, and `[2.0].has(2)` is false in Godot 4. After a Continue the
+      one-door-a-floor rule stopped holding. `DealRooms.from_save` puts the
+      numbers back as ints.
+    - *The chip read the last game between games.* Until the next game was
+      picked it still said 100% after a clean boss kill (a door already rolled
+      for), or "an enemy took Health this game" over a game not yet begun. With
+      no game in play it now quotes the next game's chance.
+
 - **A hovered body is over its neighbours' numbers, and a longer road's chip is
   not a bundle (17 Dec 2026).**
   - The owner: "when you hover over an enemy the enemy above's health and attack

@@ -8495,6 +8495,15 @@
   "loot": "2026-10-12: nothing usable: the Kegerator's mines repeat the live Landmines; no evolutions",
   "statuses": "2026-10-12: nothing usable: none listed"
  },
+ "Towers of Babble": {
+  "characters": "2026-12-18: nothing usable: no heroes",
+  "connections": "2026-12-18: nothing found; Mercury Prime a lead (dev's other roguelike)",
+  "events": "2026-12-18: nothing usable: no documented event screens",
+  "goals": "2026-12-18: nothing usable: no wiki, and the enemies are unnamed waves",
+  "locations": "2026-12-18: 1 row (Library of Babble)",
+  "loot": "2026-12-18: 2 rows (Doctor, Fort: structure trinkets); no weapons or evolutions (a tower defense: buildings, not weapons)",
+  "statuses": "2026-12-18: nothing usable"
+ },
  "Toy Smash Kaboom!": {
   "characters": "2026-10-12: nothing usable: no wiki under its name on Fandom or wiki.gg, or one with no item or enemy pages",
   "connections": "before 2026-10-07",
@@ -9043,6 +9052,15 @@
   "locations": "2026-10-12: nothing usable: enemy pages are stat blocks and move lists (the Gravedigger's area denial, the Stag-head's lift); items are notes and weapons",
   "loot": "2026-10-12: nothing usable: enemy pages are stat blocks and move lists (the Gravedigger's area denial, the Stag-head's lift); items are notes and weapons",
   "statuses": "2026-10-12: nothing usable: enemy pages are stat blocks and move lists (the Gravedigger's area denial, the Stag-head's lift); items are notes and weapons"
+ },
+ "Withering Rooms": {
+  "characters": "2026-12-18: nothing usable: one heroine (Nightingale), no classes",
+  "connections": "2026-12-18: nothing found; Mercury Prime a lead (dev's other roguelike)",
+  "events": "2026-12-18: nothing usable: no documented event screens",
+  "goals": "2026-12-18: 1 row (Ghost Soldier); wiki is a 7-article stub, worked from the developer's patch notes",
+  "locations": "2026-12-18: 1 row (Cholera Clinic)",
+  "loot": "2026-12-18: 2 rows (Warding Candle, Spiked Coffin Shield); its Whip is Vampire Survivors' live Whip, left out; no weapon pages or evolutions",
+  "statuses": "2026-12-18: nothing usable: cursedness is a meter that hurts more, covered by live curses and Symbol Of Pain"
  },
  "Wizard of Legend": {
   "characters": "2026-10-12: nothing usable: one wizard",

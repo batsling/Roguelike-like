@@ -19,6 +19,6 @@ cover_path = "res://images2.0/games/froguelike.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/2315020/Froguelike/"
-win_rate = 51.6
+win_rate = 51.4
 win_proof = "https://steamcommunity.com/stats/2315020/achievements/"
 win_note = "No plain win; the easiest is \"A froggy win\": Finish a run with Frog"
