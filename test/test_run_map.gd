@@ -744,18 +744,33 @@ func test_a_row_says_who_inspired_whom_and_shows_the_proof() -> void:
 	# A game the run stands on has no connection to itself.
 	assert_null(modal.inspiration_block(&"blood_dungeon"))
 
-func test_the_offering_rows_carry_their_inspirations() -> void:
+# THE ROW IS THE GAME, ITS STEPS AND ITS SHIELDS (the owner, 19 Dec 2026); the
+# inspiration and its proof come up BESIDE the row on hover, over the map.
+func test_hovering_a_row_shows_its_inspiration_beside_it() -> void:
 	var modal = _ranked()
 	if not modal.is_ranked():
 		return
+	await get_tree().process_frame
+	var list: Rect2 = (modal._list_box.get_parent() as Control).get_global_rect()
 	for row in modal._ranked:
 		var slot := StringName(row["slot"])
-		var panel: Node = modal.find_child("Choice_%s" % slot, true, false)
+		var panel: Control = modal.find_child("Choice_%s" % slot, true, false)
 		assert_not_null(panel, "%s has a row" % slot)
+		assert_null(panel.find_child("Inspiration", true, false), "the row itself carries none")
+		assert_false(Page.text_of(panel).contains("Pressure"), "nor the pressure line")
 		var walks: bool = not GameData.describe_influence(Data.get_game(GameState.current_game_id),
 			Data.get_game(slot)).is_empty()
-		assert_eq(panel.find_child("Inspiration", true, false) != null, walks,
-			"%s's row names its inspiration exactly when the road is one" % slot)
+		var card: Control = modal.show_inspiration(slot)
+		assert_eq(card != null, walks,
+			"%s shows an inspiration on hover exactly when its road is one" % slot)
+		if card == null:
+			continue
+		await get_tree().process_frame
+		var r: Rect2 = card.get_global_rect()
+		assert_gte(r.position.x, list.end.x - 1.0, "to the right of the list: %s" % r)
+		assert_not_null(card.find_child("Claim", true, false), "naming who inspired whom")
+		modal.hide_inspiration()
+		assert_null(modal.hover_card(), "and it goes again")
 
 func test_clicking_a_rows_proof_opens_it_full_size() -> void:
 	var host := Control.new()
