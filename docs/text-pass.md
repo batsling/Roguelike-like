@@ -1,0 +1,193 @@
+# Text pass: shorter text, more keywords
+
+**Status:** planning (19 Dec 2026). This doc tracks the work section by section.
+Tick a section off when its rewrite is in, its keywords are registered and its
+tests pass.
+
+## The goal
+
+Find the places where the game shows a lot of text in one spot. For each one:
+
+1. **Shorten it.** Cut repetition, cut rules the player already knows, and fix
+   wording left over from the combat era ("the next combat" means nothing in a
+   games-first build).
+2. **Move repeated rules into KEYWORDS.** When the same rule is written out on
+   several cards, write it once as a keyword. The card then names the keyword,
+   and the keyword strip under the card explains it on hover (Slay the Spire
+   style).
+
+This covers player-facing text only: the workbook's live sheets, the in-game
+manual and the strings the UI builds in code. Docs and code comments are a
+out of scope (the owner, 19 Dec 2026).
+
+## What is there today
+
+### The keyword system
+
+`scripts/ui/Keywords.gd` already draws a strip of chips under a piece of text
+and explains each chip on hover. It has two limits:
+
+- **It knows three kinds only:** statuses, tile effects and units. Rules such as
+  Charge, Stun, Temporary Shield, Unmovable, Eternal, Ethereal, Overcharge,
+  Upgrade and Frozen are not keywords. They are written out on every card that
+  uses them, or explained only in the manual.
+- **Only four screens attach the strip:** the Collection's item page
+  (`Collection.gd`), `ItemDropModal.gd`, `ItemInfoCard.gd` and `LootUseModal.gd`.
+  Enemy cards, the offering, the pack's hover, the shop, events and locations
+  show no keywords.
+
+### Where the text is (measured 19 Dec 2026)
+
+Live sheets only. The drafts (`cardsnew`, `statusesnew`, `addons`, `addonsnew`,
+`moves`, `bingo`, `gamestatuses`, `spells`, `mods`, `fish`) and the `*old`
+sheets are read by no generator, so they are out of scope.
+
+| where | rows | average length | longest | rows over 90 characters |
+|---|---|---|---|---|
+| `events`: Prompt (skipped) | 22 | 215 | 439 | 21 |
+| `events`: Result 1–4 (skipped) | 19 / 20 / 10 / 4 | 112–178 | 403 | 35 |
+| `mechanics`: Description | 3 | 198 | 263 | 3 |
+| `statuses`: On Enemy / On Player | 8 | 130 / 87 | 244 | 9 |
+| `tiles`: Description | 4 | 126 | 247 | 2 |
+| `units`: Description | 5 | 120 | 184 | 5 |
+| `abilities`: Description | 33 | 82 | 241 | 10 |
+| `locations`: Description | 8 | 82 | 111 | 2 |
+| `bags`: Description | 5 | 76 | 155 | 1 |
+| `trinkets`: Description | 31 | 60 | 123 | 2 |
+| `curses`: Description | 6 | 58 | 97 | 1 |
+| `characters`: Description | 12 | 56 | 135 | 2 |
+| `cards`: Description | 49 | 49 | 94 | 3 |
+| `items`: Description | 90 | 48 | 127 | 5 |
+| potions, wands, scrolls, pills | 47 | 30–44 | 90 | 0 |
+
+In code:
+
+| where | size |
+|---|---|
+| the in-game manual, `scripts/ui/HowToPlayText.gd` (generates `docs/rules.md`) | ~51,000 characters, 844 strings, 15 chapters |
+| `scripts/redesign2/Overworld2.gd` (verb and button tooltips) | ~7,100 characters, 114 strings |
+| `Collection.gd`, `SettingsModal.gd`, `BattlefieldView.gd`, `GameChoiceModal.gd`, `ReportChecklist.gd` | 1,500–3,100 each |
+| about 25 other screens | under 1,500 each |
+
+### Repeated phrases: the first keyword candidates
+
+Counted across the live description columns:
+
+| phrase | times | proposed keyword |
+|---|---|---|
+| "gain temporary shield" | 17 | **Temporary Shield** (and say once how long it lasts) |
+| "until the end of the next combat" | 13 | fix the wording to "game", then decide if it needs a keyword |
+| "at the start of combat" | 12 | **Start of game:** as a leading tag |
+| "when this enemy attacks and deals damage" | 6 | **On hit:** as a leading tag |
+| "you defeat an enemy" | 7 | **On kill:** as a leading tag |
+| the frozen-body rules (1 Health, blocks the lane, push it once up to 3 squares, fire melts it) | written out in `statuses`, `tiles` and `units` | **Frozen** |
+| Charge, Battery, overcharge | across items, wands and weapons | **Charge**, **Overcharge** |
+| Unmovable, Eternal, Ethereal | manual only | curse keywords as chips |
+
+**Stale wording:** 21 shipped `.tres` files still say "next combat" or "start of
+combat": 7 trinkets, 6 potions, 4 items, 2 bags, 1 ability and 1 stats file.
+
+## How each section is done
+
+Every section follows the same steps:
+
+1. **List.** Pull every row or string in the section into a before/after table
+   with its length.
+2. **Rewrite.** Propose the shorter text, with keywords named where they fit.
+3. **Review.** The owner reads the table and approves or changes each row.
+   Nothing is changed before this, not even plain wording fixes (the owner,
+   19 Dec 2026).
+4. **Apply.** Make the change upstream: sheet text goes through
+   `tools/_xlsx_surgery.py` (never openpyxl) and is then regenerated; goal text
+   is changed in `goals` only; manual text is changed in `HowToPlayText.gd` and
+   `docs/rules.md` is regenerated with `tools/dump_rules_doc.gd`.
+5. **Check.** Run `apply_goals_sheet.py --check`, `check_data_sync.py`, the
+   section's test files, and the `verify` skill on one screen that shows the
+   text.
+
+Rewrites never change what a card DOES, only how it says it. When the text and
+the code disagree, write that down as a finding instead of quietly fixing
+either one.
+
+## Sections
+
+### Section 0: The keyword system itself (do this first)
+
+Every later section needs this.
+
+- [ ] Add a fourth kind to `Keywords.gd`: **rule keywords**. These are plain
+      rules with no content object behind them (Charge, Temporary Shield,
+      Frozen, Unmovable and so on).
+- [ ] Keep them as data: a new `keywords` sheet (Name, Aliases, Text, Icon),
+      a generator, and `.tres` files under `data/keywords/`. The `mechanics`
+      sheet stays for player mechanics (the owner, 19 Dec 2026).
+- [ ] Support leading TRIGGER tags ("On hit:", "On kill:", "Start of game:") so
+      a card can open with a tag instead of a clause.
+- [ ] Attach the strip everywhere a description is shown: enemy cards, the
+      offering, the pack's hover, the shop, events, locations, characters and
+      players.
+- [ ] Add a test that every keyword named in content text is in the registry,
+      and that every registry entry is used at least once.
+
+### Section 1: Stale combat wording (quick win)
+
+- [ ] The 21 `.tres` files that say "combat", fixed in their sheets.
+
+### Section 2: Statuses, tiles, units (most repeated rules)
+
+- [ ] `statuses`: 8 rows, both sides.
+- [ ] `tiles`: 4 rows.
+- [ ] `units`: 5 rows.
+- [ ] Move Frozen, Burn and the other repeated rules into keywords.
+
+### Section 3: Enemies: abilities and goals
+
+- [ ] `abilities`: 33 rows, 10 over 90 characters (the thief is 241).
+- [ ] `goals`: 167 rows. They are already short; check them for keyword use only.
+
+### Section 4: Loot
+
+- [ ] `items` (90), `trinkets` (31), `cards` (49), `bags` (5), `curses` (6).
+- [ ] `potions`, `wands`, `scrolls`, `pills` (47), plus `weapons` and
+      `evolutions`.
+- [ ] Use the trigger tags from Section 0 and the Charge and Temporary Shield
+      keywords.
+
+### Section 5: Events (skipped)
+
+The owner, 19 Dec 2026: leave events alone.
+
+### Section 6: Places and people
+
+- [ ] `locations` (8), `characters` (12), `players` and `mechanics` (3, the
+      longest is 263), `achievements` (11).
+
+### Section 7: The in-game manual
+
+- [ ] `HowToPlayText.gd`, one chapter at a time, largest first: Enemies are
+      goals, What you carry, Playing the game, Choosing where to go, Players,
+      the board.
+- [ ] Once a rule is a keyword, the manual can point to it instead of
+      explaining it again.
+- [ ] Regenerate `docs/rules.md`. `test_rules_doc.gd` holds it.
+
+### Section 8: UI strings in code
+
+- [ ] `Overworld2.gd`'s verb and button tooltips (114 strings).
+- [ ] `Collection.gd`, `SettingsModal.gd`, `BattlefieldView.gd`,
+      `GameChoiceModal.gd`, `ReportChecklist.gd`.
+- [ ] The rest, by size.
+
+## Decisions
+
+The owner, 19 Dec 2026:
+
+1. `events` is left alone.
+2. Rule keywords get a new `keywords` sheet.
+3. Every change goes past the owner as a before/after table first.
+4. Player-facing text only: no docs pass.
+
+## Log
+
+- 19 Dec 2026: plan written from a measurement of the live sheets and scripts;
+  the owner's four decisions recorded.
