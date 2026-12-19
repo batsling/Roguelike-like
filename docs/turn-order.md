@@ -448,6 +448,12 @@ Once the animation ends (`_end_resolve`):
 5. The **event** rolled at the report. A Devil Room out of the bag is also only a
    door until it opens, and may turn out to be the Angel Room.
 6. The **shop**'s button, if the player opened a shop at this game.
+7. **The next game**: the Optimal Path window, or the cards. Neither is drawn from
+   the moment the game is handed in until the chain above has run
+   (`Overworld2._after_report`, raised by `report` and lowered as
+   `_open_pending_shop` starts), so nothing about the next pick shows through
+   behind the playback, the haul or the event (the owner, 19 Dec 2026: it used to
+   flicker up before the reward screen).
 
 ```order
 scripts/redesign2/Overworld2.gd :: _end_resolve
@@ -495,6 +501,14 @@ scripts/redesign2/Overworld2.gd :: _on_event_finished
 _start_play_game(play_request)
 _open_pending_event()
 _open_pending_shop()
+```
+
+```order
+scripts/redesign2/Overworld2.gd :: _open_pending_shop
+_after_report = false
+_render_choices()
+_set_shop_here(gid)
+_maybe_announce_boss()
 ```
 
 ## 6. The kill chain

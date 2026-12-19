@@ -1816,7 +1816,9 @@ func apply_character2(char_data: CharacterData) -> void:
 #
 #   Action       1 random weapon (empty, as one found is: it loads by playing)
 #   Deckbuilder  2 random cards
-#   Traditional  3 random unidentified loot
+#   Traditional  3 random unidentified loot and a Scroll of Identify (the
+#                owner, 19 Dec 2026), the scroll already known by name: the
+#                kit is three mysteries and the one way to solve one of them
 #   Strategy     an item chest — pick 1 of 3, the chest a body drops
 #
 # Every piece is rolled the ordinary way (roll_loot_entry), so starting gear is
@@ -1826,7 +1828,8 @@ func apply_character2(char_data: CharacterData) -> void:
 const START_GEAR := {
 	GameData.GameType.ACTION: {"loot": "weapon", "count": 1},
 	GameData.GameType.DECKBUILDER: {"loot": "card", "count": 2},
-	GameData.GameType.TRADITIONAL: {"loot": "unidentified", "count": 3},
+	GameData.GameType.TRADITIONAL: {"loot": "unidentified", "count": 3,
+		"scroll": IDENTIFY_SCROLL},
 	GameData.GameType.STRATEGY: {"chest": 3},
 }
 
@@ -1842,11 +1845,21 @@ static func start_gear_text(game_type: int) -> String:
 	if not g.has("loot"):
 		return ""
 	var n: int = int(g.get("count", 1))
+	var text: String
 	match String(g["loot"]):
-		"weapon": return "+%s" % Plural.count(n, "weapon")
-		"card": return "+%s" % Plural.count(n, "card")
-		"unidentified": return "+%d unidentified loot" % n
-	return "+%d %s" % [n, String(g["loot"])]
+		"weapon": text = "+%s" % Plural.count(n, "weapon")
+		"card": text = "+%s" % Plural.count(n, "card")
+		"unidentified": text = "+%d unidentified loot" % n
+		_: text = "+%d %s" % [n, String(g["loot"])]
+	var scroll: ScrollData = Data.get_scroll(g.get("scroll", &""))
+	if scroll != null:
+		text += ", +1 %s" % scroll.display_name
+	return text
+
+# The scroll this genre's kit hands over already known by name, or &"" for none.
+# Its type is identified when the kit is given (Overworld2), not when rolled.
+static func start_gear_scroll(game_type: int) -> StringName:
+	return StringName((START_GEAR.get(game_type, {}) as Dictionary).get("scroll", &""))
 
 # The size of the item chest this genre's kit opens, or 0 for none.
 static func start_gear_chest(game_type: int) -> int:
@@ -1868,6 +1881,9 @@ func roll_start_gear(game_type: int) -> Array:
 		if String(entry.get("type", "")) == "potion":
 			PotionSystem.ensure_colors()
 		out.append(entry)
+	var scroll: ScrollData = Data.get_scroll(g.get("scroll", &""))
+	if scroll != null:
+		out.append({"type": "scroll", "id": scroll.id, "rarity": scroll.rarity})
 	return out
 
 # One piece of ordinary loot that the run does not know yet, or {} if none rolls.

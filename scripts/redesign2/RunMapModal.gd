@@ -743,6 +743,9 @@ func _build_choice_list() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ChoiceList"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar keeps its lane: a row's proof thumbnail is as tall as it is wide
+	# (ProofView.thumb), and under AUTO that loops the layout until it crashes.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.custom_minimum_size = Vector2(LIST_W, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list_box = VBoxContainer.new()
@@ -755,6 +758,7 @@ func _build_choice_list() -> Control:
 func _fill_choice_list() -> void:
 	if _list_box == null or not is_instance_valid(_list_box):
 		return
+	hide_inspiration()
 	for c in _list_box.get_children():
 		_list_box.remove_child(c)
 		c.queue_free()
@@ -851,17 +855,14 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	dist.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
 	col.add_child(dist)
 
-	var why: String = longer_reason(slot)
+	# THE ROW IS THE GAME AND WHAT IT COSTS (the owner, 19 Dec 2026): its name,
+	# its badge, its steps, its Shields and Travel. The pressure line and the
+	# longer road's reason are gone from it, and the inspiration and its proof
+	# come up beside the row on hover (`show_inspiration`).
 	var shields: int = int(row.get("shields", 0))
-	var pace: Dictionary = row.get("pace", {})
-	if why != "":
-		col.add_child(_row_line(why, UITheme.TEXT_DIM, ""))
 	if shields > 0:
 		col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
 			row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
-	if String(pace.get("text", "")) != "":
-		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
-			String(pace.get("tip", ""))))
 	if drawn and _travel.is_valid():
 		var go := Button.new()
 		go.name = "Travel"
@@ -873,6 +874,166 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		go.pressed.connect(func(): travel_to(idx, slot))
 		col.add_child(go)
 	return panel
+
+# WHO INSPIRED WHOM, ON EVERY ROW (the owner, 19 Dec 2026: "put the inspirations
+# back in the game choice, that was a big part of the original choice selector,
+# where they see the inspiration and then also the proof"). The connection this
+# choice would walk — from where the run stands to the row's game — in the
+# direction the sheet authored it, and its proof under it, which a click opens
+# full size over the map (ProofView, the same thumbnail and view the game card
+# and the full map's connection card use). The game card still carries the
+# citation; a row carries the claim and the evidence.
+#
+# THE MAP'S GAMES, as on the card: a transmute paints one game over another's
+# spot and leaves the road alone, so the connection is still the original
+# pair's, and a row says "Previously" rather than crediting the newcomer.
+# Null when there is nothing to say: no edge (a rift, a teleport), or no origin.
+const PROOF_ROW_H := 96.0
+
+func inspiration_block(slot: StringName) -> Control:
+	var here: GameData = Data.get_game(_current)
+	var there: GameData = Data.get_game(slot)
+	if here == null or there == null or here.id == there.id:
+		return null
+	var found: Dictionary = GameData.describe_influence(here, there)
+	if found.is_empty():
+		return null
+	var influencer: GameData = found["from"]
+	var influenced: GameData = found["to"]
+	var now_here: GameData = GameLoop2.game_at(here.id)
+	var now_there: GameData = GameLoop2.game_at(there.id)
+	var former: bool = (now_here != null and now_here.id != here.id) \
+		or (now_there != null and now_there.id != there.id)
+	var box := VBoxContainer.new()
+	box.name = "Inspiration"
+	box.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	var claim := Label.new()
+	claim.name = "Claim"
+	claim.text = "🔗 %s%s inspired %s" % ["Previously: " if former else "",
+		influencer.display_name, influenced.display_name]
+	claim.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	claim.mouse_filter = Control.MOUSE_FILTER_PASS
+	claim.tooltip_text = "The connection this choice walks, and who says so."
+	claim.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	claim.add_theme_color_override("font_color", Fracture.COLOR if former else UITheme.TEXT_DIM)
+	box.add_child(claim)
+	if String(found.get("relation", "")).strip_edges() != "":
+		var chip := Label.new()
+		chip.text = "SEQUEL / SAME DEVELOPERS"
+		chip.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+		chip.add_theme_color_override("font_color", UITheme.GOLD)
+		box.add_child(chip)
+	var proof: Control = ProofView.thumb(influencer.id, influenced.id, PROOF_ROW_H,
+		func(tex: Texture2D, video: VideoStream): open_proof(tex, video))
+	if proof != null:
+		box.add_child(proof)
+	return box
+
+# THE HOVER CARD: the row's inspiration in a box of its own, level with the row
+# and against the list's right edge, over the map. It stays up while the mouse
+# is on the row OR in the box, so the proof in it can be reached and clicked; it
+# goes once the mouse has left both. A row with no influence on record shows none.
+const HOVER_CARD_W := 320.0
+const HOVER_GRACE := 0.15
+var _hover_card: Control = null
+var _hover_slot: StringName = &""
+# When the box goes if the mouse stays off both, in msec; -1 while it is on one.
+var _leave_at: int = -1
+
+func hover_card() -> Control:
+	return _hover_card if _hover_card != null and is_instance_valid(_hover_card) else null
+
+# Public: what hovering a row does, for the tests.
+func show_inspiration(slot: StringName) -> Control:
+	# Asked every frame the mouse rests on a row (`_process`): answered once, a
+	# row with no influence included, whose answer is no box.
+	if _hover_slot == slot:
+		return hover_card()
+	hide_inspiration()
+	_hover_slot = slot
+	var block: Control = inspiration_block(slot)
+	var row: Control = _list_box.find_child("Choice_%s" % slot, false, false) \
+		if _list_box != null and is_instance_valid(_list_box) else null
+	if block == null or row == null:
+		if block != null:
+			block.free()
+		return null
+	var card := PanelContainer.new()
+	card.name = "InspirationCard"
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.add_theme_stylebox_override("panel", UITheme.flat(UITheme.BG_DEEP, 7, 10, 2, road_color(slot)))
+	card.custom_minimum_size = Vector2(HOVER_CARD_W, 0)
+	card.add_child(block)
+	add_child(card)
+	_hover_card = card
+	_hover_slot = slot
+	_place_hover_card.call_deferred(row)
+	return card
+
+func _place_hover_card(row: Control) -> void:
+	var card: Control = hover_card()
+	if card == null or row == null or not is_instance_valid(row):
+		return
+	card.size = card.get_combined_minimum_size()
+	var list: Control = _list_box.get_parent() as Control
+	var r: Rect2 = row.get_global_rect()
+	var x: float = (list.get_global_rect().end.x if list != null else r.end.x) + UITheme.GAP
+	var view: Rect2 = get_viewport_rect()
+	var y: float = clampf(r.position.y, view.position.y + UITheme.GAP,
+		maxf(view.position.y + UITheme.GAP, view.end.y - card.size.y - UITheme.GAP))
+	card.global_position = Vector2(minf(x, view.end.x - card.size.x - UITheme.GAP), y)
+
+func hide_inspiration() -> void:
+	if hover_card() != null:
+		_hover_card.queue_free()
+	_hover_card = null
+	_hover_slot = &""
+	_leave_at = -1
+
+# WHAT THE MOUSE IS ON, asked of the viewport every frame rather than heard from
+# `mouse_entered`: a row's name button and the box's proof stop the mouse, and a
+# Control whose child stops it never hears it arrive. On a row: that row's box.
+# In the box: it stays. Off both for HOVER_GRACE: it goes — the gap between the
+# row and the box is crossed in that moment.
+func _process(_delta: float) -> void:
+	if _list_box == null or not is_instance_valid(_list_box) or not is_visible_in_tree():
+		return
+	var slot: StringName = &""
+	var in_card: bool = false
+	var n: Node = get_viewport().gui_get_hovered_control()
+	while n != null and n != self:
+		if n == _hover_card:
+			in_card = true
+			break
+		if n.get_parent() == _list_box and String(n.name).begins_with("Choice_"):
+			slot = StringName(String(n.name).trim_prefix("Choice_"))
+			break
+		n = n.get_parent()
+	if slot != &"":
+		_leave_at = -1
+		show_inspiration(slot)
+	elif in_card:
+		_leave_at = -1
+	elif hover_card() != null:
+		if _leave_at < 0:
+			_leave_at = Time.get_ticks_msec() + int(HOVER_GRACE * 1000.0)
+		elif Time.get_ticks_msec() >= _leave_at:
+			hide_inspiration()
+
+# The proof full size over the map. Any click, or Escape, puts it away.
+var _proof_view: Control = null
+
+func open_proof(tex: Texture2D, video: VideoStream = null) -> Control:
+	close_proof()
+	hide_inspiration()
+	_proof_view = ProofView.overlay(self, null if video != null else tex, video,
+		tex.get_size(), GameChoiceModal.VIEW_MARGIN, close_proof)
+	return _proof_view
+
+func close_proof() -> void:
+	if _proof_view != null and is_instance_valid(_proof_view):
+		_proof_view.queue_free()
+	_proof_view = null
 
 # A CLICK ON A ROW, anywhere on it (the owner, 17 Dec 2026: "if the player clicks
 # on the game on the left that isn't already selected, it should show the other
@@ -1501,6 +1662,10 @@ func _show_hop_bar(on: bool) -> void:
 	_hop_bar = bar
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _proof_view != null and is_instance_valid(_proof_view) and event.is_action_pressed("ui_cancel"):
+		close_proof()
+		get_viewport().set_input_as_handled()
+		return
 	if not _hopping or (_peeking != null and is_instance_valid(_peeking)):
 		return
 	if event.is_action_pressed("ui_cancel"):

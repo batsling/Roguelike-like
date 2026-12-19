@@ -35,7 +35,11 @@ extends Control
 # the least load-bearing line on the page (the "Last game:" recap, the escape
 # hint, the haul screen's footer prompt), and never the board.
 #
-# AND THE LANE IS THE GAP UNDER THE BOARD NOW (the owner, 18 Nov 2026). The left
+# AND NOW IT IS THE FOOT'S DEAD CENTRE (the owner, 19 Dec 2026), over the lane
+# below: the run page no longer hands over a lane, so the stack stands centred on
+# the bottom edge. `set_lane` is kept for a screen that wants one.
+#
+# THE LANE WAS THE GAP UNDER THE BOARD (the owner, 18 Nov 2026). The left
 # column's foot turned out not to be free: a full checklist runs the column down to
 # the Completed / Escape buttons, and three wrapped toasts climbed straight over
 # them. Under the board, the right column ends early on every phase and nothing
@@ -79,11 +83,14 @@ func _ready() -> void:
 	# Anchored to the bottom-left corner and growing UPWARD, so a new toast appears
 	# against the foot of the screen and shoves the older ones up out of the way.
 	# A FIXED column: every toast fills it, so they line up down both edges.
-	_stack.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_stack.grow_horizontal = Control.GROW_DIRECTION_END
+	# DEAD CENTRE AT THE FOOT OF THE SCREEN (the owner, 19 Dec 2026: the lane
+	# under the board "blocks important stuff"): anchored on the bottom edge's
+	# middle and as wide as TOAST_W, either side of it.
+	_stack.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_stack.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_stack.offset_left = SIDE_MARGIN
-	_stack.offset_right = SIDE_MARGIN + TOAST_W
+	_stack.offset_left = -TOAST_W / 2.0
+	_stack.offset_right = TOAST_W / 2.0
 	_stack.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stack)
@@ -102,6 +109,9 @@ func set_lane(left: float, width: float) -> void:
 		return
 	var changed: bool = not is_equal_approx(width, _lane_w)
 	_lane_w = width
+	# A lane is counted from the screen's LEFT edge, not the centre it starts on.
+	_stack.anchor_left = 0.0
+	_stack.anchor_right = 0.0
 	_stack.offset_left = left
 	_stack.offset_right = left + width
 	# THE TOASTS ALREADY UP FOLLOW THE LANE. Each line's width was fixed to the

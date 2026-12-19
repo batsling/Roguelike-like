@@ -27,8 +27,10 @@ func before_each() -> void:
 	# The start is the run's first game (Overworld2.choose_start), so the run
 	# opens in the report step. This file is about the popup an OFFERED card opens,
 	# which means playing that opening game out first: report it, skip the board's
-	# playback, and walk off the haul screen, dropping its relic with it.
+	# playback, and walk off the haul screen, dropping its relic with it. Then the
+	# event it raised, which the Optimal Path waits for (the owner, 19 Dec 2026).
 	Page.play_opening(_ui)
+	Page.dismiss_event(_ui)
 
 func after_each() -> void:
 	GameState.reset_run()
