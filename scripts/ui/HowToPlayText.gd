@@ -679,7 +679,9 @@ static func _ch_players() -> Dictionary:
 		_h("Devil and Angel Deals"),
 		_b("You FIND deal rooms the way Isaac does, instead of drawing them as "
 			+ "events. After any game in which no enemy took your Health — never "
-			+ "the first — a door may open before the game's own event."),
+			+ "the first — a door may open before the game's own event. Damage "
+			+ "you did to yourself (a potion you drank, a curse, a price you paid) "
+			+ "does not count against it."),
 		_b("The chance is %d%%, +%d%% if the floor's boss fell that game, and "
 			% [roundi(DealRooms.BASE_CHANCE), roundi(DealRooms.BOSS_CLEAN_BONUS)]
 			+ "+%d%% more if no enemy took your Health from the moment that boss "
@@ -690,7 +692,8 @@ static func _ch_players() -> Dictionary:
 		_b("One door a floor. After one opens the chance is quartered for the "
 			+ "rest of that floor and the next, and halved on the one after."),
 		_b("The two marks beside your character show the odds: the Devil's and "
-			+ "the Angel's share of a door opening after this game."),
+			+ "the Angel's share of a door opening after this game — or, between "
+			+ "games, after the next one."),
 		_h("Unidentified equipment"),
 		_b("Every weapon you FIND is anywhere from -2 to +2 Stun, and you do not "
 			+ "know which until you swing it (it reads \"Hero Sword +?\"). A "

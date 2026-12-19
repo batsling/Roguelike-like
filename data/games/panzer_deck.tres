@@ -19,5 +19,5 @@ cover_path = "res://images2.0/games/panzer-deck.png"
 owned = true
 file_location = "C:\\Users\\Owner\\Documents\\Roguelike Roguelike\\Roguelikes\\Panzer Deck.url"
 steam_page = "https://store.steampowered.com/app/3872650/Panzer_Deck/"
-win_rate = 16.6
+win_rate = 16.3
 win_proof = "https://steamcommunity.com/stats/3872650/achievements/"

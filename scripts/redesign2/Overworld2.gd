@@ -7888,8 +7888,10 @@ func _paint_deal_chip(_a = null, _b = null) -> void:
 	if not DealRooms.active():
 		_deal_chip.tooltip_text = _item_deal_tooltip(door)
 		return
-	var parts: Dictionary = DealRooms.chance_parts()
-	var lines := PackedStringArray(["Deal chance after this game: %d%%" % roundi(door)])
+	var next_game: bool = DealRooms.chip_reads_next_game()
+	var parts: Dictionary = DealRooms.chance_parts(-1, next_game)
+	var lines := PackedStringArray(["Deal chance after %s: %d%%"
+		% ["the next game" if next_game else "this game", roundi(door)]])
 	if String(parts.get("why", "")) != "":
 		lines.append("None: %s." % String(parts["why"]))
 	else:

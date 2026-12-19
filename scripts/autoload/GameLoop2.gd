@@ -6165,8 +6165,11 @@ func lose_health(amount: int, source: String = "") -> void:
 # a swing and the player's own statuses scale it, because "take 3 Damage" has to
 # mean on the battlefield what it means everywhere else.
 # `res` is the resolve's own summary when there is one to bill it to.
-func damage_player(amount: int, res: Dictionary = {}) -> Dictionary:
-	return _take_hit(amount, res, GameState.HEALTH_SOURCE_STATUS)
+# `source` is a status's bill by default; a hit the player dealt themselves (a
+# potion, a curse's or a relic's `take_damage`) passes HEALTH_SOURCE_SELF.
+func damage_player(amount: int, res: Dictionary = {},
+		source: String = GameState.HEALTH_SOURCE_STATUS) -> Dictionary:
+	return _take_hit(amount, res, source)
 
 # Take a body off the board with NO defeat and NO drop — it simply stops
 # following. Distinct from fulfill() (which defeats and drops) and from bomb()

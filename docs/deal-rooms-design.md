@@ -31,8 +31,11 @@ is a hit that got past the
 Shields (`HEALTH_SOURCE_ENEMY_ATTACK`) or a status's charge (`HEALTH_SOURCE_STATUS`,
 Burn's bill). A hit a Shield stopped took no Health, so it does not count; nor does
 anything the player did to themselves (an event's price, the Blood Donation
-Machine, a pill, Hunger, a deal), because Isaac's red-heart-damage rule excludes
-self-damage too. `DealRooms.note_health_lost` counts it off `TriggerBus.health_lost`;
+Machine, a pill, Hunger, a deal, a potion they drank, the Decay curse's 1
+damage), because Isaac's red-heart-damage rule excludes self-damage too. The
+last two resolve like a hit — a Shield stops them — so they carry their own tag,
+`HEALTH_SOURCE_SELF` (18 Dec 2026: they used to ride the status tag, and a drunk
+Explosive Ampoule shut Batsaac's door as surely as an enemy's swing). `DealRooms.note_health_lost` counts it off `TriggerBus.health_lost`;
 `note_game_started` (from `GameLoop2.choose_game`) clears it.
 
 The count is also a Requirement gate stat any event can use, `enemy_hp_lost`
@@ -83,7 +86,15 @@ for it). The bonus spends no node.
 
 **The chip** beside the Hunger pips (Batsaac only) shows the Devil's and the Angel's
 share of the chance a door opens after this game, with the Isaac map marks, and a
-tooltip listing every term.
+tooltip listing every term. **Between games** (no game in play) it quotes the
+NEXT game's chance (`chance_parts(…, next_game)`, `chip_reads_next_game`): the
+last game's record — its hit, its fallen boss — is only wiped when the next game
+is picked, and read as it stood the chip said 100% for a door already rolled for.
+
+**A reloaded run** reads the record through `DealRooms.from_save`, which puts the
+save's numbers back as ints: JSON hands them back as floats, `doors.has(floor)`
+never matches a float in Godot 4, and a Continue used to forget every door the
+run had opened (18 Dec 2026).
 
 ### 3.1 Anyone else: the relics' chance, once a difficulty up
 

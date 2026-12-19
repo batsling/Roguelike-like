@@ -72,7 +72,8 @@ const SHIELD_PRICE := 3
 
 # Health lost from one of these is an ENEMY'S doing (GameState.change_hp's
 # `source`). Every other loss is a bill the player chose — a Blood Donation
-# Machine, an event, a deal — and Isaac does not count self-damage either.
+# Machine, an event, a deal, a potion they drank (`HEALTH_SOURCE_SELF`) — and
+# Isaac does not count self-damage either.
 const ENEMY_SOURCES := ["enemy_attack", "status"]
 
 const DEVIL_COLOR := Color(0.85, 0.22, 0.20)
@@ -104,6 +105,44 @@ static func fresh() -> Dictionary:
 		"rolled_floor": 0,     # the last floor a relic's chance was rolled for
 		"room": {},            # the room standing open, if any
 	}
+
+# A record read back from a save. The save is JSON, which hands every number back
+# as a float — and `doors` is asked with `Array.has(int)`, which a 2.0 never
+# matches in Godot 4. Left as it came, a reloaded run forgot every door it had
+# opened: a second door could open on the same floor, and the recent-door cut
+# still applied (it casts) while the one-a-floor rule did not.
+static func from_save(saved) -> Dictionary:
+	var out := fresh()
+	if not saved is Dictionary:
+		return out
+	for k in saved:
+		out[k] = saved[k]
+	for k in ["lost_game", "lost_total", "floor", "rolled_floor"]:
+		out[k] = int(out.get(k, 0))
+	var doors: Array = []
+	for f in out.get("doors", []):
+		doors.append(int(f))
+	out["doors"] = doors
+	var bosses: Dictionary = {}
+	var raw_bosses = out.get("floor_bosses", {})
+	if raw_bosses is Dictionary:
+		for key in raw_bosses:
+			var rec = raw_bosses[key]
+			if rec is Dictionary:
+				bosses[str(key)] = {"floor": int(rec.get("floor", 0)),
+					"lost_at": int(rec.get("lost_at", 0))}
+	out["floor_bosses"] = bosses
+	var donated: Dictionary = {}
+	var raw_donated = out.get("donated", {})
+	if raw_donated is Dictionary:
+		for key in raw_donated:
+			donated[str(key)] = int(raw_donated[key])
+	out["donated"] = donated
+	var beaten = out.get("boss_beaten", {})
+	if beaten is Dictionary and not (beaten as Dictionary).is_empty():
+		out["boss_beaten"] = {"floor": int(beaten.get("floor", 0)),
+			"clean": bool(beaten.get("clean", false))}
+	return out
 
 
 # --- what the run tells it ---------------------------------------------------
@@ -187,7 +226,14 @@ static func door_this_floor() -> bool:
 # Every term of the chance, for the chip's tooltip as much as for the roll.
 # `games_before` is the games the run had handed in BEFORE this one: never on the
 # first game, as Isaac never opens one on the first floor.
-static func chance_parts(games_before: int = -1) -> Dictionary:
+#
+# `next_game`: the chance for the game the player has NOT picked yet — the chip's
+# question while no game is in play. The last game's record (an enemy's hit, a
+# floor boss that fell) is still standing then, and `note_game_started` only wipes
+# it when the next game is chosen; read as it was, the chip said 100% for a door
+# that had already been rolled for, or "an enemy took Health this game" over a
+# game that had not begun.
+static func chance_parts(games_before: int = -1, next_game: bool = false) -> Dictionary:
 	var s := _s()
 	if games_before < 0:
 		games_before = GameState.games_played
@@ -196,14 +242,14 @@ static func chance_parts(games_before: int = -1) -> Dictionary:
 	if games_before < 1:
 		out["why"] = "never on the first game"
 		return out
-	if not clean_game():
+	if not next_game and not clean_game():
 		out["why"] = "an enemy took Health this game"
 		return out
 	if door_this_floor():
 		out["why"] = "a door already opened this floor"
 		return out
 	out["base"] = BASE_CHANCE
-	var beaten: Dictionary = s.get("boss_beaten", {})
+	var beaten: Dictionary = {} if next_game else s.get("boss_beaten", {})
 	if not beaten.is_empty():
 		out["boss"] = BOSS_CLEAN_BONUS
 		if bool(beaten.get("clean", false)):
@@ -215,8 +261,13 @@ static func chance_parts(games_before: int = -1) -> Dictionary:
 	out["total"] = clampf(raw, 0.0, 100.0)
 	return out
 
-static func chance(games_before: int = -1) -> float:
-	return float(chance_parts(games_before)["total"])
+static func chance(games_before: int = -1, next_game: bool = false) -> float:
+	return float(chance_parts(games_before, next_game)["total"])
+
+# Is the chip asking about the game after this one? Between games — no game in
+# play — the last game's record has not been wiped yet (see chance_parts).
+static func chip_reads_next_game() -> bool:
+	return not GameLoop2.game_in_play
 
 # Relics that raise it: `deal_chance` in an item's stat bonuses (Book of
 # Revelations' +17.5%, and whatever Pentagram-likes the sheet adds later).
@@ -303,7 +354,7 @@ static func roll_after_game(rng: RandomNumberGenerator, games_before: int) -> bo
 
 # The chance the chip quotes, for whichever player this is.
 static func chip_chance() -> float:
-	var raw: float = chance() if active() else item_chance()
+	var raw: float = chance(-1, chip_reads_next_game()) if active() else item_chance()
 	return Stats.effective_chance(raw, Stats.Favour.HIGH) if raw > 0.0 else 0.0
 
 

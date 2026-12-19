@@ -19,6 +19,6 @@ cover_path = "res://images2.0/games/walk-hero.png"
 owned = false
 file_location = ""
 steam_page = "https://store.steampowered.com/app/1970220/Walk_Hero/"
-win_rate = 26.3
+win_rate = 27.4
 win_proof = "https://steamcommunity.com/stats/1970220/achievements/"
 win_note = "No plain win; the easiest is \"Both Keys Turned\": Win a run as the Dwarf"

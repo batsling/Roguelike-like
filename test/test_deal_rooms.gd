@@ -68,6 +68,23 @@ func test_a_shielded_hit_does_not_spoil_the_game() -> void:
 	GameLoop2.damage_player(3)
 	assert_true(DealRooms.clean_game(), "the Shield took it; no Health went")
 
+# A potion the player drank and a curse's `take_damage` are self-inflicted: they
+# resolve like a hit (a Shield stops them) but they are nobody's attack. They used
+# to ride the status tag and shut Batsaac's door as surely as an enemy's swing.
+func test_damage_the_player_did_to_themselves_does_not_spoil_the_game() -> void:
+	_start(BATSAAC)
+	DealRooms.note_game_started()
+	GameState.bonus_shields = 0
+	GameState.shields = 0
+	var hp_before: int = GameState.hp
+	EffectSystem._h_take_damage({"type": "take_damage", "value": 1}, {})
+	assert_eq(GameState.hp, hp_before - 1, "the curse's damage still lands")
+	assert_true(DealRooms.clean_game(), "Decay's damage is not an enemy's")
+	GameLoop2.damage_player(1, {}, GameState.HEALTH_SOURCE_SELF)
+	assert_true(DealRooms.clean_game(), "nor is a drunk potion's")
+	GameLoop2.damage_player(1)
+	assert_false(DealRooms.clean_game(), "a status's own bill still is")
+
 func test_the_bag_never_deals_an_angel_and_batsaac_never_draws_either() -> void:
 	_start()
 	var angel: EventData2 = Data.get_event2(DealRooms.ANGEL)
@@ -113,6 +130,45 @@ func test_a_door_this_floor_rules_out_another_and_recent_doors_cut_it() -> void:
 	assert_almost_eq(DealRooms.chance(3), 0.5, 0.001, "x0.5 two floors after")
 	DealRooms.note_new_floor()
 	assert_almost_eq(DealRooms.chance(3), 1.0, 0.001, "and back")
+
+# A save is JSON, so every number in the record comes back a float — and the
+# one-door-a-floor rule asks `doors.has(floor)`, which a 2.0 never matches. A
+# reloaded run used to forget its doors and could open a second one a floor.
+func test_a_reloaded_run_remembers_the_door_it_opened_this_floor() -> void:
+	_start(BATSAAC)
+	DealRooms.note_new_floor()
+	DealRooms.note_new_floor()
+	DealRooms.note_floor_boss(42)
+	DealRooms.open_door(_rng)
+	DealRooms.close_room()
+	assert_eq(DealRooms.chance(3), 0.0, "one door a floor, before the save")
+	var saved = JSON.parse_string(JSON.stringify(GameState.serialize_event_goals()))
+	GameState.restore_event_goals(saved)
+	assert_true(DealRooms.door_this_floor(), "the door is still on record")
+	assert_eq(DealRooms.chance(3), 0.0, "…so still no second door this floor")
+	assert_eq(typeof(GameState.deals["floor"]), TYPE_INT)
+	assert_true(GameState.deals["floor_bosses"].has("42"), "the floor's boss is still its boss")
+	DealRooms.note_new_floor()
+	assert_almost_eq(DealRooms.chance(3), 0.25, 0.001, "and the recent-door cut holds")
+
+# Between games the last game's record still stands (note_game_started wipes it
+# when the next game is picked), so the chip reads the NEXT game's chance then: a
+# boss that fell last game is not 100% for a door already rolled for, and a hit
+# last game does not rule the next one out.
+func test_between_games_the_chip_quotes_the_next_game() -> void:
+	_start(BATSAAC)
+	GameState.games_played = 3
+	DealRooms.note_new_floor()
+	DealRooms.note_floor_boss(7)
+	DealRooms.note_off_board(7)
+	GameLoop2.game_in_play = true
+	assert_eq(DealRooms.chip_chance(), 100.0, "in play: this game's boss fell clean")
+	GameLoop2.game_in_play = false
+	assert_almost_eq(DealRooms.chance(3, true), 1.0, 0.001, "between games: the next one")
+	GameState.change_hp(-1, GameState.HEALTH_SOURCE_ENEMY_ATTACK)
+	assert_almost_eq(DealRooms.chance(3, true), 1.0, 0.001,
+		"last game's hit does not rule out the next")
+	assert_eq(DealRooms.chance(3), 0.0, "though the roll for the last game sees it")
 
 func test_the_chance_is_zero_after_an_enemy_takes_health() -> void:
 	_start(BATSAAC)

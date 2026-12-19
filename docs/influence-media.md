@@ -7,9 +7,9 @@ Videos and podcast episodes where a developer may say what inspired their game, 
 | | games | results |
 |---|---|---|
 | 1. Confirm a suspected connection | 112 | 313 |
-| 2. Games with few connections | 190 | 617 |
+| 2. Games with few connections | 192 | 620 |
 
-Searched 577 of the 577 games that qualify; 275 had nothing that looked like the developer talking.
+Searched 579 of the 579 games that qualify; 275 had nothing that looked like the developer talking.
 
 ---
 
@@ -1171,6 +1171,10 @@ Held on the map by one connection or none. Listen for any game on the chart.
 - [ ] podcast [428. История успеха The King Is Watching](https://podcasts.apple.com/us/podcast/428-%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D1%8F-%D1%83%D1%81%D0%BF%D0%B5%D1%85%D0%B0-the-king-is-watching/id560881209?i=1000726410571) — Как делают игры · 88 min · 2025-09-11 — names the developer
 - [ ] podcast [The King is Watching и путь к 300к копиям](https://podcasts.apple.com/us/podcast/the-king-is-watching-%D0%B8-%D0%BF%D1%83%D1%82%D1%8C-%D0%BA-300%D0%BA-%D0%BA%D0%BE%D0%BF%D0%B8%D1%8F%D0%BC/id1834730098?i=1000729406864) — Посиделки с инди · 122 min · 2025-09-30 — names the developer
 
+### Towers of Babble (2026) — 0 connections
+
+- [ ] video [The game designer is doing tricks on it (Towers of Babble)](https://www.youtube.com/watch?v=qBEKBUuvnsg) — Northernlion · 1:02:38 · 6d ago — designer
+
 ### Underdogs (2024) — 0 connections
 
 - [ ] video [Interview with Dave Levy - Game Director of Underdogs and Co-Founder of One Hamsa](https://www.youtube.com/watch?v=3al54AtG3PU) — Ruff Talk VR - A Virtual Reality Podcast · 1:21:31 · 2y ago — director, founder, interview, names the developer
@@ -1197,6 +1201,11 @@ Held on the map by one connection or none. Listen for any game on the chart.
 - [ ] podcast [Interviews with Wildermyth’s Nate Austin & Gaming’s First Union: Vodeo Workers United](https://podcasts.apple.com/us/podcast/interviews-with-wildermyths-nate-austin-gamings-first/id1516339779?i=1000545417498) — Thanks for the Knowledge · 94 min · 2021-12-19 — interview
 - [ ] podcast [Balancing Procedural and Intimate Storytelling in Wildermyth](https://podcasts.apple.com/us/podcast/balancing-procedural-and-intimate-storytelling-in/id1313004515?i=1000684439582) — Game Maker's Notebook · 67 min · 2025-01-20 — cue in the description
 - [ ] podcast [Wildermyth (2021)](https://podcasts.apple.com/us/podcast/wildermyth-2021/id1586162938?i=1000666005005) — Old Gamer’s Almanac · 59 min · 2024-08-20 — cue in the description
+
+### Withering Rooms (2022) — 0 connections
+
+- [ ] video [Withering Rooms Review – One Developer Built a Nightmare Mansion That Changes Every Night](https://www.youtube.com/watch?v=2dyQitDJ0uI) — HORRORBYTE · 5:50 · 2d ago — developer
+- [ ] podcast [Withering Rooms](https://podcasts.apple.com/us/podcast/withering-rooms/id1640574898?i=1000664766127) — Found Bytes: A Game Review Series · 43 min · 2024-08-08 — names the developer
 
 ### 30XX (2021) — 1 connection
 

@@ -23672,6 +23672,10 @@
   "sitename": "Tower Of Guns Wiki",
   "wiki": "https://tower-of-guns.fandom.com"
  },
+ "Towers of Babble": {
+  "checked": "2026-12-18",
+  "wiki": null
+ },
  "Toy Smash Kaboom!": {
   "checked": "2026-10-11",
   "wiki": null
@@ -25386,6 +25390,30 @@
   "signal": "",
   "sitename": "Witchfire Wiki",
   "wiki": "https://witchfire.wiki.gg/"
+ },
+ "Withering Rooms": {
+  "api": "https://withering-rooms.fandom.com/api.php",
+  "articles": 7,
+  "blurb": "This is a wiki about the game Withering Rooms and its upcoming sequel, Withering Realms. Welcome to the ! We're a collaborative community about the video game created by fans and for fans like you! This wiki is an online encyclopedia which ",
+  "categories": {
+   "locations": [
+    "Withering Rooms Wiki"
+   ]
+  },
+  "checked": "2026-12-18",
+  "counts": {
+   "characters": 0,
+   "events": 0,
+   "goals": 0,
+   "locations": 5,
+   "loot": 0,
+   "statuses": 0
+  },
+  "match": "check",
+  "pages": {},
+  "signal": "",
+  "sitename": "Withering Rooms Wiki",
+  "wiki": "https://withering-rooms.fandom.com"
  },
  "Wizard of Legend": {
   "api": "https://wizardoflegend.fandom.com/api.php",

@@ -714,10 +714,13 @@ func _h_take_damage(effect: Dictionary, ctx: Dictionary) -> void:
 	# report, so the game's damage and blocks count it like the status bills.
 	var hook = ctx.get("hook")
 	var res = (hook as Dictionary).get("res") if hook is Dictionary else null
+	# Self-inflicted (HEALTH_SOURCE_SELF): a status's own bill goes through
+	# GameLoop2's demand path, not here, so nothing landing here is an enemy's or a
+	# status's doing — and Batsaac's clean game (DealRooms) must not count it.
 	if res is Dictionary:
-		GameLoop2.damage_player(v, res)
+		GameLoop2.damage_player(v, res, GameState.HEALTH_SOURCE_SELF)
 	else:
-		GameLoop2.damage_player(v)
+		GameLoop2.damage_player(v, {}, GameState.HEALTH_SOURCE_SELF)
 
 func _h_lose_hp(effect: Dictionary, _ctx: Dictionary) -> void:
 	var v: int = int(effect.get("value", 0))
