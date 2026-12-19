@@ -18,8 +18,10 @@ func before_each() -> void:
 	# Take the first offered start. It is the run's FIRST GAME, so the run opens
 	# in the report step — play it out, since the map is read from a run that is
 	# standing at an offering. Walking off the haul screen is also what puts the
-	# map's own page back in front.
+	# map's own page back in front. And the event the haul raised is closed: the
+	# Optimal Path waits for the event to have its turn (the owner, 19 Dec 2026).
 	Page.play_opening(_ui)
+	Page.dismiss_event(_ui)
 
 func after_each() -> void:
 	GameState.reset_run()
@@ -715,6 +717,62 @@ func test_clicking_a_longer_row_draws_that_road_alone() -> void:
 	if not made_longer:
 		assert_ne(modal.longer_reason(longer), "", "the row says why it is longer")
 
+# THE INSPIRATION AND ITS PROOF ON EVERY ROW (the owner, 19 Dec 2026). Arranged on
+# a pair with a proof on file, rather than hoped for off a random offering:
+# 20 Minutes Till Dawn inspired Blood Dungeon, and the screenshot says so.
+func test_a_row_says_who_inspired_whom_and_shows_the_proof() -> void:
+	var modal = MAP_MODAL.new()
+	autofree(modal)
+	modal._current = &"20_minutes_till_dawn"
+	if GameChoiceModal.proof_texture(&"20_minutes_till_dawn", &"blood_dungeon") == null:
+		pending("the proof this test stands on is no longer on file")
+		return
+	var block: Control = modal.inspiration_block(&"blood_dungeon")
+	assert_not_null(block, "the row has an inspiration")
+	if block == null:
+		return
+	add_child_autofree(block)
+	var claim: Label = block.find_child("Claim", true, false)
+	assert_string_contains(claim.text, "20 Minutes Till Dawn inspired Blood Dungeon")
+	assert_not_null(block.find_child("ProofFrame", true, false), "and the proof under it")
+	# …the same claim whichever end the run stands on: the sheet's direction.
+	modal._current = &"blood_dungeon"
+	var back: Control = modal.inspiration_block(&"20_minutes_till_dawn")
+	autofree(back)
+	assert_string_contains((back.find_child("Claim", true, false) as Label).text,
+		"20 Minutes Till Dawn inspired Blood Dungeon")
+	# A game the run stands on has no connection to itself.
+	assert_null(modal.inspiration_block(&"blood_dungeon"))
+
+func test_the_offering_rows_carry_their_inspirations() -> void:
+	var modal = _ranked()
+	if not modal.is_ranked():
+		return
+	for row in modal._ranked:
+		var slot := StringName(row["slot"])
+		var panel: Node = modal.find_child("Choice_%s" % slot, true, false)
+		assert_not_null(panel, "%s has a row" % slot)
+		var walks: bool = not GameData.describe_influence(Data.get_game(GameState.current_game_id),
+			Data.get_game(slot)).is_empty()
+		assert_eq(panel.find_child("Inspiration", true, false) != null, walks,
+			"%s's row names its inspiration exactly when the road is one" % slot)
+
+func test_clicking_a_rows_proof_opens_it_full_size() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child_autofree(host)
+	var tex: Texture2D = GameChoiceModal.proof_texture(&"20_minutes_till_dawn", &"blood_dungeon")
+	if tex == null:
+		pending("the proof this test stands on is no longer on file")
+		return
+	var modal = MAP_MODAL.new()
+	modal.start(host, &"20_minutes_till_dawn", GameState.goal_game_id(), [])
+	var view: Control = modal.open_proof(tex)
+	assert_not_null(view)
+	assert_eq(view.name, "ProofView")
+	modal.close_proof()
+	assert_null(modal._proof_view, "and it goes away again")
+
 func test_travel_on_a_row_picks_that_game() -> void:
 	var modal = _ranked()
 	if not modal.is_ranked():
@@ -1318,6 +1376,34 @@ func test_the_offering_opens_the_optimal_path_over_the_checklist() -> void:
 	assert_true(path.is_ranked(), "ranking the games on offer")
 	assert_false(_ui._choices_row.visible, "the three cards are gone")
 	assert_true(_ui._report_panel.visible, "and the checklist is there behind it")
+
+# REWARDS FIRST, THEN THE EVENT, THEN THE NEXT GAME (the owner, 19 Dec 2026: the
+# Optimal Path "flickers before showing the reward screen"). From the report to
+# the end of what it owes, neither the window nor the cards are on the page.
+func test_the_optimal_path_waits_for_the_rewards_and_the_event() -> void:
+	if not _ui._offer_path_wanted():
+		pending("the opening left no offering to route")
+		return
+	Page.pick_enemies(_ui, 0)
+	if _ui._phase != _ui.Phase.PLAYING:
+		pending("the pick did not put a game in play")
+		return
+	Page.report_beat(_ui)
+	assert_null(_ui.offer_path(), "not while the board plays the report back")
+	_ui._end_resolve()
+	_ui._board.clear_fx()
+	assert_null(_ui.offer_path(), "nor once the playback is over")
+	assert_false(_ui._choices_row.visible, "and no cards in its place")
+	if _ui._post_screen != null:
+		assert_null(_ui.offer_path(), "not under the reward screen")
+	Page.leave_post_game(_ui)
+	if _ui._event_modal != null:
+		assert_null(_ui.offer_path(), "not under the event")
+		Page.dismiss_event(_ui)
+	if GameLoop2.run_over or not _ui._offer_path_wanted():
+		pending("the game handed in left no offering to route")
+		return
+	assert_not_null(_ui.offer_path(), "and then it is time to choose the next game")
 
 func test_closing_the_window_hides_it_until_the_button_brings_it_back() -> void:
 	var path = _ui.offer_path()

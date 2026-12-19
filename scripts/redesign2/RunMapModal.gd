@@ -743,6 +743,9 @@ func _build_choice_list() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ChoiceList"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar keeps its lane: a row's proof thumbnail is as tall as it is wide
+	# (ProofView.thumb), and under AUTO that loops the layout until it crashes.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.custom_minimum_size = Vector2(LIST_W, 0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list_box = VBoxContainer.new()
@@ -862,6 +865,9 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	if String(pace.get("text", "")) != "":
 		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
 			String(pace.get("tip", ""))))
+	var inspiration: Control = inspiration_block(slot)
+	if inspiration != null:
+		col.add_child(inspiration)
 	if drawn and _travel.is_valid():
 		var go := Button.new()
 		go.name = "Travel"
@@ -873,6 +879,74 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		go.pressed.connect(func(): travel_to(idx, slot))
 		col.add_child(go)
 	return panel
+
+# WHO INSPIRED WHOM, ON EVERY ROW (the owner, 19 Dec 2026: "put the inspirations
+# back in the game choice, that was a big part of the original choice selector,
+# where they see the inspiration and then also the proof"). The connection this
+# choice would walk — from where the run stands to the row's game — in the
+# direction the sheet authored it, and its proof under it, which a click opens
+# full size over the map (ProofView, the same thumbnail and view the game card
+# and the full map's connection card use). The game card still carries the
+# citation; a row carries the claim and the evidence.
+#
+# THE MAP'S GAMES, as on the card: a transmute paints one game over another's
+# spot and leaves the road alone, so the connection is still the original
+# pair's, and a row says "Previously" rather than crediting the newcomer.
+# Null when there is nothing to say: no edge (a rift, a teleport), or no origin.
+const PROOF_ROW_H := 96.0
+
+func inspiration_block(slot: StringName) -> Control:
+	var here: GameData = Data.get_game(_current)
+	var there: GameData = Data.get_game(slot)
+	if here == null or there == null or here.id == there.id:
+		return null
+	var found: Dictionary = GameData.describe_influence(here, there)
+	if found.is_empty():
+		return null
+	var influencer: GameData = found["from"]
+	var influenced: GameData = found["to"]
+	var now_here: GameData = GameLoop2.game_at(here.id)
+	var now_there: GameData = GameLoop2.game_at(there.id)
+	var former: bool = (now_here != null and now_here.id != here.id) \
+		or (now_there != null and now_there.id != there.id)
+	var box := VBoxContainer.new()
+	box.name = "Inspiration"
+	box.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	var claim := Label.new()
+	claim.name = "Claim"
+	claim.text = "🔗 %s%s inspired %s" % ["Previously: " if former else "",
+		influencer.display_name, influenced.display_name]
+	claim.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	claim.mouse_filter = Control.MOUSE_FILTER_PASS
+	claim.tooltip_text = "The connection this choice walks, and who says so."
+	claim.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	claim.add_theme_color_override("font_color", Fracture.COLOR if former else UITheme.TEXT_DIM)
+	box.add_child(claim)
+	if String(found.get("relation", "")).strip_edges() != "":
+		var chip := Label.new()
+		chip.text = "SEQUEL / SAME DEVELOPERS"
+		chip.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+		chip.add_theme_color_override("font_color", UITheme.GOLD)
+		box.add_child(chip)
+	var proof: Control = ProofView.thumb(influencer.id, influenced.id, PROOF_ROW_H,
+		func(tex: Texture2D, video: VideoStream): open_proof(tex, video))
+	if proof != null:
+		box.add_child(proof)
+	return box
+
+# The proof full size over the map. Any click, or Escape, puts it away.
+var _proof_view: Control = null
+
+func open_proof(tex: Texture2D, video: VideoStream = null) -> Control:
+	close_proof()
+	_proof_view = ProofView.overlay(self, null if video != null else tex, video,
+		tex.get_size(), GameChoiceModal.VIEW_MARGIN, close_proof)
+	return _proof_view
+
+func close_proof() -> void:
+	if _proof_view != null and is_instance_valid(_proof_view):
+		_proof_view.queue_free()
+	_proof_view = null
 
 # A CLICK ON A ROW, anywhere on it (the owner, 17 Dec 2026: "if the player clicks
 # on the game on the left that isn't already selected, it should show the other
@@ -1501,6 +1575,10 @@ func _show_hop_bar(on: bool) -> void:
 	_hop_bar = bar
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _proof_view != null and is_instance_valid(_proof_view) and event.is_action_pressed("ui_cancel"):
+		close_proof()
+		get_viewport().set_input_as_handled()
+		return
 	if not _hopping or (_peeking != null and is_instance_valid(_peeking)):
 		return
 	if event.is_action_pressed("ui_cancel"):

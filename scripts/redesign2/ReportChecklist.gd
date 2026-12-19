@@ -327,7 +327,8 @@ func _add_weapon_rows() -> void:
 		var row := verify_row(text, WeaponSystem.WEAPON_COLOR, false, null, null, 0, mark)
 		_add_row(row["row"], GameLoop2.row_answered(key))
 		_arm_row(row["check"], key, "You completed %s's goal: %s." % [w.display_name, w.goal],
-			func() -> void: _resolve_weapon_goal(entry, key))
+			func() -> void: _resolve_weapon_goal(entry, key), {},
+			confirm_subject(LootPassives.load_weapon_art(w), w.display_name, w.goal))
 		weapon_checks.append({"check": row["check"], "key": key})
 
 func _resolve_weapon_goal(entry: Dictionary, key: String) -> void:
@@ -699,7 +700,7 @@ func _add_body_rows(entry: Dictionary) -> void:
 	# independent: WHEN it can be answered (`Ticked`) and HOW MANY answers
 	# finish it (`Count`).
 	var at_the_end: bool = _settles_at_the_end(entry)
-	var counted: bool = e != null and e.is_counted()
+	var counted: bool = e != null and e.is_counted(int(entry.get("phase", 0)))
 	# Tinted like the level-up row — the other thing on this list the hour at the
 	# game does not settle — and leading with a FLAG, the way a status row leads
 	# with its symbol and the level-up with the character's face. In a section
@@ -805,7 +806,7 @@ func _arm_goal_row(cb: CheckBox, instance: int, enemy: GoalEnemyData,
 	_arm_row(cb, "goal:%d" % instance,
 		("You cleared ONE %s's goal — the others still need theirs." % name_of
 			if grouped else "You cleared %s's goal." % name_of),
-		on_yes, _enemy_note_hooks(enemy))
+		on_yes, _enemy_note_hooks(enemy), _body_subject(instance))
 
 # WHAT ANSWERING A BODY'S GOAL ACTUALLY DOES. Split out of `_arm_goal_row`
 # because it now has two ways in: a tick box, and the press of `+` that reaches a
@@ -901,7 +902,7 @@ func _goal_counter(entry: Dictionary) -> Dictionary:
 	var enemy: GoalEnemyData = entry.get("enemy")
 	return {
 		"at": int(entry.get("progress", 0)),
-		"target": enemy.count_target() if enemy != null else 1,
+		"target": enemy.count_target(int(entry.get("phase", 0))) if enemy != null else 1,
 		"locked": GameLoop2.row_answered("goal:%d" % instance),
 		"on_plus": func() -> void: _count_up(instance, enemy),
 		"on_minus": func() -> void: _count_down(instance),
@@ -950,7 +951,8 @@ func _count_up(instance: int, enemy: GoalEnemyData) -> void:
 		# NO `on_cancel`: a declined press was never banked in the first place
 		# (`advance_goal` is inside the Yes), so there is nothing to put back —
 		# unlike a tick box, which has to be un-pressed.
-		"Yes, I did it", on_confirm, Callable(), _note_block(editor))
+		"Yes, I did it", on_confirm, Callable(),
+		_confirm_extra(_body_subject(instance), _note_block(editor)))
 
 func _count_down(instance: int) -> void:
 	if GameLoop2.row_answered("goal:%d" % instance):
@@ -1178,9 +1180,9 @@ func _add_instead_rows(entry: Dictionary, group: Array = []) -> void:
 func _arm_instead_row(cb: CheckBox, instance: int, sd: StatusData, stacks: int,
 		any_time: bool, grouped: bool = false) -> void:
 	var alt_name: String = enemy_name_of(instance)
-	_arm_row(cb, "instead:%d" % instance,
-		"You cleared %s the other way." % alt_name,
-		func() -> void:
+	# Named rather than inline: GDScript cannot parse an argument after a
+	# multi-line lambda, and the confirm's subject follows it (see `_arm_row`).
+	var on_yes := func() -> void:
 			var standing: int = GameLoop2.stack.size()
 			GameLoop2.record_completed_goal("enemy", "Cleared the other way: %s — %s" % [
 				sd.alternative_text(StatusData.ENEMY, stacks, any_time), alt_name])
@@ -1195,7 +1197,12 @@ func _arm_instead_row(cb: CheckBox, instance: int, sd: StatusData, stacks: int,
 					if gone else "%s took the hit, and is stunned for %d turns." % [alt_name, GameLoop2.GOAL_HIT_STUN]),
 				UITheme.SUCCESS if gone else UITheme.GOLD)
 			if grouped or (gone and standing > GameLoop2.stack.size()):
-				_rebuild_soon())
+				_rebuild_soon()
+	var alt_entry: Dictionary = GameLoop2.entry_for(instance)
+	_arm_row(cb, "instead:%d" % instance,
+		"You cleared %s the other way." % alt_name, on_yes, {},
+		confirm_subject(GameLoop2.entry_image(alt_entry), alt_name,
+			sd.alternative_text(StatusData.ENEMY, stacks, any_time)))
 
 # A GROUP'S SUB-ROW: bound to every body, a hidden box per body wired by `wire`,
 # and its own box turned into the launcher that asks which. `arms` as for
@@ -1566,7 +1573,7 @@ func _lock_row(cb: CheckBox) -> void:
 # panel carries an editor under the question and saves it on Yes — a No throws it
 # away with the panel, exactly as a No throws away the tick.
 func _arm_row(cb: CheckBox, key: String, _what: String, on_yes: Callable,
-		note: Dictionary = {}) -> void:
+		note: Dictionary = {}, subject: Control = null) -> void:
 	if cb == null:
 		return
 	if GameLoop2.row_answered(key):
@@ -1597,7 +1604,62 @@ func _arm_row(cb: CheckBox, key: String, _what: String, on_yes: Callable,
 			if is_instance_valid(cb) and not cb.disabled:
 				cb.button_pressed = false
 		ConfirmPanel.ask(_page, CONFIRM_TITLE, "", "Yes, I did it",
-			on_confirm, on_no, _note_block(editor)))
+			on_confirm, on_no, _confirm_extra(subject, _note_block(editor))))
+
+# WHAT THE CONFIRM IS ABOUT (the owner, 19 Dec 2026: "add the goal to the are you
+# sure popup"). The title stays the one question; under it, the enemy's face, its
+# name and the goal being claimed — so a press on the wrong row is caught by the
+# question rather than after it. A body is drawn in the phase it is in.
+const CONFIRM_PORTRAIT := 48
+
+static func confirm_subject(image: Texture2D, who: String, goal: String) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "ConfirmSubject"
+	row.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
+	if image != null:
+		var pic: TextureRect = UITheme.crisp_tex(image, CONFIRM_PORTRAIT)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pic)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", UITheme.GAP_HAIR)
+	row.add_child(words)
+	var name_l := Label.new()
+	name_l.name = "Who"
+	name_l.text = who
+	name_l.add_theme_font_size_override("font_size", UITheme.FONT_SUB)
+	name_l.add_theme_color_override("font_color", UITheme.GOLD)
+	words.add_child(name_l)
+	var goal_l := Label.new()
+	goal_l.name = "Goal"
+	goal_l.text = goal
+	goal_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_l.add_theme_font_size_override("font_size", UITheme.FONT_LABEL)
+	words.add_child(goal_l)
+	return row
+
+# The subject for a body on the board (or one defeated this game), or null.
+func _body_subject(instance: int) -> Control:
+	var entry: Dictionary = GameLoop2.entry_for(instance)
+	if entry.is_empty():
+		entry = GameLoop2.ghost_for(instance)
+	if entry.is_empty():
+		return null
+	return confirm_subject(GameLoop2.entry_image(entry), enemy_name_of(instance),
+		GameLoop2.entry_goal(entry))
+
+# The subject over the note field, as the confirm's one `extra`; either may be null.
+static func _confirm_extra(subject: Control, note: Control) -> Control:
+	if subject == null:
+		return note
+	if note == null:
+		return subject
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
+	box.add_child(subject)
+	box.add_child(note)
+	return box
 
 # The note field inside a confirm, pre-loaded with whatever was already written
 # about this pair — a row confirmed once is locked, but the same enemy at the same
@@ -2211,9 +2273,10 @@ func _add_standing_body_row(entry: Dictionary, at_the_end: bool = false) -> void
 	# way its goal and its damage are — and it is the number that decides
 	# whether this is the body worth finishing next.
 	var tally: String = ""
-	if e != null and e.is_counted():
+	var phase: int = int(entry.get("phase", 0))
+	if e != null and e.is_counted(phase):
 		tally = "   (%d / %d done)" % [int(entry.get("progress", 0)),
-			e.count_target()]
+			e.count_target(phase)]
 	_box.add_child(_objective_row(
 		"%s — %s%s%s   (dmg %d)" % [GameLoop2.goal_text_for(entry),
 			"🌀 " if GameLoop2.is_rift_body(entry) else "", e.display_name, tally,

@@ -93,14 +93,22 @@ const TICK_GAME_BEATEN := &"game_beaten"
 func settled_by_beating() -> bool:
 	return ticked == TICK_GAME_BEATEN
 
-# Whether this enemy's goal is counted up to rather than ticked once.
-func is_counted() -> bool:
-	return goal_count >= 2
+# Whether this enemy's goal is counted up to rather than ticked once — in phase
+# `phase` (0-based) for a boss whose phases count differently (`phase_counts`).
+func is_counted(phase: int = 0) -> bool:
+	return count_at(phase) >= 2
 
 # The target for a counted goal, or 1 for a plain tick box — so a caller that
 # just wants "how many answers finish this" needs no special case.
-func count_target() -> int:
-	return goal_count if is_counted() else 1
+func count_target(phase: int = 0) -> int:
+	return count_at(phase) if is_counted(phase) else 1
+
+# The authored Count for phase `n`: its own when the phases differ, otherwise
+# the one `goal_count` every phase shares.
+func count_at(n: int) -> int:
+	if n >= 0 and n < phase_counts.size():
+		return phase_counts[n]
+	return goal_count
 
 # === Abilities (§7.6) =====================================================
 #
@@ -175,6 +183,9 @@ func ability_ids() -> Array:
 @export var phases: int = 1
 @export var phase_goal_types: PackedStringArray = PackedStringArray()
 @export var phase_goals: PackedStringArray = PackedStringArray()
+# Each phase's Count, only when they differ (Coven: 4 demons, then a tick box).
+# Empty means every phase counts to `goal_count`; read it through `count_at`.
+@export var phase_counts: PackedInt32Array = PackedInt32Array()
 @export var phase_files: PackedStringArray = PackedStringArray()
 # What each phase is CALLED, when a phase is somebody else (the Coven's second body
 # is the Tormentor). Empty = every phase answers to `display_name`.
