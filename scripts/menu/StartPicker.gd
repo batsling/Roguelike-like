@@ -230,6 +230,7 @@ func _location_preview() -> Control:
 		UITheme.GOLD.lerp(UITheme.TEXT_DIM, 0.4), UITheme.FONT_SMALL))
 	col.add_child(_line(loc.display_name, UITheme.GOLD, UITheme.FONT_SUB))
 	col.add_child(_line(loc.description, UITheme.TEXT, UITheme.FONT_SMALL))
+	Keywords.attach(col, loc.description)
 	var lean: String = Locations.lean_text(loc)
 	if lean != "":
 		col.add_child(_line(lean, UITheme.TEXT_DIM, UITheme.FONT_SMALL))

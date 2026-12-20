@@ -63,6 +63,9 @@ extends RefCounted
 #                           abilities, §7.6). A header is not a fact and does not
 #                           count toward the two.
 #   note      String        optional faint last line (a hint, a caveat)
+#   keywords  bool          optional: true to explain the keywords the subtitle
+#                           and lines name in small cards below, after the player has rested on
+#                           the card for Keywords.REVEAL_DELAY seconds
 
 const ART := 44.0
 const WRAP := 250.0
@@ -268,6 +271,15 @@ static func build(cfg: Dictionary) -> Control:
 		n.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 		n.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 		col.add_child(n)
+	# KEYWORDS: a card that opts in grows small cards explaining the keywords its
+	# lines name, after the player has rested on it a while (Keywords.REVEAL_DELAY).
+	if cfg.get("keywords", false):
+		# The subtitle too: a curse card names its keywords there ("Eternal").
+		var said: PackedStringArray = PackedStringArray([String(cfg.get("subtitle", ""))])
+		for line in cfg.get("lines", []):
+			if not line is Dictionary:
+				said.append(String(line))
+		return Keywords.with_delayed_cards(panel, "\n".join(said))
 	return panel
 
 # One picture of a gallery, with its caption under it.

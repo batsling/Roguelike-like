@@ -115,19 +115,21 @@ either one.
 
 Every later section needs this.
 
-- [ ] Add a fourth kind to `Keywords.gd`: **rule keywords**. These are plain
-      rules with no content object behind them (Charge, Temporary Shield,
-      Frozen, Unmovable and so on).
-- [ ] Keep them as data: a new `keywords` sheet (Name, Aliases, Text, Icon),
-      a generator, and `.tres` files under `data/keywords/`. The `mechanics`
+Done 20 Dec 2026. How it works is in `docs/games-first-redesign.md` §17.6.
+
+- [x] A fourth kind in `Keywords.gd`: **rule keywords**, the owner's nine
+      (Shield, Temporary Shield, Charge, Upgrade, Buff, Debuff, Unmovable,
+      Eternal, Ethereal). Frozen is not one: "Frozen Body" is already a unit.
+- [x] As data: the `keywords` sheet (Name, Also Matches, Text, Icon),
+      `tools/generate_keyword_tres.py`, `data/keywords/`. The `mechanics`
       sheet stays for player mechanics (the owner, 19 Dec 2026).
-- [ ] Support leading TRIGGER tags ("On hit:", "On kill:", "Start of game:") so
-      a card can open with a tag instead of a clause.
-- [ ] Attach the strip everywhere a description is shown: enemy cards, the
-      offering, the pack's hover, the shop, events, locations, characters and
-      players.
-- [ ] Add a test that every keyword named in content text is in the registry,
-      and that every registry entry is used at least once.
+- [x] The longest name wins: "Temporary Shield" no longer also shows "Shield".
+- [x] Chips on 8 more fixed panels; on hover cards, small keyword cards appear
+      below after a 3-second rest (the owner, 20 Dec 2026). Events are left out.
+- [x] `test/test_keywords.gd`: every keyword is used by some content, none
+      shares a word with a status, tile or unit, and the hover reveal works.
+- [ ] TRIGGER tags ("On hit:", "On kill:", "Start of game:"): not built. Ask the
+      owner again in Section 3, when the cards that would use them are rewritten.
 
 ### Section 1: Stale combat wording (quick win)
 
@@ -191,3 +193,7 @@ The owner, 19 Dec 2026:
 
 - 19 Dec 2026: plan written from a measurement of the live sheets and scripts;
   the owner's four decisions recorded.
+- 20 Dec 2026: Section 0 built. Found on the way, for later sections: the
+  owner's Charge text says "end of combat" (Section 1's wording), and
+  "Structure" (Brick Wall and the other structures, `docs/loot-passives.md`
+  §21) is a rule several trinkets name and a candidate keyword.

@@ -184,11 +184,15 @@ const CHIP_TEXT := Color(0.72, 0.74, 0.80)
 # (0 when the text names nothing, in which case `host` is untouched). Safe to call
 # on any card, which is the point — a description that grows a keyword later grows
 # the strip with it, without the card having to be edited.
-static func attach(host: Control, text: String) -> int:
-	var found: Array = found_in(text)
+static func attach(host: Control, text: String, centered: bool = false) -> int:
+	var found: Array = found_in(LiveNumbers.plain(text))
 	if host == null or found.is_empty():
 		return 0
 	var strip := HFlowContainer.new()
+	strip.name = "KeywordStrip"
+	# Under a centred description (a card on the loot table) the chips centre too.
+	if centered:
+		strip.alignment = FlowContainer.ALIGNMENT_CENTER
 	strip.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
 	strip.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
 	for entry in found:
@@ -196,10 +200,22 @@ static func attach(host: Control, text: String) -> int:
 	host.add_child(strip)
 	return found.size()
 
+# The text to scan for a piece of loot: what it does, plus a curse card's
+# KEYWORDS (docs/loot-passives.md §18), which its sheet keeps in their own column
+# rather than in the sentence.
+static func loot_text(entry: Dictionary) -> String:
+	var text: String = LootSystem.description(entry, true, true)
+	var curse: CardData = GameState.curse_def(entry)
+	if curse != null:
+		text += "\n" + " ".join(curse.keywords)
+	return text
+
 # One keyword chip: its art, its name, and the content's own words on hover.
 static func chip(entry: Dictionary) -> Control:
 	var wrap := PanelContainer.new()
-	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	# PASS, not STOP: the chip still shows its hover, and a click on it still
+	# reaches what it sits on (a smelter or loot-table card is a Button).
+	wrap.mouse_filter = Control.MOUSE_FILTER_PASS
 	wrap.tooltip_text = describe(entry)
 	wrap.add_theme_stylebox_override("panel",
 		UITheme.flat(UITheme.PANEL, 6, 5, 1, UITheme.BORDER))
@@ -217,3 +233,89 @@ static func chip(entry: Dictionary) -> Control:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(label)
 	return wrap
+
+# --- inside a hover card ---------------------------------------------------
+#
+# A HOVER CARD closes the moment the mouse moves, so a chip inside one can never
+# be hovered. The owner (20 Dec 2026): when the player rests on a hover card for
+# REVEAL_DELAY seconds, smaller cards explaining its keywords appear below it.
+# The quick read on the way past stays short, and the explanation is there for
+# whoever stops to read.
+
+const REVEAL_DELAY := 3.0
+# A keyword card's text width: a little narrower than the hover card above it
+# (HoverCard.WRAP), so the stack reads as footnotes hanging off it.
+const CARD_WRAP := 230.0
+
+# `card` with the keyword cards for `text` hidden beneath it, shown REVEAL_DELAY
+# seconds after it enters the tree. Returns `card` itself, untouched, when the
+# text names no keyword — so it is safe on any hover.
+static func with_delayed_cards(card: Control, text: String) -> Control:
+	var found: Array = found_in(LiveNumbers.plain(text))
+	if card == null or found.is_empty():
+		return card
+	var root := VBoxContainer.new()
+	root.name = "KeywordHover"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	root.add_child(card)
+	var box := VBoxContainer.new()
+	box.name = "KeywordCards"
+	box.visible = false
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	for entry in found:
+		box.add_child(small_card(entry))
+	root.add_child(box)
+	# A Timer NODE, a child of the hover, so it goes when the hover goes. A tree
+	# timer outlives a hover closed before the delay, and fires into a freed node.
+	var timer := Timer.new()
+	timer.name = "KeywordDelay"
+	timer.one_shot = true
+	timer.autostart = true
+	timer.wait_time = REVEAL_DELAY
+	timer.timeout.connect(reveal.bind(root))
+	root.add_child(timer)
+	return root
+
+# Show the keyword cards under a hover built by `with_delayed_cards`, and grow
+# the tooltip's window to fit them: Godot sizes a tooltip once, when it opens.
+static func reveal(root: Control) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	var box: Control = root.get_node_or_null("KeywordCards")
+	if box == null or box.visible:
+		return
+	box.visible = true
+	var window: Window = root.get_window() if root.is_inside_tree() else null
+	if window != null and window != root.get_tree().root:
+		window.reset_size()
+
+# One keyword as a small card: its art and name, then what it means.
+static func small_card(entry: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",
+		UITheme.flat(Color(UITheme.BG_DEEP, 0.985), 6, 8, 1, UITheme.BORDER))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", UITheme.GAP_NONE)
+	panel.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
+	col.add_child(head)
+	var icon: Texture2D = entry.get("icon")
+	if icon != null:
+		head.add_child(UITheme.crisp_tex(icon, 16))
+	var title := Label.new()
+	title.text = String(entry.get("name", ""))
+	title.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	title.add_theme_color_override("font_color", UITheme.TEXT)
+	head.add_child(title)
+	var body := Label.new()
+	body.text = describe(entry)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(CARD_WRAP, 0)
+	body.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	body.add_theme_color_override("font_color", CHIP_TEXT)
+	col.add_child(body)
+	return panel

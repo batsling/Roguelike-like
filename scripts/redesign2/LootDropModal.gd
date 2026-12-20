@@ -598,6 +598,7 @@ func _build_single(col: VBoxContainer) -> void:
 			UITheme.TEXT, 13, HORIZONTAL_ALIGNMENT_CENTER)
 		desc.custom_minimum_size = Vector2(SINGLE_W - 16, 0)
 		col.add_child(desc)
+		Keywords.attach(col, Keywords.loot_text(entry), true)
 
 	# USE IT WHERE YOU STAND. The offer is not in the pack and does not need to be.
 	# Offered whether the pack is full or not — spending a piece you were not going

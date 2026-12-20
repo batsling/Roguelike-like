@@ -298,6 +298,7 @@ func _character_column(width: float = 250.0) -> Control:
 	for e in carried:
 		col.add_child(_line(LootSystem.display_name(e), UITheme.CURSE,
 			LootSystem.description(e)))
+		Keywords.attach(col, Keywords.loot_text(e))
 	return col
 
 # Every counted thing the run spends, in one list. Static and public so a test can

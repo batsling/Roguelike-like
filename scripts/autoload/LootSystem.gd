@@ -1197,6 +1197,8 @@ func hover_card(entry: Dictionary, face_up: bool = true) -> Dictionary:
 		# what it is", which is the same advice the ??? above it already gives and the
 		# Use button under it already offers.
 		"note": note,
+		# Rest on it and its keywords are explained below it (docs/text-pass.md §0).
+		"keywords": true,
 	}
 
 # THE FOOD RULE, as the game says it wherever a food is described.

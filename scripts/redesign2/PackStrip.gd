@@ -269,6 +269,7 @@ func _smelted_token(entry: Dictionary) -> Control:
 		"accent": accent,
 		"art": LootPassives.art_for(LootPassives.def_for(entry)),
 		"lines": [LootSystem.description(entry, true, true)],
+		"keywords": true,
 	})
 	var art := UITheme.crisp_tex(LootPassives.art_for(LootPassives.def_for(entry)), ITEM_TOKEN)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -590,6 +591,7 @@ static func item_hover(item: ItemData, active: bool, ready: bool, reporting: boo
 		"art": item.image,
 		"lines": lines,
 		"note": note,
+		"keywords": true,
 	}
 
 # The remembered loot, newest first — the order the echoes fire in.

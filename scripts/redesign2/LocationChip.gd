@@ -134,7 +134,9 @@ func _gui_input(event: InputEvent) -> void:
 		opened.emit()
 
 func _make_custom_tooltip(_for_text: String) -> Object:
-	return card(Locations.current())
+	# Rest on it and the keywords its text names are explained below it.
+	var loc: LocationData = Locations.current()
+	return Keywords.with_delayed_cards(card(loc), loc.description if loc != null else "")
 
 # The hover card: art, name, tier and source, what it does, its lean, its actions.
 static func card(loc: LocationData) -> Control:

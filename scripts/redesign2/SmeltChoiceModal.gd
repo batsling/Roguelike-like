@@ -123,6 +123,7 @@ func _card(entry: Dictionary) -> Control:
 	desc.custom_minimum_size = Vector2(CARD_W - UITheme.GAP * 2, 0)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(desc)
+	Keywords.attach(col, Keywords.loot_text(entry), true)
 	# A Button does not grow to a child it does not lay out, so the card takes the
 	# column's height once the labels have wrapped.
 	col.minimum_size_changed.connect(func():

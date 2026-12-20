@@ -450,6 +450,7 @@ func _fill_char_detail(box: HBoxContainer, ch: CharacterData) -> void:
 		desc.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 		desc.add_theme_color_override("font_color", UITheme.TEXT.lerp(UITheme.TEXT_DIM, 0.3))
 		right.add_child(desc)
+		Keywords.attach(right, ch.description)
 
 	var loadout: PackedStringArray = Data.loadout_names(ch)
 	if not loadout.is_empty():

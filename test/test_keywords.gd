@@ -92,3 +92,87 @@ func test_the_old_kinds_still_match_alongside_the_rules() -> void:
 	assert_has(names, "Fire Tile")
 	assert_has(names, "Shield")
 	assert_does_not_have(names, "Fire", "Fire Tile is one keyword, not two")
+
+# --- inside a hover card: explained after a rest (the owner, 20 Dec 2026) ----
+
+func _hover(lines: Array, keywords: bool = true) -> Control:
+	var card: Control = HoverCard.build({"title": "Test", "lines": lines,
+		"keywords": keywords})
+	add_child_autofree(card)
+	return card
+
+func test_a_hover_card_holds_its_keyword_cards_hidden_at_first() -> void:
+	var card: Control = _hover(["Gain +1 Temporary Shield"])
+	var box: Control = card.get_node_or_null("KeywordCards")
+	assert_not_null(box, "the keyword cards are built with the hover")
+	if box == null:
+		return
+	assert_false(box.visible, "but not shown on the way past")
+	assert_eq(box.get_child_count(), 1, "one card: Temporary Shield, not also Shield")
+
+func test_the_keyword_cards_appear_after_the_delay() -> void:
+	var card: Control = _hover(["Gain +1 Shield"])
+	var box: Control = card.get_node_or_null("KeywordCards")
+	if box == null:
+		pending("no keyword cards were built")
+		return
+	await wait_seconds(Keywords.REVEAL_DELAY + 0.3)
+	assert_true(box.visible, "resting on the card shows them")
+
+func test_a_keyword_card_says_what_the_keyword_means() -> void:
+	var card: Control = _hover(["Gain +1 Shield"])
+	Keywords.reveal(card)
+	var text: String = _all_text(card)
+	assert_string_contains(text, Data.get_keyword(&"shield").text())
+
+func test_a_hover_that_does_not_opt_in_is_unchanged() -> void:
+	var card: Control = _hover(["Gain +1 Shield"], false)
+	assert_true(card is PanelContainer, "the plain card, with nothing wrapped round it")
+	assert_null(card.get_node_or_null("KeywordCards"))
+
+func test_a_hover_naming_no_keyword_is_unchanged() -> void:
+	var card: Control = _hover(["Nothing to explain here"])
+	assert_true(card is PanelContainer)
+
+func test_a_curse_cards_keyword_in_its_subtitle_is_explained() -> void:
+	# A curse card names its keywords beside its type ("Curse · Eternal").
+	var card: Control = HoverCard.build({"title": "Curse", "subtitle": "Curse Card  ·  Eternal",
+		"lines": ["Lose 1 Health"], "keywords": true})
+	add_child_autofree(card)
+	Keywords.reveal(card)
+	assert_string_contains(_all_text(card), Data.get_keyword(&"eternal").text())
+
+func test_loot_hovers_opt_in() -> void:
+	var entry: Dictionary = {"type": "trinket", "id": String(Data.all_trinkets()[0].id)}
+	assert_true(bool(LootSystem.hover_card(entry).get("keywords", false)))
+
+# --- on a fixed panel: chips --------------------------------------------------
+
+func test_a_chip_lets_a_click_through_to_the_card_under_it() -> void:
+	# A smelter or loot-table card is a Button; a chip on it must not eat the click.
+	var host := VBoxContainer.new()
+	add_child_autofree(host)
+	Keywords.attach(host, "Gain +1 Shield")
+	var strip: Control = host.get_node_or_null("KeywordStrip")
+	assert_not_null(strip)
+	if strip == null:
+		return
+	assert_eq(strip.get_child(0).mouse_filter, Control.MOUSE_FILTER_PASS)
+
+func test_a_curse_cards_keywords_are_scanned_with_its_text() -> void:
+	for curse in Data.all_curse_cards():
+		if curse.keywords.is_empty():
+			continue
+		var text: String = Keywords.loot_text({"type": "card", "id": String(curse.id)})
+		for k in curse.keywords:
+			assert_string_contains(text, k, "%s's keyword %s is scanned" % [curse.display_name, k])
+
+func _all_text(node: Node) -> String:
+	var out: String = ""
+	if node is Label:
+		out += (node as Label).text + "\n"
+	elif node is RichTextLabel:
+		out += (node as RichTextLabel).get_parsed_text() + "\n"
+	for child in node.get_children():
+		out += _all_text(child)
+	return out
