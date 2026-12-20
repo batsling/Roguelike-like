@@ -10,12 +10,13 @@ extends RefCounted
 # rules of its own, and the sentence has no room to carry them. So the card names
 # the thing and the keyword strip underneath says what the thing is.
 #
-# ONE REGISTRY for all three kinds — statuses, tile effects and units — because
-# from the reader's side they are one question ("what is that?"), and three
-# registries would be three places for the answer to go stale. Each kind already
+# ONE REGISTRY for all four kinds — statuses, tile effects, units and the plain
+# rules of the `keywords` sheet (docs/text-pass.md §0) — because
+# from the reader's side they are one question ("what is that?"), and four
+# registries would be four places for the answer to go stale. Each kind already
 # owns its own words (`StatusData.tooltip_for`, `TileEffectData.tooltip_for`,
-# `UnitData.tooltip_for`), so this file finds the mentions and hands the writing
-# back to the content.
+# `UnitData.tooltip_for`, `KeywordData.text`), so this file finds the mentions
+# and hands the writing back to the content.
 #
 # Usage — one call, after the description label is in the tree:
 #
@@ -26,7 +27,7 @@ extends RefCounted
 
 # One keyword found in a piece of text.
 #   id      the content id
-#   kind    &"status" | &"tile" | &"unit"
+#   kind    &"status" | &"tile" | &"unit" | &"rule"
 #   name    what it is called, as the chip reads
 #   text    the hover body, built by the content itself
 #   icon    art, when the content has some
@@ -47,11 +48,26 @@ static func found_in(text: String) -> Array:
 	if text.strip_edges() == "":
 		return out
 	var haystack: String = text.to_lower()
-	for entry in _catalog():
-		for alias in entry["aliases"]:
-			if _mentions(haystack, String(alias)):
-				out.append(entry)
-				break
+	var catalog: Array = _catalog()
+	# Every (alias, entry) pair, longest alias first. Each match CLAIMS its span,
+	# and a later, shorter alias only matches text no longer alias has claimed —
+	# so "Gain +1 Temporary Shield" is a Temporary Shield and not also a Shield,
+	# while "a Temporary Shield and a Shield" is both.
+	var pairs: Array = []
+	for i in catalog.size():
+		for alias in catalog[i]["aliases"]:
+			if String(alias) != "":
+				pairs.append([String(alias).to_lower(), i])
+	pairs.sort_custom(func(a, b) -> bool: return a[0].length() > b[0].length())
+	var claimed: PackedByteArray = PackedByteArray()
+	claimed.resize(haystack.length())
+	var hit: Dictionary = {}
+	for pair in pairs:
+		if _claim(haystack, pair[0], claimed):
+			hit[pair[1]] = true
+	for i in catalog.size():
+		if hit.has(i):
+			out.append(catalog[i])
 	return out
 
 # Does `haystack` (already lowercased) contain `needle` as a whole word? Godot's
@@ -59,17 +75,32 @@ static func found_in(text: String) -> Array:
 # either side of each — the alternative is a RegEx compiled per lookup, which is a
 # lot of machinery for "is the next character a letter".
 static func _mentions(haystack: String, needle: String) -> bool:
-	var low: String = needle.to_lower()
+	var none: PackedByteArray = PackedByteArray()
+	none.resize(haystack.length())
+	return _claim(haystack, needle.to_lower(), none)
+
+# `_mentions`, counting only finds that overlap nothing in `claimed`, and marking
+# each find it counts as claimed. True when there was at least one.
+static func _claim(haystack: String, low: String, claimed: PackedByteArray) -> bool:
 	if low == "":
 		return false
+	var any: bool = false
 	var at: int = haystack.find(low)
 	while at >= 0:
-		var before_ok: bool = at == 0 or not _is_word_char(haystack[at - 1])
 		var after: int = at + low.length()
+		var before_ok: bool = at == 0 or not _is_word_char(haystack[at - 1])
 		var after_ok: bool = after >= haystack.length() or not _is_word_char(haystack[after])
-		if before_ok and after_ok:
-			return true
+		if before_ok and after_ok and not _overlaps(claimed, at, after):
+			for k in range(at, after):
+				claimed[k] = 1
+			any = true
 		at = haystack.find(low, at + 1)
+	return any
+
+static func _overlaps(claimed: PackedByteArray, from: int, to: int) -> bool:
+	for k in range(from, to):
+		if claimed[k] != 0:
+			return true
 	return false
 
 static func _is_word_char(c: String) -> bool:
@@ -103,6 +134,15 @@ static func _catalog() -> Array:
 			"aliases": ["%s unit" % unit.display_name, unit.display_name],
 			"icon": unit.image,
 		})
+	# The plain RULES (the `keywords` sheet, docs/text-pass.md §0): Shield,
+	# Charge, Unmovable... rules with no content row of their own to explain them.
+	for keyword in Data.all_keywords():
+		var aliases: Array = [keyword.display_name]
+		aliases.append_array(Array(keyword.aliases))
+		out.append({
+			"id": keyword.id, "kind": &"rule", "name": keyword.display_name,
+			"aliases": aliases, "icon": keyword.icon,
+		})
 	return out
 
 # The hover body for one entry, asked of the content rather than assembled here.
@@ -127,6 +167,9 @@ static func describe(entry: Dictionary) -> String:
 		&"unit":
 			var unit: UnitData = Data.get_unit(entry["id"])
 			return unit.tooltip_for() if unit != null else ""
+		&"rule":
+			var keyword: KeywordData = Data.get_keyword(entry["id"])
+			return keyword.text() if keyword != null else ""
 	return ""
 
 # --- drawing them ----------------------------------------------------------

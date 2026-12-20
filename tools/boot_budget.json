@@ -64,6 +64,11 @@
   "files": 10,
   "kb": 7
  },
+ "data/keywords/": {
+  "eager_art_kb": 0,
+  "files": 12,
+  "kb": 4
+ },
  "data/mechanics/": {
   "eager_art_kb": 0,
   "files": 4,
