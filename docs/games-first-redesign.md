@@ -3543,10 +3543,10 @@ shooting down its row hits it (`damage_unit`) — one blow on any cell shatters
 the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
 the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
 The player can push it **once, free, in any direction**, and the push SLIDES it
-up to 3 squares (`FROZEN_PUSH_TILES`, the owner, 30 Nov 2026), stopping early at
-the first square with no room or in fire, where it melts (`push_frozen`: no Push
-charge; every cell it moves into must be on the board, empty of bodies and of
-other units): a small **"➜ Push 3" pill** (the 3 is how far it slides) centred on the ice's bottom rim (a pack cell's Use
+**as far as it can** (the owner, 20 Dec 2026; it was up to 3 squares from 30 Nov),
+stopping at the first square with no room or in fire, where it melts
+(`push_frozen`: no Push charge; every cell it moves into must be on the board,
+empty of bodies and of other units): a small **"➜ Push" pill** centred on the ice's bottom rim (a pack cell's Use
 button in size and face — the tight font at the micro size, the arrow a label of
 its own in the glyph chain, `FROZEN_PUSH_GLYPH`, the owner's pick off a sheet of
 21 — on the Push verb's plates in the ice's blue,
@@ -4625,8 +4625,8 @@ the way (a body, a blocking unit, the board's edge) or the square it lands on is
 not ice (`GameLoop2._move_entry`, `_slide_wanted`, `_slide_fits`). Only a step has
 a way it came — a body put down somewhere (a teleport) does not slide — and a body
 WALKING ONTO THE BOARD from beyond the back column comes forward, whatever lane it
-waited beside, so ice at the back slides it on toward you. A frozen body pushed onto ice slides on past its three squares while it
-stands on ice (`push_frozen`, `_frozen_on_slide`). It is the first tile drawn as a
+waited beside, so ice at the back slides it on toward you. A pushed frozen body already slides as far as it can (`push_frozen`), so ice
+changes nothing for it. It is the first tile drawn as a
 **floor** (the sheet's `Draw` column: blank is the strip over the body, `Floor` the
 whole square UNDER it, `TileEffectData.is_floor`): its 24 px pixel art at the whole
 multiple nearest the square (`BattlefieldView._floor_tile`), in the ground layer

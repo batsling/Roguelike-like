@@ -7,7 +7,7 @@
 script = ExtResource("1_tile")
 id = &"ice"
 display_name = "Ice"
-description = "Enemies who enter this tile gain +1 Freeze and slide the way they came until something stops them or they leave the ice. A frozen body pushed onto it slides too. A burning enemy loses 1 Burn instead and melts it; fire melts it too, leaving nothing"
+description = "Anything that enters this tile gains +1 Freeze and slides the way it came until something stops it or it leaves the ice. A burning enemy loses 1 Burn instead and melts it."
 decay_games = 0
 decay_on_trigger = false
 decay_text = "Until Removed"

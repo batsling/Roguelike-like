@@ -249,15 +249,19 @@ func test_a_big_block_pushes_as_one() -> void:
 	assert_eq(cells.size(), 4)
 	assert_eq(cells[0], Vector2i(3, 0), "all four moved together")
 
-# --- its push slides up to 3 squares (the owner, 30 Nov 2026) -------------------
+# --- its push slides as far as it can (the owner, 20 Dec 2026) ------------------
 
-func test_one_push_slides_the_ice_up_to_three_squares() -> void:
+func test_one_push_slides_the_ice_as_far_as_it_can() -> void:
 	var ice := Vector2i(1, 0)
 	_frozen_at(ice)
-	assert_gte(GameLoop2.grid_cols(), 4, "a board wide enough to slide three")
-	assert_eq(GameLoop2.frozen_push_reach(ice, GameLoop2.PUSH_BACK), 3, "its arrow promises three")
-	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), 3, "and it slides three")
-	assert_true(GameLoop2.is_frozen_at(Vector2i(4, 0)), "to column 4")
+	# Columns run 1..grid_cols() (GameLoop2._on_board), so the last IS grid_cols().
+	var last: int = GameLoop2.grid_cols()
+	assert_gte(last, 4, "a board wide enough to slide past three")
+	assert_eq(GameLoop2.frozen_push_reach(ice, GameLoop2.PUSH_BACK), last - 1,
+		"its arrow promises the whole way")
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), last - 1,
+		"and it slides the whole way, not three")
+	assert_true(GameLoop2.is_frozen_at(Vector2i(last, 0)), "to the board's edge")
 	assert_eq(GameLoop2.units.size(), 1, "one square of ice, not a trail of it")
 
 func test_the_slide_stops_at_a_body() -> void:
@@ -275,13 +279,13 @@ func test_the_slide_stops_in_fire_and_melts() -> void:
 	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_BACK), 1, "one square, into the fire")
 	assert_true(GameLoop2.units.is_empty(), "where it melted, going no further")
 
-func test_the_push_button_says_how_far() -> void:
+func test_the_push_button_says_push() -> void:
 	_frozen_at(Vector2i(2, 1))
 	var board := BattlefieldView.new()
 	add_child_autofree(board)
 	board.refresh()
 	var word: Control = board._badge_layer.find_child("Word", true, false)
-	assert_eq(word.text, "Push %d" % GameLoop2.FROZEN_PUSH_TILES, "Push 3")
+	assert_eq(word.text, "Push", "no distance: it slides as far as it can")
 
 func test_the_ice_survives_a_save_and_load() -> void:
 	var ice := Vector2i(2, 1)
@@ -395,7 +399,7 @@ func test_the_board_draws_a_frozen_body_once_as_the_enemy_it_was() -> void:
 	var glyph: Control = push.find_child("Glyph", true, false)
 	var word: Control = push.find_child("Word", true, false)
 	assert_eq(glyph.text, BattlefieldView.PUSH_GLYPH, "it carries the push icon, since it is a push")
-	assert_eq(word.text, "Push 3", "and says Push, with how far it goes")
+	assert_eq(word.text, "Push", "and says Push")
 	assert_eq(word.get_theme_font("font"), UITheme.tight_font(),
 		"in the face for a small button over a picture, as a pack cell's Use is")
 	assert_eq(push.size.y, float(LootSlot.USE_H), "at a pack button's height")

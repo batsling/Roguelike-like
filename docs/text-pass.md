@@ -147,10 +147,21 @@ Done 20 Dec 2026: 32 cells in `items`, `trinkets`, `bags`, `potions` and
 
 ### Section 2: Statuses, tiles, units (most repeated rules)
 
-- [ ] `statuses`: 8 rows, both sides.
-- [ ] `tiles`: 4 rows.
-- [ ] `units`: 5 rows.
-- [ ] Move Frozen, Burn and the other repeated rules into keywords.
+Done 20 Dec 2026 (`tools/oneshots/_text_pass_tiles_units.py`), approved row by
+row; Ice and Glass are in the owner's words.
+
+- [x] `tiles`: 4 rows, and `units`: 5 rows. Sentences the hover already says
+      (Health, what Fire does to it) were cut. The three poops say "Blocks the
+      lane", and the Frozen Body says it works like a Poop and has Health.
+- [x] RULE CHANGE (the owner): a pushed Frozen Body slides as far as it can, not
+      up to 3 squares. `GameLoop2.push_frozen` / `frozen_push_reach`, the board's
+      "Push" pill (was "Push 3"), the manual, `StatusData.FROZEN_NOTE`, the
+      Freeze row's prose.
+- [x] Status hovers (`StatusData.gd`): "On the board:" for "In combat:", "Only
+      affects enemies.", Stun says what it does, Bleed's dice read "when it
+      attacks, 50% chance to be Stunned 1 (rolled N times)".
+- [ ] `statuses` sheet text: the quoted parts are goals, edited in `goals`, so
+      they belong to Section 3.
 
 ### Section 3: Enemies: abilities and goals
 

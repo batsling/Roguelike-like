@@ -2647,8 +2647,7 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	# Ice blue (the owner: "blue to match the cube"), on the Push verb's plates.
 	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
 	b.name = "FrozenPush"
-	b.tooltip_text = "Push this frozen body up to %d cells, free — it can be pushed once." \
-		% GameLoop2.FROZEN_PUSH_TILES
+	b.tooltip_text = "Push this frozen body, free: it slides until something stops it. It can be pushed once."
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var box: StyleBox = b.get_theme_stylebox(state).duplicate()
 		box.content_margin_top = 0
@@ -2680,9 +2679,9 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	glyph.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	var word: Control = InkText.new()
 	word.name = "Word"
-	# How FAR its push goes (the owner, 30 Nov 2026: "Push 3, meaning it goes up
-	# to 3 tiles"); the button is there only while its one push is left.
-	word.text = "Push %d" % GameLoop2.FROZEN_PUSH_TILES
+	# Just "Push": it slides as far as it can (the owner, 20 Dec 2026), so there is
+	# no distance to show. The button is there only while its one push is left.
+	word.text = "Push"
 	word.add_theme_font_override("font", UITheme.tight_font())
 	word.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
 	for l: Control in [glyph, word]:
@@ -2925,8 +2924,7 @@ func frozen_hover(cell: Vector2i, card: Dictionary) -> Dictionary:
 	card["title"] = "Frozen %s" % (e.display_name if e != null else "body")
 	var lines: Array = ["Beaten, and frozen where it stood. It blocks the lane, and only enemies can damage it — one hit breaks it."]
 	if GameLoop2.frozen_pushes_left(cell) > 0:
-		lines.append("Push it once, for free: it slides up to %d cells in any direction." \
-			% GameLoop2.FROZEN_PUSH_TILES)
+		lines.append("Push it once, for free: it slides in any direction until something stops it.")
 	else:
 		lines.append("Its one push is spent.")
 	card["lines"] = lines

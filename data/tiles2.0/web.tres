@@ -7,7 +7,7 @@
 script = ExtResource("1_tile")
 id = &"web"
 display_name = "Web"
-description = "Apply +1 Stun to enemies who enter or start their turn on this tile"
+description = "Apply +1 Stun to enemies who enter or start their turn here"
 decay_games = 0
 decay_on_trigger = true
 decay_text = "Until Triggered"
