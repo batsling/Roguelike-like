@@ -133,7 +133,17 @@ Done 20 Dec 2026. How it works is in `docs/games-first-redesign.md` §17.6.
 
 ### Section 1: Stale combat wording (quick win)
 
-- [ ] The 21 `.tres` files that say "combat", fixed in their sheets.
+Done 20 Dec 2026: 32 cells in `items`, `trinkets`, `bags`, `potions` and
+`abilities` (`tools/oneshots/_text_pass_combat_wording.py` has the swaps).
+
+- [x] "At the start of combat" → "At the start of a game".
+- [x] "After combat ends" / "At the end of combat" → "When you beat a game".
+      All five run on `game_beaten`, so the text now says they pay only on a
+      game you beat (the owner: easier to keep track of than escaping).
+- [x] "until the end of the next combat" → "until the next game ends".
+- [x] Fading and Undying count games, not combats.
+- [ ] Not answered yet: `items`' Sorting category "Combat" (Censer, Ripple
+      Basin), and `data/stats/`, 7 combat-era files nothing loads.
 
 ### Section 2: Statuses, tiles, units (most repeated rules)
 
@@ -197,3 +207,4 @@ The owner, 19 Dec 2026:
   owner's Charge text says "end of combat" (Section 1's wording), and
   "Structure" (Brick Wall and the other structures, `docs/loot-passives.md`
   §21) is a rule several trinkets name and a candidate keyword.
+- 20 Dec 2026: Section 1 done; the Charge keyword now says "end of a game".

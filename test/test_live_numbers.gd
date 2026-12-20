@@ -81,7 +81,7 @@ func test_an_aura_on_a_weapon_is_not_a_stun_dealt() -> void:
 func test_a_relics_shield_shows_dexterity() -> void:
 	GameState.apply_status(&"dexterity", 2)
 	var anchor: ItemData = Data.get_item2(&"anchor")
-	assert_eq(LootSystem.item_text(anchor), "At the start of combat, Gain +3 Temporary Shield")
+	assert_eq(LootSystem.item_text(anchor), "At the start of a game, Gain +3 Temporary Shield")
 	assert_string_contains(LootSystem.item_text(anchor, true), "[color=#%s]+3[/color]" % GREEN)
 
 func test_a_weapons_swing_shows_strength() -> void:

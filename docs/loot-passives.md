@@ -1100,7 +1100,7 @@ to them stacking indefinitely."* Slay the Spire's Upgrade, translated.
 Warped Tongs is Slay the Spire's "At the start of your turn, Upgrade a random card
 in your hand for the rest of combat", moved onto Anchor's hook (`game_selected`,
 "At the start of combat") because a game here is one combat. Its description:
-"At the start of combat, Upgrade 1 random Loot for the rest of combat".
+"At the start of a game, Upgrade 1 random Loot for the rest of the game" (was "…for the rest of combat" until the text pass, 20 Dec 2026).
 
 **Bloodletting and Offering place their charges ONE PICK AT A TIME** (the owner,
 17 Nov 2026): `LootUseModal._pick_charge` asks once per charge, in the pack and the
@@ -1159,7 +1159,7 @@ time*. A chest is the ninth kind of loot (`type: "chest"`), and
 items with the structure tag." Backpack Hero's structures, as `trinkets` rows
 tagged `structure`, all four from that game:
 
-| Piece | Rarity | Size | At the start of combat (`game_selected`) |
+| Piece | Rarity | Size | At the start of a game (`game_selected`) |
 |---|---|---|---|
 | **Brick** | Common | 1x1 | +1 Temporary Shield per structure **beside** it (the four sides) |
 | **Brick Wall** | Uncommon | 1x2 (two wide) | +1 per structure beside it **or diagonal** to it |
