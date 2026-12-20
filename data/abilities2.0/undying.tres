@@ -9,7 +9,7 @@ display_name = "Undying"
 kind = &"death"
 variables = "Amount"
 params = PackedStringArray("amount")
-description = "On Death, will revive at the rightmost column at the start of the next game, X times"
+description = "On death, comes back in the back column at the start of the next game, X {time|times}"
 effect = "spawn: set_revives X; death: revive_next_game"
 triggers = {
     &"spawn": [{"op": &"set_revives", "args": PackedStringArray("X")}],

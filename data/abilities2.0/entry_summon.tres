@@ -9,7 +9,7 @@ display_name = "Entry Summon"
 kind = &"summoner"
 variables = "Amount, Enemy Type"
 params = PackedStringArray("amount", "enemy")
-description = "Instead of moving or attacking on it's first turn, it will Summon X amount of Y Enemies to a random adjacent tile"
+description = "Spends its first turn summoning X Y beside it"
 effect = "first_turn: summon_adjacent X Y"
 triggers = {
     &"first_turn": [{"op": &"summon_adjacent", "args": PackedStringArray("X", "Y")}]

@@ -137,7 +137,7 @@ func test_every_ability_on_the_roster_is_in_the_catalogue() -> void:
 func test_a_description_fills_its_arguments_in() -> void:
 	var infliction: AbilityData = Data.get_ability(&"infliction")
 	var text: String = infliction.describe(2, "Burn")
-	assert_true(text.contains("2 amount of Burn"), "X and Y are substituted: %s" % text)
+	assert_eq(text, "On hit: applies 2 Burn to you", "X and Y are substituted")
 	assert_false(text.contains(" X "), "and no placeholder survives")
 
 # RANGED (N/A) SAYS "ANY RANGE", not "0 tiles away". The sheet writes N/A where a
@@ -150,8 +150,39 @@ func test_an_unlimited_range_describes_itself_as_unlimited() -> void:
 	assert_true(text.to_lower().contains("any range"),
 		"Ranged (N/A) reads as unlimited: %s" % text)
 	assert_false(text.contains("0"), "and never quotes a range of zero: %s" % text)
-	assert_eq(ranged.describe(2), "Can Attack from 2 tiles away",
+	assert_eq(ranged.describe(2), "Can attack from up to 2 tiles away",
 		"a bracketed range still says the number")
+
+# --- the card adapts to the sheet's numbers (the owner, 20 Dec 2026) -------------
+
+func test_a_plural_follows_the_count() -> void:
+	var ranged: AbilityData = Data.get_ability(&"ranged")
+	assert_eq(ranged.describe(1), "Can attack from up to 1 tile away", "not \"1 tiles\"")
+	assert_string_contains(ranged.describe(3), "3 tiles")
+
+func test_a_tag_reads_as_the_thing_itself() -> void:
+	var spawner: AbilityData = Data.get_ability(&"nested_spawner")
+	var text: String = spawner.describe(1, "fly tag")
+	assert_string_contains(text, "summons 1 fly ")
+	assert_false(text.contains("tag"), "the owner: summons 1 fly, not 1 fly tag")
+
+func test_bolster_names_its_status() -> void:
+	var bolster: AbilityData = Data.get_ability(&"bolster")
+	assert_eq(bolster.describe(3, "Speed"), "All other enemies have +3 Speed while it lives")
+
+func test_no_card_shows_a_placeholder() -> void:
+	# Every ability as a real enemy carries it: no X, Y or {a|b} reaches the card.
+	var re := RegEx.new()
+	re.compile("\\b[XY]\\b|\\bXth\\b|[{}|(]")
+	for list in [Data.all_goal_enemies(), Data.all_bosses()]:
+		for e in list:
+			for row in e.abilities:
+				var ad: AbilityData = Data.get_ability(StringName(row.get("id", "")))
+				if ad == null:
+					continue
+				var text: String = ad.describe(int(row.get("amount", 0)),
+					String(row.get("text", "")))
+				assert_null(re.search(text), "%s's %s: %s" % [e.display_name, ad.id, text])
 
 # Every rider in the roster is worded "attacks and deals damage", and that wording
 # IS the rule (see _attack_riders). Read off the sentence rather than a list of

@@ -9,7 +9,7 @@ display_name = "Aftermath"
 kind = &"death"
 variables = "Tile Effect"
 params = PackedStringArray("tile")
-description = "On Death, will Add X Tile Effect to the Tile it died on"
+description = "On death, leaves the X Tile where it died"
 effect = "death: apply_tile Y"
 triggers = {
     &"death": [{"op": &"apply_tile", "args": PackedStringArray("Y")}]

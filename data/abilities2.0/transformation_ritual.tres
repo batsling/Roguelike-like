@@ -9,7 +9,7 @@ display_name = "Transformation Ritual"
 kind = &"transform"
 variables = "Amount"
 params = PackedStringArray("amount")
-description = "At the end of its Xth turn, it transforms into its next phase where it stands"
+description = "At the end of turn X, becomes its next phase where it stands"
 effect = "passive: transform_after X"
 triggers = {
     &"passive": [{"op": &"transform_after", "args": PackedStringArray("X")}]

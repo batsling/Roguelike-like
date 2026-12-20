@@ -9,7 +9,7 @@ display_name = "Fireproof"
 kind = &"resistance"
 variables = ""
 params = PackedStringArray()
-description = "Cannot be Burned"
+description = "Can't be Burned"
 effect = "passive: immune burn"
 triggers = {
     &"passive": [{"op": &"immune", "args": PackedStringArray("burn")}]

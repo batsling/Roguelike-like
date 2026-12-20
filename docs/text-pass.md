@@ -165,8 +165,24 @@ row; Ice and Glass are in the owner's words.
 
 ### Section 3: Enemies: abilities and goals
 
-- [ ] `abilities`: 33 rows, 10 over 90 characters (the thief is 241).
-- [ ] `goals`: 167 rows. They are already short; check them for keyword use only.
+Done 20 Dec 2026 (`tools/oneshots/_text_pass_abilities.py`), approved by the
+owner with three changes of theirs.
+
+- [x] `abilities`: 31 of 33 rows (Agile and Haste kept). Abilities that ride a
+      hit open with the trigger tag **"On hit:"** (the owner said yes).
+- [x] Five rows were broken on the card and are fixed: Bolster never named its
+      status, Transformation Ritual showed "Xth", Drain and Theft showed the
+      sheet's authoring list, Melee Ally Buff had no verb.
+- [x] The card adapts to the sheet's numbers (the owner): `{one|many}` in a
+      Description picks by X ("up to 1 tile"), and a tag argument reads as the
+      thing itself ("summons 1 fly", the owner, not "1 fly tag"). Both in
+      `AbilityData.describe`.
+- [x] `AbilityData.needs_damage` reads the effect's `hit:` trigger, since the
+      words "deals damage" it searched for are gone.
+- [x] `goals`: 167 rows averaging 27 characters; nothing to shorten.
+- Not done: Host's unlimited range still reads "Can Attack from any range — no
+  square on the board is out of reach" (code, `AbilityData.describe`); "Random
+  Medium" is the sheet's own argument text.
 
 ### Section 4: Loot
 

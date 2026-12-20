@@ -9,7 +9,7 @@ display_name = "Defensive Stance"
 kind = &"intent"
 variables = "Stacks"
 params = PackedStringArray("amount")
-description = "Will Gain X Dexterity on it's first turn instead of moving or attacking"
+description = "Spends its first turn gaining X Dexterity"
 effect = "first_turn: gain_status dexterity X"
 triggers = {
     &"first_turn": [{"op": &"gain_status", "args": PackedStringArray("dexterity", "X")}]

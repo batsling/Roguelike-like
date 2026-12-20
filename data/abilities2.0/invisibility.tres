@@ -9,7 +9,7 @@ display_name = "Invisibility"
 kind = &"buff"
 variables = ""
 params = PackedStringArray()
-description = "Spawns invisible to the player and will become visible again when it attacks"
+description = "Spawns invisible, and shows itself when it attacks"
 effect = "spawn: hide"
 triggers = {
     &"spawn": [{"op": &"hide", "args": PackedStringArray()}]

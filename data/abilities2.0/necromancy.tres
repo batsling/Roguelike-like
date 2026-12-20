@@ -9,7 +9,7 @@ display_name = "Necromancy"
 kind = &"summoner"
 variables = "Amount"
 params = PackedStringArray("amount")
-description = "Will not move, but each turn will Summon X Enemies that was previously defeated in the row in front of them in that lane if there is space and gives the Undead type to Enemies Summoned"
+description = "Doesn't move. Each turn, raises X defeated {enemy|enemies} in the square in front of it, if there's room. They become Undead"
 effect = "turn: summon_lane X defeated undead"
 triggers = {
     &"turn": [{"op": &"summon_lane", "args": PackedStringArray("X", "defeated", "undead")}]

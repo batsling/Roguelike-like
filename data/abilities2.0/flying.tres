@@ -9,7 +9,7 @@ display_name = "Flying"
 kind = &"movement"
 variables = ""
 params = PackedStringArray()
-description = "Ground tagged tiles and units have no effect on this enemy"
+description = "Ground tiles and units don't affect it"
 effect = "passive: flying"
 triggers = {
     &"passive": [{"op": &"flying", "args": PackedStringArray()}]
