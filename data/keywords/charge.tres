@@ -7,6 +7,6 @@ script = ExtResource("1_kw")
 id = &"charge"
 display_name = "Charge"
 aliases = PackedStringArray("Charges", "Chargeable")
-description = "Some items or loot need Charges before it becomes usable. Charges can be gained for items at the end of combat or completing goals for weapons, alongside various other sources."
+description = "Some items or loot need Charges before it becomes usable. Charges can be gained for items at the end of a game or completing goals for weapons, alongside various other sources."
 icon_path = ""
 order = 30
