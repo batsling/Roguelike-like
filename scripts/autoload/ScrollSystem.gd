@@ -658,7 +658,7 @@ func _spawn_enemy(_difficulty: String, count: int, out: Dictionary) -> bool:
 # --- identify_loot (Scroll of Identify) ------------------------------------
 #
 # WIDENED FROM SCROLLS TO EVERYTHING CARRIED (§10, decision #13). The op offered
-# scrolls alone while the Description beside it said "Choose 1 Loot to Identify",
+# scrolls alone while the Description beside it said "Choose 1 Loot to identify",
 # and with three alphabets sharing one nine-slot pack a scroll-only Identify is
 # dead weight most of the time it is drawn. It is the exact mirror of the Amnesia
 # change above: one verb that forgets loot, one that learns it.

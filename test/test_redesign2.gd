@@ -651,7 +651,7 @@ func test_scrolls_carry_the_sheets_rarity() -> void:
 
 func test_scrolls_carry_the_sheets_description() -> void:
 	assert_eq(Data.get_scroll2(&"scroll_of_identify").description,
-		"Choose 1 Loot to Identify.")
+		"Choose 1 Loot to identify")
 
 func test_identify_carries_its_find_rate_off_the_notes_column() -> void:
 	# The sheet says "Not rolled with the other scrolls" in prose; the generator
@@ -742,7 +742,7 @@ func test_every_potion_says_what_drinking_it_does() -> void:
 func test_only_the_potion_with_no_throw_has_no_throw_prose() -> void:
 	# Raise Level's `On Tile` cell is the sheet's `N/A`, so its throw_text is empty
 	# — correctly, since there is no throw to describe. EVERY OTHER ROW HAS PROSE,
-	# Uselessness included: "Do nothing" is a description, and a bottle that does
+	# Uselessness included: "Does nothing" is a description, and a bottle that does
 	# nothing loudly is not the same as one with no tile side at all.
 	#
 	# Whoever draws the card in step 4 inherits this: one potion in fifteen has
