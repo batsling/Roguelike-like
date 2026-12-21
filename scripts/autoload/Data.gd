@@ -507,17 +507,8 @@ func _pick_by_find_weight(bucket: Array, rng: RandomNumberGenerator) -> ScrollDa
 # author one in, and a field nothing can write is exactly the mistake `rarity` was
 # making until step 2 caught it. It belongs here the day the sheet grows a place
 # to say it.
-func roll_potion(rng: RandomNumberGenerator = null, unknown_only: bool = false) -> PotionData:
-	var pool: Array = _potions.values()
-	# Alchemize's "gain a potion, then identify it" (the owner, 21 Dec 2026): a
-	# bottle the run already knows would teach nothing, so it rolls among the
-	# unknown ones — and among them all once every potion is known.
-	if unknown_only:
-		var unknown: Array = pool.filter(
-			func(p): return not PotionSystem.is_identified((p as PotionData).id))
-		if not unknown.is_empty():
-			pool = unknown
-	return _roll_by_rarity(pool, rng)
+func roll_potion(rng: RandomNumberGenerator = null) -> PotionData:
+	return _roll_by_rarity(_potions.values(), rng)
 
 # One random card, weighted by rarity — roll_potion's twin (docs/cards-design.md §4).
 #

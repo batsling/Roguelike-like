@@ -588,9 +588,7 @@ func _gain_identified_loot(kind: String, count: int, out: Dictionary) -> void:
 	var entries: Array = []
 	var names: Array = []
 	for _i in range(count):
-		# A potion the run already knows would teach nothing: roll an unknown one.
-		var entry: Dictionary = PotionSystem.roll_potion_loot(null, true) \
-			if kind == "potion" else GameState.roll_loot_entry(kind)
+		var entry: Dictionary = GameState.roll_loot_entry(kind)
 		if entry.is_empty():
 			continue
 		LootSystem.identify(entry)

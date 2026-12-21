@@ -261,8 +261,8 @@ func art_scale(_entry: Dictionary) -> float:
 # free (§16) and a Rare bottle is a Rare bottle. Unlike a pill — which has no
 # rarity, being one of the ten the run dealt — a potion's rung is authored.
 # Returns {} when no potions are loaded.
-func roll_potion_loot(rng: RandomNumberGenerator = null, unknown_only: bool = false) -> Dictionary:
-	var potion: PotionData = Data.roll_potion(rng, unknown_only)
+func roll_potion_loot(rng: RandomNumberGenerator = null) -> Dictionary:
+	var potion: PotionData = Data.roll_potion(rng)
 	if potion == null:
 		return {}
 	ensure_colors()

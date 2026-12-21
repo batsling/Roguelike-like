@@ -137,7 +137,7 @@ Done 20 Dec 2026: 32 cells in `items`, `trinkets`, `bags`, `potions` and
 `abilities` (`tools/oneshots/_text_pass_combat_wording.py` has the swaps).
 
 - [x] "At the start of combat" → "At the start of a game".
-- [x] "After combat ends" / "At the end of combat" → "When you beat a game".
+- [x] "After combat ends" / "At the end of combat" → "When you beat a game" (now "After each game" where the hook is `game_beaten`, see Section 4).
       All five run on `game_beaten`, so the text now says they pay only on a
       game you beat (the owner: easier to keep track of than escaping).
 - [x] "until the end of the next combat" → "until the next game ends".
@@ -204,14 +204,19 @@ Done in batches, one sheet at a time, each with its own table.
       already short. New keyword **Fragile** ("Breaks the first time you take
       damage.") for the three items that are destroyed by damage.
       `tools/oneshots/_text_pass_items.py`.
+- [x] **"After each game"** (the owner, 21 Dec 2026): Section 1 wrote "When you
+      beat a game" on the pieces hung on `game_beaten`, which fires after every
+      game seen through, won or lost. The rule stays; their ten lines say
+      "After each game". "When you beat a game" is kept for `game_won`.
+      `tools/oneshots/_text_pass_after_each_game.py`.
 - [x] **Harvest** (the owner, 21 Dec 2026): the five foods that charge on a
       defeated enemy read "Harvest N: ...", and the keyword explains the rule
       once. Food and Structure show as plain tags on the card's type line.
       `tools/oneshots/_text_pass_harvest.py`.
 - [x] `cards` (32 of 49), `bags` (4 of 5), `curses` (5 of 11), 21 Dec 2026.
-      Two rules changed with the words: Furnace forges after EVERY game you
-      beat (was every second), and Alchemize rolls a potion the run has not
-      identified yet, then identifies it. Curses with no effect keep no line of
+      Furnace's rule changed with the words: it forges after EVERY game you
+      beat (was every second). Alchemize reads "then identify it" and its
+      potion stays completely random. Curses with no effect keep no line of
       their own; their keywords say it. The curse generator adds a full stop the
       sheet's line leaves off. `tools/oneshots/_text_pass_cards_bags_curses.py`
       (and a lesson in it: one `replace_cells` per sheet per session).
