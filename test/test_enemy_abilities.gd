@@ -166,6 +166,16 @@ func test_a_tag_reads_as_the_thing_itself() -> void:
 	assert_string_contains(text, "summons 1 fly ")
 	assert_false(text.contains("tag"), "the owner: summons 1 fly, not 1 fly tag")
 
+func test_a_tier_says_it_is_a_difficulty() -> void:
+	var illusionist: AbilityData = Data.get_ability(&"illusionist")
+	assert_eq(illusionist.describe(1, "Random Medium"),
+		"Spends its first turn summoning 1 random Medium difficulty enemy, which has Illusion")
+	assert_string_contains(illusionist.describe(2, "Random Medium"),
+		"2 random Medium difficulty enemies, which have Illusion")
+
+func test_unlimited_range_is_one_short_line() -> void:
+	assert_eq(Data.get_ability(&"ranged").describe(0), "Can attack from any range")
+
 func test_bolster_names_its_status() -> void:
 	var bolster: AbilityData = Data.get_ability(&"bolster")
 	assert_eq(bolster.describe(3, "Speed"), "All other enemies have +3 Speed while it lives")

@@ -180,9 +180,9 @@ owner with three changes of theirs.
 - [x] `AbilityData.needs_damage` reads the effect's `hit:` trigger, since the
       words "deals damage" it searched for are gone.
 - [x] `goals`: 167 rows averaging 27 characters; nothing to shorten.
-- Not done: Host's unlimited range still reads "Can Attack from any range — no
-  square on the board is out of reach" (code, `AbilityData.describe`); "Random
-  Medium" is the sheet's own argument text.
+- [x] The owner, 21 Dec 2026: unlimited range reads just "Can attack from any
+      range", and a tier argument says what it is ("summoning 1 random Medium
+      difficulty enemy", `AbilityData.describe`).
 
 ### Section 4: Loot
 

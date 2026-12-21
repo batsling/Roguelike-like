@@ -167,13 +167,18 @@ func describe(amount: int = 0, arg_text: String = "") -> String:
 	# which reads as the exact opposite of the rule: no reach at all, rather than
 	# every column of it.
 	if id == &"ranged" and amount <= 0:
-		return "Can Attack from any range — no square on the board is out of reach"
+		return "Can attack from any range"
 	if takes_amount():
 		out = _sub(out, "X", str(amount))
 		out = _plural(out, amount)
 	# A TAG reads as the thing itself: "summons 1 fly", not "1 fly tag" (the owner,
 	# 20 Dec 2026). The sheet's argument stays "fly tag"; only the card drops it.
 	arg_text = arg_text.trim_suffix(" tag")
+	# A TIER says what it is (the owner, 21 Dec 2026): "Random Medium" reads
+	# "random Medium difficulty enemy", or "enemies" past one.
+	if arg_text.begins_with("Random "):
+		arg_text = "random %s difficulty %s" % [arg_text.trim_prefix("Random "),
+			"enemy" if amount == 1 else "enemies"]
 	if arg_text != "":
 		out = _sub(out, "Y", arg_text)
 		# Aftermath's only argument is a tile effect and its sentence spells it as
