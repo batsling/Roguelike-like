@@ -221,10 +221,12 @@ Done in batches, one sheet at a time, each with its own table.
       sheet's line leaves off. `tools/oneshots/_text_pass_cards_bags_curses.py`
       (and a lesson in it: one `replace_cells` per sheet per session).
 - [x] `potions`, `wands`, `scrolls`, `pills`, weapon passives, 21 Dec 2026
-      (evolutions have no text). New keyword **Temporary** ("Lasts until the
-      game ends, or the next one if you're between games."): "Gain +5 Temporary
-      Dexterity" for "until the next game ends", Reptile Trinket too. Typos:
-      "Sheilds", "all everything", "Lose -2 Health".
+      (evolutions have no text). Typos: "Sheilds", "all everything", "Lose -2
+      Health". "Until the next game ends" became a Temporary keyword for an
+      afternoon, then the owner's own phrasing: **"Gain +5 Dexterity for 1
+      game"**, the duration in the line and no keyword
+      (`tools/oneshots/_text_pass_for_one_game.py`, which also gives Horse
+      Amnesia 2 random curses: `add_curse random 2`).
       `tools/oneshots/_text_pass_consumables_weapons.py`.
 - [x] Use the trigger tags from Section 0 and the Charge and Temporary Shield
       keywords. **Section 4 is done.**

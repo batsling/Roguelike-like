@@ -198,10 +198,7 @@ func test_a_food_and_a_structure_say_what_they_are() -> void:
 func test_a_food_that_never_charges_has_no_charge_line() -> void:
 	assert_false((_trinket_hover(&"bag_lunch")["lines"] as Array).has(LootSystem.FOOD_RULE))
 
-func test_temporary_strength_is_two_keywords_and_temporary_shield_is_one() -> void:
-	var names := func(text: String) -> Array:
-		return Keywords.found_in(text).map(func(k): return String(k.get("name", "")))
-	var both: Array = names.call("Gain +5 Temporary Strength")
-	assert_true(both.has("Temporary") and both.has("Strength"), str(both))
-	assert_eq(names.call("Gain +1 Temporary Shield"), ["Temporary Shield"],
-		"the longer name wins: no Temporary or Shield beside it")
+func test_temporary_shield_is_one_keyword() -> void:
+	var names: Array = Keywords.found_in("Gain +1 Temporary Shield").map(
+		func(k): return String(k.get("name", "")))
+	assert_eq(names, ["Temporary Shield"], "the longer name wins: no Shield beside it")
