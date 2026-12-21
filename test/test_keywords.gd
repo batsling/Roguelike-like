@@ -177,20 +177,3 @@ func _all_text(node: Node) -> String:
 		out += _all_text(child)
 	return out
 
-# --- keywords a piece IS by its tags (Section 4, the owner 21 Dec 2026) ---------
-
-func test_bag_lunch_is_food_though_its_sentence_never_says_so() -> void:
-	var entry: Dictionary = {"type": "trinket", "id": &"bag_lunch", "rarity": "Common"}
-	assert_false(LootSystem.description(entry).contains("Food"), "the sentence does not say it")
-	assert_true(String(LootSystem.hover_card(entry)["subtitle"]).contains("Food"),
-		"the hover card's subtitle does")
-	var names: Array = Keywords.found_in(Keywords.loot_text(entry)).map(
-		func(k): return String(k.get("name", "")))
-	assert_true(names.has("Food"), "and the keyword strip explains it")
-
-func test_structure_lists_the_structures_from_the_data() -> void:
-	var said: String = Data.get_keyword(&"structure").text()
-	assert_false(said.contains("{"), "the list is filled in")
-	for t in Data.all_trinkets():
-		if (t as TrinketData).tags.has("structure"):
-			assert_string_contains(said, t.display_name)

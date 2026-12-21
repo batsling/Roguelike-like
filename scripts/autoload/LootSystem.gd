@@ -1166,10 +1166,6 @@ func hover_card(entry: Dictionary, face_up: bool = true) -> Dictionary:
 		# THE SHEET'S TYPE, not a fixed word (the `Type` column): a food says Charged.
 		var def: Resource = LootPassives.def_for(entry)
 		sub += "  ·  %s" % type_label(entry)
-		# WHAT ITS TAGS MAKE IT: "· Food", "· Structure" — keywords its sentence
-		# may never say (Bag Lunch), explained under the card like any other.
-		for k in Keywords.of_tags(def):
-			sub += "  ·  %s" % k
 		note = "▸ Works while it is in your pack — never spent."
 		# A CURSE CARD names its KEYWORDS beside its type (docs/loot-passives.md
 		# §18): "Curse Card · Curse · Eternal". Its line says what each one means.

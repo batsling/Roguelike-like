@@ -1100,7 +1100,7 @@ to them stacking indefinitely."* Slay the Spire's Upgrade, translated.
 Warped Tongs is Slay the Spire's "At the start of your turn, Upgrade a random card
 in your hand for the rest of combat", moved onto Anchor's hook (`game_selected`,
 "At the start of combat") because a game here is one combat. Its description:
-"At the start of a game, Upgrade 1 random Loot for the rest of the game" (was "…for the rest of combat" until the text pass, 20 Dec 2026).
+"Start of game: Upgrade 1 random Loot until the game ends" (was "…for the rest of combat" until the text pass, 20-21 Dec 2026).
 
 **Bloodletting and Offering place their charges ONE PICK AT A TIME** (the owner,
 17 Nov 2026): `LootUseModal._pick_charge` asks once per charge, in the pack and the

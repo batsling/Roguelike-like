@@ -190,18 +190,22 @@ Done in batches, one sheet at a time, each with its own table.
 
 - [x] `trinkets` (31), 21 Dec 2026. Lines open with when they fire ("Start of
       game:", "When you gain Gold:", "When you lose Health:", "When you beat a
-      game:"); the charged foods read "Food: every N Charges, ...". Two new
-      keywords: **Food** and **Structure** (`{structures}` filled in from the
-      trinkets tagged `structure`). A piece is the keywords its TAGS name too,
-      so Bag Lunch shows Food (`Keywords.of_tags`, the hover's subtitle).
-      `tools/oneshots/_text_pass_trinkets.py`.
+      game:"). `tools/oneshots/_text_pass_trinkets.py`. Food and Structure were
+      keywords for a day and came out again (the owner: "adding more than is
+      needed"; Bag Lunch is food that never charges, so one definition did not
+      fit). A food says its own charge rule on its card instead.
 - [x] **Luck shows in a chance** (the owner, 21 Dec 2026): a percent a piece
       really rolls reads as Luck makes it (`Stats.effective_chance`), green
       when that is better for you and red when worse — a bad roll (Candy Bag's
       Boss) is green going DOWN. The rolled percents come from the piece's
       effects, not its prose (`LootSystem.chance_favours`), so a discount or a
       Health threshold never moves. `LiveNumbers` CHANCE.
-- [ ] `items` (90), `cards` (49), `bags` (5), `curses` (6).
+- [x] `items` (90), 21 Dec 2026: 52 lines in the same style; the rest were
+      already short. New keyword **Fragile** ("Breaks the first time you take
+      damage.") for the three items that are destroyed by damage.
+      `tools/oneshots/_text_pass_items.py`.
+- [ ] The charged foods' own wording (Food and Structure are not keywords).
+- [ ] `cards` (49), `bags` (5), `curses` (6).
 - [ ] `potions`, `wands`, `scrolls`, `pills` (47), plus `weapons` and
       `evolutions`.
 - [ ] Use the trigger tags from Section 0 and the Charge and Temporary Shield
@@ -250,5 +254,6 @@ The owner, 19 Dec 2026:
   "Structure" (Brick Wall and the other structures, `docs/loot-passives.md`
   §21) is a rule several trinkets name and a candidate keyword.
 - 20 Dec 2026: Section 1 done; the Charge keyword now says "end of a game".
-- 21 Dec 2026: Section 4, trinkets. Food and Structure keywords; Luck shown in
-  every rolled chance on loot.
+- 21 Dec 2026: Section 4, trinkets and items; Luck shown in every rolled
+  chance on loot; Fragile keyword. Food and Structure keywords tried and taken
+  back out.
