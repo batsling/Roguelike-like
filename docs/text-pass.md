@@ -237,7 +237,7 @@ The owner, 19 Dec 2026: leave events alone.
 
 ### Section 6: Places and people
 
-- [ ] `locations` (8), `characters` (12), `players` and `mechanics` (3, the
+- [x] Done 21 Dec 2026 (`tools/oneshots/_text_pass_places.py`): the 8 location lines and 3 mechanics, shortened. A location line marks its parts `[good]...[/good]` and `[bad]...[/bad]`, drawn green and red wherever it is shown (`LocationData.rich_description`; the plain `description` has the markers taken out by the generator). Characters (their quotes), players and achievements were already short and are unchanged. Was: `locations` (8), `characters` (12), `players` and `mechanics` (3, the
       longest is 263), `achievements` (11).
 
 ### Section 7: The in-game manual

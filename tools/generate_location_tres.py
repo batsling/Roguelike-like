@@ -10,6 +10,7 @@ tools/Roguelikes.xlsx into data/locations/ (docs/locations-design.md).
   Game         the game it comes from, as written (display only).
   Difficulty   1-Low, 2-Medium, 3-High or 4-Insane: the tier it is dealt at.
   Description  the owner's words, shown on the arrival popup and the hover card.
+               [good]...[/good] and [bad]...[/bad] colour a part green or red.
   Effect       what it does, in the grammar below.
   Tag Type     comma-separated tags the location leans toward (`fire`,
                `poop, stinky`). Blank: no lean.
@@ -77,6 +78,12 @@ CHEST_SIZES = {"small": 0, "medium": 1, "large": 2, "huge": 3}
 # What `spend` may take: GameState's own counters.
 SPEND_STATS = ("keys", "bombs", "gold", "bash", "dash", "transmute", "scramble",
                "push", "shields", "bonus_shields")
+# GOOD AND BAD PARTS (the owner, 21 Dec 2026): "[good]2 Fire tiles[/good]" and
+# "[bad]spawn 1 random fire enemy[/bad]" are drawn green and red wherever the
+# location is shown (LocationData.rich_description). `description` is the line
+# with the markers taken out, for every plain use (a tooltip, a search, keywords).
+MARK_RE = re.compile(r"\[(good|bad)\](.*?)\[/\1\]")
+
 REQUIRED = ("Name", "Difficulty", "Description", "Effect", "Tag Type", "Tag % Up", "Img")
 
 
@@ -228,7 +235,9 @@ def location_tres(row: dict):
         'display_name = "%s"' % base.gd_str(name),
         'game = "%s"' % base.gd_str(base._clean(row.get("Game"))),
         "tier = %d" % tier,
-        'description = "%s"' % base.gd_str(base._clean(row.get("Description"))),
+        'description = "%s"' % base.gd_str(MARK_RE.sub(r"\2", base._clean(row.get("Description")))),
+        'marked_description = "%s"' % base.gd_str(
+            base._clean(row.get("Description")) if MARK_RE.search(base._clean(row.get("Description"))) else ""),
         "arrive = %s" % base.gd_value(arrive),
         "standing = %s" % base.gd_value(standing),
         "actions = %s" % base.gd_value(actions),

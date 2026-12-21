@@ -4661,7 +4661,11 @@ func _show_location_detail(loc: LocationData) -> void:
 
 	if loc.description != "":
 		var about := _section_card("About", ac)
-		about.add_child(_prose(loc.description))
+		# Its good parts green and its bad parts red (LocationData.rich_description).
+		var said: Control = LiveNumbers.body(loc.rich_description(),
+			Color(0.86, 0.86, 0.89), UITheme.FONT_BODY)
+		said.add_theme_constant_override("line_spacing", UITheme.GAP_HAIR)
+		about.add_child(said)
 		_detail_box.add_child(about.get_meta(&"card"))
 
 	var effects := _section_card("What it does", ac)

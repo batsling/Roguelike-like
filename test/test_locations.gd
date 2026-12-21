@@ -501,3 +501,22 @@ func test_an_action_names_its_cost_in_the_game_s_words() -> void:
 	var action := {"limit": 2, "cost": {"op": "spend", "stat": "bonus_shields", "value": 1},
 		"pay": {"op": "gain_chest", "size": 1}}
 	assert_eq(Locations.action_text(action, 0), "Spend 1 Shield: +1 Medium Chest (2 left)")
+
+# --- good parts green, bad parts red (the owner, 21 Dec 2026) -------------------
+
+func test_a_locations_good_parts_are_green_and_its_bad_parts_red() -> void:
+	_roster()
+	var loc: LocationData = Data.get_location(&"burning_basement")
+	assert_false(loc.description.contains("[good]") or loc.description.contains("[bad]"),
+		"the plain line has no markers in it")
+	var rich: String = loc.rich_description()
+	assert_string_contains(rich, LiveNumbers.colored("2 Fire tiles", true))
+	assert_string_contains(rich, LiveNumbers.colored("spawn 1 random fire enemy", false))
+	assert_eq(LiveNumbers.plain(rich), loc.description, "and the colours take back out to it")
+
+func test_a_location_with_no_marks_reads_plain() -> void:
+	_roster()
+	var loc: LocationData = Data.get_location(&"the_void")
+	assert_not_null(loc)
+	if loc != null:
+		assert_eq(loc.rich_description(), loc.description)

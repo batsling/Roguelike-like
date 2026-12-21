@@ -19,6 +19,9 @@ extends Resource
 @export var tier: int = 0
 # The owner's own words: what the arrival popup and the hover card say.
 @export var description: String = ""
+# The sheet's line WITH its [good]/[bad] markers, or "" when it has none
+# (tools/generate_location_tres.py). `description` is the same line without them.
+@export var marked_description: String = ""
 
 # WHAT IT DOES, parsed out of the sheet's Effect column. Three kinds:
 #
@@ -64,3 +67,22 @@ func has_standing(op: StringName) -> bool:
 		if rule is Dictionary and StringName(String(rule.get("op", ""))) == op:
 			return true
 	return false
+
+# THE LINE WITH ITS GOOD PARTS GREEN AND ITS BAD PARTS RED (the owner, 21 Dec
+# 2026: "the enemies spawning are red while the tile effects are green"), as
+# RichTextLabel markup; the plain line when the sheet marked nothing. Draw it with
+# LiveNumbers.body, which picks a RichTextLabel only when there is colour.
+static var _marks: RegEx
+
+func rich_description() -> String:
+	if marked_description == "":
+		return description
+	if _marks == null:
+		_marks = RegEx.create_from_string("\\[(good|bad)\\](.*?)\\[/\\1\\]")
+	var out: String = ""
+	var at: int = 0
+	for m in _marks.search_all(marked_description):
+		out += marked_description.substr(at, m.get_start() - at).replace("[", "[lb]")
+		out += LiveNumbers.colored(m.get_string(2).replace("[", "[lb]"), m.get_string(1) == "good")
+		at = m.get_end()
+	return out + marked_description.substr(at).replace("[", "[lb]")

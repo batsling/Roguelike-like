@@ -229,7 +229,10 @@ func _location_preview() -> Control:
 	col.add_child(_line("Starting location  ·  %s" % Locations.tier_name(loc),
 		UITheme.GOLD.lerp(UITheme.TEXT_DIM, 0.4), UITheme.FONT_SMALL))
 	col.add_child(_line(loc.display_name, UITheme.GOLD, UITheme.FONT_SUB))
-	col.add_child(_line(loc.description, UITheme.TEXT, UITheme.FONT_SMALL))
+	# Its good parts green and its bad parts red (LocationData.rich_description).
+	var said: Control = LiveNumbers.body(loc.rich_description(), UITheme.TEXT, UITheme.FONT_SMALL)
+	said.custom_minimum_size = Vector2(LOCATION_TEXT_W, 0)
+	col.add_child(said)
 	Keywords.attach(col, loc.description)
 	var lean: String = Locations.lean_text(loc)
 	if lean != "":

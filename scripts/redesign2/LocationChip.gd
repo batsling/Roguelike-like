@@ -158,7 +158,10 @@ static func card(loc: LocationData) -> Control:
 		col.add_child(art)
 	col.add_child(_text(loc.display_name, Color(1.0, 0.85, 0.4), UITheme.FONT_SUB))
 	col.add_child(_text(Locations.sub_text(loc), UITheme.TEXT_DIM, UITheme.FONT_SMALL))
-	col.add_child(_text(loc.description, UITheme.TEXT, UITheme.FONT_BODY))
+	# Its good parts green and its bad parts red (LocationData.rich_description).
+	var said: Control = LiveNumbers.body(loc.rich_description(), UITheme.TEXT, UITheme.FONT_BODY)
+	said.custom_minimum_size = Vector2(CARD_WRAP, 0)
+	col.add_child(said)
 	if GameLoop2.location_arrival_due and Locations.current() == loc:
 		col.add_child(_text("Its arrival comes with the next game you pick.", UITheme.GOLD,
 			UITheme.FONT_SMALL))

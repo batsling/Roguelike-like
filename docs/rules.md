@@ -67,12 +67,12 @@ No extra rules: the game as it is.
 
 > Locked until you beat 20 different traditional roguelikes.
 
-- **Hunger** — Start with 3 Hunger (at most 5). Each game you finish costs 1. Drink a potion or eat food for +1. Finish a game or lose a run already at 0 and lose 2 Health.
-- **Unidentified Equipment** — Weapons and cards that can be upgraded roll -2 to +2 when you find them, unknown until first used. A minus is CURSED: stuck where it sits in the pack until the curse is lifted.
+- **Hunger** — Start with 3 Hunger (max 5). Each game you finish costs 1; a potion or food gives +1. At 0, finishing a game or losing a run costs 2 Health
+- **Unidentified Equipment** — Upgradeable weapons and cards roll -2 to +2 when found, unknown until first used. A minus is Cursed: stuck in place until the curse is lifted
 
 ### Batsaac
 
-- **Devil and Angel Deals** — After a game in which no enemy took any of your Health, a Devil or Angel Room may open, by Isaac's deal chance: 1%, +35% if the floor's boss fell that game, +99% if no enemy took your Health all floor. Less for a while after a door opens. Never on the first game.
+- **Devil and Angel Deals** — After a game no enemy took Health in, a Devil or Angel Room may open: 1%, +35% if the floor's boss fell that game, +99% if no enemy dealt damage until then. Less right after a door opens, and never on the first game
 
 ### Hunger
 
