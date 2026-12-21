@@ -495,8 +495,13 @@ food touching it**, never below 1 (`LootPassives.every_for`):
   pays and starts again — so `GameState._note_ready_foods` toasts exactly the
   newly-ready ones on each pack change (and a save loaded with one ready is not
   news).
-- **The rule is printed on every food**, carried or not (`LootSystem.FOOD_RULE`),
-  because it is what decides where one goes.
+- **The rule is the HARVEST keyword** (the owner, 21 Dec 2026): a food that
+  charges on a defeated enemy reads "Harvest 4: Gain +3 Temporary Shield", and
+  the keyword card explains the charge and the different-food discount. The one
+  part it leaves out, that a moved food can already hold enough and waits for
+  its next charge, is a line on its hover (`LootSystem.FOOD_RULE`). Food and
+  Structure are not keywords (Bag Lunch is food that never charges): the card's
+  type line names them as plain tags (`LootSystem.PLAIN_TAGS`).
 
 **The number is on the piece.** A piece with an enemy-defeat trigger wears
 `have/need` in the top-right corner of its art (`LootGrid._add_progress`): gold

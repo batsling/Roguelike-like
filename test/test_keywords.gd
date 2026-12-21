@@ -177,3 +177,23 @@ func _all_text(node: Node) -> String:
 		out += _all_text(child)
 	return out
 
+
+# --- Harvest, and the plain tags it points at (the owner, 21 Dec 2026) ----------
+
+func _trinket_hover(id: StringName) -> Dictionary:
+	return LootSystem.hover_card({"type": "trinket", "id": id, "rarity": "Common"})
+
+func test_every_food_that_charges_on_a_kill_says_harvest() -> void:
+	for t in Data.all_trinkets():
+		var def: TrinketData = t
+		var on_kill: bool = def.triggers.any(func(tr): return String(tr.get("on", "")) == "enemy_killed")
+		if def.is_food() and on_kill:
+			assert_true(def.description.begins_with("Harvest "), "%s says Harvest" % def.display_name)
+
+func test_a_food_and_a_structure_say_what_they_are() -> void:
+	assert_string_contains(String(_trinket_hover(&"bag_lunch")["subtitle"]), "Food")
+	assert_string_contains(String(_trinket_hover(&"brick")["subtitle"]), "Structure")
+	assert_false(String(_trinket_hover(&"wooden_cross")["subtitle"]).contains("Food"))
+
+func test_a_food_that_never_charges_has_no_charge_line() -> void:
+	assert_false((_trinket_hover(&"bag_lunch")["lines"] as Array).has(LootSystem.FOOD_RULE))

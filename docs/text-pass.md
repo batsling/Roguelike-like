@@ -204,7 +204,10 @@ Done in batches, one sheet at a time, each with its own table.
       already short. New keyword **Fragile** ("Breaks the first time you take
       damage.") for the three items that are destroyed by damage.
       `tools/oneshots/_text_pass_items.py`.
-- [ ] The charged foods' own wording (Food and Structure are not keywords).
+- [x] **Harvest** (the owner, 21 Dec 2026): the five foods that charge on a
+      defeated enemy read "Harvest N: ...", and the keyword explains the rule
+      once. Food and Structure show as plain tags on the card's type line.
+      `tools/oneshots/_text_pass_harvest.py`.
 - [ ] `cards` (49), `bags` (5), `curses` (6).
 - [ ] `potions`, `wands`, `scrolls`, `pills` (47), plus `weapons` and
       `evolutions`.
