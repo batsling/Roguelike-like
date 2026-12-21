@@ -1014,3 +1014,20 @@ func test_a_learned_bottle_is_listed_by_its_OWN_name_not_its_colour() -> void:
 	var entry: Dictionary = LootDiscoveries.known_potions()[0]
 	assert_eq(LootSystem.display_name(entry), "Fire Potion")
 	assert_false(LootSystem.display_name(entry).contains("Potion Potion"))
+
+# --- Alchemize: a potion the run does not know yet (the owner, 21 Dec 2026) -----
+
+func test_alchemize_rolls_a_potion_the_run_has_not_identified() -> void:
+	var keep: StringName = &""
+	for p in Data._potions.values():
+		if keep == &"":
+			keep = (p as PotionData).id
+		else:
+			GameState.identified_potion_types.append((p as PotionData).id)
+	for _i in range(20):
+		assert_eq(PotionSystem.roll_potion_loot(null, true).get("id"), keep,
+			"only the one unknown potion can come")
+	GameState.identified_potion_types.append(keep)
+	assert_false(PotionSystem.roll_potion_loot(null, true).is_empty(),
+		"and once all are known, any potion")
+	GameState.identified_potion_types.clear()

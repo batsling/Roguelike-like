@@ -1236,7 +1236,7 @@ verb `forge N` (`EffectSystem._h_forge`):
 | **Wrought in War** | Common | Usable, attack | Stun 1, Forge 1 |
 | **Bulwark** | Uncommon | Usable | +3 Temporary Shield, Forge 2 |
 | **Seeking Edge** | Rare | Passive **with one use** | held: the blade's area is the whole ROW (`weapon_area sovereign_blade row`, `WeaponSystem.area_of`); used once: Forge 1, and the card stays |
-| **Furnace** | Uncommon | Passive | `game_won every=2: forge 1` — a game WON, counted on the card (its corner counter reads 0 / 2, 1 / 2; `LootPassives.COUNTED_HOOKS` has `game_won` for it) |
+| **Furnace** | Uncommon | Passive | `game_won: forge 1` — every game WON (every second one until the owner's text pass, 21 Dec 2026) |
 
 All four are tagged `regent` and ride the ordinary card pool, so a run that is not
 the Regent's can forge a blade too. Their faces are the wiki's cards; their backs are the game's own flat-bottomed

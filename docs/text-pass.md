@@ -208,7 +208,13 @@ Done in batches, one sheet at a time, each with its own table.
       defeated enemy read "Harvest N: ...", and the keyword explains the rule
       once. Food and Structure show as plain tags on the card's type line.
       `tools/oneshots/_text_pass_harvest.py`.
-- [ ] `cards` (49), `bags` (5), `curses` (6).
+- [x] `cards` (32 of 49), `bags` (4 of 5), `curses` (5 of 11), 21 Dec 2026.
+      Two rules changed with the words: Furnace forges after EVERY game you
+      beat (was every second), and Alchemize rolls a potion the run has not
+      identified yet, then identifies it. Curses with no effect keep no line of
+      their own; their keywords say it. The curse generator adds a full stop the
+      sheet's line leaves off. `tools/oneshots/_text_pass_cards_bags_curses.py`
+      (and a lesson in it: one `replace_cells` per sheet per session).
 - [ ] `potions`, `wands`, `scrolls`, `pills` (47), plus `weapons` and
       `evolutions`.
 - [ ] Use the trigger tags from Section 0 and the Charge and Temporary Shield

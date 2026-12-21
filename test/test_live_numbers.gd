@@ -42,9 +42,10 @@ func test_strength_and_dexterity_show_in_a_cards_own_sentence() -> void:
 
 func test_both_stun_wordings_are_read() -> void:
 	GameState.apply_status(&"strength", 2)
+	assert_eq(LootSystem.description(_card(&"reaper")).split("\n")[0],
+		"Apply 3 Stun to all enemies. Gain +1 Health for each enemy hit", "\"Apply N Stun\"")
 	assert_eq(LootSystem.description(_card(&"bullseye")),
-		"Apply 3 Stun and 1 Marked to an Enemy", "\"Apply N Stun\" — and Marked is not Stun")
-	assert_eq(LootSystem.description(_card(&"cleave")), "Apply Stun 3 to each enemy in a row")
+		"Apply Stun 3 and 1 Marked to an enemy", "\"Apply Stun N\" — and Marked is not Stun")
 
 func test_an_upgrade_is_green_and_a_downgrade_is_red() -> void:
 	var up: Dictionary = _card(&"shrug_it_off")
@@ -61,7 +62,7 @@ func test_a_hidden_roll_does_not_show() -> void:
 	# A description that moved by it would be the identification for free.
 	var card: Dictionary = _card(&"cleave")
 	card["roll"] = 2
-	assert_eq(LootSystem.description(card).split("\n")[0], "Apply Stun 1 to each enemy in a row")
+	assert_eq(LootSystem.description(card).split("\n")[0], "Apply Stun 1 to every enemy in a row")
 
 func test_strength_does_not_raise_a_downgrade_from_nothing() -> void:
 	# Stun 0 is a stun that does not happen, so Strength has nothing to add to.
