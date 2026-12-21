@@ -8,7 +8,7 @@ extends Control
 # It used to be built inline in MainMenu.gd, which made it the only full-screen
 # overlay in the project that was not its own class: every other one
 # (CustomRunScreen, ProfilePicker, SettingsModal, TierListScreen, Collection,
-# HowToPlayScreen, RunHistoryScreen) is a `class_name` with a static `open`, and
+# RunHistoryScreen) is a `class_name` with a static `open`, and
 # the menu already CALLS four of them. It was also 47% of that file.
 #
 # Layout (per UI pass): a four-column GRID of small icon tiles on the left, the

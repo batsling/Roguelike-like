@@ -11404,7 +11404,7 @@ func test_the_menu_reaches_the_screens_that_used_to_need_quitting_the_run() -> v
 	for i in range(pop.item_count):
 		labels.append(pop.get_item_text(i))
 	var joined: String = " | ".join(labels)
-	for wanted in ["How to Play", "Collection", "Tier List", "Save run",
+	for wanted in ["Collection", "Tier List", "Save run",
 			"New run", "Settings", "Main menu", "Exit game"]:
 		assert_true(joined.contains(wanted), "%s is on the menu: %s" % [wanted, joined])
 
@@ -11432,7 +11432,6 @@ func test_every_screen_the_menu_opens_lands_over_the_header() -> void:
 	for entry in [
 			[_ui.MenuItem.COLLECTION, "the Collection"],
 			[_ui.MenuItem.TIER_LIST, "the tier list"],
-			[_ui.MenuItem.HOW_TO_PLAY, "the manual"],
 			[_ui.MenuItem.SETTINGS, "the settings panel"]]:
 		_ui.menu_action(int(entry[0]))
 		await wait_frames(2)
@@ -11528,7 +11527,6 @@ func test_each_menu_screen_has_a_way_back_to_the_run() -> void:
 	for entry in [
 			[_ui.MenuItem.COLLECTION, "the Collection"],
 			[_ui.MenuItem.TIER_LIST, "the tier list"],
-			[_ui.MenuItem.HOW_TO_PLAY, "the manual"],
 			[_ui.MenuItem.SETTINGS, "the settings panel"]]:
 		var phase_before = _ui._phase
 		var layers_before: int = _canvas_layers(_ui)

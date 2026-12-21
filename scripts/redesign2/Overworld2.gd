@@ -770,7 +770,7 @@ func _ready() -> void:
 # and not in a headless run, where no one is waiting on a screen and a test suite
 # builds this page hundreds of times.
 const WARM_SCREENS := [RUN_MAP_MODAL_SCRIPT, COLLECTION_SCRIPT, SHOP_MODAL_SCRIPT,
-	RUN_OVER_SCREEN_SCRIPT, HOW_TO_PLAY_SCREEN_SCRIPT, GRAVEYARD_PANEL_SCRIPT,
+	RUN_OVER_SCREEN_SCRIPT, GRAVEYARD_PANEL_SCRIPT,
 	SETTINGS_MODAL_SCRIPT, TIER_LIST_SCREEN_SCRIPT, REWARD_SCREEN_SCRIPT,
 	CAMP_SCREEN_SCRIPT, EVENT_MODAL2_SCRIPT, DEATH_CARD_SCRIPT, RUN_LOG_SCREEN_SCRIPT,
 	OWNED_PICK_SCRIPT]
@@ -3666,7 +3666,6 @@ const RUN_MAP_MODAL_SCRIPT := "res://scripts/redesign2/RunMapModal.gd"
 const RUN_OVER_SCREEN_SCRIPT := "res://scripts/redesign2/RunOverScreen.gd"
 const MAP_VIEW_SCRIPT := "res://scripts/ui/MapView.gd"
 const COLLECTION_SCRIPT := "res://scripts/ui/Collection.gd"
-const HOW_TO_PLAY_SCREEN_SCRIPT := "res://scripts/ui/HowToPlayScreen.gd"
 const RATE_GAME_MODAL_SCRIPT := "res://scripts/ui/RateGameModal.gd"
 const REWARD_SCREEN_SCRIPT := "res://scripts/ui/RewardScreen.gd"
 const SETTINGS_MODAL_SCRIPT := "res://scripts/ui/SettingsModal.gd"
@@ -7589,11 +7588,6 @@ func open_tier_list(focus_id: StringName = &"") -> Node:
 func open_collection() -> Node:
 	return _open_full_screen(func(host): return load(COLLECTION_SCRIPT).open(host))
 
-# The manual, mid-run — the one screen that explains the rules, previously
-# unreachable while you were playing by them.
-func open_manual(chapter: StringName = &"start") -> Node:
-	return _open_full_screen(func(host): return load(HOW_TO_PLAY_SCREEN_SCRIPT).open(host, chapter))
-
 # Display, audio and the rest. F11 already worked mid-run; this is the rest of
 # that panel.
 func open_settings() -> Node:
@@ -10069,7 +10063,7 @@ func open_history() -> Node:
 	screen.finished.connect(func(): _history_screen = null)
 	return screen
 
-enum MenuItem { HOW_TO_PLAY, COLLECTION, TIER_LIST, SAVE, NEW_RUN, SETTINGS,
+enum MenuItem { COLLECTION, TIER_LIST, SAVE, NEW_RUN, SETTINGS,
 	MAIN_MENU, EXIT_GAME }
 
 # THE MENU IS THREE GROUPS, AND THE GROUPS ARE NAMED.
@@ -10097,7 +10091,6 @@ func _build_menu_button() -> MenuButton:
 	var pop: PopupMenu = mb.get_popup()
 	_place_menu_popup(mb, pop)
 	pop.add_separator("Information")
-	pop.add_item("📖  How to Play", MenuItem.HOW_TO_PLAY)
 	pop.add_item("▣  Collection", MenuItem.COLLECTION)
 	pop.add_item("🏆  Tier List", MenuItem.TIER_LIST)
 	pop.add_separator("This run")
@@ -10145,8 +10138,6 @@ func _place_menu_popup(button: MenuButton, pop: PopupMenu) -> void:
 # Public so a test can press a menu entry without opening the popup.
 func menu_action(id: int) -> void:
 	match id:
-		MenuItem.HOW_TO_PLAY:
-			open_manual()
 		MenuItem.COLLECTION:
 			open_collection()
 		MenuItem.TIER_LIST:

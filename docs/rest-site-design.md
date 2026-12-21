@@ -101,8 +101,7 @@ is counted. Making camp moves the mark.
   its card offer is answered (Draft opens its own loot screen so the camp knows
   when). The camp screen's **Back to the run** cancels the exit and keeps the
   cards.
-- The in-game manual teaches it in *Playing the game* → "Ending a session: make
-  camp", so it is in [`rules.md`](rules.md) too.
+- The in-game manual taught it until the manual was cut (21 Dec 2026).
 
 `▲` is the menu's glyph because the UI fonts already ship it. A campfire 🔥 would
 need `tools/build_glyph_font.py` re-run, which needs network access to

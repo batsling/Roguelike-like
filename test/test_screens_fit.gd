@@ -177,12 +177,6 @@ func test_the_custom_run_screen_fits() -> void:
 	await wait_frames(6)
 	_assert_fits("the custom run screen", screen)
 
-func test_the_how_to_play_screen_fits() -> void:
-	var screen = load("res://scripts/ui/HowToPlayScreen.gd").new()
-	add_child_autofree(screen)
-	await wait_frames(6)
-	_assert_fits("the manual", screen)
-
 func test_the_tier_list_screen_fits() -> void:
 	var screen = load("res://scripts/ui/TierListScreen.gd").new()
 	add_child_autofree(screen)

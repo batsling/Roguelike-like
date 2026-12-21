@@ -35,6 +35,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Paths a live doc names ON PURPOSE, each with why. A dead pointer is only a bug
 # when the doc means the file to be there.
 ALLOWED = {
+    "docs/rules.md":
+        "CLAUDE.md and text-pass.md §7 record it being DELETED with the in-game manual (21 Dec 2026)",
+    "tools/dump_rules_doc.gd":
+        "text-pass.md §7 records it being DELETED with the in-game manual (21 Dec 2026)",
     "data/items2.0/barricade.tres":
         "cards-design.md §5.1 records this being DELETED when Barricade became a card",
     "scripts/events/EventModal.gd":

@@ -2,8 +2,8 @@
 
 How the Godot project is put together: the autoload singletons, every screen and
 what it is for, the window, how content is loaded, Luck, and the conventions the
-code follows. For what the game *is*, read [`rules.md`](rules.md); for why each
-rule is the way it is, [`games-first-redesign.md`](games-first-redesign.md)
+code follows. For what the game *is* and why each rule is the way it is, read
+[`games-first-redesign.md`](games-first-redesign.md)
 (the canonical spec — `§N` below refers to it). This page was the bulk of the
 README until the README was split on 20 Oct 2026.
 
@@ -65,7 +65,7 @@ ordinary scene.
 
 - **`MainMenu.gd`** — three buttons under the title, spelled in logo letters like
   it: **🎮 Play** (Start Run, the **Continue** list of saved runs, Custom Run),
-  **📖 Extras** (the manual, Collection, Run History, Tier List, Achievements,
+  **📖 Extras** (Collection, Run History, Tier List, Achievements,
   Customization) and **⚙ Settings**; each of the first two swaps the row for its
   list (`show_list`). The profile, the radio and **Quit Game** are in corners. Quitting from
   here doesn't confirm: nothing is live on the menu and the saves are already on
@@ -155,16 +155,6 @@ ordinary scene.
     difference is the whole of what the kind withholds. A pill's popup shows
     **both doses**, since the 5% horse roll is the same colour and the same
     identification.
-  - **`HowToPlayScreen.gd`** — **📖 How to Play**, the written manual: a chapter
-    list down the left, one chapter down the right. Every word of it is data in
-    **`HowToPlayText.gd`**, which the screen draws and does not read — so the
-    text, which changes every time the build does, is edited without touching
-    layout code. The manual's **numbers are interpolated from the constants that
-    govern them** (`GameLoop2.SHIELDS_PER_GAME`, `RunDifficulty.FAR_HOPS`,
-    `ShopSystem.BASE_PRICE`, `ShopSystem.STOCK_SLOTS` …), and `test_how_to_play.gd`
-    asserts the prose still quotes them, so a balance change cannot leave the
-    manual lying. The menu's **bottom-left corner is its table of contents** —
-    built from the same array, opening chapters **by id** rather than by index.
   - **`CustomRunScreen.gd`** — **⚙ Custom Run**: build a run out of a chosen set of
     games. Three columns, because there are three independent questions — what
     **the map** is made of, which of those may be **the start**, and which may be
@@ -335,7 +325,8 @@ ordinary scene.
   MENU, so answering "what does this item do", "have I met this enemy" or "how
   does this actually work" meant abandoning the run to go and look. Ordered by
   what the entry does to the run, nearest-first:
-  - **Information** — 📖 How to Play, ▣ Collection, 🏆 Tier List. Changes nothing,
+  - **Information** — ▣ Collection, 🏆 Tier List (📖 How to Play went with the
+    manual, 21 Dec 2026). Changes nothing,
     and it is the group opened mid-decision, so it is the one the cursor lands on.
   - **This run** — 💾 Save run, ⟳ New run.
   - **Game** — ⚙ Settings, ← Main menu, ⏻ Exit game. Last, and furthest from the

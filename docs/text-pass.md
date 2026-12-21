@@ -64,7 +64,7 @@ In code:
 
 | where | size |
 |---|---|
-| the in-game manual, `scripts/ui/HowToPlayText.gd` (generates `docs/rules.md`) | ~51,000 characters, 844 strings, 15 chapters |
+| the in-game manual (cut 21 Dec 2026, see Section 7) | ~51,000 characters, 844 strings, 15 chapters |
 | `scripts/redesign2/Overworld2.gd` (verb and button tooltips) | ~7,100 characters, 114 strings |
 | `Collection.gd`, `SettingsModal.gd`, `BattlefieldView.gd`, `GameChoiceModal.gd`, `ReportChecklist.gd` | 1,500–3,100 each |
 | about 25 other screens | under 1,500 each |
@@ -99,8 +99,7 @@ Every section follows the same steps:
    19 Dec 2026).
 4. **Apply.** Make the change upstream: sheet text goes through
    `tools/_xlsx_surgery.py` (never openpyxl) and is then regenerated; goal text
-   is changed in `goals` only; manual text is changed in `HowToPlayText.gd` and
-   `docs/rules.md` is regenerated with `tools/dump_rules_doc.gd`.
+   is changed in `goals` only.
 5. **Check.** Run `apply_goals_sheet.py --check`, `check_data_sync.py`, the
    section's test files, and the `verify` skill on one screen that shows the
    text.
@@ -240,14 +239,14 @@ The owner, 19 Dec 2026: leave events alone.
 - [x] Done 21 Dec 2026 (`tools/oneshots/_text_pass_places.py`): the 8 location lines and 3 mechanics, shortened. A location line marks its parts `[good]...[/good]` and `[bad]...[/bad]`, drawn green and red wherever it is shown (`LocationData.rich_description`; the plain `description` has the markers taken out by the generator). Characters (their quotes), players and achievements were already short and are unchanged. Was: `locations` (8), `characters` (12), `players` and `mechanics` (3, the
       longest is 263), `achievements` (11).
 
-### Section 7: The in-game manual
+### Section 7: The in-game manual (cut)
 
-- [ ] `HowToPlayText.gd`, one chapter at a time, largest first: Enemies are
-      goals, What you carry, Playing the game, Choosing where to go, Players,
-      the board.
-- [ ] Once a rule is a keyword, the manual can point to it instead of
-      explaining it again.
-- [ ] Regenerate `docs/rules.md`. `test_rules_doc.gd` holds it.
+- [x] **Cut, not shortened** (the owner, 21 Dec 2026: "I don't really like the
+      in game manual at all, just cut it. Eventually I'll add a tutorial to
+      replace it"). `HowToPlayText.gd`, `HowToPlayScreen.gd`,
+      `HowToPlayMarkdown.gd`, the Extras button, the run menu's entry,
+      `docs/rules.md` and `tools/dump_rules_doc.gd` are gone, with the tests
+      that held them. The cards and their keywords are what a player reads.
 
 ### Section 8: UI strings in code
 
