@@ -845,7 +845,11 @@ object pools all walk that one ladder.
 **What the player sees.** A `🍀 Luck` chip sits with the verbs under the
 offering, and any button quoting odds quotes the ones Luck **will actually
 roll** — `Stats.effective_chance`. A button that said 6.7% to a player holding a
-Clover would be lying to them about the thing they bought it for.
+Clover would be lying to them about the thing they bought it for. So does a
+piece of loot's own text ("When you gain Gold: 16% chance ..."): `LiveNumbers`
+rewrites each percent the piece really rolls (`LootSystem.chance_favours`, read
+off its effects) to what Luck makes it, green when that is better for you and
+red when worse (the owner, 21 Dec 2026).
 
 **Where it comes from.** The **Clover** (Uncommon, `items2.0`) is `+1 Luck` as a
 passive bonus, so the Luck goes away with the item. The **Lucky Hat** (Common) is

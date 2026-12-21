@@ -16,6 +16,15 @@ extends RefCounted
 #           adjacent to this Gains +1 Stun" is an aura on a weapon, not a stun.
 #   SHIELD  "+1 Temporary Shield", "+2 Shields" — a Shield gain, which an upgrade
 #           moves and Dexterity on you grows (GameState.grant_run_stat).
+#   CHANCE  "16% chance", "5% chance", "+10% chance" — a roll the piece makes,
+#           which Luck steers (Stats.effective_chance; the owner, 21 Dec 2026:
+#           "make sure that the players luck changes the percentage"). Only the
+#           percents the piece really ROLLS are touched: the caller hands over
+#           `chances`, its rolled percents and which way each one is good for you
+#           (`LootSystem.chance_favours`), so "Shop prices are 50% off" or "50% or
+#           below Max Health" never move. A roll that is bad for you (Candy Bag's
+#           10% Boss) is GREEN when Luck brings it DOWN: the colour says better or
+#           worse, as it does for every other number here.
 #
 # Each number is handed to a callable that answers what it is NOW; one that moved
 # is rewritten, and in `rich` mode coloured — SUCCESS above the sheet's number,
@@ -30,6 +39,7 @@ extends RefCounted
 static var _stun_after: RegEx    # "Apply Stun 1"
 static var _stun_before: RegEx   # "Apply 1 Stun", "apply +1 Stun"
 static var _shield: RegEx        # "+1 Temporary Shield", "+2 Shields"
+static var _percent: RegEx       # "16%", "12.5%"
 
 static func _compile() -> void:
 	if _shield != null:
@@ -37,6 +47,7 @@ static func _compile() -> void:
 	_stun_after = RegEx.create_from_string("(?i)\\bapply\\s+stun\\s+(\\+?)(\\d+)")
 	_stun_before = RegEx.create_from_string("(?i)\\bapply\\s+(\\+?)(\\d+)\\s+stun\\b")
 	_shield = RegEx.create_from_string("(\\+)(\\d+)(?=\\s+(?:Temporary\\s+)?Shields?\\b)")
+	_percent = RegEx.create_from_string("()(\\d+(?:\\.\\d+)?)%")
 
 # Does `text` carry this file's colour markup? HoverCard and `body` ask, to know
 # whether to draw a RichTextLabel; plain prose never contains it.
@@ -45,11 +56,24 @@ static func is_rich(text: String) -> bool:
 
 # `text` with every Stun number passed through `stun` and every Shield number
 # through `shield` (int -> int, the sheet's number in, the live one out).
-static func rewrite(text: String, stun: Callable, shield: Callable, rich: bool = false) -> String:
+#
+# `chances` maps a percent the piece rolls (float) to the Stats.Favour it rolls
+# with; the percents in the text that it names are shown as Luck makes them.
+static func rewrite(text: String, stun: Callable, shield: Callable, rich: bool = false,
+		chances: Dictionary = {}) -> String:
 	if text == "":
 		return text
 	_compile()
 	var spans: Array = []
+	if not chances.is_empty():
+		for m in _percent.search_all(text):
+			var base: float = float(m.get_string(2))
+			if not chances.has(base):
+				continue
+			var favour: int = int(chances[base])
+			spans.append({"from": m.get_start(2), "to": m.get_end(2), "pct": true,
+				"base": base, "now": Stats.effective_chance(base, favour),
+				"good_up": favour != Stats.Favour.LOW})
 	for re in [_stun_after, _stun_before]:
 		for m in (re as RegEx).search_all(text):
 			spans.append({"from": m.get_start(1), "to": m.get_end(2),
@@ -62,6 +86,10 @@ static func rewrite(text: String, stun: Callable, shield: Callable, rich: bool =
 	spans.sort_custom(func(a, b): return int(a["from"]) < int(b["from"]))
 	var moved: bool = false
 	for sp in spans:
+		if sp.get("pct", false):
+			# Moved only once the shown number would read differently.
+			moved = moved or _pct(float(sp["now"])) != _pct(float(sp["base"]))
+			continue
 		sp["now"] = int((sp["fn"] as Callable).call(int(sp["base"])))
 		moved = moved or int(sp["now"]) != int(sp["base"])
 	if not moved:
@@ -73,7 +101,10 @@ static func rewrite(text: String, stun: Callable, shield: Callable, rich: bool =
 		if from < at:
 			continue   # overlapping matches cannot happen; this is the guard if one does
 		out += _plain(text.substr(at, from - at), rich)
-		out += _number(int(sp["base"]), int(sp["now"]), bool(sp["sign"]), rich)
+		if sp.get("pct", false):
+			out += _chance(float(sp["base"]), float(sp["now"]), bool(sp["good_up"]), rich)
+		else:
+			out += _number(int(sp["base"]), int(sp["now"]), bool(sp["sign"]), rich)
 		at = int(sp["to"])
 	out += _plain(text.substr(at), rich)
 	return out
@@ -85,6 +116,17 @@ static func _number(base: int, now: int, signed: bool, rich: bool) -> String:
 	if not rich or now == base:
 		return s
 	return colored(s, now > base)
+
+# A rolled percent as Luck makes it ("16" -> "22.7"), to one decimal like the
+# events' odds (EventSystem.percent_text). Green when it moved in your favour.
+static func _chance(base: float, now: float, good_up: bool, rich: bool) -> String:
+	var s: String = _pct(now)
+	if not rich or s == _pct(base):
+		return s
+	return colored(s, (now > base) == good_up)
+
+static func _pct(value: float) -> String:
+	return String.num(snappedf(value, 0.1), 1).trim_suffix(".0")
 
 # A word in the up or down colour — the same two every live number uses.
 static func colored(s: String, up: bool) -> String:

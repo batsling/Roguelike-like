@@ -37,7 +37,20 @@ func text() -> String:
 		out = out.replace("{buffs}", _status_names(true))
 	if out.contains("{debuffs}"):
 		out = out.replace("{debuffs}", _status_names(false))
+	if out.contains("{structures}"):
+		out = out.replace("{structures}", _structure_names())
 	return out
+
+# Every trinket tagged `structure` (docs/loot-passives.md §21), "A, B and C".
+static func _structure_names() -> String:
+	var names: Array = []
+	for t in Data.all_trinkets():
+		if (t as TrinketData).tags.has("structure"):
+			names.append(t.display_name)
+	names.sort()
+	if names.size() <= 1:
+		return "".join(names)
+	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
 static func _status_names(buffs: bool) -> String:
 	var names: PackedStringArray = PackedStringArray()

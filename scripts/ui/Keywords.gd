@@ -208,7 +208,23 @@ static func loot_text(entry: Dictionary) -> String:
 	var curse: CardData = GameState.curse_def(entry)
 	if curse != null:
 		text += "\n" + " ".join(curse.keywords)
+	var tagged: Array = of_tags(LootPassives.def_for(entry))
+	if not tagged.is_empty():
+		text += "\n" + " ".join(tagged)
 	return text
+
+# The keywords a piece IS by its sheet row's tags, whether its sentence says them
+# or not: a trinket tagged `food` is Food (Bag Lunch, the owner 21 Dec 2026), one
+# tagged `structure` a Structure. Any tag that names a keyword counts.
+static func of_tags(def: Resource) -> Array:
+	var out: Array = []
+	if def == null or not ("tags" in def):
+		return out
+	for tag in def.get("tags"):
+		var keyword: KeywordData = Data.get_keyword(StringName(String(tag)))
+		if keyword != null and not out.has(keyword.display_name):
+			out.append(keyword.display_name)
+	return out
 
 # One keyword chip: its art, its name, and the content's own words on hover.
 static func chip(entry: Dictionary) -> Control:
