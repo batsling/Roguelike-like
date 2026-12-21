@@ -142,7 +142,7 @@ Done 20 Dec 2026: 32 cells in `items`, `trinkets`, `bags`, `potions` and
 - [x] "until the end of the next combat" → "until the next game ends".
 - [x] Fading and Undying count games, not combats.
 - [ ] Not answered yet: `items`' Sorting category "Combat" (Censer, Ripple
-      Basin), and `data/stats/`, 7 combat-era files nothing loads.
+      Basin), and `data/stats/` (deleted 21 Dec 2026: 13 combat-era files loaded into a list nothing read).
 
 ### Section 2: Statuses, tiles, units (most repeated rules)
 

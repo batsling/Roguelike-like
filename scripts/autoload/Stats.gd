@@ -4,18 +4,15 @@ extends Node
 # this autoload (damage/status resolution, addons, vorpal, bleed, crit, per-mode
 # combat knobs) is gone with the combat scenes. What remains is the run-stat
 # machinery the surviving layers still read:
-#   * StatDefinition loading + get_value (base + item bonuses + mirror/floor/
-#     multiplier folding) for the HUD / Collection / RewardScreen display.
+#   * get_value (base + item bonuses + mirror/floor/multiplier folding) for the
+#     HUD / Collection / RewardScreen display.
 #   * LUCK — every random decision in the run rolls through one of the four
 #     functions in the Luck section below. See the comment there; it is the one
 #     stat that touches everything else.
 #   * note_max_hp_change (Constitution auto-gain) + the harvesting gold payout.
 # docs/archive/stat-dispatcher.md is the combat-era design it began as.
 
-var _stat_defs: Dictionary = {}     # StringName -> StatDefinition
-
 func _ready() -> void:
-	_load_stat_defs()
 	# Harvesting payout: beating a game grants gold equal to the stat.
 	TriggerBus.game_beaten.connect(_on_game_beaten)
 
@@ -25,20 +22,6 @@ func _on_game_beaten(_ctx: Dictionary) -> void:
 		return
 	GameState.change_gold(harvest)
 	GameLog.add("Harvesting: +%d gold." % harvest, Color(1.0, 0.85, 0.3))
-
-func _load_stat_defs() -> void:
-	var dir := DirAccess.open("res://data/stats/")
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var fname: String = dir.get_next()
-	while fname != "":
-		if not dir.current_is_dir() and (fname.ends_with(".tres") or fname.ends_with(".res")):
-			var res: Resource = load("res://data/stats/" + fname)
-			if res is StatDefinition and res.id != &"":
-				_stat_defs[res.id] = res
-		fname = dir.get_next()
-	print("[Stats] Loaded %d stat definitions" % _stat_defs.size())
 
 # ---------------------------------------------------------------------------
 # Universal lookups
