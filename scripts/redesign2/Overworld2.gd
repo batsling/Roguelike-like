@@ -1539,7 +1539,7 @@ func open_choice(index: int) -> GameChoiceModal:
 		"pace": turn_note(choice),
 		"shields": GameLoop2.shields_for_game(choice["game"]),
 		"enemy_hidden": _enemy_hidden(choice),
-		"hidden_note": "The Runic Dome hides what is waiting there. You are routing on the game alone — the enemy, its goal and its damage are all found out on arrival.",
+		"hidden_note": "The Runic Dome hides what's here. You'll see the enemy, its goal and damage on arrival.",
 		"bodies": _bodies_note(choice),
 		"extra_bodies": maxi(_offering.bodies_expected(choice) - 1, 0) if _offering != null else 0,
 	}
@@ -1554,8 +1554,8 @@ func open_choice(index: int) -> GameChoiceModal:
 		notes["action_text"] = ("▶  Stay at %s" if staying else "◀  Head back to %s") % game.display_name
 		notes["action_tip"] = ("Carry on from here — the next offering is drawn from %s's neighbours."
 			if staying else "Return to %s and carry on from there.") % game.display_name
-		notes["move_note"] = ("You are already standing here. Nothing spawns — this only decides which game's neighbours the next offering is drawn from."
-			if staying else "Nothing spawns on arrival. You go back to where the detour started and choose again from there.")
+		notes["move_note"] = ("You're already here. Nothing spawns; the next offering comes from this game's neighbours."
+			if staying else "Nothing spawns. Go back to where the detour started and choose again.")
 	var modal := GameChoiceModal.open(self, index, choice, notes)
 	_choice_modal = modal
 	modal.chose.connect(pick)
@@ -3924,8 +3924,7 @@ func _paint_shop_btn_face() -> void:
 	_shop_btn.visible = _shop_here != &"" or can_open
 	_shop_btn.text = "🛒  Open Shop" if can_open else "🛒  Shop"
 	if can_open:
-		_shop_btn.tooltip_text = ("The shop bar is full. Open a shop at this game — it stays "
-			+ "here for the rest of the run.")
+		_shop_btn.tooltip_text = "The shop bar is full. Open a shop here for the rest of the run."
 	elif _shop_here != &"" and ShopSystem.has_seen(_shop_here):
 		_shop_btn.tooltip_text = ShopSystem.headline(_shop_here)
 	else:
@@ -4168,9 +4167,8 @@ func _refresh_split_panel() -> void:
 	if int(RunTimer.paused) != _split_paused_shown:
 		_split_paused_shown = int(RunTimer.paused)
 		_split_pause_btn.text = "▶" if RunTimer.paused else "⏸"
-		_split_pause_btn.tooltip_text = ("The clock is stopped. Nothing else about the "
-			+ "run is paused — the board and the tracker still work.") if RunTimer.paused \
-			else "Stop the clock. It counts real time, so a break costs the run nothing."
+		_split_pause_btn.tooltip_text = "The clock is stopped. Nothing else is paused." \
+			if RunTimer.paused else "Stop the clock for a break."
 		_split_total.add_theme_color_override("font_color",
 			UITheme.GOLD if RunTimer.paused else UITheme.TEXT_DIM)
 
@@ -5036,7 +5034,7 @@ func _open_arrival_card(announce: String = "") -> GameChoiceModal:
 		"pace": turn_note(_chosen),
 		"shields": GameLoop2.shields_for_game(game),
 		"enemy_hidden": _enemy_hidden(_chosen),
-		"hidden_note": "The Runic Dome hides what is waiting here. You found the game; the enemy, its goal and its damage are found out as you play.",
+		"hidden_note": "The Runic Dome hides what's here. You'll see the enemy, its goal and damage as you play.",
 		"bodies": _bodies_note(_chosen),
 		"arrival": true,
 		"arrival_note": announce,
@@ -7932,7 +7930,7 @@ func _paint_hunger_chip() -> void:
 		_eat_btn.visible = on and not food.is_empty()
 		_eat_btn.disabled = HungerSystem.is_full()
 		_eat_btn.tooltip_text = ("You are full." if HungerSystem.is_full() else
-			"Eat a piece of food from your pack or relics: +1 Hunger, and it is gone.")
+			"Eat a food from your pack or relics for +1 Hunger.")
 	if not on:
 		return
 	var h: int = GameState.hunger
@@ -7956,9 +7954,8 @@ func _paint_hunger_chip() -> void:
 			pip.modulate = Color(UITheme.DANGER, 0.55)
 		else:
 			pip.modulate = HUNGER_EMPTY
-	_hunger_chip.tooltip_text = ("Hunger %d/%d. Each game you finish costs 1. At 0, "
-		+ "finishing a game or losing a run costs %d Health. Drink a potion or eat "
-		+ "food for +1.") % [h, HungerSystem.MAX, HungerSystem.STARVE_DAMAGE]
+	_hunger_chip.tooltip_text = ("Hunger %d/%d. -1 for each game you finish, +1 from a "
+		+ "potion or food. At 0, finishing a game or losing a run costs %d Health.") % [h, HungerSystem.MAX, HungerSystem.STARVE_DAMAGE]
 
 const HUNGER_PIP := 18
 
@@ -8073,9 +8070,8 @@ func _build_gold_chip() -> Control:
 	_gold_chip = Label.new()
 	_gold_chip.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
 	_gold_chip.add_theme_color_override("font_color", UITheme.COIN_GOLD)
-	_gold_chip.tooltip_text = ("Gold. +%d for every enemy you defeat, +%d for a boss."
-		+ "\nSpent at the shops standing on the map's biggest games."
-		+ "\nIt does not carry over — a run ends with whatever you didn't spend.") % [
+	_gold_chip.tooltip_text = ("Gold. +%d per enemy you defeat, +%d per boss."
+		+ "\nSpend it at shops; it's lost when the run ends.") % [
 			GameLoop2.GOLD_PER_ENEMY, GameLoop2.GOLD_PER_BOSS]
 	wrap.add_child(_gold_chip)
 	_paint_gold_chip()
@@ -8177,20 +8173,18 @@ func _paint_shop_bar() -> void:
 	_shop_bar_chip.add_theme_stylebox_override("hover",
 		UITheme.flat(green.lerp(UITheme.BG, 0.42), 8, 0, 2, green.lerp(Color.WHITE, 0.3)))
 	_shop_bar_chip.add_theme_stylebox_override("pressed", rest)
-	var tip: String = ("The shop bar. Every enemy you defeat fills it by one (a bomb doesn't); "
-		+ "full, it opens a shop at any game that has none, and that shop stays there for "
-		+ "the rest of the run. One shop a game. Each shop opened puts the next one a kill "
-		+ "further off.\n\n")
+	var tip: String = ("Each enemy you defeat fills this by 1 (bombs don't). When full, it "
+		+ "opens a shop at a game without one, for the rest of the run. Each shop makes "
+		+ "the next one cost 1 more kill.\n\n")
 	if not between and not GameLoop2.run_over and (shop_here or can_open):
-		tip += ("There is a shop here" if shop_here else "Full") \
-			+ " — the 🛒 button comes up under the games to choose from once this " \
-			+ "game is over. A shop is only walked into between games."
+		tip += ("Shop here" if shop_here else "Full") \
+			+ ": its 🛒 button appears after this game."
 	elif shop_here:
-		tip += "There is a shop here — the 🛒 Shop button under the games walks in."
+		tip += "Shop here: press 🛒 Shop below the games."
 	elif can_open:
-		tip += "Full. The 🛒 Open Shop button under the games opens one here."
+		tip += "Full: press 🛒 Open Shop below the games."
 	elif full:
-		tip += "Full — kills past it are lost. This game has a shop already, or you are not at one."
+		tip += "Full. Extra kills are lost until you can open a shop."
 	else:
 		tip += "%d more to go." % (target - GameState.shop_bar)
 	_shop_bar_chip.tooltip_text = tip
@@ -8213,9 +8207,8 @@ func _paint_health_chip() -> void:
 		# The tooltip goes on the pair rather than on Health: they are two readings
 		# in one chip, and hovering the shield to be told about your Health is the
 		# chip answering the wrong question.
-		var tip: String = ("%s — gained off the board, used after the game's own "
-			+ "Temporary Shields are gone, and they never expire. No clock on "
-			+ "these.") % GameState.shields_text(shields)
+		var tip: String = ("%s. They last all run and break after this game's "
+			+ "Temporary Shields.") % GameState.shields_text(shields)
 		_shield_chip.tooltip_text = tip
 		_shield_chip_art.tooltip_text = tip
 		# A TextureRect ignores the mouse by default (UITheme.crisp_tex), and a
@@ -8349,22 +8342,22 @@ func _refresh_select_stats() -> void:
 	if GameState.bash > 0 or _armed_verb == &"bash":
 		_select_stats.add_child(_stat_chip("⛏ Bash %d" % GameState.bash, GameState.bash,
 			BASH_ORANGE,
-			"Destroy an offered game outright — it leaves the pool for good and another connected game takes the slot.\nNot the Amulet: it is the way home.\nClick, then click the game you want gone.",
+			"Destroy an offered game. Another connected game takes its slot. Not the Amulet.",
 			arm_bash, _armed_verb == &"bash"))
 	if GameState.dash_charges > 0 or _dash_mode:
 		_select_stats.add_child(_stat_chip("⚡ Dash %d" % GameState.dash_charges,
 			GameState.dash_charges, DASH_BLUE,
-			"Ignore the offering and travel to ANY connected game.\nClick to pick your destination.",
+			"Travel to any connected game, ignoring the offering.",
 			dash if not _dash_mode else Callable()))
 	if GameState.transmute > 0 or _armed_verb == &"transmute":
 		_select_stats.add_child(_stat_chip("⚗ Transmute %d" % GameState.transmute, GameState.transmute,
 			UITheme.ACCENT,
-			"Swap an offered game for a random off-graph game of the same type.\nClick, then click the game you want swapped.",
+			"Swap an offered game for a random off-map game of the same type.",
 			arm_transmute, _armed_verb == &"transmute"))
 	if GameState.scramble > 0:
 		_select_stats.add_child(_stat_chip("🎲 Scramble %d" % GameState.scramble, GameState.scramble,
 			UITheme.GOLD,
-			"Redraw the whole offering — new games in the slots, each with a fresh goal-enemy.",
+			"Redraw the whole offering: new games, each with a new enemy.",
 			scramble))
 	# Luck rides with the verbs rather than in the header beside Health and Gold,
 	# because it is not a resource you spend — it is a thing that is true about
@@ -8375,8 +8368,8 @@ func _refresh_select_stats() -> void:
 	if luck != 0:
 		_select_stats.add_child(_stat_chip("🍀 Luck %d" % luck, luck, LUCK_GREEN,
 			Stats.luck_summary(luck) + "\n"
-			+ "Rarity ladders, event gambles, machine odds, a lost run's spawn — "
-			+ "anything with a better side to land on.\nA 25%% chance is really %s%% at this much Luck."
+			+ "Helps every roll with a better side: rarity, events, machines, a lost run's spawn."
+			+ "\nA 25%% chance is %s%% for you."
 			% EventSystem.percent_text(Stats.effective_chance(25.0, Stats.Favour.HIGH))))
 	# RIFT KEYS (docs/rifts-design.md §8), a readout rather than a button: a key is
 	# spent by TAKING a rift card, which the offering deals into its empty slots
@@ -8385,8 +8378,7 @@ func _refresh_select_stats() -> void:
 	# (5 Nov 2026) the owner kept Keys out of it.
 	_select_stats.add_child(_stat_chip("🗝 Keys %d" % GameState.keys, GameState.keys,
 		UITheme.RIFT,
-		"Rift Keys. While you hold one, every slot the offering leaves empty is dealt a rift card: a game from beyond the map, and the game two hops away its rift leads to.
-Taking a rift card spends a key, and the rift only goes one way."))
+		"Rift Keys. While you hold one, empty offering slots get rift cards: games from off the map. Taking one spends a key. Rifts are one-way."))
 
 # The pack strip above the board is built by PackStrip; the page owns the
 # container and decides WHEN it is redrawn, the strip decides what goes in it.
@@ -9952,8 +9944,8 @@ func _refresh_attempts() -> void:
 	# strip still owes the player is the half of the rule the button's "+1 Enemy
 	# Turn" cannot say — that a lost run does not spend one — and that rides the
 	# count, which is the thing a lost run does move.
-	_attempt_count.tooltip_text = ("Your shields do not go when you lose a run — only "
-		+ "a hit takes one.\nThey are drawn over your character on the board: %s, and %s.") % [
+	_attempt_count.tooltip_text = ("Losing a run doesn't cost Shields; only hits do."
+		+ "\nOn your character: %s and %s.") % [
 			GameState.temp_shields_text(left), GameState.shields_text(bonus)]
 	var live: bool = _phase == Phase.PLAYING and not GameLoop2.run_over
 	_attempt_btn.disabled = not live or _resolving
@@ -10013,10 +10005,7 @@ func _clear(box: Control) -> void:
 func _build_map_button() -> Button:
 	var b := HoverButton.new()
 	b.text = "🗺  Map"
-	b.tooltip_text = ("The road from here to the Amulet. Open from anywhere, "
-		+ "including mid-game.") if not RUN_ATLAS else ("The star chart: every game "
-		+ "in the run's catalog, with the road ahead drawn over it. Open from "
-		+ "anywhere, including mid-game.")
+	b.tooltip_text = "The road from here to the Amulet. Opens any time."
 	b.pressed.connect(open_map)
 	_header_map_btn = b
 	return b
@@ -10047,8 +10036,7 @@ func open_radio() -> Node:
 func _build_history_button() -> Button:
 	var b := HoverButton.new()
 	b.text = "🕮  History"
-	b.tooltip_text = ("Everything that has happened this run, newest first and "
-		+ "grouped by the game you were on. Open from anywhere, including mid-game.")
+	b.tooltip_text = "Everything that happened this run, newest first, by game. Opens any time."
 	b.pressed.connect(open_history)
 	_header_history_btn = b
 	return b
@@ -10162,9 +10150,8 @@ func menu_action(id: int) -> void:
 func prompt_quit() -> ConfirmationDialog:
 	var dlg := ConfirmationDialog.new()
 	dlg.title = "Exit game"
-	dlg.dialog_text = ("Leave the game?\n\nThis run is autosaved up to your last move, "
-		+ "so Continue will pick it back up. Save it under a name to keep it in the "
-		+ "save list as well.")
+	dlg.dialog_text = ("Leave the game?\n\nYour run is autosaved, so Continue picks it "
+		+ "back up. Save it under a name to also keep it in the save list.")
 	# Wrapped to the size it is popped at below. Unwrapped, the second paragraph
 	# is one line, and the dialog stretched to nearly the width of the screen.
 	dlg.dialog_autowrap = true

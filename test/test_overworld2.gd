@@ -1602,7 +1602,7 @@ func test_ticking_an_attempt_gives_the_board_a_turn_and_leaves_the_shields() -> 
 	# that rule is a line on the count the press does move.
 	assert_true(_ui._attempt_btn.text.contains("Enemy Turn"),
 		"the button says what a tick does: %s" % _ui._attempt_btn.text)
-	assert_true(_ui._attempt_count.tooltip_text.contains("do not go when you lose a run"),
+	assert_true(_ui._attempt_count.tooltip_text.contains("Losing a run doesn't cost Shields"),
 		"and the count says a lost run leaves the shields alone: %s"
 			% _ui._attempt_count.tooltip_text)
 	assert_false(GameLoop2.last_attempt_turn.is_empty(),

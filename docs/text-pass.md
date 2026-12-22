@@ -250,7 +250,9 @@ The owner, 19 Dec 2026: leave events alone.
 
 ### Section 8: UI strings in code
 
-- [ ] `Overworld2.gd`'s verb and button tooltips (114 strings).
+- [x] `Overworld2.gd`'s verb, chip, shop bar and button tooltips (batch 1,
+      22 Dec 2026). The verbs drop "Click, then click…"; the Atlas's dead
+      map tooltip is gone.
 - [ ] `Collection.gd`, `SettingsModal.gd`, `BattlefieldView.gd`,
       `GameChoiceModal.gd`, `ReportChecklist.gd`.
 - [ ] The rest, by size.

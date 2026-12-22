@@ -977,7 +977,7 @@ func _build_enemy_block(game: GameData) -> Control:
 	if bool(_notes.get("enemy_hidden", false)):
 		var hidden := Label.new()
 		hidden.text = String(_notes.get("hidden_note",
-			"The Runic Dome hides what is waiting there."))
+			"The Runic Dome hides what's here."))
 		hidden.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hidden.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 		hidden.add_theme_color_override("font_color", UITheme.TEXT_DIM)
