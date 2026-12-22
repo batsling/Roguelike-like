@@ -258,7 +258,11 @@ The owner, 19 Dec 2026: leave events alone.
       charge slides a frozen body as far as it can once its free push is spent.
 - [x] `Collection.gd`, `SettingsModal.gd` (batch 3, 22 Dec 2026). No colour,
       bottle or material counts in the Collection notes (they go stale).
-- [ ] The rest, by size.
+- [x] Batch 4 (22 Dec 2026): offering flags, boss notice, bag tab, inventory
+      list, Push verb (now names frozen bodies), graveyard, map rift line,
+      Customize, Custom Run seed, Radio, Profiles.
+- [ ] The rest, by size (`CompletionStats`, `GameStats`, `EnemyNoteModal`,
+      `LootUseModal`, `PlaySession2`, `StartPicker` and smaller).
 
 ## Decisions
 

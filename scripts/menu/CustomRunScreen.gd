@@ -375,7 +375,7 @@ func _seed_block() -> Control:
 	head.text = "SEED"
 	head.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	head.add_theme_color_override("font_color", UITheme.ACCENT)
-	head.tooltip_text = "Optional. The same number deals the same run: the same Amulet, opening cards and drops. Blank deals a fresh one."
+	head.tooltip_text = "Optional. The same number gives the same run. Leave blank for a new one."
 	head.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_child(head)
 

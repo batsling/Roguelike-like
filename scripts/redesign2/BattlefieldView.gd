@@ -1629,7 +1629,7 @@ func hero_verb_hover(verb: StringName) -> Dictionary:
 		# the only way to leave Sticky Bombs' Web under one.
 		card["lines"] = ["Blow up any tile. An enemy there takes 1 damage; a boss takes none."]
 	else:
-		card["lines"] = ["Move one enemy 1 cell: back, forward or into another lane."]
+		card["lines"] = ["Move one enemy 1 cell, or slide a frozen body as far as it goes."]
 	return card
 
 # --- the toolbar ------------------------------------------------------------

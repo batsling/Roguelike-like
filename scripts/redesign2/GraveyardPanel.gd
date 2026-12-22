@@ -102,8 +102,7 @@ func setup() -> void:
 	var blurb := Label.new()
 	# Said plainly, because it is the reason the panel is worth opening rather
 	# than a decoration on it.
-	blurb.text = ("Everything you have put down this run — however it went down. " +
-		"A Necromancer raises from this list, so what is in here can come back.")
+	blurb.text = "Every enemy you've beaten this run. A Necromancer can raise them again."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(PANEL_WIDTH - 40, 0)
 	blurb.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
@@ -143,8 +142,7 @@ func embedded(card_host: Node) -> Control:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(self)
 	var blurb := Label.new()
-	blurb.text = ("Everything you have put down this run — however it went down. " +
-		"A Necromancer raises from this list, so what is in here can come back.")
+	blurb.text = "Every enemy you've beaten this run. A Necromancer can raise them again."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	blurb.add_theme_color_override("font_color", UITheme.TEXT_DIM)

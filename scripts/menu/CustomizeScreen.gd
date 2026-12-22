@@ -219,7 +219,7 @@ func _say(text: String) -> void:
 # --- characters -------------------------------------------------------------------
 
 func _build_characters() -> void:
-	_say("Costumes are earned as rank-up rewards from the games they come from and the characters from those games. The icon and the full portrait are chosen separately.")
+	_say("Costumes are rank-up rewards from their games. Pick the icon and portrait separately.")
 	for ch in _costume_roster():
 		var block := VBoxContainer.new()
 		block.name = "Character_%s" % ch.id
@@ -372,10 +372,10 @@ static func hat_tiles(pl: PlayerData, side: int, on_change: Callable) -> Array:
 func _build_icons() -> void:
 	_fill_icon_sub_tabs()
 	if _icon_sub == ICON_SUB_STATUSES:
-		_say("A status icon is drawn wherever that status is shown: on you, on an enemy, on its hover card and on the checklist.")
+		_say("A status icon shows everywhere that status does.")
 		_build_status_icons()
 		return
-	_say("Each stands in for its symbol everywhere it is drawn. A difficulty icon replaces the 🏆 and carries the Fracture number; Risk of Rain 2's changes with the level. A chest icon replaces the 🎁; a set of several changes with the chest's size. A Health icon is your heart and every enemy's.")
+	_say("Each replaces its symbol everywhere. Difficulty icons replace 🏆 and show the Fracture; chest icons replace 🎁 and can change with chest size. A Health icon is used for you and every enemy.")
 	for kind in CosmeticCatalog.KINDS:
 		var block := VBoxContainer.new()
 		block.name = "Kind_%s" % kind
@@ -466,7 +466,7 @@ static func slot_tiles(slot_key: String, default_tex: Texture2D, default_glyph: 
 	var rolled: Dictionary = Cosmetics.costume_or_icon(slot_key) if chosen == Cosmetics.RANDOM else {}
 	var random_tip := "Random — a different one every run, from the default and every look unlocked here."
 	if slot_key.begins_with("icon:"):
-		random_tip = "Random — a different one every run, from every game's icon unlocked here (the default only while none is)."
+		random_tip = "Random: a different unlocked icon every run."
 	if chosen == Cosmetics.RANDOM:
 		random_tip += "\nThis run: %s" % (String(rolled["name"]) if not rolled.is_empty() else "the default")
 	var r := tile(null, "🎲", chosen == Cosmetics.RANDOM, false, false, random_tip,
@@ -526,7 +526,7 @@ static func set_hover(e: Dictionary, locked: bool) -> Dictionary:
 # --- title letters ----------------------------------------------------------------
 
 func _build_letters() -> void:
-	_say("Switch a game's letters, or single letters, off to keep them out of the main menu's title. Whatever is left has to be able to spell the title and the subtitle.")
+	_say("Turn letters off to keep them out of the menu title. What's left must still spell the title and subtitle.")
 	var by_game := {}
 	var p := TitleLetters.pool()
 	for folder in p:
