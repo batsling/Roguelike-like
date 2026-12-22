@@ -506,8 +506,8 @@ func _count_chip(n: int, done: int, color: Color) -> Control:
 		color, UITheme.FONT_LABEL)
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
-	chip.tooltip_text = ("%d of these, with the same goal and the same statuses. A tick "
-		+ "is for ONE of them: tick the row, then click the one on the board.") % n
+	chip.tooltip_text = ("%d of these, same goal and statuses. Each tick is for one: "
+		+ "tick it, then pick it on the board.") % n
 	return chip
 
 # All of a group's instances light with its row, and its row with any of them.
@@ -644,8 +644,8 @@ func _arm_launcher(launcher: CheckBox, boxes: Array, verb: String, arms: bool,
 	if all_on:
 		set_quietly.call(true)
 	var who: String = enemy.display_name if enemy != null else "enemy"
-	launcher.tooltip_text = ("%d of these, alike in every way this list can see. Tick "
-		+ "it, then click the one on the board.") % boxes.size()
+	launcher.tooltip_text = ("%d of these, all alike. Tick it, then pick one on the "
+		+ "board.") % boxes.size()
 	launcher.toggled.connect(func(on: bool) -> void:
 		if bool(quiet["on"]) or launcher.disabled:
 			return
@@ -862,8 +862,8 @@ func _arm_goal_at_the_end(cb: CheckBox, instance: int, enemy: GoalEnemyData) -> 
 	var key: String = "goal:%d" % instance
 	_arm_winning_row(cb, key)
 	if cb != null and is_instance_valid(cb) and not cb.disabled:
-		cb.tooltip_text = ("This one is settled by finishing the game — tick it "
-			+ "when you do, or confirm it on the Completed Game screen.")
+		cb.tooltip_text = ("Settled by finishing the game. Tick it then, or on the "
+			+ "Completed Game screen.")
 	var name_of: String = enemy_name_of(instance)
 	# INTO THE REVIEW with the status goals and the level-up: same list, same
 	# mirror, same notes field. The label leads with the enemy's NAME because the
@@ -2707,8 +2707,8 @@ func _character_icon_rect(character: CharacterData, tint: Color = UITheme.GOLD) 
 	frame.add_theme_stylebox_override("panel",
 		UITheme.flat(UITheme.BG, 4, 2, 1, tint.lerp(UITheme.BORDER, 0.45)))
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.tooltip_text = ("%s — your character. This is their standing challenge." if character.id == GameState.character_id
-		else "%s — worn off a Mysterious Mask. Their challenge stands beside yours.") % character.display_name
+	frame.tooltip_text = ("%s, your character: their challenge for the run." if character.id == GameState.character_id
+		else "%s, from a Mysterious Mask: their challenge stands beside yours.") % character.display_name
 	# Marked, so "how many BODIES are on this list" stays an answerable question.
 	# Both checklists count their portraits by walking for TextureRects, and the
 	# player's face is not one of the board's — see test_overworld2's
@@ -3017,8 +3017,8 @@ func completed_button() -> Button:
 	var done: int = GameLoop2.completed_goals.size()
 	var btn := HoverButton.new()
 	btn.text = "✓  %d done" % done
-	btn.tooltip_text = ("Everything you have ticked this run, under the game you "
-		+ "did it at. This list is only what is still owed.")
+	btn.tooltip_text = ("Everything you've ticked this run, by game. The list above is "
+		+ "only what's still owed.")
 	btn.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# COSTS THE COLUMN NO HEIGHT. A default Button is a good ten pixels taller than

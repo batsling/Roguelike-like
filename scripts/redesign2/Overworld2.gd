@@ -5968,8 +5968,8 @@ func push_follower(instance: int, dir: Vector2i = GameLoop2.PUSH_BACK) -> void:
 		if _board != null:
 			_board.animate_push(before)
 
-# Push a FROZEN BODY (Freeze): its one push, free — no Push charge is spent — as
-# far as it slides.
+# Push a FROZEN BODY (Freeze) as far as it slides: its one free push, or a Push
+# charge once that is spent (GameLoop2.push_frozen decides).
 func push_frozen(cell: Vector2i, dir: Vector2i) -> void:
 	if GameLoop2.push_frozen(cell, dir) > 0:
 		_refresh_unless_painted()

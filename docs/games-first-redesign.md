@@ -3546,7 +3546,9 @@ The player can push it **once, free, in any direction**, and the push SLIDES it
 **as far as it can** (the owner, 20 Dec 2026; it was up to 3 squares from 30 Nov),
 stopping at the first square with no room or in fire, where it melts
 (`push_frozen`: no Push charge; every cell it moves into must be on the board,
-empty of bodies and of other units): a small **"➜ Push" pill** centred on the ice's bottom rim (a pack cell's Use
+empty of bodies and of other units). With that push spent, **a Push charge
+moves it the same way**, as far as it slides (the owner, 22 Dec 2026;
+`frozen_pushable`, the arrows' tooltip says "Costs 1 Push"): a small **"➜ Push" pill** centred on the ice's bottom rim (a pack cell's Use
 button in size and face — the tight font at the micro size, the arrow a label of
 its own in the glyph chain, `FROZEN_PUSH_GLYPH`, the owner's pick off a sheet of
 21 — on the Push verb's plates in the ice's blue,

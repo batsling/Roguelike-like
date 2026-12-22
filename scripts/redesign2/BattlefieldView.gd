@@ -23,8 +23,9 @@ extends PanelContainer
 # The player picked a direction arrow on `instance` (Push), or clicked Bomb for
 # it. The host owns the charge, so it decides whether the verb actually happens.
 signal push_requested(instance: int, dir: Vector2i)
-# A FROZEN BODY's one free push (Freeze, GameLoop2.push_frozen): the cell clicked
-# and the way it was pushed. Not a Push charge, so not `push_requested`.
+# A FROZEN BODY pushed (Freeze, GameLoop2.push_frozen): the cell clicked and the
+# way it was pushed. Its one free push, or a Push charge once that is spent — the
+# loop decides which; not `push_requested`, which is for bodies.
 signal frozen_push_requested(cell: Vector2i, dir: Vector2i)
 signal bomb_requested(instance: int)
 # An AIMED ITEM was pointed at a body (Staff of Flame). The item is handed back
@@ -1063,16 +1064,13 @@ func _refresh_pressure() -> void:
 
 	# THE CARD IS THREE SHORT LINES (the owner, 23 Oct): when the boss comes, what
 	# ending this game costs, and how far the Amulet is — the same three things the
-	# strip shows, in the same words. The prose that used to explain the ladder is
-	# the manual's (📖 How to Play); `_pressure_ladder_text` still carries the
+	# strip shows, in the same words. `_pressure_ladder_text` still carries the
 	# ladder for anything that wants the long form.
 	var acts: String = ("Every game that ends here stands up %s at the back"
 		% RunDifficulty.bodies_text(pressure))
 	var ladder_tip: String = ("%s.\n"
-		+ "Losing a run is the only thing that moves the board: one turn, a strike "
-		+ "from the front column or a step closer.\n\n"
-		+ "%s\n\nRush the Amulet and every game fills the board faster; take the "
-		+ "long way and it fills slower.") % [acts, RunDifficulty.ladder_text(pressure)]
+		+ "Only losing a run moves the board: the front column strikes, the rest "
+		+ "step closer.\n\n%s\n\nGames nearer the Amulet fill the board faster.") % [acts, RunDifficulty.ladder_text(pressure)]
 	var lines: Array = [_boss_count.text, _spawn_tip(owed, why_free, pressure),
 		_pressure_why.text]
 	if Fracture.extra_turn():
@@ -1624,16 +1622,14 @@ func hero_verb_hover(verb: StringName) -> Dictionary:
 		card["art"] = art
 		card["title"] = "Bomb"
 	if armed:
-		card["lines"] = ["Armed. Click it again to put it away — nothing has been spent yet."]
+		card["lines"] = ["Armed. Click again to cancel."]
 	elif is_bomb:
 		# A bomb goes off on a SQUARE, whether or not anything is standing on it.
 		# A boss is a legal target even though the damage bounces off it — that is
 		# the only way to leave Sticky Bombs' Web under one.
-		card["lines"] = ["Blow up any tile on the board — click this, then the square.",
-			"A body standing there takes 1 damage, and a boss takes none."]
+		card["lines"] = ["Blow up any tile. An enemy there takes 1 damage; a boss takes none."]
 	else:
-		card["lines"] = ["Shove one enemy a single cell — back, forward, or across into another lane.",
-			"Click this, then the enemy, then pick an arrow."]
+		card["lines"] = ["Move one enemy 1 cell: back, forward or into another lane."]
 	return card
 
 # --- the toolbar ------------------------------------------------------------
@@ -2647,7 +2643,7 @@ func _frozen_push_button(group: int, pushes: int, ice: Rect2) -> Button:
 	# Ice blue (the owner: "blue to match the cube"), on the Push verb's plates.
 	var b: Button = _hero_verb_button(FROZEN_PUSH_TINT)
 	b.name = "FrozenPush"
-	b.tooltip_text = "Push this frozen body, free: it slides until something stops it. It can be pushed once."
+	b.tooltip_text = "Push this frozen body for free; it slides until something stops it. Once only."
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var box: StyleBox = b.get_theme_stylebox(state).duplicate()
 		box.content_margin_top = 0
@@ -2845,7 +2841,7 @@ func drop_hover(cell: Vector2i) -> Dictionary:
 		% [String(card.get("subtitle", "")), cell.x, cell.y + 1]
 	var lines: Array = (card.get("lines", []) as Array).duplicate()
 	lines.append("Click to pick it up — or use it, or bin it.")
-	lines.append("Left lying when you report the game, it goes to the haul screen with everything else.")
+	lines.append("If it's still here when you report, it goes to the haul screen.")
 	if bool(held.get("boss", false)):
 		lines.append("A boss left this.")
 	card["lines"] = lines
@@ -2865,8 +2861,9 @@ func _ground_hover(cell: Vector2i) -> Control:
 	hot.position = _cell_pos(cell.y, cell.x)
 	hot.size = Vector2(_cell, _cell)
 	HoverCard.attach(hot, ground_hover(cell))
-	# A FROZEN BODY WITH ITS PUSH LEFT answers a click: its arrows come up.
-	if GameLoop2.frozen_pushes_left(cell) > 0:
+	# A FROZEN BODY IT CAN PUSH (its free push, or a Push charge) answers a
+	# click: its arrows come up.
+	if GameLoop2.frozen_pushable(cell):
 		var group: int = GameLoop2.frozen_group_at(cell)
 		hot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		hot.gui_input.connect(func(ev: InputEvent) -> void:
@@ -2922,9 +2919,9 @@ func frozen_hover(cell: Vector2i, card: Dictionary) -> Dictionary:
 	var e: GoalEnemyData = GameLoop2.frozen_enemy_at(cell)
 	card = card.duplicate(true)
 	card["title"] = "Frozen %s" % (e.display_name if e != null else "body")
-	var lines: Array = ["Beaten, and frozen where it stood. It blocks the lane, and only enemies can damage it — one hit breaks it."]
+	var lines: Array = ["Beaten and frozen in place. It blocks the lane; one enemy hit breaks it."]
 	if GameLoop2.frozen_pushes_left(cell) > 0:
-		lines.append("Push it once, for free: it slides in any direction until something stops it.")
+		lines.append("Push it once for free; it slides until something stops it.")
 	else:
 		lines.append("Its one push is spent.")
 	card["lines"] = lines
@@ -3573,11 +3570,11 @@ func push_arrow_glyph(dir: Vector2i) -> String:
 func push_arrow_tip(dir: Vector2i, e: GoalEnemyData, name: String = "") -> String:
 	var who: String = name if name != "" else (e.display_name if e != null else "it")
 	if dir == GameLoop2.PUSH_FORWARD:
-		return "Shove %s one column CLOSER. It gets a free step toward you — but it clears the space behind it." % who
+		return "Push %s 1 column closer. It clears the space behind it." % who
 	if dir == GameLoop2.PUSH_UP or dir == GameLoop2.PUSH_DOWN:
-		return "Shove %s %s a lane. Enemies never change lanes on their own, so this is the only way to move one out of the row it's coming down." % [
+		return "Push %s %s a lane. Enemies never change lanes on their own." % [
 			who, "up" if dir == GameLoop2.PUSH_UP else "down"]
-	return "Shove %s one column BACK, buying the games it takes to close in again." % who
+	return "Push %s 1 column back, so it takes longer to reach you." % who
 
 func _push_arrow(dir: Vector2i, at: Vector2, e: GoalEnemyData, name: String = "") -> Button:
 	var b := HoverButton.new()
@@ -3610,9 +3607,10 @@ func _refresh_frozen_arrows() -> void:
 	if frozen_target <= 0:
 		return
 	var cells: Array = GameLoop2.frozen_cells(frozen_target)
-	if cells.is_empty() or GameLoop2.frozen_pushes_left(cells[0]) <= 0:
+	if cells.is_empty() or not GameLoop2.frozen_pushable(cells[0]):
 		frozen_target = 0
 		return
+	var free: bool = GameLoop2.frozen_pushes_left(cells[0]) > 0
 	var lo := Vector2i(1 << 20, 1 << 20)
 	var hi := Vector2i(-1, -1)
 	for c: Vector2i in cells:
@@ -3635,11 +3633,15 @@ func _refresh_frozen_arrows() -> void:
 		for c in b.pressed.get_connections():
 			b.pressed.disconnect(c["callable"])
 		var reach: int = GameLoop2.frozen_push_reach(anchor, dir)
-		b.tooltip_text = "Slide the frozen %s %s this way — free, and only once." % [
-			e.display_name if e != null else "body", Plural.count(reach, "cell")]
+		b.tooltip_text = ("Slide the frozen %s %s this way. %s" % [
+			e.display_name if e != null else "body", Plural.count(reach, "cell"),
+			"Free, once." if free else "Costs 1 Push."])
 		b.set_meta("frozen_group", frozen_target)
 		b.pressed.connect(func():
 			frozen_target = 0
+			# A Push armed for this is spent by the slide, so it is put away.
+			if push_mode:
+				_take_aim()
 			frozen_push_requested.emit(anchor, dir))
 		_arrow_layer.add_child(b)
 
@@ -4493,12 +4495,11 @@ func _fill_shields() -> void:
 		if counted and left > 0:
 			_hero_shields.add_child(_shield_count(left))
 	_hero_shields.visible = left + bonus > 0
-	_hero_shields.tooltip_text = ("%s (the ones with a clock on them) — each stops "
-		+ "one hit outright, however big, and they go when you report this game.") \
-		% GameState.temp_shields_text(left)
+	_hero_shields.tooltip_text = ("%s: each blocks one hit, and they expire when you "
+		+ "report this game.") % GameState.temp_shields_text(left)
 	if bonus > 0:
-		_hero_shields.tooltip_text += ("\n%s carry no clock: they are used after the "
-			+ "timed ones, and nothing takes them but a hit.") % GameState.shields_text(bonus)
+		_hero_shields.tooltip_text += ("\n%s last all run and break after the Temporary "
+			+ "ones.") % GameState.shields_text(bonus)
 
 # The "×N" beside a counted pool's one sprite. Not a shield itself, so it is
 # marked and `standing_shields` passes over it.

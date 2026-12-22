@@ -264,10 +264,10 @@ static func connection_tip(game: GameData, counts: Dictionary) -> String:
 	var total: int = int(counts.get("total", 0))
 	var events: int = int(counts.get("events", 0))
 	var shops: int = int(counts.get("shops", 0))
-	return ("%s %s to %s — the pool the next offering is drawn from. "
-		+ "%d of them still %s an event; %d %s a shop you opened.") % [
+	return ("%s %s to %s; the next offering comes from them. "
+		+ "%d still %s an event, %d %s your shop.") % [
 		Plural.count(total, "game"), "connects" if total == 1 else "connect", name_text,
-		events, "owes" if events == 1 else "owe",
+		events, "has" if events == 1 else "have",
 		shops, "has" if shops == 1 else "have"]
 
 # The room the popup has: the screen minus the run's pinned header bar, which is
@@ -472,9 +472,8 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 	if was != null:
 		facts.add_child(_fact_line("⚗ Transmuted — was %s" % was.display_name,
 			UITheme.ACCENT,
-			("This spot held %s; a transmute pasted %s over it for the rest of the run. "
-			+ "Its connections are unchanged — the route below is still %s's.") % [
-				was.display_name, game.display_name, was.display_name]))
+			"Transmuted from %s. It keeps %s's connections." % [
+				was.display_name, was.display_name]))
 
 	# The SHIELDS this game hands you (§3) — the reason a Traditional roguelike is
 	# worth routing through even when it isn't the short way. A card that only MOVES
@@ -483,8 +482,8 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 	if shields > 0:
 		facts.add_child(_icon_fact(Cosmetics.shield_art(true), "Gain +%s" % GameState.temp_shields_text(shields),
 			Overworld2.SHIELD_BLUE,
-			("Selecting %s grants %s. Each one stops a single hit outright, however "
-				+ "big, and whatever is left expires when you report the game.") % [
+			("Playing %s gives %s. Each blocks one hit; they expire when you "
+				+ "report the game.") % [
 				game.display_name, GameState.temp_shields_text(shields)]))
 
 	# What taking this does to the board's PACE (§7.4). Also a fact about playing a
@@ -500,24 +499,24 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 		var free_dest: GameData = Data.get_game(_key_dest())
 		var free_name: String = free_dest.display_name if free_dest != null else String(_key_dest())
 		facts.add_child(_fact_line("🌀 A free rift — one way to %s" % free_name, UITheme.RIFT,
-			"The place you are standing in opens this rift without a key. It leads on to %s and never back to where you are now."
+			"Where you stand opens this rift without a key. It's one-way, to %s."
 			% free_name))
 	elif _key_dest() != &"":
 		var dest: GameData = Data.get_game(_key_dest())
 		facts.add_child(_fact_line("🗝 Spends a Rift Key — one way to %s"
 			% (dest.display_name if dest != null else String(_key_dest())), UITheme.RIFT,
-			"Taking this opens a rift: the key is spent, and the rift leads on to %s and never back to where you are now."
+			"Spends a Rift Key. The rift is one-way, to %s."
 			% (dest.display_name if dest != null else String(_key_dest()))))
 	if _is_rift():
 		facts.add_child(_fact_line("🌀 Rift: bodies hit ×%d, pay ×%d loot and chest"
 			% [GameLoop2.RIFT_MULT, GameLoop2.RIFT_MULT], UITheme.RIFT,
-			"The bodies that walk on here deal double damage for as long as they stand, wherever they follow you — and drop double loot and chest points when they fall. Beating this game doubles the win's own chest point too."))
+			"Enemies from here deal double damage, wherever they follow you, and drop double loot and chest points. Beating this game doubles its chest point too."))
 
 	# A game the run has already played pays a Dash for going back and beating it.
 	if bool(_choice.get("repeat", false)):
 		facts.add_child(_fact_line("⚡ Gain +%d Dash" % Overworld2.REPEAT_BEAT_DASH,
 			Overworld2.DASH_BLUE,
-			"You have played %s already this run — go back and beat it for a Dash charge." % game.display_name))
+			"You've played %s this run. Beat it again for +%d Dash." % [game.display_name, Overworld2.REPEAT_BEAT_DASH]))
 
 	var record: Control = _record_line(game)
 	if record != null:
@@ -912,14 +911,10 @@ func _build_rift_block(here: GameData, there: GameData) -> Control:
 	box.add_child(claim)
 	if _key_dest() != &"":
 		var dest: GameData = Data.get_game(_key_dest())
-		box.add_child(_source_note(("A Rift Key can tear the wall between here and %s open. "
-			+ "It is no influence, and no shortcut: the rift leads one way, on to %s, two "
-			+ "hops from where you stand.") % [there.display_name,
+		box.add_child(_source_note("A Rift Key opens a one-way rift to %s, on to %s two hops away." % [there.display_name,
 			dest.display_name if dest != null else String(_key_dest())]))
 		return box
-	box.add_child(_source_note(("Two dimensions have merged here. %s has no known link to %s "
-		+ "— it was pulled onto this map through a rift, and the rift leads no shorter "
-		+ "than the roads already there.") % [rift_game.display_name,
+	box.add_child(_source_note("Two dimensions have merged here. %s has no known link to %s; a rift pulled it onto the map." % [rift_game.display_name,
 		(here if rift_game == there else there).display_name]))
 	return box
 
@@ -1266,7 +1261,7 @@ func _fact_line(text: String, color: Color, tip: String = "") -> Control:
 func _rate_button(game: GameData) -> Button:
 	var btn := HoverButton.new()
 	btn.text = rate_button_text(game)
-	btn.tooltip_text = "Score %s out of 10 on your tier list — optional, and you can change it later." \
+	btn.tooltip_text = "Score %s out of 10 on your tier list. You can change it later." \
 		% game.display_name
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)

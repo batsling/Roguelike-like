@@ -527,3 +527,44 @@ func test_the_push_button_goes_once_the_push_is_spent() -> void:
 	board.refresh()
 	assert_null(board._badge_layer.find_child("FrozenPush", true, false),
 		"pushed once, the button is gone")
+
+# --- a Push charge spent on the ice (the owner, 22 Dec 2026) ---------------------
+
+func test_a_push_charge_slides_the_ice_as_far_as_it_can_once_its_own_push_is_spent() -> void:
+	var ice := Vector2i(1, 2)
+	_frozen_at(ice)
+	GameState.push = 2
+	assert_eq(GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP), 2, "its free push, to the top edge")
+	assert_eq(GameState.push, 2, "the free push spent no charge")
+	var top := Vector2i(1, 0)
+	assert_true(GameLoop2.frozen_pushable(top), "a Push charge can still move it")
+	var last: int = GameLoop2.grid_cols()
+	assert_eq(GameLoop2.frozen_push_reach(top, GameLoop2.PUSH_BACK), last - 1,
+		"and its arrow promises the whole way")
+	assert_eq(GameLoop2.push_frozen(top, GameLoop2.PUSH_BACK), last - 1,
+		"a Push slides it until the edge stops it, not one cell")
+	assert_eq(GameState.push, 1, "one charge spent")
+
+func test_with_no_charge_the_spent_ice_stays_put() -> void:
+	var ice := Vector2i(2, 1)
+	_frozen_at(ice)
+	GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP)
+	var moved := ice + GameLoop2.PUSH_UP
+	assert_false(GameLoop2.frozen_pushable(moved), "no free push, no charge")
+	assert_eq(GameLoop2.push_frozen(moved, GameLoop2.PUSH_DOWN), 0)
+
+func test_the_board_offers_the_spent_ice_arrows_for_a_push_charge() -> void:
+	var ice := Vector2i(2, 1)
+	_frozen_at(ice)
+	GameLoop2.push_frozen(ice, GameLoop2.PUSH_UP)
+	GameState.push = 1
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	board.toggle_frozen_target(GameLoop2.frozen_group_at(ice + GameLoop2.PUSH_UP))
+	var arrows: Array = []
+	for c in board._arrow_layer.get_children():
+		if c is Button and c.has_meta("frozen_group"):
+			arrows.append(c)
+	assert_gt(arrows.size(), 0, "arrows come up for the charge")
+	assert_true((arrows[0] as Button).tooltip_text.contains("Costs 1 Push"),
+		"and say what it costs: %s" % (arrows[0] as Button).tooltip_text)

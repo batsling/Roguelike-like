@@ -253,8 +253,10 @@ The owner, 19 Dec 2026: leave events alone.
 - [x] `Overworld2.gd`'s verb, chip, shop bar and button tooltips (batch 1,
       22 Dec 2026). The verbs drop "Click, then click…"; the Atlas's dead
       map tooltip is gone.
-- [ ] `Collection.gd`, `SettingsModal.gd`, `BattlefieldView.gd`,
-      `GameChoiceModal.gd`, `ReportChecklist.gd`.
+- [x] `BattlefieldView.gd`, `GameChoiceModal.gd`, `ReportChecklist.gd` (batch 2,
+      22 Dec 2026). No "not a shortcut" on rifts. RULE CHANGE (the owner): a Push
+      charge slides a frozen body as far as it can once its free push is spent.
+- [ ] `Collection.gd`, `SettingsModal.gd`.
 - [ ] The rest, by size.
 
 ## Decisions

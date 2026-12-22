@@ -7324,11 +7324,17 @@ func _shatter(group: int) -> void:
 # the direction chosen until the next cell has no room — the board's edge, a body,
 # another unit — or it melts in fire. MAX_SLIDE is only the loop's safety bound.
 
-# Whether the frozen body on `cell` can be pushed `dir` at all: it has its push
-# left, and it can take at least the first step.
+# Whether the frozen body on `cell` can be pushed at all right now: its own free
+# push is left, or the player has a Push charge to spend on it (the owner, 22 Dec
+# 2026: a Push spent on a frozen body slides it as far as it can too).
+func frozen_pushable(cell: Vector2i) -> bool:
+	return is_frozen_at(cell) and (frozen_pushes_left(cell) > 0 or GameState.push > 0)
+
+# Whether the frozen body on `cell` can be pushed `dir` at all: it is pushable
+# (above), and it can take at least the first step.
 func can_push_frozen(cell: Vector2i, dir: Vector2i) -> bool:
 	var group: int = frozen_group_at(cell)
-	if group == 0 or frozen_pushes_left(cell) <= 0 or not PUSH_DIRECTIONS.has(dir):
+	if group == 0 or not frozen_pushable(cell) or not PUSH_DIRECTIONS.has(dir):
 		return false
 	return _frozen_step_fits(group, dir)
 
@@ -7381,13 +7387,17 @@ func frozen_push_directions(cell: Vector2i) -> Array:
 			out.append(dir)
 	return out
 
-# PUSH A FROZEN BODY `dir` — free, no Push charge, once (the owner, 29 Nov 2026),
-# sliding until the next cell has no room (20 Dec 2026). The whole block moves together, a cell at a time, and each cell is an
+# PUSH A FROZEN BODY `dir` — its own push is free, once (the owner, 29 Nov 2026);
+# with that spent, a Push charge does it instead (22 Dec 2026). Either way it
+# slides until the next cell has no room (20 Dec 2026). The whole block moves together, a cell at a time, and each cell is an
 # arrival: slid into fire it melts there and goes no further. Returns how many
 # cells it moved (0: it did not).
 func push_frozen(cell: Vector2i, dir: Vector2i) -> int:
 	if not can_push_frozen(cell, dir):
 		return 0
+	# The free push first; a charge only when that is gone.
+	if frozen_pushes_left(cell) <= 0:
+		GameState.push -= 1
 	var group: int = frozen_group_at(cell)
 	var moved: int = 0
 	# As far as it can (the owner, 20 Dec 2026): until something is in the way.
