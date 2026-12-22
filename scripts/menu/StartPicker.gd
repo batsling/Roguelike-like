@@ -353,7 +353,7 @@ func _road_card(index: int, opt: Dictionary) -> Control:
 	box.add_child(tools)
 	var card_btn := HoverButton.new()
 	card_btn.text = "⚙  Details"
-	card_btn.tooltip_text = "The full card: the enemy, its goal, the shields this game grants, your record in it, and the optimal path to %s." % _page.amulet_name()
+	card_btn.tooltip_text = "The full card: enemy, goal, Shields, your record and the path to %s." % _page.amulet_name()
 	card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_btn.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	card_btn.pressed.connect(func(): _page.open_start_choice(index))
@@ -432,8 +432,7 @@ func _waiting_row(enemy: GoalEnemyData, extra: int = 0) -> Control:
 		more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		more.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
 		more.add_theme_color_override("font_color", UITheme.DANGER)
-		more.tooltip_text = ("%s more enem%s walk%s on with it — rolled when you arrive, "
-			+ "so nobody knows which yet.") % [
+		more.tooltip_text = ("%s more enem%s arrive%s with it, rolled when you get there.") % [
 			"One" if extra == 1 else str(extra), "y" if extra == 1 else "ies",
 			"s" if extra == 1 else ""]
 		more.mouse_filter = Control.MOUSE_FILTER_STOP

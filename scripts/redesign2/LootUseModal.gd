@@ -1017,7 +1017,7 @@ func _pick_destroy(req: Dictionary) -> void:
 		_body.add_child(_continue_button())
 		return
 	_body.add_child(_muted("Choose %d to destroy." % need if copies <= 0 else
-		"Choose 1 to destroy. %d copies of it arrive at the start of your next game." % copies))
+		"Choose 1 to destroy. %d copies of it arrive next game." % copies))
 	var confirm := UITheme.confirm_button("Destroy Selected", Vector2(180, 34))
 	confirm.disabled = true
 	var grid := GridContainer.new()
@@ -1076,8 +1076,8 @@ func _pick_charge(req: Dictionary) -> void:
 		return
 	_rebuild_panel()
 	_body.add_child(_heading("Give %s" % Plural.count(left, "Charge"), ACCENT, 20))
-	_body.add_child(_muted("Choose where charge %d of %d goes. Each fills to its top and no further."
-		% [total - left + 1, total] if total > 1 else "Choose one. It fills to its top and no further."))
+	_body.add_child(_muted("Choose where Charge %d of %d goes. Each fills only to full."
+		% [total - left + 1, total] if total > 1 else "Choose one. It fills only to full."))
 	for thing in candidates:
 		var btn := Button.new()
 		btn.text = "%s — %d to fill" % [GameState.charge_thing_name(thing),

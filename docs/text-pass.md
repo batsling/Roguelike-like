@@ -261,8 +261,10 @@ The owner, 19 Dec 2026: leave events alone.
 - [x] Batch 4 (22 Dec 2026): offering flags, boss notice, bag tab, inventory
       list, Push verb (now names frozen bodies), graveyard, map rift line,
       Customize, Custom Run seed, Radio, Profiles.
-- [ ] The rest, by size (`CompletionStats`, `GameStats`, `EnemyNoteModal`,
-      `LootUseModal`, `PlaySession2`, `StartPicker` and smaller).
+- [x] Batch 5 (22 Dec 2026): Freeze's frozen-body note (now names a Push
+      charge), the enemy card's Push back, wall units, the golden pill, the
+      charge and destroy pickers, the start picker, completed goals, Collapse.
+      What is left is short labels and dev tools.
 
 ## Decisions
 

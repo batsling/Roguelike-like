@@ -257,9 +257,8 @@ func _art_base(entry: Dictionary) -> String:
 # What a golden pill's card says it does — the same words whether or not anything
 # about the run is known, since there is nothing hidden in it.
 func golden_text(horse: bool = false) -> String:
-	return ("Each time you take it, it does the %s of a random pill — any of the "
-		+ "ten, good or bad. It stays in your pack, with a %d%% chance to be used up "
-		+ "each time. Taking it teaches you no colour.") % [
+	return ("Does the %s of a random pill, good or bad. %d%% chance to be used up "
+		+ "each time. Doesn't identify any pill.") % [
 		"horse dose" if horse else "effect", int(round(GOLDEN_VANISH_CHANCE * 100.0))]
 
 func _load_color(base: String) -> Texture2D:

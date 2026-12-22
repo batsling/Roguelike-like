@@ -291,7 +291,7 @@ func _says_board_line(which: StringName) -> bool:
 const STUN_TEXT := "An enemy loses 1 turn per stack: no swing, no step."
 const STUN_ON_ENEMY := "Loses 1 turn per stack: no swing, no step."
 const STUN_ON_YOU := "Does nothing to you."
-const FROZEN_NOTE := "A frozen body has 1 Health, blocks the lane, only enemies can damage it, and you can push it once for free, sliding it in any direction until something stops it."
+const FROZEN_NOTE := "A frozen body has 1 Health and blocks the lane; only enemies can damage it. Push it once for free, or with Push after that; it slides until something stops it."
 
 # One side's condition clause at `stacks`, every {expr} hole resolved:
 #   Marked / enemy    at 3 -> "you get 3 achievements"

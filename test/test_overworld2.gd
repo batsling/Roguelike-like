@@ -1466,8 +1466,19 @@ func test_scramble_rerolls_the_offering_and_spends_a_charge() -> void:
 	var slots_after: Array = []
 	for c in _ui._choices:
 		slots_after.append(c["slot"])
+	# A redraw is random, so with one spare neighbour it can deal the same games
+	# again (a 1-in-4 chance with 4 neighbours and 3 slots): scramble on until it
+	# does not, rather than asserting a single draw differs.
 	if RunGraph.neighbors(GameState.current_game_id).size() > _ui.offer_count():
-		assert_ne(slots_after, before_slots, "a spare neighbour means new games are drawn")
+		var tries: int = 0
+		while slots_after == before_slots and tries < 8:
+			GameState.scramble = 1
+			_ui.scramble()
+			slots_after.clear()
+			for c in _ui._choices:
+				slots_after.append(c["slot"])
+			tries += 1
+		assert_ne(slots_after, before_slots, "a spare neighbour means new games can be drawn")
 	for c in _ui._choices:
 		assert_true(c["enemy"] is GoalEnemyData, "every rerolled card has a fresh enemy")
 
