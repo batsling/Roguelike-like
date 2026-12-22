@@ -353,7 +353,7 @@ func _build_runs_section(col: VBoxContainer) -> void:
 		"Don't target an amulet game you've already beaten. It can still be a stop on the way.")
 	_toggle(grid, "Rifts", Settings.rifts_enabled,
 		func(on: bool) -> void: Settings.set_rifts_enabled(on),
-		"Pull a few unconnected games into the map. Never shortens a route. From the next run.")
+		"Pull a few unconnected games into the map. Starts next run.")
 
 # Where the "Owned" answer comes from: the shipped spreadsheet column, or a list
 # this player builds by ticking games off their covers in the compendium.
@@ -413,7 +413,7 @@ func _build_stream_section(col: VBoxContainer) -> void:
 
 	_toggle(grid, "OBS overlay", Settings.obs_overlay,
 		func(on: bool) -> void: Settings.set_obs_overlay(on),
-		"Mirror the run into browser pages for OBS: health, shields, the game in play, the checklist.")
+		"Show the run in browser pages for OBS: Health, Shields, the current game and its goals.")
 
 	var pages_tip: String = "In OBS add a Browser Source, tick \"Local file\" and pick a page in this folder:\n" \
 		+ "  overlay.html  the run (352 × 680, transform at 100%)\n" \
@@ -435,13 +435,13 @@ func _build_stream_section(col: VBoxContainer) -> void:
 	# gives back exactly what the game ranks have drawn.
 	var all_songs := _toggle(grid, "Unlock all songs", Radio.unlock_all,
 		func(on: bool) -> void: Radio.set_unlock_all(on),
-		"Play every Roguelike Radio song, whatever the game ranks have unlocked. Turning it off goes back to what the ranks earned.")
+		"Play every radio song, not just the ones your ranks unlocked.")
 	all_songs.name = "UnlockAllSongsChk"
 
 	# Loudness levelling: off by default, so a song plays at the slider's volume.
 	var level := _toggle(grid, "Auto-level song volume", Radio.auto_level,
 		func(on: bool) -> void: Radio.set_auto_level(on),
-		"Listen to each Roguelike Radio song once and turn the loud ones down (and quiet ones up) to match. Off plays every song at the volume slider's level.")
+		"Evens out each radio song's volume. Off plays every song at the slider's level.")
 	level.name = "AutoLevelChk"
 
 # --- game tags ----------------------------------------------------------------
@@ -513,7 +513,7 @@ func _build_wipe_section(col: VBoxContainer) -> void:
 	# flipped at any time.
 	var test := _toggle(grid, "Unlock everything", Settings.unlock_everything,
 		func(on: bool) -> void: Settings.set_unlock_everything(on),
-		"Make this a test profile: every Fracture level for every character, every radio song, every title letter and the Donation Machine's full shelf, while it is on. Nothing is recorded, so turning it off goes back to what this profile really earned. Only this profile.")
+		"Test profile: unlocks every Fracture, song, title letter and the full Donation shelf while on. Nothing is recorded; turning it off restores what you earned. This profile only.")
 	test.name = "UnlockEverythingChk"
 
 	# A run is exactly what a wipe would pull the floor out from under — so the
@@ -521,12 +521,12 @@ func _build_wipe_section(col: VBoxContainer) -> void:
 	var in_run: bool = GameState.phase != GameState.Phase.MENU
 	wipe.disabled = in_run
 	if in_run:
-		wipe.tooltip_text = "Finish or leave your run first — wiping deletes the save it is running on."
+		wipe.tooltip_text = "Finish or leave your run first; wiping deletes its save."
 		return
 
 	wipe.pressed.connect(func() -> void:
 		ConfirmPanel.ask(self, "Wipe profile",
-			"Erase everything saved under \"%s\"?\n\nIts runs, lifetime stats, tier list, owned-game list and run settings are all deleted. The profile itself stays. This cannot be undone." % Profiles.active_name(),
+			"Erase everything saved under \"%s\"?\n\nIts runs, stats, tier list, owned games and run settings are deleted; the profile stays. This can't be undone." % Profiles.active_name(),
 			"Wipe",
 			func() -> void:
 				if Profiles.wipe(Profiles.active_id):
