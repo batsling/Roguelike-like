@@ -1,6 +1,8 @@
 class_name Collection
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # Compendium / collection viewer. A self-contained full-screen modal (dim +
 # centered panel) opened from the main menu. Built entirely in code so it has no
 # scene-file dependencies, and runs PROCESS_MODE_ALWAYS so it works while paused.
@@ -603,6 +605,7 @@ func _game_cover_plate(g: GameData) -> Control:
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(g.cover_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(g.cover_path)
+		ExitCleanup.requested(g.cover_path)   # collected if the game closes first
 	_event_art_waiting.append({"path": g.cover_path, "rect": rect, "game": g})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
@@ -2064,7 +2067,7 @@ func _owned_toggle(g: GameData) -> Control:
 	chk.text = "Owned — the catalog's list" if owns else "Not owned — the catalog's list"
 	chk.add_theme_color_override("font_disabled_color",
 		Color(0.55, 0.85, 0.65) if owns else Color(0.62, 0.62, 0.68))
-	chk.tooltip_text = "Ownership is coming from the catalog's own list, so this is read-only. Switch to your own list in Settings to tick games off yourself."
+	chk.tooltip_text = "Read-only: this uses the catalog's list. Switch to your own list in Settings to tick games yourself."
 	return chk
 
 func _influenced_by(id) -> Array:
@@ -3013,11 +3016,10 @@ func _build_loot() -> void:
 func _loot_note(sub: String = "") -> String:
 	match sub if sub != "" else _loot_sub:
 		LOOT_PILLS:
-			return ("Revealed reference. Every run deals these a random colour out of "
-				+ "13, so the capsule here is a stand-in, not the one you'll be holding.")
+			return "Every pill revealed. Each run gives them a random color, so yours will look different."
 		LOOT_POTIONS:
-			return ("Revealed reference — including both verbs. Every run deals these "
-				+ "a bottle out of 37, so the colour you'll be holding is not this one.")
+			return ("Every potion revealed, both sides. Each run gives them a random bottle, "
+				+ "so yours will look different.")
 		LOOT_CARDS:
 			# THE ONE HALF OF THIS TAB THAT SPOILS NOTHING (docs/cards-design.md §2).
 			# The other three are a catalog of things a run hides from you; a card is
@@ -3025,24 +3027,22 @@ func _loot_note(sub: String = "") -> String:
 			# what you will actually be shown rather than a peek behind anything. What
 			# a run does hide is which card is lying face down on a square, and the
 			# deck icon each cell wears is exactly what the board shows you of it.
-			return ("Revealed reference — and a card hides nothing in a run either. "
-				+ "Face down on the floor it shows only its deck, which is the icon here.")
+			return ("Cards hide nothing in a run either. Face down on the board, a card "
+				+ "shows only its deck icon.")
 		LOOT_WANDS:
-			return ("Revealed reference — including the charges. Every run deals these "
-				+ "a material out of 28, so the stick you'll be holding is not this one.")
+			return ("Every wand revealed, with its charges. Each run gives them a random "
+				+ "image, so yours will look different.")
 		LOOT_TRINKETS:
-			return ("Nothing hidden: a trinket works from wherever it sits in the pack, "
-				+ "and some care what is next to it.")
+			return "A trinket works from anywhere in your pack; some care what's next to them."
 		LOOT_BAGS:
-			return "Nothing hidden: a bag is more pack, and what is inside it rides along."
+			return "A bag adds pack space, and its contents move with it."
 		LOOT_WEAPONS:
-			return ("Nothing hidden: a weapon charges from its own goal, once a game, "
-				+ "won or lost — then you aim the swing at the board.")
+			return ("A weapon charges from its own goal once a game, won or lost. Then you "
+				+ "aim it at the board.")
 		LOOT_EVOLUTIONS:
-			return ("A weapon grows into another when the run holds what it asks for. "
-				+ "Where those things sit does not matter.")
+			return "A weapon evolves when you hold what it needs, anywhere in your pack."
 		_:
-			return "Revealed reference — a run hides all of this until you identify it."
+			return "Every scroll revealed. A run hides them until you identify them."
 
 func _loot_sub_button(label: String, sub: String) -> Button:
 	# A full _refresh rather than a repopulate: the sub-tabs carry their own search
@@ -3928,6 +3928,7 @@ func _art_into(rect: TextureRect, path: String, longest: int = EVENT_ART_MAX) ->
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
+		ExitCleanup.requested(path)   # collected if the game closes first
 	_event_art_waiting.append({"path": path, "rect": rect, "max": longest})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
@@ -4429,7 +4430,7 @@ static func shopkeeper_rules(k: ShopkeeperData) -> Array:
 			"bombable":
 				out.append("Can be bombed: nothing, 1–5 gold, a spider, or a Steam Sale.")
 			"donation_shelf":
-				out.append("A Donation Machine stands in the room; the shelf grows with its best bank.")
+				out.append("Has a Donation Machine; the shelf grows with your best donation total.")
 			"gold_reroll":
 				out.append("Rerolls the shelf for %d gold, +1 each time." % ShopSystem.GOLD_REROLL_BASE)
 			_:
@@ -4515,8 +4516,7 @@ func _show_object_detail(obj: ObjectData) -> void:
 	if obj.run_limit > 0:
 		_detail_box.add_child(_kv("Per run", "at most %d" % obj.run_limit))
 	_detail_box.add_child(_label(
-		"Stands in front of you while the run is on that game, and ends when you "
-		+ "travel on.", Color(0.65, 0.65, 0.7), 11, false, true))
+		"Stays while you're on that game, and goes when you move on.", Color(0.65, 0.65, 0.7), 11, false, true))
 
 	if not obj.choices.is_empty():
 		_detail_box.add_child(_detail_section("Buttons"))
@@ -4661,7 +4661,11 @@ func _show_location_detail(loc: LocationData) -> void:
 
 	if loc.description != "":
 		var about := _section_card("About", ac)
-		about.add_child(_prose(loc.description))
+		# Its good parts green and its bad parts red (LocationData.rich_description).
+		var said: Control = LiveNumbers.body(loc.rich_description(),
+			Color(0.86, 0.86, 0.89), UITheme.FONT_BODY)
+		said.add_theme_constant_override("line_spacing", UITheme.GAP_HAIR)
+		about.add_child(said)
 		_detail_box.add_child(about.get_meta(&"card"))
 
 	var effects := _section_card("What it does", ac)
@@ -4684,8 +4688,8 @@ func _show_location_detail(loc: LocationData) -> void:
 	if lean != "":
 		var tags := _section_card("Tag lean", ac)
 		tags.add_child(_prose(lean))
-		tags.add_child(_prose("While you are here, anything carrying one of these tags is "
-			+ "%d%% more likely in every roll it is part of." % roundi(loc.tag_up * 100.0),
+		tags.add_child(_prose("While you're here, anything with these tags is %d%% more likely."
+			% roundi(loc.tag_up * 100.0),
 			UITheme.TEXT_DIM))
 		_detail_box.add_child(tags.get_meta(&"card"))
 		var favoured: Array = location_favours(loc)

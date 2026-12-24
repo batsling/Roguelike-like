@@ -9,7 +9,7 @@ display_name = "Ranged"
 kind = &"attack"
 variables = "Grid Range"
 params = PackedStringArray("range")
-description = "Can Attack from X tiles away"
+description = "Can attack from up to X {tile|tiles} away"
 effect = "passive: reach X"
 triggers = {
     &"passive": [{"op": &"reach", "args": PackedStringArray("X")}]

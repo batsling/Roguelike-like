@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="KeywordData" load_steps=2 format=3 uid="uid://keyword_buff"]
+
+[ext_resource type="Script" path="res://scripts/resources/KeywordData.gd" id="1_kw"]
+
+[resource]
+script = ExtResource("1_kw")
+id = &"buff"
+display_name = "Buff"
+aliases = PackedStringArray("Buffs")
+description = "A status that helps whoever has it: {buffs}."
+icon_path = ""
+order = 50

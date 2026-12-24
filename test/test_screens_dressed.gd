@@ -83,7 +83,6 @@ func test_every_screen_the_run_page_opens_wears_the_game_theme() -> void:
 	var screens: Array = [
 		["the tier list", func(): _ui.open_tier_list()],
 		["the collection", func(): _ui.open_collection()],
-		["the manual", func(): _ui.open_manual()],
 		["settings", func(): _ui.open_settings()],
 		["the run map", func(): _ui.open_map()],
 		["the optimal path", func(): _ui.open_optimal_path()],

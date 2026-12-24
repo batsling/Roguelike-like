@@ -512,12 +512,6 @@ func test_old_wins_count_at_fracture_zero_for_the_basic_player() -> void:
 	GameStats.runs = [{"path": ["a", "b"], "won": true, "character": String(HERO)}]
 	assert_eq(GameStats.player_fracture_wins(Data.BASIC_PLAYER), {0: 1})
 
-func test_how_to_play_has_a_fractures_chapter() -> void:
-	var ids: Array = []
-	for ch in HowToPlayText.chapters():
-		ids.append(ch["id"])
-	assert_has(ids, &"fractures")
-
 # ==========================================================================
 # Build step 4: Fracture 10's Collapse (docs/fracture-design.md §7)
 # ==========================================================================

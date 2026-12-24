@@ -124,7 +124,12 @@ def _tags(raw) -> list:
 # rule the card does not have. The authored Description (if any) leads, then each
 # keyword with its rule: "Eternal: can't be destroyed."
 def card_text(description: str, keywords: list) -> str:
-    parts = [description.strip() if description.strip() else "Takes up a slot."]
+    lead = description.strip() if description.strip() else "Takes up a slot."
+    # The sheet's line may end without a full stop (the text pass's style, 21 Dec
+    # 2026): the sentences after it still need one between them.
+    if not lead.endswith((".", "!", "?")):
+        lead += "."
+    parts = [lead]
     parts.append("Can't be thrown away.")
     for k in keywords:
         parts.append("%s: %s." % (k, KEYWORDS[k]))

@@ -306,6 +306,12 @@ func test_amnesia_hands_out_a_curse_card() -> void:
 	_take(&"amnesia")
 	assert_eq(GameState.curse_count(), before + 1)
 
+func test_the_horse_amnesia_hands_out_two_curses() -> void:
+	# The owner, 21 Dec 2026: two random curses on the horse dose.
+	var before: int = GameState.curse_count()
+	_take(&"amnesia", true)
+	assert_eq(GameState.curse_count(), before + 2)
+
 func test_the_horse_amnesia_forgets_every_identified_piece_of_loot() -> void:
 	ScrollSystem.identify(&"scroll_of_identify")
 	PillSystem.identify(&"luck_up")

@@ -1638,8 +1638,7 @@ func _fill_rift_card(curve: Dictionary) -> void:
 			names.append(g.display_name if g != null else "?")
 	var what := Label.new()
 	if names.size() == 2:
-		what.text = ("Dimensions merged here: a way between %s and %s, through a game "
-			+ "that is not on the map. No influence — a rift.") % names
+		what.text = "A rift between %s and %s, through a game off the map." % names
 	else:
 		what.text = ("A keyed rift: one way into %s, through a game that is not on "
 			+ "the map.") % names[0]

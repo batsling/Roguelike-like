@@ -2,8 +2,8 @@
 
 How the Godot project is put together: the autoload singletons, every screen and
 what it is for, the window, how content is loaded, Luck, and the conventions the
-code follows. For what the game *is*, read [`rules.md`](rules.md); for why each
-rule is the way it is, [`games-first-redesign.md`](games-first-redesign.md)
+code follows. For what the game *is* and why each rule is the way it is, read
+[`games-first-redesign.md`](games-first-redesign.md)
 (the canonical spec — `§N` below refers to it). This page was the bulk of the
 README until the README was split on 20 Oct 2026.
 
@@ -25,7 +25,7 @@ the same folder but are static helpers, not autoloads.)
 | `Data` | Loads every `.tres` under `res://data/…` at startup, exposes lookups by id, and owns the shared rarity ladder. |
 | `EffectSystem` | Central dispatch for structured effects (`{type, value, target}`) applied via `EffectSystem.apply()`. |
 | `TriggerBus` | Global signal hub wiring item/event triggers to game moments (`game_beaten`, `chest_granted`, …). |
-| `Stats` | Stat dispatcher; loads `StatDefinition`s and answers stat queries, and rolls every random decision through Luck (below). `docs/archive/stat-dispatcher.md` is the combat-era design it began as. |
+| `Stats` | Stat dispatcher; answers stat queries, and rolls every random decision through Luck (below). `docs/archive/stat-dispatcher.md` is the combat-era design it began as. |
 | `EventSystem` | Events (`docs/event-sheet-authoring.md`): dealing an event from the per-rarity shuffle bag when a game is played, the Requirement/`needs` gates, and resolving a choice into effects, an event goal, a curse card (`docs/loot-passives.md` §18), or a `chance` roll. Objects go through the same resolution. |
 | `ObjectSystem` | Objects (`docs/object-sheet-authoring.md`): the machines standing in front of the player, spawning them by tag, and their state — jams, what has been blown off the run, and the Donation Machine's cross-run bank. |
 | `GameLoop2` | The run loop: the spawn-event clock the difficulty reads (§19.6), the enemy stack, and the grid the followers advance across. Every game stands **two** bodies on the board and the Amulet its boss (§19.10; the node KINDS of §19.1 are retired), and the end of every game stands more up at the back (§19.5). **None of them belongs to the game.** There is no "this game's enemy": what walks on is a follower like every other body from the moment it lands — bombable, pushable, one ordinary row in the report checklist — and `arrivals` is only the record of which bodies came with the game in play, kept so a Scramble can supersede them. `Overworld2` is a view over it. It also owns the OPS every **ability** is built out of (§7.6): the catalogue in `data/abilities2.0` authors `trigger: op args` in its `Effect` column and this file dispatches on that rather than on the ability's id, so an ability composed of ops that already exist is a sheet row and nothing else. `ABILITY_OPS` is the list that exists, and the generator refuses to write a row naming anything outside it. The pure half of that — the queries over a body Dictionary (`entry_goal`, `entry_image`, `entry_phase`, `ability_lines`, `entry_tags`, the `entry_ability_*` family) — is **`BodyFacts.gd`**, a file of `static` functions that touch no run state at all; `GameLoop2` forwards each one, so `GameLoop2.entry_goal(entry)` still reads the same everywhere. See `docs/performance-backlog.md` §1b for why the ability behaviour did not come with it — `BodyFacts` gained the pure half of the op layer (`ops_at`, `has_op`, `op_row`, `resolve_op_args`) for the same reason, while the ops themselves run on the loop. |
@@ -65,7 +65,7 @@ ordinary scene.
 
 - **`MainMenu.gd`** — three buttons under the title, spelled in logo letters like
   it: **🎮 Play** (Start Run, the **Continue** list of saved runs, Custom Run),
-  **📖 Extras** (the manual, Collection, Run History, Tier List, Achievements,
+  **📖 Extras** (Collection, Run History, Tier List, Achievements,
   Customization) and **⚙ Settings**; each of the first two swaps the row for its
   list (`show_list`). The profile, the radio and **Quit Game** are in corners. Quitting from
   here doesn't confirm: nothing is live on the menu and the saves are already on
@@ -155,16 +155,6 @@ ordinary scene.
     difference is the whole of what the kind withholds. A pill's popup shows
     **both doses**, since the 5% horse roll is the same colour and the same
     identification.
-  - **`HowToPlayScreen.gd`** — **📖 How to Play**, the written manual: a chapter
-    list down the left, one chapter down the right. Every word of it is data in
-    **`HowToPlayText.gd`**, which the screen draws and does not read — so the
-    text, which changes every time the build does, is edited without touching
-    layout code. The manual's **numbers are interpolated from the constants that
-    govern them** (`GameLoop2.SHIELDS_PER_GAME`, `RunDifficulty.FAR_HOPS`,
-    `ShopSystem.BASE_PRICE`, `ShopSystem.STOCK_SLOTS` …), and `test_how_to_play.gd`
-    asserts the prose still quotes them, so a balance change cannot leave the
-    manual lying. The menu's **bottom-left corner is its table of contents** —
-    built from the same array, opening chapters **by id** rather than by index.
   - **`CustomRunScreen.gd`** — **⚙ Custom Run**: build a run out of a chosen set of
     games. Three columns, because there are three independent questions — what
     **the map** is made of, which of those may be **the start**, and which may be
@@ -335,7 +325,8 @@ ordinary scene.
   MENU, so answering "what does this item do", "have I met this enemy" or "how
   does this actually work" meant abandoning the run to go and look. Ordered by
   what the entry does to the run, nearest-first:
-  - **Information** — 📖 How to Play, ▣ Collection, 🏆 Tier List. Changes nothing,
+  - **Information** — ▣ Collection, 🏆 Tier List (📖 How to Play went with the
+    manual, 21 Dec 2026). Changes nothing,
     and it is the group opened mid-decision, so it is the one the cursor lands on.
   - **This run** — 💾 Save run, ⟳ New run.
   - **Game** — ⚙ Settings, ← Main menu, ⏻ Exit game. Last, and furthest from the
@@ -523,7 +514,7 @@ ordinary scene.
     **Every box is named, the Amulet included**: the map used to draw the
     destination as `The Amulet — ???` on a start-picker map, and no longer does
     (see "The Amulet is named from the first screen" above).
-  - **`HoverCard.gd` / `HoverPanel.gd` / `HoverBox.gd` / `HoverButton.gd`** — the small themed card
+  - **`HoverCard.gd` / `HoverPanel.gd` / `HoverBox.gd` / `HoverRow.gd` / `HoverButton.gd`** — the small themed card
     that appears when the mouse rests on something you could click to read in
     full. Four things open a card when clicked — an **enemy** on the board, a
     **status** on a body, an **item** in the pack, and the **enemy-turns**
@@ -534,7 +525,7 @@ ordinary scene.
     and the one or two lines that actually decide something.
     `HoverCard.attach(node, {...})` stores the model and seeds the plain
     fallback; the node has to be a `HoverPanel` (a PanelContainer) or a
-    `HoverBox` (a VBoxContainer) or a `HoverButton`, or define the two-line
+    `HoverBox` (a VBoxContainer), a `HoverRow` (an HBoxContainer) or a `HoverButton`, or define the two-line
     `_make_custom_tooltip` override itself, because Godot only calls that on a
     Control's own script. All three wrappers fall back to `HoverCard.text_card`
     when no card is attached: the plain `tooltip_text` in a small box that wraps
@@ -771,7 +762,7 @@ with their schemas defined in `scripts/resources/`:
 `ObjectData`, `ShopkeeperData`, `SongData`, the loot kinds
 (`ScrollData` + `ScrollNames`, `PillData`, `PotionData`, `CardData` — the curse
 cards of `data/curses2.0/` included, `docs/loot-passives.md` §18 — `WandData`,
-`TrinketData`, `BagData`, `WeaponData`, `EvolutionData`), `StatDefinition`, and
+`TrinketData`, `BagData`, `WeaponData`, `EvolutionData`), and
 `MapLayout` (the owner's drawn map, baked from the drawio). The combat-era `CurseData` and its
 `data/curses/` set were deleted on 25 Oct 2026, with the pre-2.0 items and
 characters.
@@ -845,7 +836,11 @@ object pools all walk that one ladder.
 **What the player sees.** A `🍀 Luck` chip sits with the verbs under the
 offering, and any button quoting odds quotes the ones Luck **will actually
 roll** — `Stats.effective_chance`. A button that said 6.7% to a player holding a
-Clover would be lying to them about the thing they bought it for.
+Clover would be lying to them about the thing they bought it for. So does a
+piece of loot's own text ("When you gain Gold: 16% chance ..."): `LiveNumbers`
+rewrites each percent the piece really rolls (`LootSystem.chance_favours`, read
+off its effects) to what Luck makes it, green when that is better for you and
+red when worse (the owner, 21 Dec 2026).
 
 **Where it comes from.** The **Clover** (Uncommon, `items2.0`) is `+1 Luck` as a
 passive bonus, so the Luck goes away with the item. The **Lucky Hat** (Common) is
@@ -858,6 +853,16 @@ Machine pays a point on a 5% roll per coin. There is no cap.
 - The repo tracks **source only**. Godot's generated `.godot/` cache, `*.import`,
   `*.uid`, and `export_presets.cfg` are gitignored and regenerate on open.
 - Art filenames are **PascalCase** and matched to content ids by convention.
+- **Quitting prints no leaks, and a new cache has to keep it that way**
+  (`scripts/runtime/ExitCleanup.gd`, the owner, 24 Dec 2026). Godot counts
+  leaked objects before it frees scripts, so whatever a `static var` still
+  holds at exit was reported. A new static cache of objects (pictures,
+  textures, styles, callables) goes in `ExitCleanup.STATIC_CACHES`, by path; a
+  new `ResourceLoader.load_threaded_request` also calls
+  `ExitCleanup.requested(path)`, or a load still running at exit is reported.
+  The glyph font chain holds itself through its last link (a `SystemFont` with
+  no name is filled with the default theme's font, which is the chain), so the
+  cleanup takes that link out after every node is gone.
 - The spreadsheet (`tools/Roguelikes.xlsx`) drives generated content — edit it
   there and regenerate rather than hand-editing generated `.tres` in bulk.
 - **Headings and buttons are in Rogue's font, by one rule, not per screen.**

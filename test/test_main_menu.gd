@@ -208,7 +208,7 @@ func test_play_and_extras_swap_the_row_for_their_lists() -> void:
 	var main: Control = menu.get_node("Below/Buttons")
 	var lists := {
 		"PlayBtn": ["%PlayList", "PlayBackBtn", ["StartRunBtn", "ContinueBtn", "CustomRunBtn"]],
-		"ExtrasBtn": ["%ExtrasList", "ExtrasBackBtn", ["HowToPlayBtn", "CollectionBtn",
+		"ExtrasBtn": ["%ExtrasList", "ExtrasBackBtn", ["CollectionBtn",
 			"MapBtn", "RunHistoryBtn", "TierListBtn", "AchievementsBtn", "CustomizeBtn"]],
 	}
 	for opener in lists:
@@ -228,7 +228,7 @@ func test_each_extras_entry_opens_its_screen_and_the_list_stays() -> void:
 	await wait_frames(2)
 	var list: Control = menu.get_node("%ExtrasList")
 	menu.show_list(&"extras")
-	for btn in ["HowToPlayBtn", "CollectionBtn", "MapBtn", "RunHistoryBtn", "TierListBtn",
+	for btn in ["CollectionBtn", "MapBtn", "RunHistoryBtn", "TierListBtn",
 			"AchievementsBtn", "CustomizeBtn"]:
 		(menu.get_node("%" + btn) as Button).pressed.emit()
 		await wait_frames(1)

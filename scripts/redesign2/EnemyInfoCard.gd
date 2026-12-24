@@ -313,9 +313,9 @@ func setup(entry: Dictionary, col: int, position_note: String = "") -> void:
 		# The card's button is the BACK push only — the shorthand for the common
 		# case. The other three directions are aimed on the board itself, where the
 		# arrows can sit against the body they'd move (BattlefieldView's push mode).
-		pb.tooltip_text = ("The column behind is full — no room to shove it back."
+		pb.tooltip_text = ("The column behind is full."
 			if (GameState.push > 0 and not can_push)
-			else "Buys the games it takes to close back in.\nTo shove it forward or across a lane instead, use ➠ Push under your portrait on the board.")
+			else "Pushes it 1 column back. For other directions, use ➠ Push under your portrait.")
 		pb.pressed.connect(func():
 			push_requested.emit(instance)
 			close())

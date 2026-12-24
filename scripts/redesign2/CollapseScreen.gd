@@ -82,8 +82,8 @@ func _build() -> void:
 
 	var start: GameData = Data.get_game(_road[0]) if not _road.is_empty() else null
 	var sub := Label.new()
-	sub.text = ("Every game you played has fractured into one you have not. Carry the "
-		+ "Amulet back to %s: arriving there wins the run.") % (
+	sub.text = ("Every game you played has fractured into a new one. Carry the "
+		+ "Amulet back to %s to win.") % (
 			start.display_name if start != null else "the game you started on")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

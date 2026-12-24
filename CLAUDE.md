@@ -9,7 +9,7 @@ the honour system.
 
 | you need | read |
 |---|---|
-| the rules as a player sees them | `docs/rules.md` — **generated** from the in-game manual (`HowToPlayText.gd`) by `tools/dump_rules_doc.gd`; never edit it by hand, `test_rules_doc.gd` fails when it is stale. Change the manual, then regenerate |
+| the rules as a player sees them | there is no written manual: the owner cut the in-game 📖 How to Play on 21 Dec 2026 (a tutorial is to replace it), and `docs/rules.md`, which was generated from it, went with it. The cards' own text and their keywords (`docs/text-pass.md`) are what a player reads; the spec below is the rules |
 | how the current build works | `docs/games-first-redesign.md` — **the canonical spec**, referenced from 25 places |
 | what the project is, repo layout, which doc to read | `README.md` — a short front door with the docs map (split on 20 Oct 2026) |
 | autoloads, every screen, the window, data loading, Luck, code conventions | `docs/architecture.md` (was most of the README) |

@@ -635,8 +635,8 @@ func test_an_enemy_destroying_loot_puts_it_on_the_pile() -> void:
 	assert_true(GameState.loot_items.is_empty())
 	assert_eq(GameState.destroyed_loot.size(), 1, "Degradation's burn can be exhumed")
 
-func test_trading_card_says_destroying() -> void:
-	assert_string_contains(Data.get_card(&"trading_card").description, "destroying")
+func test_trading_card_says_destroy() -> void:
+	assert_string_contains(Data.get_card(&"trading_card").description, "destroy a card")
 
 func test_prepared_asks_for_one_and_destroys_exactly_that() -> void:
 	# Its base numbers (the owner, 17 Nov 2026): an Upgrade makes it two and two.

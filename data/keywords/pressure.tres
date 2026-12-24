@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="KeywordData" load_steps=2 format=3 uid="uid://keyword_pressure"]
+
+[ext_resource type="Script" path="res://scripts/resources/KeywordData.gd" id="1_kw"]
+
+[resource]
+script = ExtResource("1_kw")
+id = &"pressure"
+display_name = "Pressure"
+aliases = PackedStringArray()
+description = "How many enemies arrive at the back of the board when a game ends. It rises as you get closer to the Amulet."
+icon_path = ""
+order = 120

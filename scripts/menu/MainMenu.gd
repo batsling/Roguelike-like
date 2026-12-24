@@ -1,5 +1,7 @@
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # Main menu — the project's startup scene. Post games-first cut
 # (docs/games-first-redesign.md §11) "Start Run" opens a 2.0 character picker and
 # launches the games-first overworld (Overworld2). The old combat run flow
@@ -8,7 +10,7 @@ extends Control
 # The menu itself is Start Run, Continue (when there is a save), Custom Run,
 # Extras and Settings, with the profile, the radio and Exit in three corners.
 # Extras is a pop-over holding the screens you look at rather than play: the
-# manual, Collection, the Map, Run History, Tier List, Achievements, Customization.
+# Collection, the Map, Run History, Tier List, Achievements, Customization.
 
 const OVERWORLD2_SCENE := "res://scenes/redesign2/Overworld2.tscn"
 
@@ -45,7 +47,6 @@ func _ready() -> void:
 	%AchievementsBtn.pressed.connect(_on_achievements)
 	%TierListBtn.pressed.connect(_on_tier_list)
 	%SettingsBtn.pressed.connect(_on_settings)
-	%HowToPlayBtn.pressed.connect(_on_how_to_play)
 	%ProfileBtn.pressed.connect(_on_profiles)
 	_wire_extras()
 	%QuitBtn.pressed.connect(quit_game)
@@ -329,7 +330,7 @@ func _letter_buttons() -> Array:
 	if _lettered.is_empty():
 		_lettered = [%PlayBtn, %ExtrasBtn, %SettingsBtn, %QuitBtn, %ProfileBtn,
 			%StartRunBtn, %ContinueBtn, %CustomRunBtn, %PlayBackBtn,
-			%HowToPlayBtn, %CollectionBtn, %MapBtn, %RunHistoryBtn, %TierListBtn,
+			%CollectionBtn, %MapBtn, %RunHistoryBtn, %TierListBtn,
 			%AchievementsBtn, %CustomizeBtn, %ExtrasBackBtn]
 	return _lettered
 
@@ -740,6 +741,7 @@ func _warm_run_page() -> void:
 	if DisplayServer.get_name() == "headless" or ResourceLoader.has_cached(OVERWORLD2_SCENE):
 		return
 	ResourceLoader.load_threaded_request(OVERWORLD2_SCENE, "", true)
+	ExitCleanup.requested(OVERWORLD2_SCENE)   # collected if the game closes first
 
 func _begin_run(character_id: StringName) -> void:
 	# Overworld2 boots the run itself (rolls the graph, applies the 2.0 loadout);
@@ -1006,22 +1008,6 @@ func _on_tier_list() -> void:
 
 func _on_settings() -> void:
 	SettingsModal.open(_modal_layer)
-
-# ---------------------------------------------------------------------------
-# How to Play — the manual, and its contents panel in the corner
-# ---------------------------------------------------------------------------
-
-# The manual is the first entry in Extras, and opens at its first chapter.
-# Chapters are opened BY ID rather than by index, so inserting one in the middle
-# does not quietly repoint anything.
-func _on_how_to_play() -> void:
-	_open_manual(&"start")
-
-
-# Public-ish seam: one place the manual is opened from, so the corner panel, the
-# top button and any future entry point cannot disagree about how it mounts.
-func _open_manual(chapter) -> void:
-	HowToPlayScreen.open(_modal_layer, chapter)
 
 # Leaving for good. No confirmation here on purpose: nothing is live on the main
 # menu, saves are already on disk, and a "are you sure?" between the player and

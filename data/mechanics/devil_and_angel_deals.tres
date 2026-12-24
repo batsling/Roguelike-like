@@ -6,5 +6,5 @@
 script = ExtResource("1_mech")
 id = &"devil_and_angel_deals"
 display_name = "Devil and Angel Deals"
-description = "After a game in which no enemy took any of your Health, a Devil or Angel Room may open, by Isaac's deal chance: 1%, +35% if the floor's boss fell that game, +99% if no enemy took your Health all floor. Less for a while after a door opens. Never on the first game."
+description = "After a game no enemy took Health in, a Devil or Angel Room may open: 1%, +35% if the floor's boss fell that game, +99% if no enemy dealt damage until then. Less right after a door opens, and never on the first game"
 order = 30

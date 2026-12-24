@@ -122,6 +122,10 @@ static func labels_text(node: Node) -> String:
 		out += (node as Label).text + "\n"
 	elif node is BadgeText:
 		out += (node as BadgeText).text + "\n"
+	elif node is RichTextLabel:
+		# A coloured line (a live number, a location's good and bad parts) is a
+		# RichTextLabel: what it SAYS is its text with the markup taken out.
+		out += LiveNumbers.plain((node as RichTextLabel).text) + "\n"
 	for child in node.get_children():
 		out += labels_text(child)
 	return out

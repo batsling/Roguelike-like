@@ -298,6 +298,7 @@ func _character_column(width: float = 250.0) -> Control:
 	for e in carried:
 		col.add_child(_line(LootSystem.display_name(e), UITheme.CURSE,
 			LootSystem.description(e)))
+		Keywords.attach(col, Keywords.loot_text(e))
 	return col
 
 # Every counted thing the run spends, in one list. Static and public so a test can
@@ -305,13 +306,13 @@ func _character_column(width: float = 250.0) -> Control:
 static func resources() -> Array:
 	return [
 		{"glyph": "◉", "name": "Gold", "count": GameState.gold, "tint": UITheme.COIN_GOLD,
-			"tip": "Spent at shops. It does not carry over."},
+			"tip": "Spent at shops; lost when the run ends."},
 		{"glyph": "🗝", "name": "Keys", "count": GameState.keys, "tint": UITheme.RIFT,
 			"tip": "Rift Keys. Taking a rift card spends one."},
 		{"glyph": "✸", "name": "Bombs", "count": GameState.bombs, "tint": UITheme.DANGER,
 			"tip": "Blow up an enemy, or a square of the board."},
 		{"glyph": "➠", "name": "Push", "count": GameState.push, "tint": UITheme.ACCENT,
-			"tip": "Shove an enemy back across the board."},
+			"tip": "Move an enemy 1 cell, or slide a frozen body."},
 		{"glyph": "⛏", "name": "Bash", "count": GameState.bash, "tint": Color(0.95, 0.6, 0.3),
 			"tip": "Destroy an offered game outright."},
 		{"glyph": "⚡", "name": "Dash", "count": GameState.dash_charges, "tint": Color(0.45, 0.7, 1.0),

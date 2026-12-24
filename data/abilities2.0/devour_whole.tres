@@ -9,7 +9,7 @@ display_name = "Devour Whole"
 kind = &"attack"
 variables = ""
 params = PackedStringArray()
-description = "When this Enemy attacks and deals damage, the target is eaten and dies, including the plaer"
+description = "On hit: whatever it hits is eaten whole, you included"
 effect = "hit: devour"
 triggers = {
     &"hit": [{"op": &"devour", "args": PackedStringArray()}]

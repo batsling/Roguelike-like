@@ -119,7 +119,7 @@ func test_ice_outlasts_any_number_of_games() -> void:
 
 # --- a frozen body pushed onto it --------------------------------------------------
 
-func test_a_frozen_body_slides_past_its_three_squares_on_ice() -> void:
+func test_a_frozen_body_slides_across_ice_to_the_edge() -> void:
 	# A longer board, so there is room past three.
 	for _i in range(3):
 		var stretch := ItemData.new()
@@ -133,10 +133,12 @@ func test_a_frozen_body_slides_past_its_three_squares_on_ice() -> void:
 	GameLoop2.fulfill(b, true)
 	assert_true(GameLoop2.is_frozen_at(Vector2i(1, 0)), "frozen at column 1")
 	_ice([Vector2i(4, 0), Vector2i(5, 0)])
-	assert_eq(GameLoop2.frozen_push_reach(Vector2i(1, 0), GameLoop2.PUSH_BACK), 5,
-		"its three squares, then on across the ice and one off it")
-	assert_eq(GameLoop2.push_frozen(Vector2i(1, 0), GameLoop2.PUSH_BACK), 5)
-	assert_true(GameLoop2.is_frozen_at(Vector2i(6, 0)), "column 6, the first square off the ice")
+	# Columns run 1..grid_cols() (GameLoop2._on_board), so the last IS grid_cols().
+	var last: int = GameLoop2.grid_cols()
+	assert_eq(GameLoop2.frozen_push_reach(Vector2i(1, 0), GameLoop2.PUSH_BACK), last - 1,
+		"across the plain squares and the ice, to the board's edge")
+	assert_eq(GameLoop2.push_frozen(Vector2i(1, 0), GameLoop2.PUSH_BACK), last - 1)
+	assert_true(GameLoop2.is_frozen_at(Vector2i(last, 0)), "the last column")
 
 # --- the board ---------------------------------------------------------------------
 

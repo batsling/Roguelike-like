@@ -99,21 +99,16 @@ func test_seeking_edge_makes_the_blade_hit_the_whole_row() -> void:
 	assert_eq(WeaponSystem.area_of({"type": "weapon", "id": &"wooden_sword"}), "2x1",
 		"and touches no other weapon")
 
-func test_furnace_forges_after_every_second_game_won() -> void:
+func test_furnace_forges_after_every_game_won() -> void:
+	# Every game you beat (the owner, 21 Dec 2026; it was every second one).
 	Fixtures.card(self, &"furnace", 0)
-	var idx: int = GameState.loot_index_at_slot(0)
-	assert_eq(LootPassives.kill_progress(idx).get("have", -1), 0, "its counter shows 0 / 2")
 	TriggerBus.game_won.emit({"game_id": &""})
-	assert_true(_blades().is_empty(), "one game won is not two")
-	var progress: Dictionary = LootPassives.kill_progress(idx)
-	assert_eq([progress.get("have"), progress.get("need")], [1, 2],
-		"and counts up: 1 / 2 (the incremental counter on the card)")
-	TriggerBus.game_won.emit({"game_id": &""})
-	assert_eq(_blades().size(), 1, "the second forges")
+	assert_eq(_blades().size(), 1, "one game won forges")
 	assert_eq(_stun(_blades()[0]), 2)
+	TriggerBus.game_won.emit({"game_id": &""})
+	assert_eq(_stun(_blades()[0]), 3, "the next upgrades it")
 	TriggerBus.game_beaten.emit({"game_id": &""})
-	TriggerBus.game_beaten.emit({"game_id": &""})
-	assert_eq(_stun(_blades()[0]), 2, "a game that was only played is not a game beaten")
+	assert_eq(_stun(_blades()[0]), 3, "a game that was only played is not a game beaten")
 
 # --- Zoe -----------------------------------------------------------------------------
 

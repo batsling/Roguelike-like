@@ -141,14 +141,14 @@ func arg_slot() -> String:
 			return p
 	return ""
 
-# ATTACK ABILITIES THAT NEED THE HIT TO LAND. Every rider in the roster is worded
-# "when this Enemy attacks and deals damage" — a swing a Shield ate fires none of
+# ATTACK ABILITIES THAT NEED THE HIT TO LAND — a swing a Shield ate fires none of
 # them, which is what makes cover an answer to Infliction and Theft rather than
-# only to the damage. Read off the wording rather than listed by id, so a new row
-# gets the rule its own sentence promises.
+# only to the damage. Read off the EFFECT's `hit:` trigger, not listed by id, so a
+# new row gets the rule its effect declares. It used to be read off the wording
+# ("attacks and deals damage"), until the text pass shortened that to "On hit:"
+# (the owner, 20 Dec 2026): a sentence is for the player, the effect for the code.
 func needs_damage() -> bool:
-	var text: String = description.to_lower()
-	return text.contains("deals damage") or text.contains("dealing damage")
+	return triggers.has(&"hit")
 
 # The ability's sentence with its arguments substituted in: X becomes the number,
 # Y becomes `arg_text` (the sheet's own wording for the argument — "Burn", "slime
@@ -167,9 +167,18 @@ func describe(amount: int = 0, arg_text: String = "") -> String:
 	# which reads as the exact opposite of the rule: no reach at all, rather than
 	# every column of it.
 	if id == &"ranged" and amount <= 0:
-		return "Can Attack from any range — no square on the board is out of reach"
+		return "Can attack from any range"
 	if takes_amount():
 		out = _sub(out, "X", str(amount))
+		out = _plural(out, amount)
+	# A TAG reads as the thing itself: "summons 1 fly", not "1 fly tag" (the owner,
+	# 20 Dec 2026). The sheet's argument stays "fly tag"; only the card drops it.
+	arg_text = arg_text.trim_suffix(" tag")
+	# A TIER says what it is (the owner, 21 Dec 2026): "Random Medium" reads
+	# "random Medium difficulty enemy", or "enemies" past one.
+	if arg_text.begins_with("Random "):
+		arg_text = "random %s difficulty %s" % [arg_text.trim_prefix("Random "),
+			"enemy" if amount == 1 else "enemies"]
 	if arg_text != "":
 		out = _sub(out, "Y", arg_text)
 		# Aftermath's only argument is a tile effect and its sentence spells it as
@@ -177,6 +186,14 @@ func describe(amount: int = 0, arg_text: String = "") -> String:
 		if arg_slot() == "tile":
 			out = _sub(out, "X", arg_text)
 	return out
+
+# `{one|many}` picks by the count (the owner, 20 Dec 2026: the card adapts to the
+# sheet's numbers), so the sheet writes "X {tile|tiles}" and Famine's card reads
+# "up to 1 tile" rather than "1 tiles".
+func _plural(text: String, amount: int) -> String:
+	var re := RegEx.new()
+	re.compile("\\{([^{}|]*)\\|([^{}|]*)\\}")
+	return re.sub(text, "$1" if amount == 1 else "$2", true)
 
 func _sub(text: String, token: String, value: String) -> String:
 	var re := RegEx.new()

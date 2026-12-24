@@ -6,5 +6,5 @@
 script = ExtResource("1_mech")
 id = &"unidentified_equipment"
 display_name = "Unidentified Equipment"
-description = "Weapons and cards that can be upgraded roll -2 to +2 when you find them, unknown until first used. A minus is CURSED: stuck where it sits in the pack until the curse is lifted."
+description = "Upgradeable weapons and cards roll -2 to +2 when found, unknown until first used. A minus is Cursed: stuck in place until the curse is lifted"
 order = 20

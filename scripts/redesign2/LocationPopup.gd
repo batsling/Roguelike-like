@@ -78,7 +78,13 @@ func _build() -> void:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(art)
 
-	root.add_child(_line(_loc.description, UITheme.TEXT, UITheme.FONT_TEXT))
+	# Its good parts green and its bad parts red (LocationData.rich_description).
+	var said: Control = LiveNumbers.body(_loc.rich_description(), UITheme.TEXT,
+		UITheme.FONT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	said.custom_minimum_size = Vector2(WIDTH - UITheme.GAP_LOOSE * 2, 0)
+	said.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(said)
+	Keywords.attach(root, _loc.description)
 	# "When entered" waits for the next game picked (GameLoop2.location_arrival_due).
 	if GameLoop2.location_arrival_due:
 		root.add_child(_line("What happens when you enter comes with the next game you pick.",

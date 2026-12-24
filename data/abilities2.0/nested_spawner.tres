@@ -9,7 +9,7 @@ display_name = "Nested Spawner"
 kind = &"summoner"
 variables = "Amount, Enemy Type"
 params = PackedStringArray("amount", "enemy")
-description = "Will not move, but each turn will Summon X number of Y type enemies in the row in front of them in that lane if there is space"
+description = "Doesn't move. Each turn, summons X Y in the square in front of it, if there's room"
 effect = "turn: summon_lane X Y"
 triggers = {
     &"turn": [{"op": &"summon_lane", "args": PackedStringArray("X", "Y")}]

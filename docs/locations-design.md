@@ -248,3 +248,13 @@ one would unlock several effects at once:
 | a shelf off any game beaten here | Market Day, Black Market, Tristram |
 | location-scoped Fracture rules | Thin Air, Relentless, Tower of Sisyphus |
 | verb locks, Camp switches, an event skip or double | Dud Powder, Locked Doors, No Rest, Campfire, Quiet Roads, Busy Roads |
+
+## Good parts green, bad parts red (the owner, 21 Dec 2026)
+
+A location's sheet Description marks what helps you `[good]...[/good]` and what
+hurts you `[bad]...[/bad]`: "When you arrive: [bad]spawn 1 random fire
+enemy[/bad] and [good]2 Fire tiles[/good]". `tools/generate_location_tres.py`
+writes the line twice, `description` without the markers (tooltips, search,
+keywords) and `marked_description` with them, and `LocationData.rich_description`
+colours it for the chip's card, the arrival popup, the start picker and the
+Collection. A part that is neither (The Void's rift) is left unmarked.

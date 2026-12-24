@@ -1466,8 +1466,19 @@ func test_scramble_rerolls_the_offering_and_spends_a_charge() -> void:
 	var slots_after: Array = []
 	for c in _ui._choices:
 		slots_after.append(c["slot"])
+	# A redraw is random, so with one spare neighbour it can deal the same games
+	# again (a 1-in-4 chance with 4 neighbours and 3 slots): scramble on until it
+	# does not, rather than asserting a single draw differs.
 	if RunGraph.neighbors(GameState.current_game_id).size() > _ui.offer_count():
-		assert_ne(slots_after, before_slots, "a spare neighbour means new games are drawn")
+		var tries: int = 0
+		while slots_after == before_slots and tries < 8:
+			GameState.scramble = 1
+			_ui.scramble()
+			slots_after.clear()
+			for c in _ui._choices:
+				slots_after.append(c["slot"])
+			tries += 1
+		assert_ne(slots_after, before_slots, "a spare neighbour means new games can be drawn")
 	for c in _ui._choices:
 		assert_true(c["enemy"] is GoalEnemyData, "every rerolled card has a fresh enemy")
 
@@ -1602,7 +1613,7 @@ func test_ticking_an_attempt_gives_the_board_a_turn_and_leaves_the_shields() -> 
 	# that rule is a line on the count the press does move.
 	assert_true(_ui._attempt_btn.text.contains("Enemy Turn"),
 		"the button says what a tick does: %s" % _ui._attempt_btn.text)
-	assert_true(_ui._attempt_count.tooltip_text.contains("do not go when you lose a run"),
+	assert_true(_ui._attempt_count.tooltip_text.contains("Losing a run doesn't cost Shields"),
 		"and the count says a lost run leaves the shields alone: %s"
 			% _ui._attempt_count.tooltip_text)
 	assert_false(GameLoop2.last_attempt_turn.is_empty(),
@@ -11428,7 +11439,7 @@ func test_the_menu_reaches_the_screens_that_used_to_need_quitting_the_run() -> v
 	for i in range(pop.item_count):
 		labels.append(pop.get_item_text(i))
 	var joined: String = " | ".join(labels)
-	for wanted in ["How to Play", "Collection", "Tier List", "Save run",
+	for wanted in ["Collection", "Tier List", "Save run",
 			"New run", "Settings", "Main menu", "Exit game"]:
 		assert_true(joined.contains(wanted), "%s is on the menu: %s" % [wanted, joined])
 
@@ -11456,7 +11467,6 @@ func test_every_screen_the_menu_opens_lands_over_the_header() -> void:
 	for entry in [
 			[_ui.MenuItem.COLLECTION, "the Collection"],
 			[_ui.MenuItem.TIER_LIST, "the tier list"],
-			[_ui.MenuItem.HOW_TO_PLAY, "the manual"],
 			[_ui.MenuItem.SETTINGS, "the settings panel"]]:
 		_ui.menu_action(int(entry[0]))
 		await wait_frames(2)
@@ -11552,7 +11562,6 @@ func test_each_menu_screen_has_a_way_back_to_the_run() -> void:
 	for entry in [
 			[_ui.MenuItem.COLLECTION, "the Collection"],
 			[_ui.MenuItem.TIER_LIST, "the tier list"],
-			[_ui.MenuItem.HOW_TO_PLAY, "the manual"],
 			[_ui.MenuItem.SETTINGS, "the settings panel"]]:
 		var phase_before = _ui._phase
 		var layers_before: int = _canvas_layers(_ui)
@@ -12914,3 +12923,24 @@ func test_a_lit_body_is_drawn_over_the_numbers_of_the_body_above() -> void:
 # tree order alone.
 func _drawn_after(a: Node, b: Node) -> bool:
 	return b.is_greater_than(a) == false and a != b and a.is_greater_than(b)
+
+# THE HEADER'S AND THE VERBS' HOVERS ARE CARDS (the owner, 24 Dec 2026): each chip
+# carries a HoverCard model with its keywords on, not a bare tooltip string.
+func test_the_header_and_verb_chips_hover_as_cards() -> void:
+	GameState.bash = 1
+	GameState.keys = 1
+	GameState.bonus_shields = 2
+	_ui._refresh_stats()
+	var carded: Array = []
+	for node in [_ui._health_wrap, _ui._gold_chip.get_parent(), _ui._shop_bar_chip]:
+		assert_true(node.has_meta(HoverCard.META), "%s carries a card" % node.name)
+		carded.append(node)
+	for c in _ui._select_stats.get_children():
+		if c is Control and (c as Control).tooltip_text != "":
+			assert_true(c.has_meta(HoverCard.META), "the chip %s carries a card" % Page.text_of(c))
+	var health: Dictionary = _ui._health_wrap.get_meta(HoverCard.META)
+	assert_true(bool(health.get("keywords", false)), "keywords come up after a rest")
+	assert_true(" ".join(health.get("lines", [])).contains("2 Shields"),
+		"the run's Shields are a line of the Health card: %s" % [health.get("lines")])
+	assert_false(String(health.get("title", "")).contains("♥"),
+		"and the title goes without the glyph a worn icon would replace")

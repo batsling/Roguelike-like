@@ -495,8 +495,13 @@ food touching it**, never below 1 (`LootPassives.every_for`):
   pays and starts again — so `GameState._note_ready_foods` toasts exactly the
   newly-ready ones on each pack change (and a save loaded with one ready is not
   news).
-- **The rule is printed on every food**, carried or not (`LootSystem.FOOD_RULE`),
-  because it is what decides where one goes.
+- **The rule is the HARVEST keyword** (the owner, 21 Dec 2026): a food that
+  charges on a defeated enemy reads "Harvest 4: Gain +3 Temporary Shield", and
+  the keyword card explains the charge and the different-food discount. The one
+  part it leaves out, that a moved food can already hold enough and waits for
+  its next charge, is a line on its hover (`LootSystem.FOOD_RULE`). Food and
+  Structure are not keywords (Bag Lunch is food that never charges): the card's
+  type line names them as plain tags (`LootSystem.PLAIN_TAGS`).
 
 **The number is on the piece.** A piece with an enemy-defeat trigger wears
 `have/need` in the top-right corner of its art (`LootGrid._add_progress`): gold
@@ -1100,7 +1105,7 @@ to them stacking indefinitely."* Slay the Spire's Upgrade, translated.
 Warped Tongs is Slay the Spire's "At the start of your turn, Upgrade a random card
 in your hand for the rest of combat", moved onto Anchor's hook (`game_selected`,
 "At the start of combat") because a game here is one combat. Its description:
-"At the start of combat, Upgrade 1 random Loot for the rest of combat".
+"Start of game: Upgrade 1 random Loot until the game ends" (was "…for the rest of combat" until the text pass, 20-21 Dec 2026).
 
 **Bloodletting and Offering place their charges ONE PICK AT A TIME** (the owner,
 17 Nov 2026): `LootUseModal._pick_charge` asks once per charge, in the pack and the
@@ -1159,7 +1164,7 @@ time*. A chest is the ninth kind of loot (`type: "chest"`), and
 items with the structure tag." Backpack Hero's structures, as `trinkets` rows
 tagged `structure`, all four from that game:
 
-| Piece | Rarity | Size | At the start of combat (`game_selected`) |
+| Piece | Rarity | Size | At the start of a game (`game_selected`) |
 |---|---|---|---|
 | **Brick** | Common | 1x1 | +1 Temporary Shield per structure **beside** it (the four sides) |
 | **Brick Wall** | Uncommon | 1x2 (two wide) | +1 per structure beside it **or diagonal** to it |
@@ -1231,7 +1236,7 @@ verb `forge N` (`EffectSystem._h_forge`):
 | **Wrought in War** | Common | Usable, attack | Stun 1, Forge 1 |
 | **Bulwark** | Uncommon | Usable | +3 Temporary Shield, Forge 2 |
 | **Seeking Edge** | Rare | Passive **with one use** | held: the blade's area is the whole ROW (`weapon_area sovereign_blade row`, `WeaponSystem.area_of`); used once: Forge 1, and the card stays |
-| **Furnace** | Uncommon | Passive | `game_won every=2: forge 1` — a game WON, counted on the card (its corner counter reads 0 / 2, 1 / 2; `LootPassives.COUNTED_HOOKS` has `game_won` for it) |
+| **Furnace** | Uncommon | Passive | `game_won: forge 1` — every game WON (every second one until the owner's text pass, 21 Dec 2026) |
 
 All four are tagged `regent` and ride the ordinary card pool, so a run that is not
 the Regent's can forge a blade too. Their faces are the wiki's cards; their backs are the game's own flat-bottomed

@@ -1,6 +1,8 @@
 class_name OfferingCards
 extends RefCounted
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # The offering — the cards you choose your next game from, and the hover line
 # under them (docs/games-first-redesign.md §4).
 #
@@ -119,6 +121,7 @@ func _ask_cover(rect: TextureRect, game: GameData) -> void:
 	if ResourceLoader.load_threaded_get_status(game.cover_path) \
 			== ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(game.cover_path)
+		ExitCleanup.requested(game.cover_path)   # collected if the game closes first
 	_covers_waiting.append({"rect": rect, "game": game})
 	var tree: SceneTree = _page.get_tree() if _page != null and _page.is_inside_tree() else null
 	if tree != null and not tree.process_frame.is_connected(_poll_covers):
@@ -297,18 +300,18 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 		var dest: GameData = Data.get_game(StringName(choice["rift_key"]))
 		var free: bool = bool(choice.get("free_rift", false))
 		flag.text = "🌀 RIFT" if free else "🗝 RIFT"
-		flag.tooltip_text = (("%s opens a rift onto %s — no key needed. It leads one way, on to %s."
+		flag.tooltip_text = (("%s opens a one-way rift onto %s, on to %s. No key needed."
 			% [Locations.current().display_name if Locations.current() != null else "This place",
 				game.display_name, dest.display_name if dest != null else String(choice["rift_key"])])
-			if free else ("Spend a Rift Key to open a rift onto %s. It leads one way, on to %s."
+			if free else ("Spend a Rift Key for a one-way rift onto %s, on to %s."
 			% [game.display_name, dest.display_name if dest != null else String(choice["rift_key"])]))
 		flag.add_theme_color_override("font_color", UITheme.RIFT)
 	elif rift:
 		# A rift is never the Amulet nor a shop (both rules of the generator), so
 		# the flag's slot is free for it.
 		flag.text = "🌀 RIFT"
-		flag.tooltip_text = ("%s has no known influence on this map — it came through a rift. "
-			% game.display_name) + "A rift never shortens a route; it only widens one."
+		flag.tooltip_text = ("%s has no known link on this map; it came through a rift."
+			% game.display_name)
 		flag.add_theme_color_override("font_color", UITheme.RIFT)
 	else:
 		flag.text = ""
@@ -350,7 +353,7 @@ func _make_choice_card(index: int, choice: Dictionary) -> Control:
 	if key_n > 0:
 		var key_flag := Label.new()
 		key_flag.text = "🗝%d" % key_n
-		key_flag.tooltip_text = ("A Rift Key would open a road at %s on this game's route to the Amulet — open the card to see where."
+		key_flag.tooltip_text = ("A Rift Key could open a road at %s on this game's route. Open the card to see where."
 			% [Plural.count(key_n, "place")])
 		key_flag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		key_flag.custom_minimum_size = Vector2(0, BADGE_LINE)
@@ -540,7 +543,7 @@ func clear_hover_grant() -> void:
 # go and play (§10).
 func _preview_idle_text() -> String:
 	if _page._asking_return():
-		return "[i]The detour is over. Open either game to see the road from it, then take the one you want to carry on from.[/i]"
+		return "[i]The detour is over. Pick a game to carry on from.[/i]"
 	# Nothing, with nothing hovered: the title over the cards already says what to
 	# do, and a sentence explaining the hover was two lines of the page's tightest
 	# column spent on instructions.

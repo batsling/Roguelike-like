@@ -326,6 +326,7 @@ func _fill_detail(box: HBoxContainer, pl: PlayerData) -> void:
 		right.add_child(head)
 		right.add_child(_line(PlayerData.mechanic_line(m), UITheme.FONT_BODY,
 			UITheme.TEXT.lerp(Color(0.7, 0.85, 0.95), 0.5)))
+		Keywords.attach(right, PlayerData.mechanic_line(m))
 
 # THE CUSTOMIZE BUTTON for `pl` (the owner, 15 Nov 2026), at the foot of the
 # detail panel: it opens the hat choices in a popup rather than a strip across the

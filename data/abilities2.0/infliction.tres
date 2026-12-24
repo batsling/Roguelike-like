@@ -9,7 +9,7 @@ display_name = "Infliction"
 kind = &"attack"
 variables = "Amount, Status Type"
 params = PackedStringArray("amount", "status")
-description = "When this Enemy attacks and deals damage, it will Apply X amount of Y Status to the Player"
+description = "On hit: applies X Y to you"
 effect = "hit: apply_status Y X"
 triggers = {
     &"hit": [{"op": &"apply_status", "args": PackedStringArray("Y", "X")}]

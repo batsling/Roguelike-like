@@ -9,7 +9,7 @@ display_name = "Trample"
 kind = &"movement"
 variables = ""
 params = PackedStringArray()
-description = "When moving forward, it wil push other units to the side or behind it to go forward"
+description = "Pushes other units aside or behind it to move forward"
 effect = "passive: push_through"
 triggers = {
     &"passive": [{"op": &"push_through", "args": PackedStringArray()}]

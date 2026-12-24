@@ -93,9 +93,7 @@ func setup() -> void:
 	body.add_child(pad)
 
 	var blurb := Label.new()
-	blurb.text = ("Every goal you have ticked this run, under the game you did it "
-		+ "at. Nothing here can be claimed again — it is the run's record of the "
-		+ "work behind it.")
+	blurb.text = "Every goal you've ticked this run, by game. None can be claimed again."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(PANEL_WIDTH - 40, 0)
 	blurb.add_theme_font_size_override("font_size", UITheme.FONT_BODY)

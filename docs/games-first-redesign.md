@@ -3543,10 +3543,12 @@ shooting down its row hits it (`damage_unit`) — one blow on any cell shatters
 the whole block (`_shatter`). **Only enemies can damage it**: `damage_ground`,
 the player's way of hitting ground (bombs, thrown potions, wands), passes it by.
 The player can push it **once, free, in any direction**, and the push SLIDES it
-up to 3 squares (`FROZEN_PUSH_TILES`, the owner, 30 Nov 2026), stopping early at
-the first square with no room or in fire, where it melts (`push_frozen`: no Push
-charge; every cell it moves into must be on the board, empty of bodies and of
-other units): a small **"➜ Push 3" pill** (the 3 is how far it slides) centred on the ice's bottom rim (a pack cell's Use
+**as far as it can** (the owner, 20 Dec 2026; it was up to 3 squares from 30 Nov),
+stopping at the first square with no room or in fire, where it melts
+(`push_frozen`: no Push charge; every cell it moves into must be on the board,
+empty of bodies and of other units). With that push spent, **a Push charge
+moves it the same way**, as far as it slides (the owner, 22 Dec 2026;
+`frozen_pushable`, the arrows' tooltip says "Costs 1 Push"): a small **"➜ Push" pill** centred on the ice's bottom rim (a pack cell's Use
 button in size and face — the tight font at the micro size, the arrow a label of
 its own in the glyph chain, `FROZEN_PUSH_GLYPH`, the owner's pick off a sheet of
 21 — on the Push verb's plates in the ice's blue,
@@ -4625,8 +4627,8 @@ the way (a body, a blocking unit, the board's edge) or the square it lands on is
 not ice (`GameLoop2._move_entry`, `_slide_wanted`, `_slide_fits`). Only a step has
 a way it came — a body put down somewhere (a teleport) does not slide — and a body
 WALKING ONTO THE BOARD from beyond the back column comes forward, whatever lane it
-waited beside, so ice at the back slides it on toward you. A frozen body pushed onto ice slides on past its three squares while it
-stands on ice (`push_frozen`, `_frozen_on_slide`). It is the first tile drawn as a
+waited beside, so ice at the back slides it on toward you. A pushed frozen body already slides as far as it can (`push_frozen`), so ice
+changes nothing for it. It is the first tile drawn as a
 **floor** (the sheet's `Draw` column: blank is the strip over the body, `Floor` the
 whole square UNDER it, `TileEffectData.is_floor`): its 24 px pixel art at the whole
 multiple nearest the square (`BattlefieldView._floor_tile`), in the ground layer
@@ -4819,25 +4821,49 @@ Every one of those names a mechanic with rules of its own, and the sentence has 
 room to carry them. So the card names the thing and a **keyword strip** underneath
 says what the thing is, Slay-the-Spire style.
 
-`scripts/ui/Keywords.gd` is **one registry for all three kinds** — statuses, tile
-effects and units — because from the reader's side they are one question ("what is
-that?"), and three registries would be three places for the answer to go stale.
-Each kind already owns its own words (`StatusData.tooltip_for`,
-`TileEffectData.tooltip_for`, `UnitData.tooltip_for`), so the registry finds the
-mentions and hands the writing back to the content.
+`scripts/ui/Keywords.gd` is **one registry for all four kinds** — statuses, tile
+effects, units and plain **rules** — because from the reader's side they are one
+question ("what is that?"), and four registries would be four places for the
+answer to go stale. Each kind already owns its own words (`StatusData.tooltip_for`,
+`TileEffectData.tooltip_for`, `UnitData.tooltip_for`, `KeywordData.text`), so the
+registry finds the mentions and hands the writing back to the content.
+
+**Rules** (the owner, 20 Dec 2026; `docs/text-pass.md` §0) are rules several cards
+write out that have no content row of their own: Shield, Temporary Shield, Charge,
+Upgrade, Buff, Debuff and the curse keywords Unmovable, Eternal, Ethereal. They
+are the `keywords` sheet (Name, Also Matches, Text, Icon) →
+`tools/generate_keyword_tres.py` → `data/keywords/` (`KeywordData`). The generator
+refuses a word that is already a status, tile or unit. `{buffs}` and `{debuffs}`
+in a Text are filled in from the status data. Tests `test_keywords.gd`.
 
 Matching is on the display name at **word boundaries**, so "Burn" does not light
 up inside "Burning Blood" (which is a real relic). A tile answers to both "Fire"
 and "Fire Tile", and a unit to both "Landmine" and "Landmine Unit", because the
-sheet's prose uses both.
+sheet's prose uses both. The **longest name claims its words first**: "Gain +1
+Temporary Shield" is a Temporary Shield and not also a Shield, while "Temporary
+Shields become Shields" is both.
 
 `Keywords.attach(host, text)` adds nothing when the text names nothing, which is
 what makes it safe to call on every card rather than only the ones expected to
 need it. It hangs off the **reading** surfaces — the item info card, the item drop
 modal's single-item layout, the scroll read modal (identified scrolls only; a
 strip naming Burn and Fire under "reading it is a gamble" would give the whole
-thing away), and the Collection's detail pane. Not the shop shelf or the
-five-abreast chest cards, which have no room.
+thing away), and the Collection's detail pane; and since 20 Dec 2026 the loot
+drop offer, the smelter's choice, the full inventory's curse list, the character
+and player pickers, the location popup and the starting-location picker. Not the
+shop shelf or the five-abreast chest cards, which have no room. The chips pass
+clicks through (`MOUSE_FILTER_PASS`), since several sit on a card that is a Button.
+
+**Inside a hover card** a chip can never be hovered: the card closes when the
+mouse moves. So a hover that opts in (`"keywords": true` in its `HoverCard` model;
+`Keywords.with_delayed_cards` for a hand-built one) holds small keyword cards
+hidden beneath it and shows them after the player has rested on it for
+`Keywords.REVEAL_DELAY` (3 s, the owner, 20 Dec 2026). The delay is a Timer
+child of the hover, so a hover closed early takes it with it. Opted in: every
+loot hover (`LootSystem.hover_card`: the pack, the full inventory, the shop's loot
+tiles), item hovers (`PackStrip.item_hover`), smelted pieces, the wish screen,
+the character badge and the location chip. A curse card's keywords ride in its
+subtitle, so the subtitle is scanned too.
 
 ## 18. The end of a game — one screen (`PostCombatScreen`)
 

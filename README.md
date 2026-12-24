@@ -13,8 +13,10 @@ It is built **stream-first**: for most of a stream the game window isn't on
 screen at all, and an OBS overlay shows the audience the run, the goals and what
 a lost run will cost. A run is meant to last a day or two of streaming.
 
-> **New here?** Read [`docs/rules.md`](docs/rules.md), the rules as a player
-> sees them, then open the folder in Godot 4.6 and press play.
+> **New here?** Read [`docs/games-first-redesign.md`](docs/games-first-redesign.md),
+> the rules and why each is the way it is, then open the folder in Godot 4.6 and
+> press play. (There is no written manual: the in-game one was cut on 21 Dec 2026,
+> and a tutorial is to replace it.)
 
 ---
 
@@ -110,7 +112,7 @@ The repository root **is** the Godot project, so `res://x` is `./x`.
 │   ├── redesign2/   # the run's screens: Overworld2, BattlefieldView, ReportChecklist,
 │   │                #   GameChoiceModal, PostCombatScreen, the loot pack, the shop, …
 │   ├── menu/        # MainMenu, PlayerPicker, CharacterPicker, StartPicker, CustomRunScreen, …
-│   ├── ui/          # shared UI: UITheme, Collection, MapView, HowToPlay*, Radio*, Rank*, …
+│   ├── ui/          # shared UI: UITheme, Collection, MapView, Radio*, Rank*, …
 │   ├── runtime/     # rules that aren't screens: RunGraph, Fracture, GameRanks, LootPassives, …
 │   └── resources/   # the Resource schemas every .tres is typed by
 │
@@ -143,11 +145,10 @@ The repository root **is** the Godot project, so `res://x` is `./x`.
 
 ## Documentation
 
-**Start with the first three.** Every other doc is about one system.
+**Start with the first two.** Every other doc is about one system.
 
 | You want | Read |
 |---|---|
-| **The rules, as a player sees them** | [`docs/rules.md`](docs/rules.md), generated from the in-game 📖 How to Play |
 | **Why every rule is the way it is** | [`docs/games-first-redesign.md`](docs/games-first-redesign.md), the canonical spec (`§N` everywhere refers to it) |
 | **How the code is put together** | [`docs/architecture.md`](docs/architecture.md): autoloads, every screen, the window, data loading, Luck, conventions |
 | Streaming: overlay set-up, scene layouts, the clock | [`docs/streaming.md`](docs/streaming.md) |
@@ -207,5 +208,4 @@ Camp, Run History and the overlay are built. What is still ahead:
   `test_design_tokens.gd` fails a bare integer
   ([`docs/architecture.md`](docs/architecture.md#conventions)).
 - **The docs are the navigation layer.** `python3 tools/check_doc_paths.py`
-  fails on a path in a live doc that doesn't exist. `docs/rules.md` is
-  generated; `test_rules_doc.gd` fails when it is stale.
+  fails on a path in a live doc that doesn't exist.

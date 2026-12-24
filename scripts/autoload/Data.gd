@@ -50,6 +50,7 @@ var _locations: Dictionary = {}         # StringName -> LocationData (docs/locat
 var _achievements: Dictionary = {}      # StringName -> AchievementData (docs/achievements.md)
 var _players: Dictionary = {}           # StringName -> PlayerData (docs/players-design.md)
 var _mechanics: Dictionary = {}         # StringName -> MechanicData (the `mechanics` sheet)
+var _keywords: Dictionary = {}          # StringName -> KeywordData (the `keywords` sheet, docs/text-pass.md §0)
 
 func _ready() -> void:
 	_load_dir("res://data/games/", _games)
@@ -83,6 +84,7 @@ func _ready() -> void:
 	_load_dir("res://data/achievements/", _achievements)
 	_load_dir("res://data/players/", _players)
 	_load_dir("res://data/mechanics/", _mechanics)
+	_load_dir("res://data/keywords/", _keywords)
 	print("[Data] Loaded %d games" % _games.size())
 	print("[Data] Loaded 2.0: %d characters, %d items, %d goal-enemies, %d bosses, %d scrolls, %d pills, %d cards, %d wands, %d trinkets, %d bags, %d weapons, %d evolutions, %d statuses, %d tiles, %d units, %d abilities, %d events, %d curses, %d objects" % [
 		_characters2.size(), _items2.size(), _goal_enemies.size(), _bosses.size(),
@@ -844,6 +846,16 @@ func get_mechanic(id: StringName) -> MechanicData:
 
 func all_mechanics() -> Array:
 	var out: Array = _mechanics.values()
+	out.sort_custom(func(a, b) -> bool: return a.order < b.order)
+	return out
+
+# A rule keyword: a rule several cards name, explained once (the `keywords`
+# sheet; scripts/ui/Keywords.gd shows them).
+func get_keyword(id: StringName) -> KeywordData:
+	return _keywords.get(id)
+
+func all_keywords() -> Array:
+	var out: Array = _keywords.values()
 	out.sort_custom(func(a, b) -> bool: return a.order < b.order)
 	return out
 

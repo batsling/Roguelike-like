@@ -329,7 +329,7 @@ func test_settings_wipes_the_profile_being_played_and_asks_first() -> void:
 	var confirm: Control = _confirm_of(modal)
 	assert_not_null(confirm, "a confirmation is raised")
 	assert_true(_text_under(confirm).contains("Ask me"), "naming the profile at stake")
-	assert_true(_text_under(confirm).contains("cannot be undone"),
+	assert_true(_text_under(confirm).contains("can't be undone"),
 		"and saying it cannot be undone")
 	assert_eq(GameStats.beaten_count(game.id), 1, "and nothing is wiped yet")
 

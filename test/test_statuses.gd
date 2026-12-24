@@ -1827,7 +1827,7 @@ func test_the_tooltip_says_when_a_buff_is_enemies_only() -> void:
 	# Otherwise a player holding Speed has a pip that looks like it does
 	# something and a tooltip that never mentions it doesn't.
 	var tip: String = Data.get_status(&"speed").tooltip_for(StatusData.PLAYER, 2)
-	assert_true(tip.to_lower().contains("enemies only"))
+	assert_true(tip.contains("Only affects enemies."))
 
 func test_the_players_tooltip_quotes_the_players_combat_side() -> void:
 	var strength: String = Data.get_status(&"strength").tooltip_for(StatusData.PLAYER, 2)
@@ -2084,9 +2084,11 @@ func test_a_status_with_no_wear_survives_the_game() -> void:
 
 func test_the_combat_line_says_the_rolls_rather_than_an_average() -> void:
 	var line: String = Data.get_status(&"bleed").combat_line(3)
-	assert_string_contains(line, "3 chances")
+	assert_string_contains(line, "rolled 3 times")
 	assert_string_contains(line, "50%")
-	assert_string_contains(line, "1 Stun")
+	assert_string_contains(line, "Stunned 1")
+	assert_false(Data.get_status(&"bleed").combat_line(1).contains("rolled"),
+		"one roll is just the chance (the owner, 20 Dec 2026: no \"1 chance of\")")
 	assert_false(line.contains("damage"), "Bleed no longer deals any")
 
 func test_stuns_combat_line_says_it_loses_its_turn() -> void:
@@ -2152,3 +2154,23 @@ func test_a_status_carries_no_game_credit() -> void:
 		var sd: StatusData = st
 		assert_eq(sd.source_game, "", "%s names no game" % sd.id)
 		assert_false(String(sd.hover_card(StatusData.ENEMY, 1)["subtitle"]).contains("Slay the Spire"))
+
+# --- Stun says what it does (the owner, 20 Dec 2026) --------------------------
+
+func test_stuns_keyword_says_what_it_does_on_both_sides() -> void:
+	var tip: String = Data.get_status(&"stun").tooltip_both(1)
+	assert_string_contains(tip, StatusData.STUN_TEXT)
+	assert_string_contains(tip, StatusData.STUN_ON_YOU)
+	assert_false(tip.contains("Does nothing on this side"))
+
+func test_stun_on_a_body_says_it_once() -> void:
+	var tip: String = Data.get_status(&"stun").tooltip_for(StatusData.ENEMY, 2)
+	assert_string_contains(tip, StatusData.STUN_ON_ENEMY)
+	assert_false(tip.contains("On the board"), "not loses-its-turn a second time")
+
+func test_no_status_hover_says_combat() -> void:
+	for status in Data.all_statuses():
+		for which in [StatusData.PLAYER, StatusData.ENEMY]:
+			var tip: String = status.tooltip_for(which, 2)
+			assert_false(tip.to_lower().contains("combat"),
+				"%s says board, not combat: %s" % [status.display_name, tip])

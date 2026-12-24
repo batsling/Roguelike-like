@@ -120,7 +120,7 @@ func _build() -> void:
 	root.add_child(title)
 
 	var sub := Label.new()
-	sub.text = ("The next bodies to walk on step the run up to %s: the board grows a column and a row, and a boss walks on with them."
+	sub.text = ("The next enemies step the run up to %s: the board grows a row and a column, and a boss arrives."
 		% _tier_name) if _tier_name != "" else \
 		"The next bodies to walk on bring a boss with them."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -134,9 +134,9 @@ func _build() -> void:
 		root.add_child(portraits)
 
 	for line in [
-		"A boss takes no damage from bombs — its goal is the only way it comes off the board.",
-		"It lands with the next spawn, whichever comes first: taking a game, a lost run's spawn, or the end of a game.",
-		"It is no card's enemy, so Scramble, Bash and Transmute cannot send it back.",
+		"Bombs don't hurt a boss; only its goal removes it.",
+		"It arrives with the next spawn.",
+		"Scramble, Bash and Transmute can't remove it.",
 	]:
 		var l := Label.new()
 		l.text = "•  " + line

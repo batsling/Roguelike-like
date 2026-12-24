@@ -9,7 +9,7 @@ display_name = "Predatory Scent"
 kind = &"movement"
 variables = ""
 params = PackedStringArray()
-description = "Will take an extra turn if the player doesn't complete a status goal if they have one"
+description = "Takes an extra turn whenever you miss a status goal"
 effect = "passive: extra_turn_on_unmet_status_goal"
 triggers = {
     &"passive": [{"op": &"extra_turn_on_unmet_status_goal", "args": PackedStringArray()}]

@@ -767,14 +767,58 @@ func live_text(entry: Dictionary, text: String, rich: bool = false) -> String:
 		return GameLoop2.player_stun(&"stun", LootUpgrade.grow_number(entry, "stun", base, true))
 	var shield := func(base: int) -> int:
 		return shield_gain_now(LootUpgrade.grow_number(entry, "shield", base, true))
-	return LiveNumbers.rewrite(text, stun, shield, rich)
+	return LiveNumbers.rewrite(text, stun, shield, rich, chance_favours(_rolling_def(entry)))
 
 # The same for a RELIC's text (ItemData): no upgrades, so only Strength and
-# Dexterity move it.
+# Dexterity move it — and Luck its chances.
 func item_text(item: ItemData, rich: bool = false) -> String:
 	if item == null:
 		return ""
-	return bare_live(String(item.description), rich)
+	return LiveNumbers.rewrite(String(item.description),
+		func(base: int) -> int: return GameLoop2.player_stun(&"stun", base),
+		shield_gain_now, rich, chance_favours(item))
+
+# The resource whose rolls a piece's text quotes, for `chance_favours`.
+func _rolling_def(entry: Dictionary) -> Resource:
+	var id := StringName(entry.get("id", ""))
+	match String(entry.get("type", "")):
+		"trinket":
+			return Data.get_trinket(id)
+		"bag":
+			return Data.get_bag(id)
+		"card":
+			return Data.get_card(id)
+	return null
+
+# THE PERCENTS A PIECE ROLLS, and which way Luck steers each (LiveNumbers'
+# CHANCE): {16.0: Favour.HIGH}. Read off what the piece really does, never its
+# prose — every `chance` in its triggers, favoured as EffectSystem rolls it
+# (`favour_of` its inner effect), plus the two rolls that live in a field of
+# their own: the Crown's bonus level and a bag's extra Charge (both HIGH, as
+# Overworld2 and GameState roll them).
+static func chance_favours(def: Resource) -> Dictionary:
+	var out: Dictionary = {}
+	if def == null:
+		return out
+	if "triggers" in def:
+		for trig in def.get("triggers"):
+			if trig is Dictionary:
+				_find_chances(trig.get("effects", []), out)
+	for field in ["bonus_level_up_chance", "charge_bonus_chance"]:
+		if field in def and float(def.get(field)) > 0.0:
+			out[snappedf(float(def.get(field)) * 100.0, 0.1)] = Stats.Favour.HIGH
+	return out
+
+static func _find_chances(node, out: Dictionary) -> void:
+	if node is Array:
+		for n in node:
+			_find_chances(n, out)
+	elif node is Dictionary:
+		if String(node.get("type", "")) == "chance" and node.get("effect") is Dictionary:
+			out[float(node.get("percent", 0.0))] = EffectSystem.favour_of(node["effect"])
+		for k in ["effect", "effects"]:
+			if node.has(k):
+				_find_chances(node[k], out)
 
 # `text` with only Strength and Dexterity on you applied — for prose that belongs
 # to no upgradeable piece (a relic, a weapon's passive line).
@@ -1122,6 +1166,13 @@ func hover_card(entry: Dictionary, face_up: bool = true) -> Dictionary:
 		# THE SHEET'S TYPE, not a fixed word (the `Type` column): a food says Charged.
 		var def: Resource = LootPassives.def_for(entry)
 		sub += "  ·  %s" % type_label(entry)
+		# WHAT IT IS, as plain words (the owner, 21 Dec 2026): Harvest's "each
+		# different Food touching it" and Brick's "per adjacent Structure" need the
+		# player to see which pieces count. A tag, not a keyword: no hover card.
+		if def is TrinketData:
+			for tag in PLAIN_TAGS:
+				if (def as TrinketData).tags.has(tag):
+					sub += "  ·  %s" % String(tag).capitalize()
 		note = "▸ Works while it is in your pack — never spent."
 		# A CURSE CARD names its KEYWORDS beside its type (docs/loot-passives.md
 		# §18): "Curse Card · Curse · Eternal". Its line says what each one means.
@@ -1167,9 +1218,9 @@ func hover_card(entry: Dictionary, face_up: bool = true) -> Dictionary:
 				var names: Array = foods.map(func(f): return Data.get_trinket(f).display_name)
 				lines.append("Needs %d fewer for the food beside it: %s." % [
 					foods.size(), ", ".join(names)])
-		# THE FOOD RULE, IN GAME (§11) — on every food, since it is what decides
-		# where one should go.
-		if def is TrinketData and (def as TrinketData).is_food():
+		# THE ONE PART OF THE FOOD RULE THE HARVEST KEYWORD LEAVES OUT (§11): a
+		# food moved beside another can already hold enough, and waits for a charge.
+		if def is TrinketData and (def as TrinketData).is_food() and not progress.is_empty():
 			lines.append(FOOD_RULE)
 	# A WAND SAYS HOW IT AIMS, known or not (the owner, Oct 2026): the Aim is
 	# public, so the choice of where to zap a mystery stick is an informed one.
@@ -1197,11 +1248,16 @@ func hover_card(entry: Dictionary, face_up: bool = true) -> Dictionary:
 		# what it is", which is the same advice the ??? above it already gives and the
 		# Use button under it already offers.
 		"note": note,
+		# Rest on it and its keywords are explained below it (docs/text-pass.md §0).
+		"keywords": true,
 	}
 
 # THE FOOD RULE, as the game says it wherever a food is described.
-const FOOD_RULE := ("Food: each DIFFERENT food touching it lowers the charges it "
-	+ "needs by 1. If a move leaves it already holding enough, it pays on its NEXT charge.")
+# The rest (each different Food touching it needs 1 fewer) is the Harvest keyword's.
+const FOOD_RULE := "If a move leaves it with enough Charges, it pays on its next one."
+
+# The sheet tags a card shows by name on its type line ("· Food", "· Structure").
+const PLAIN_TAGS := ["food", "structure"]
 
 # The sheet's `Type` for a card or a trinket ("Usable", "Passive", "Charged") —
 # the chip the Description no longer has to say. "" for every other kind.

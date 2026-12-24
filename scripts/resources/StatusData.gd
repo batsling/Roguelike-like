@@ -281,7 +281,17 @@ func is_capped() -> bool:
 
 # What a frozen body IS, in the one place the hover card and the tooltip take it
 # from (GameLoop2._freeze_remains does it, the board draws it).
-const FROZEN_NOTE := "A frozen body has 1 Health, blocks the lane, only enemies can damage it, and you can push it once for free, sliding it up to 3 squares in any direction."
+# Whether a hover adds the "On the board: ..." line. Not for Stun, whose own
+# sentence already is its board effect ("loses its turn" twice over otherwise).
+func _says_board_line(which: StringName) -> bool:
+	return combat_applies(which) and id != &"stun"
+
+# What Stun does, in the three places it is said (the owner, 20 Dec 2026): the
+# keyword's hover says both halves, a body's hover the enemy's, yours your own.
+const STUN_TEXT := "An enemy loses 1 turn per stack: no swing, no step."
+const STUN_ON_ENEMY := "Loses 1 turn per stack: no swing, no step."
+const STUN_ON_YOU := "Does nothing to you."
+const FROZEN_NOTE := "A frozen body has 1 Health and blocks the lane; only enemies can damage it. Push it once for free, or with Push after that; it slides until something stops it."
 
 # One side's condition clause at `stacks`, every {expr} hole resolved:
 #   Marked / enemy    at 3 -> "you get 3 achievements"
@@ -418,12 +428,15 @@ func hover_card(which: StringName, stacks: int, nullified: bool = false,
 					else "This enemy's goal can be met instead by: %s")
 					% alternative_text(which, stacks, any_time))
 		_:
-			lines.append("Does nothing on this side.")
-	if combat_applies(which):
+			if id == &"stun":
+				lines.append(STUN_ON_ENEMY if which == ENEMY else STUN_ON_YOU)
+			else:
+				lines.append("Does nothing on this side.")
+	if _says_board_line(which):
 		# A TRIGGER's combat side does nothing until its row is ticked (Poison), so
 		# the card says so rather than claiming an effect not yet in force.
-		lines.append(("In combat, once ticked: %s." if is_trigger(which)
-			else "In combat: %s.") % combat_line(stacks, which))
+		lines.append(("On the board, once ticked: %s." if is_trigger(which)
+			else "On the board: %s.") % combat_line(stacks, which))
 	var clock: String = clock_note(games)
 	if clock != "":
 		lines.append(clock)
@@ -496,6 +509,8 @@ func tooltip_both(stacks: int = 1) -> String:
 	if theirs and not mine:
 		return tooltip_for(ENEMY, stacks)
 	if not mine and not theirs:
+		if id == &"stun":
+			return "%s %d\n%s %s" % [display_name, stacks, STUN_TEXT, STUN_ON_YOU]
 		return tooltip_for(PLAYER, stacks)
 	# The ENEMY side first: everything that applies a status names a target, and
 	# the overwhelming majority of them are pointed at something else.
@@ -540,18 +555,23 @@ func tooltip_for(which: StringName, stacks: int, nullified: bool = false,
 					else "This enemy's goal can be met instead by: %s") \
 					% alternative_text(which, stacks, any_time)
 		_:
-			body = "Does nothing on this side."
+			# STUN has no goal on either side: what it does is the board's rule
+			# (GameLoop2), so its words are here (the owner, 20 Dec 2026).
+			if id == &"stun":
+				body = STUN_ON_ENEMY if which == ENEMY else STUN_ON_YOU
+			else:
+				body = "Does nothing on this side."
 	var shed: String = decrease_note(which)
 	if shed != "":
 		body += "\n%s" % shed
 	# The combat side rides the same tooltip rather than a second one: a pip is
 	# one thing to the player, and "what is this doing to me" has to be answerable
 	# in one hover whether the answer is a goal, a number on the board, or both.
-	if combat_applies(which):
-		body += ("\nIn combat, once ticked: %s." if is_trigger(which)
-			else "\nIn combat: %s.") % combat_line(stacks, which)
-	elif which == PLAYER and combat_applies(ENEMY):
-		body += "\nIts combat effect is felt by enemies only."
+	if _says_board_line(which):
+		body += ("\nOn the board, once ticked: %s." if is_trigger(which)
+			else "\nOn the board: %s.") % combat_line(stacks, which)
+	elif which == PLAYER and combat_applies(ENEMY) and id != &"stun":
+		body += "\nOnly affects enemies."
 	# LAST LINE, and deliberately after the combat one: how long this lasts is the
 	# thing about it that changes between one look and the next, which is where the
 	# tile's own "⏱ 2 games left" pip sits for the same reason (§17.5).
@@ -803,14 +823,19 @@ func combat_line(stacks: int, which: StringName = ENEMY) -> String:
 		# damage" is a sentence about dice a player can picture; "1.5 expected
 		# damage" is one they would have to trust.
 		var rolls: int = recoil_rolls(stacks)
-		parts.append("%d %s of %d damage when it attacks (%d%% each)" % [
-			rolls, "chance" if rolls == 1 else "chances", hit, recoil_chance()])
+		parts.append("when it attacks, %d%% chance to take %d damage%s" % [
+			recoil_chance(), hit, _rolled(rolls)])
 	var dazed: int = recoil_stun()
 	if dazed > 0:
 		var rolls: int = recoil_rolls(stacks)
-		parts.append("%d %s of %d Stun when it attacks (%d%% each)" % [
-			rolls, "chance" if rolls == 1 else "chances", dazed, recoil_chance()])
+		parts.append("when it attacks, %d%% chance to be Stunned %d%s" % [
+			recoil_chance(), dazed, _rolled(rolls)])
 	return ", ".join(parts)
+
+# " (rolled N times)" past one roll: the dice as they are, not an average (the
+# owner, 20 Dec 2026, in place of "1 chance of 1 Stun ... (50% each)").
+static func _rolled(rolls: int) -> String:
+	return " (rolled %d times)" % rolls if rolls > 1 else ""
 
 # --- the {expr} mini-language --------------------------------------------
 

@@ -8,7 +8,7 @@ extends Control
 # It used to be built inline in MainMenu.gd, which made it the only full-screen
 # overlay in the project that was not its own class: every other one
 # (CustomRunScreen, ProfilePicker, SettingsModal, TierListScreen, Collection,
-# HowToPlayScreen, RunHistoryScreen) is a `class_name` with a static `open`, and
+# RunHistoryScreen) is a `class_name` with a static `open`, and
 # the menu already CALLS four of them. It was also 47% of that file.
 #
 # Layout (per UI pass): a four-column GRID of small icon tiles on the left, the
@@ -450,6 +450,7 @@ func _fill_char_detail(box: HBoxContainer, ch: CharacterData) -> void:
 		desc.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 		desc.add_theme_color_override("font_color", UITheme.TEXT.lerp(UITheme.TEXT_DIM, 0.3))
 		right.add_child(desc)
+		Keywords.attach(right, ch.description)
 
 	var loadout: PackedStringArray = Data.loadout_names(ch)
 	if not loadout.is_empty():

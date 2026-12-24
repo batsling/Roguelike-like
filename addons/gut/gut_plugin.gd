@@ -79,9 +79,13 @@ func _enter_tree():
 	# some number of days since we've downloaded it.
 	_check_for_update.visible = false
 	_bottom_panel.add_child(_check_for_update)
-	var days_since = _check_for_update.update_detector.get_days_since_last_fetch()
-	if(days_since >= 1):
-		_check_for_update.update_detector.check_for_update_with_fetch(true)
+	# PROJECT CHANGE: no automatic fetch. It ran once a day on opening the editor
+	# and logged "[GUT] Could not get version info" whenever GitHub refused it
+	# (offline, or its rate limit on a shared address). The panel's own check for
+	# updates still works when asked.
+	# var days_since = _check_for_update.update_detector.get_days_since_last_fetch()
+	# if(days_since >= 1):
+	# 	_check_for_update.update_detector.check_for_update_with_fetch(true)
 
 	_bottom_panel.set_interface(get_editor_interface())
 	_bottom_panel.set_plugin(self)

@@ -134,7 +134,9 @@ func _gui_input(event: InputEvent) -> void:
 		opened.emit()
 
 func _make_custom_tooltip(_for_text: String) -> Object:
-	return card(Locations.current())
+	# Rest on it and the keywords its text names are explained below it.
+	var loc: LocationData = Locations.current()
+	return Keywords.with_delayed_cards(card(loc), loc.description if loc != null else "")
 
 # The hover card: art, name, tier and source, what it does, its lean, its actions.
 static func card(loc: LocationData) -> Control:
@@ -156,7 +158,10 @@ static func card(loc: LocationData) -> Control:
 		col.add_child(art)
 	col.add_child(_text(loc.display_name, Color(1.0, 0.85, 0.4), UITheme.FONT_SUB))
 	col.add_child(_text(Locations.sub_text(loc), UITheme.TEXT_DIM, UITheme.FONT_SMALL))
-	col.add_child(_text(loc.description, UITheme.TEXT, UITheme.FONT_BODY))
+	# Its good parts green and its bad parts red (LocationData.rich_description).
+	var said: Control = LiveNumbers.body(loc.rich_description(), UITheme.TEXT, UITheme.FONT_BODY)
+	said.custom_minimum_size = Vector2(CARD_WRAP, 0)
+	col.add_child(said)
 	if GameLoop2.location_arrival_due and Locations.current() == loc:
 		col.add_child(_text("Its arrival comes with the next game you pick.", UITheme.GOLD,
 			UITheme.FONT_SMALL))

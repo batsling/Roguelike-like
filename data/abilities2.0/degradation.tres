@@ -9,7 +9,7 @@ display_name = "Degradation"
 kind = &"attack"
 variables = "Amount"
 params = PackedStringArray("amount")
-description = "When this Enemy attacks and deals damage, it will Destroy X amount of random obtained Loot"
+description = "On hit: destroys X random Loot of yours"
 effect = "hit: destroy_loot X"
 triggers = {
     &"hit": [{"op": &"destroy_loot", "args": PackedStringArray("X")}]

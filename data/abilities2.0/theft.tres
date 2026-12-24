@@ -9,7 +9,7 @@ display_name = "Theft"
 kind = &"intent"
 variables = "Amount, Goods"
 params = PackedStringArray("amount", "goods")
-description = "While attacking and dealing damage, it will steal X amount of Y(Gold, Items, Loot) until defeated in which it will drop stolen goods on the battlefield, and then will start moving to the right and if they reach the last column they disappear"
+description = "On hit: steals X Y, then runs for the back column and escapes there. Defeat it first and it drops what it stole"
 effect = "hit: steal Y X; passive: flee_when_carrying"
 triggers = {
     &"hit": [{"op": &"steal", "args": PackedStringArray("Y", "X")}],

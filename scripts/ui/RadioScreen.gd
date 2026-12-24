@@ -297,9 +297,7 @@ func _build_controls() -> Control:
 	var level := Button.new()
 	level.name = "Remeasure"
 	level.text = "⟳ Re-measure"
-	level.tooltip_text = ("Every song is evened out to the same loudness: the radio "
-		+ "listens to each one the first time it plays and remembers how loud it is.\n"
-		+ "This forgets all of that, so every song is measured again.")
+	level.tooltip_text = "Forget every song's measured loudness, so each is measured again on its next play."
 	level.pressed.connect(Radio.forget_loudness)
 	# Levelling is off unless Settings turns it on, and then there is nothing here
 	# to forget that anything would use.
@@ -510,11 +508,10 @@ func _refresh() -> void:
 		_station.select(0)
 
 	_output.select(_output.get_item_index(Radio.output))
-	var how: String = ("Add a Browser Source in OBS pointed at radio.html in the "
-		+ "overlay folder, and set its Audio Monitoring to \"Monitor and Output\" to "
-		+ "hear it yourself.") if Radio.output == Radio.Output.OBS else (
-		"Playing out of the game window. Switch back to OBS when you stream, or "
-		+ "the music will be on the game's audio instead of its own fader.")
+	var how: String = ("Add a Browser Source in OBS for radio.html in the overlay "
+		+ "folder. Set Audio Monitoring to \"Monitor and Output\" to hear it.") \
+		if Radio.output == Radio.Output.OBS else ("Playing from the game window. "
+		+ "Switch to OBS when streaming so the music gets its own fader.")
 	_output.tooltip_text = how
 	_output_caption.tooltip_text = how
 

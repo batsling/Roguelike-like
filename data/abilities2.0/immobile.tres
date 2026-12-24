@@ -9,7 +9,7 @@ display_name = "Immobile"
 kind = &"movement"
 variables = ""
 params = PackedStringArray()
-description = "Cannot Move"
+description = "Can't move"
 effect = "passive: no_move"
 triggers = {
     &"passive": [{"op": &"no_move", "args": PackedStringArray()}]

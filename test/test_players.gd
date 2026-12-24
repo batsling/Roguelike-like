@@ -66,8 +66,8 @@ func test_every_mechanic_is_a_row_of_the_mechanics_sheet_and_has_a_rule() -> voi
 func test_hungers_sentence_says_the_numbers_the_rules_use() -> void:
 	var line: String = PlayerData.mechanic_line(&"hunger")
 	assert_string_contains(line, "Start with %d Hunger" % HungerSystem.START)
-	assert_string_contains(line, "at most %d" % HungerSystem.MAX)
-	assert_string_contains(line, "lose %d Health" % HungerSystem.STARVE_DAMAGE)
+	assert_string_contains(line, "max %d" % HungerSystem.MAX)
+	assert_string_contains(line, "costs %d Health" % HungerSystem.STARVE_DAMAGE)
 
 # Batsaac's art is painted, not pixel art: kept at its full size (the transparent
 # margin trimmed). His one mechanic is the Devil and Angel Deals (the owner, 21 Nov

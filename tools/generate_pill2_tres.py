@@ -27,7 +27,7 @@ item reaching for the same effect are reaching for the same word:
   gain_hp N                          -> {op:gain_hp, value}
   lose_hp N [lethal=heal_full]       -> {op:lose_hp, value, lethal}
   heal_full                          -> {op:heal_full}
-  add_curse random|<id>              -> {op:add_curse, curse}
+  add_curse random|<id> [N]          -> {op:add_curse, curse, count}
   forget loot|scroll|pill N|all      -> {op:forget, kind, count}   (all = -1)
   teleport same|closer|farther N     -> {op:teleport, dir, spread}
   teleport amulet MIN MAX            -> {op:teleport, dir:amulet, min, max}
@@ -111,7 +111,12 @@ def parse_clause(s):
     if verb == "heal_full":
         return [{"op": "heal_full"}]
     if verb == "add_curse":
-        return [{"op": "add_curse", "curse": words[0] if words else "random"}]
+        # `add_curse random 2` — two different curses (Horse Amnesia, the owner
+        # 21 Dec 2026). PillSystem._add_curses reads `count`; one when absent.
+        op = {"op": "add_curse", "curse": words[0] if words else "random"}
+        if nums and nums[0] > 1:
+            op["count"] = nums[0]
+        return [op]
     if verb == "forget":
         # `all` is stored as -1, which is the count the scroll's forget path already
         # reads as "everything" (ScrollSystem._forget_from).

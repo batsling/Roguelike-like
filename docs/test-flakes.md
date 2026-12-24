@@ -374,3 +374,9 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     Common of ten eligible there, and a probe of 200 × 60 rolls missed it once.
     The test now asks the gates (`EventSystem.blockers_for`, `_eligible_for`)
     rather than the dice; the draw is the shuffle bag's tests' business.
+  - `test_overworld2.gd::test_scramble_rerolls_the_offering_and_spends_a_charge`
+    failed once in a full run (22 Dec 2026) at "a spare neighbour means new
+    games are drawn", with the same three games before and after. **A redraw is
+    random**: Scramble re-deals from the node's neighbours, and with one spare
+    (4 neighbours, 3 slots) it deals the same three about one time in four. The
+    test now scrambles up to 8 times before calling the redraw stuck.

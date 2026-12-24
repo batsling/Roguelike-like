@@ -395,5 +395,5 @@ the Amulet now" button.
    pressure toward the start, the map's player icon with the Amulet, the sequence
    and its fractal transformation (reusing the rift swirl shader), and the
    end-of-run record at the start.
-5. **How to play**: a Fractures page in `HowToPlayText.gd` listing every level
-   and explaining the Collapse. The picker row's hover shows the same list.
+5. **How to play**: a Fractures page in the in-game manual listing every level
+   and explaining the Collapse (the manual was cut on 21 Dec 2026). The picker row's hover shows the same list.

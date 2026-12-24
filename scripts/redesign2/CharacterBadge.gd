@@ -71,7 +71,9 @@ func _draw() -> void:
 func _make_custom_tooltip(for_text: String) -> Object:
 	if player != null:
 		return HoverCard.tip(self, for_text)
-	return CharacterBadge.card(character)
+	# Rest on it and the keywords its line names are explained below it.
+	return Keywords.with_delayed_cards(CharacterBadge.card(character),
+		character.description if character != null else "")
 
 # THE CHARACTER'S CARD: the full portrait on the left and, beside it, what they
 # are this run — name, where they are from, their level and how they level up

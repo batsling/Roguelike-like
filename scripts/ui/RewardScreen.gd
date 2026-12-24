@@ -473,6 +473,7 @@ func _build_catalog_tile(item: ItemData) -> Control:
 		"art": item.image,
 		"lines": [LootSystem.item_text(item, true) if String(item.description) != "" else "No description."],
 		"note": "Click to wish for it.",
+		"keywords": true,
 	})
 
 	var col := VBoxContainer.new()

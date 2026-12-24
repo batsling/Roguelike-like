@@ -7,7 +7,7 @@
 script = ExtResource("1_tile")
 id = &"glass"
 display_name = "Glass"
-description = "Apply +1 Bleed to enemies who enter this tile or attack while standing on it. Lies on top of Fire, Ice and Web, and both work"
+description = "Apply +1 Bleed to enemies who enter or attack from this tile."
 decay_games = 3
 decay_on_trigger = false
 decay_text = "3 Games"

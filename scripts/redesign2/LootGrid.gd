@@ -254,9 +254,8 @@ func rebuild() -> void:
 			var h := BagHandle.new()
 			h.grid = self
 			h.bag = i
-			HoverCard.attach(h, bag_hover(i, "▸ Drag this tab to move the bag — what is in "
-				+ "it comes too. R or right-click while dragging turns it. Drop it on the "
-				+ "bin to take it off (empty only)."))
+			HoverCard.attach(h, bag_hover(i, "▸ Drag to move the bag and its contents. R or "
+				+ "right-click turns it. Drop an empty bag on the bin to remove it."))
 			_handles.append(h)
 			add_child(h, false, Node.INTERNAL_MODE_BACK)
 	_ring = _wants_ring(_drag_data())

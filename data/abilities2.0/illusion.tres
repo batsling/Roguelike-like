@@ -9,7 +9,7 @@ display_name = "Illusion"
 kind = &"death"
 variables = ""
 params = PackedStringArray()
-description = "Will die when it's Illusionist does"
+description = "Dies when its Illusionist does"
 effect = "death: dies_with_illusionist"
 triggers = {
     &"death": [{"op": &"dies_with_illusionist", "args": PackedStringArray()}]

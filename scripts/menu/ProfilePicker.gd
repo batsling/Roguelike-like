@@ -182,7 +182,7 @@ func _profile_row(p: Dictionary) -> Control:
 
 		var del := Button.new()
 		del.text = "🗑"
-		del.tooltip_text = "Delete %s — the profile itself, and everything saved under it. (To empty a profile and keep it, use Settings → Wipe.)" % str(p["name"])
+		del.tooltip_text = "Delete %s and everything in it. To empty it but keep it, use Settings → Wipe." % str(p["name"])
 		del.custom_minimum_size = Vector2(44, 0)
 		del.pressed.connect(func(): _confirm_delete(id))
 		row.add_child(del)
@@ -198,7 +198,7 @@ func _confirm_delete(id: String) -> void:
 	if _confirm_layer != null and is_instance_valid(_confirm_layer):
 		_confirm_layer.dismiss()
 	_confirm_layer = ConfirmPanel.ask(self, "Delete profile",
-		"Delete \"%s\"?\n\nEvery run, stat, ranking and owned-game list saved under it goes with it. This cannot be undone." % Profiles.name_of(id),
+		"Delete \"%s\" and everything saved under it? This can't be undone." % Profiles.name_of(id),
 		"Delete",
 		func() -> void:
 			var gone: String = Profiles.name_of(id)
