@@ -48,6 +48,8 @@ func test_no_keyword_shares_a_word_with_a_status_tile_or_unit() -> void:
 			assert_false(taken.has(String(word).to_lower()),
 				"%s is not already a status, tile or unit" % word)
 
+const PAGE_KEYWORDS := ["Pressure"]
+
 func test_every_keyword_is_used_by_some_content() -> void:
 	# A keyword nothing names is a chip no player can ever see.
 	var texts: Array = []
@@ -60,6 +62,11 @@ func test_every_keyword_is_used_by_some_content() -> void:
 			if text is String and text != "":
 				texts.append(text)
 	for keyword in Data.all_keywords():
+		# Named by the run page's own lines rather than by content: Pressure is on
+		# each game's pace line and the board's difficulty card
+		# (test_pressure_and_enemy_turn_are_keywords holds that).
+		if keyword.display_name in PAGE_KEYWORDS:
+			continue
 		var used: bool = texts.any(func(t): return keyword.display_name in _names(t))
 		assert_true(used, "some description names %s" % keyword.display_name)
 
@@ -202,3 +209,21 @@ func test_temporary_shield_is_one_keyword() -> void:
 	var names: Array = Keywords.found_in("Gain +1 Temporary Shield").map(
 		func(k): return String(k.get("name", "")))
 	assert_eq(names, ["Temporary Shield"], "the longer name wins: no Shield beside it")
+
+# --- the run page's two rules (the owner, 24 Dec 2026) ---------------------------
+
+func test_pressure_and_enemy_turn_are_keywords() -> void:
+	var names: Array = Keywords.found_in("☠ Pressure rises — 1 enemy per game").map(
+		func(e): return String(e.get("name", "")))
+	assert_has(names, "Pressure", "the path row's line names Pressure: %s" % [names])
+	names = Keywords.found_in("+1 Enemy Turn.").map(func(e): return String(e.get("name", "")))
+	assert_has(names, "Enemy Turn", "the Lost a run card names Enemy Turn: %s" % [names])
+
+func test_a_pressure_line_hovers_as_a_card_with_keywords() -> void:
+	var l: Control = HoverCard.line("☠ Pressure rises — 1 enemy per game", Color.RED,
+		"Pressure", "Closing on the Amulet fills the board faster.")
+	add_child_autofree(l)
+	var cfg: Dictionary = l.get_meta(HoverCard.META)
+	assert_true(bool(cfg.get("keywords", false)), "keywords on")
+	assert_eq(cfg.get("lines", [])[0], "Pressure rises — 1 enemy per game",
+		"the line itself is the card's first fact, without the ☠")

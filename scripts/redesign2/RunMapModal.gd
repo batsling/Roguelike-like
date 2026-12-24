@@ -860,8 +860,11 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 		col.add_child(_row_line("🛡 Gain +%s" % GameState.temp_shields_text(shields),
 			row.get("shield_color", UITheme.TEXT), "Selecting it grants %s." % GameState.temp_shields_text(shields)))
 	if String(pace.get("text", "")) != "":
-		col.add_child(_row_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
-			String(pace.get("tip", ""))))
+		# A card, so the Pressure keyword it names explains itself on a rest.
+		var pace_line: Control = HoverCard.line(String(pace["text"]),
+			pace.get("color", UITheme.TEXT_DIM), "Pressure", String(pace.get("tip", "")))
+		pace_line.name = "PaceLine"
+		col.add_child(pace_line)
 	if drawn and _travel.is_valid():
 		var go := Button.new()
 		go.name = "Travel"

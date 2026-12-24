@@ -490,8 +490,8 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 	# game, so it goes with the shields on a move-only card.
 	var pace: Dictionary = {} if bool(_notes.get("move_only", false)) else _notes.get("pace", {})
 	if String(pace.get("text", "")) != "":
-		facts.add_child(_fact_line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
-			String(pace.get("tip", ""))))
+		facts.add_child(HoverCard.line(String(pace["text"]), pace.get("color", UITheme.TEXT_DIM),
+			"Pressure", String(pace.get("tip", "")), UITheme.FONT_BODY))
 
 	# THE RIFT'S DEAL (docs/rifts-design.md §6), said where the decision is made:
 	# the risk and the payout in one line.

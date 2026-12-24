@@ -266,6 +266,18 @@ The owner, 19 Dec 2026: leave events alone.
       charge and destroy pickers, the start picker, completed goals, Collapse.
       What is left is short labels and dev tools.
 
+### After the pass (24 Dec 2026)
+
+- [x] "colour" → "color" in the last two game strings (the owner).
+- [x] The header and verb chips hover as cards with keywords (the owner):
+      Health with the run's Shields, Gold, Hunger, the shop bar, Luck, Keys,
+      Bash, Dash, Transmute, Scramble (`Overworld2._hover_card`, `HoverRow`).
+- [x] Two keywords for run-page rules (the owner): **Pressure** and **Enemy
+      Turn** (`tools/oneshots/_keywords_pressure_enemy_turn.py`). Their cards
+      come up on each game's pace line (`HoverCard.line`), the board's
+      difficulty card (subtitle "Pressure: N per game") and the Lost a run
+      button ("+1 Enemy Turn." and its spawn chance).
+
 ## Decisions
 
 The owner, 19 Dec 2026:

@@ -1079,7 +1079,10 @@ func _refresh_pressure() -> void:
 	HoverCard.attach(_pressure_panel, {
 		"title": "Difficulty: %s" % RunDifficulty.tier_name(tier),
 		"accent": tier_col,
+		# The Pressure here, named, so its keyword card comes up on a rest.
+		"subtitle": "Pressure: %s per game" % RunDifficulty.bodies_text(pressure),
 		"lines": lines,
+		"keywords": true,
 	})
 	# The two labels inside it are MOUSE-TRANSPARENT so the panel owns the hover —
 	# a card that changed shape depending on which word of the strip the cursor

@@ -9971,6 +9971,11 @@ func _refresh_attempts() -> void:
 	_attempt_count.tooltip_text = ("Losing a run doesn't cost Shields; only hits do."
 		+ "\nOn your character: %s and %s.") % [
 			GameState.temp_shields_text(left), GameState.shields_text(bonus)]
+	# Its card names the Enemy Turn the press costs, so that keyword explains itself.
+	HoverCard.attach(_attempt_btn, {"title": "Lost a run", "accent": UITheme.DANGER,
+		"lines": ["+1 Enemy Turn.", "%d%% chance a new enemy arrives."
+			% roundi(GameLoop2.lost_run_spawn_chance() * 100.0)],
+		"keywords": true})
 	var live: bool = _phase == Phase.PLAYING and not GameLoop2.run_over
 	_attempt_btn.disabled = not live or _resolving
 	# …and the chance the press stands a body up (§3.2), which climbs with every

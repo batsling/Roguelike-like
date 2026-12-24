@@ -110,6 +110,29 @@ static func attach(node: Control, cfg: Dictionary) -> void:
 			break
 	node.tooltip_text = fallback if fallback.strip_edges() != "" else " "
 
+# A ONE-LINE READOUT THAT HOVERS AS A CARD: `text` in `color`, inside a bare
+# HoverPanel whose card is titled `title` and carries `text` and then `tip`'s
+# lines, keywords on. For a line that names a keyword (Pressure, Enemy Turn) in a
+# column where a Label alone would only take a plain tooltip.
+static func line(text: String, color: Color, title: String, tip: String,
+		font_size: int = UITheme.FONT_SMALL) -> Control:
+	var panel := HoverPanel.new()
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(l)
+	var lines: Array = [text.trim_prefix("☠").strip_edges()]
+	for t in tip.split("\n"):
+		if t.strip_edges() != "":
+			lines.append(t.strip_edges())
+	attach(panel, {"title": title, "accent": color, "lines": lines, "keywords": true})
+	return panel
+
 # The card for whatever was attached to `node`, or null when nothing was — which
 # is what `_make_custom_tooltip` must return to fall back to the plain tooltip.
 static func of(node: Control) -> Control:
