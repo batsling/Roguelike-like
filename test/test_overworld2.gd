@@ -10531,6 +10531,30 @@ func test_confirming_a_goal_kills_the_enemy_there_and_then() -> void:
 	assert_false(GameLoop2.drop_cells().is_empty(),
 		"its loot is on the floor to go and pick up (§8.2)")
 
+# THE CONFIRM SAYS WHOSE GOAL IT IS (the owner, 19 Dec 2026): under the title,
+# the body's face, its name and the goal being claimed.
+func test_the_goal_confirm_names_the_enemy_and_its_goal() -> void:
+	_pick_solo(0)
+	if _ui._fulfil_checks.is_empty():
+		pending("the offering rolled a game with no goal rows on it")
+		return
+	var inst: int = int(_ui._fulfil_checks[0]["instance"])
+	var entry: Dictionary = GameLoop2.entry_for(inst)
+	var check: CheckBox = _ui._fulfil_checks[0]["check"]
+	check.button_pressed = true
+	var confirm: Node = _ui.get_node_or_null("Confirm")
+	assert_not_null(confirm, "the tick asks")
+	if confirm == null:
+		return
+	var subject: Node = confirm.find_child("ConfirmSubject", true, false)
+	assert_not_null(subject, "and says what it is asking about")
+	if subject == null:
+		return
+	assert_eq((subject.find_child("Who", true, false) as Label).text, GameLoop2.entry_name(entry))
+	assert_eq((subject.find_child("Goal", true, false) as Label).text, GameLoop2.entry_goal(entry))
+	assert_eq(subject.find_children("*", "TextureRect", true, false).size(), 1, "with its picture")
+	_say_no(_ui)
+
 func test_the_report_does_not_hit_a_body_twice_for_one_goal() -> void:
 	_pick_solo(0)
 	# THE BAND RESTARTS, so the end-of-game spawn cannot be the every-third
@@ -12727,6 +12751,19 @@ func test_every_toast_is_the_same_width() -> void:
 	assert_gte(widths.size(), 2)
 	if widths.size() >= 2:
 		assert_eq(widths[-1], widths[-2], "one column, one width: %s" % str(widths))
+
+# DEAD CENTRE AT THE FOOT (the owner, 19 Dec 2026): the lane under the board stood
+# over things that mattered, so the page hands the stack no lane any more.
+func test_toasts_stand_dead_centre_at_the_foot_of_the_screen() -> void:
+	var toasts: NotificationToasts = _ui._toasts
+	Notifications.announce("A toast to place", Color.GOLD)
+	await wait_frames(3)
+	var page: Rect2 = _ui.get_global_rect()
+	var r: Rect2 = toasts._stack.get_global_rect()
+	assert_almost_eq(r.get_center().x, page.get_center().x, 2.0,
+		"centred across the page: %s on %s" % [r, page])
+	assert_almost_eq(r.end.y, page.end.y - NotificationToasts.BOTTOM_MARGIN, 2.0,
+		"standing on its foot: %s on %s" % [r, page])
 
 # A BODY THAT LIVES THROUGH ITS TICK IS STILL DONE FOR THIS GAME. A body goal is
 # recorded on the body (`fulfill` -> cleared_this_game), not as an answered row,

@@ -3398,13 +3398,15 @@ func goal_progress(instance: int) -> int:
 # 127 goals that are a plain tick box. Reading this rather than the resource
 # directly is what lets a caller treat both kinds the same.
 func goal_target(instance: int) -> int:
-	var e: GoalEnemyData = entry_for(instance).get("enemy")
-	return e.count_target() if e != null else 1
+	var entry: Dictionary = entry_for(instance)
+	var e: GoalEnemyData = entry.get("enemy")
+	return e.count_target(int(entry.get("phase", 0))) if e != null else 1
 
 # Whether this body's goal is counted rather than ticked once.
 func goal_is_counted(instance: int) -> bool:
-	var e: GoalEnemyData = entry_for(instance).get("enemy")
-	return e != null and e.is_counted()
+	var entry: Dictionary = entry_for(instance)
+	var e: GoalEnemyData = entry.get("enemy")
+	return e != null and e.is_counted(int(entry.get("phase", 0)))
 
 # One press of `+`: step the tally up by one and say whether that FINISHED it.
 #

@@ -227,8 +227,8 @@ def group_by_owner(goals):
 def one_value(rows, field, owner):
     """The single value of `field` across an owner's phases.
 
-    Goal and Goal Type are per-phase and get `/`-joined. Difficulty, Ticked and
-    Count are properties of the BODY — it stands on the board once, at one tier,
+    Goal and Goal Type are per-phase and get `/`-joined (and Count, when its
+    phases differ: `phase_counts`). Difficulty and Ticked are properties of the BODY — it stands on the board once, at one tier,
     ticking one way — so every phase has to agree and disagreement is a finding
     rather than a silently-dropped cell.
     """
@@ -241,6 +241,20 @@ def one_value(rows, field, owner):
             % (owner[0], owner[1], field,
                ", ".join(sorted(repr(v) for v in values))))
     return rows[0][field]
+
+
+def phase_counts(rows) -> str:
+    """The owner sheet's `Count` cell for a body: one value, or one per phase.
+
+    Count was body-wide until Coven (the owner, 19 Dec 2026: "summon 4 demons"
+    on its first phase only — "Ally yourself with a devil" stays a tick box).
+    So phases that agree still write one value, as before, and phases that
+    disagree write a `/`-joined cell the way Goal is, a plain tick box as 0.
+    """
+    values = [r["Count"] for r in rows]
+    if len(set(values)) == 1:
+        return values[0]
+    return PHASE_SEP.join(v or "0" for v in values)
 
 
 def status_prose_with(prose: str, goal: str, name: str) -> str:
@@ -295,7 +309,7 @@ def edits_for_enemy_sheet(wb, sheet_name, owner_key, by_owner, header):
             "Goal Type": PHASE_SEP.join(g["Type"] for g in goals),
             "Difficulty": one_value(goals, "Difficulty", key),
             "Ticked": one_value(goals, "Ticked", key),
-            "Count": one_value(goals, "Count", key),
+            "Count": phase_counts(goals),
         }
         # A boss's `Phases` has to agree with how many goal rows it has, or the
         # `/`-joined cell this writes is read into the wrong number of slots.

@@ -335,13 +335,18 @@ def enemy_tres(row) -> tuple:
     ticked = _ticked(row.get("Ticked"), name)
     if ticked != TICK_DEFAULT:
         lines.append('ticked = &"%s"' % ticked)
-    count = _int(row.get("Count"), 0)
-    if count:
-        if count < 2:
+    # A boss's Count can be split by phase on `/` like its Goal (Coven's
+    # "4/0": four demons, then a plain tick box). 0 is a tick box. Phase 1's is
+    # the plain `goal_count`, so everything that reads that field sees the body
+    # that walks on first; the list is written only when the phases differ.
+    counts = [_int(c, 0) for c in _phase_list(row.get("Count"), "/", phases, name, "counts")]
+    for count in counts:
+        if count == 1:
             raise SystemExit(
                 "%s: Count is %d. A counter counts to at least 2 — fix it in the "
                 "`goals` sheet, which is where it is authored." % (name, count))
-        lines.append("goal_count = %d" % count)
+    if counts[0]:
+        lines.append("goal_count = %d" % counts[0])
     # ABILITIES (§7.6) — the whole cell, parsed against the abilities sheet. The
     # raw text rides along as `ability_text` so the collection screen can show what
     # was authored without re-assembling it out of the parse.
@@ -369,6 +374,9 @@ def enemy_tres(row) -> tuple:
                      % ", ".join('"%s"' % g.lower() for g in goal_types))
         lines.append("phase_goals = PackedStringArray(%s)"
                      % ", ".join('"%s"' % gd_str(g) for g in goals))
+        if len(set(counts)) > 1:
+            lines.append("phase_counts = PackedInt32Array(%s)"
+                         % ", ".join(str(c) for c in counts))
         lines.append("phase_files = PackedStringArray(%s)"
                      % ", ".join('"%s"' % gd_str(f) for f in files))
         lines.append("phase_image_paths = PackedStringArray(%s)" % ", ".join(

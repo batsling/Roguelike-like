@@ -150,6 +150,13 @@ var _amulet_dist_bashes: int = -1
 # A lost run's enemy turn (§3) raises it too — it is the same playback — which is
 # what `_attempt_resolve` below distinguishes.
 var _resolving: bool = false
+# FROM A REPORT TO THE END OF WHAT IT OWES: up the moment a game is handed in,
+# down once the haul, the Collapse, a deal door, the event and the shop have all
+# had their turn (`_open_pending_shop`). The Optimal Path waits for it (the owner,
+# 19 Dec 2026: it "flickers before showing the reward screen" — the page is back
+# on the offering the moment the report lands, and `_end_resolve` repaints it
+# before the haul screen is open). Rewards first, then the event, then the next game.
+var _after_report: bool = false
 # …and true when the playback in flight is a TICK'S turn rather than a report's.
 # The two end differently: a report hands the screen on to the haul, an event, a
 # shop; a tick has none of those behind it and simply gives the board back.
@@ -802,6 +809,7 @@ func start_run(character_id: StringName = &"", player_id: StringName = Data.BASI
 	_dismiss_run_over()
 	_dismiss_uses()
 	_dismiss_post_game()
+	_after_report = false
 	# …and the three screens that describe a run rather than sitting over it: an
 	# offered game's card, the route map, and a start screen that never got
 	# answered. All three outlive the run they were drawn from, and all three were
@@ -1824,6 +1832,11 @@ func _grant_start_gear_once(game: GameData) -> void:
 	GameState.granting_start_kit = true
 	var kit: Array = GameState.roll_start_gear(int(game.type))
 	GameState.granting_start_kit = false
+	# The kit's scroll is handed over KNOWN (Traditional's Scroll of Identify), and
+	# before it is named, so the log and the pack both call it by its name.
+	var known: StringName = GameState.start_gear_scroll(int(game.type))
+	if known != &"":
+		ScrollSystem.identify(known, false)
 	for entry in kit:
 		names.append(LootSystem.display_name(entry))
 		if not GameState.take_loot_entry(entry):
@@ -2863,6 +2876,7 @@ func report(beaten: bool, fulfilled: Variant = null, escaped: bool = false,
 	# on immediately (so nothing here waits on an animation), but the OFFERING
 	# doesn't come back until the playback has finished. See _end_resolve.
 	_resolving = true
+	_after_report = true
 	var played_game: GameData = _chosen.get("game")
 	# A GOAL THE GAME BEING BEATEN SETTLES IS NOT SETTLED BY A GAME THAT WASN'T
 	# (§7.7). Those rows arm and disarm freely all game — there is nothing to
@@ -3622,6 +3636,10 @@ func _open_pending_shop() -> void:
 	_pending_shop = &""
 	var from_haul: bool = _shop_from_haul
 	_shop_from_haul = false
+	# The end of the chain a report opened: the next game is the question now.
+	if _after_report:
+		_after_report = false
+		_render_choices()
 	# Only where the player is actually STANDING. As a modal a shop could be raised
 	# anywhere; as a place on the page it cannot, and the one path that gets here
 	# from somewhere else is a node that owed both an event and a shop, where the
@@ -5114,6 +5132,8 @@ func travel_to_game(game_id: StringName, escape_first: bool = true) -> void:
 # it resolves you CHOOSE whether to stay there or come back. Which is the exact
 # inverse of §1, where a dead end forces the round trip on you.
 func _start_play_game(request: Dictionary) -> void:
+	# The event's detour is a game of its own, and its report raises this again.
+	_after_report = false
 	var tag: StringName = StringName(String(request.get("tag", "")).to_lower())
 	var dest: StringName = _random_game_with_tag(tag)
 	if dest != &"" and _arrive_home_if_due(dest):
@@ -7219,6 +7239,15 @@ func _apply_dash_filter() -> void:
 # tests, already call.
 
 func _render_choices() -> void:
+	# NOTHING TO CHOOSE FROM until the report's chain is done (`_after_report`):
+	# neither the window nor the cards, so neither shows through behind the haul.
+	if _after_report and _phase == Phase.SELECT:
+		_clear(_choices_row)
+		_choices_row.visible = false
+		if _hover_row != null:
+			_hover_row.visible = false
+		_dismiss_offer_path()
+		return
 	if _offer_path_wanted():
 		_clear(_choices_row)
 		_choices_row.visible = false
@@ -7245,8 +7274,8 @@ func _render_choices() -> void:
 # The offering is up as games to choose between (not the stay-or-return pair),
 # and there is at least one.
 func _offer_path_wanted() -> bool:
-	return _phase == Phase.SELECT and not _asking_return() and not _choices.is_empty() \
-		and GameState.goal_game_id() != &""
+	return _phase == Phase.SELECT and not _after_report and not _asking_return() \
+		and not _choices.is_empty() and GameState.goal_game_id() != &""
 
 # Whether the Optimal Path window is up over the page right now. An armed verb
 # shows it even after a Hide: the verb's targets are its rows.
@@ -9736,13 +9765,9 @@ func _build_ui() -> void:
 	# a CanvasLayer has no rect to anchor to, which parks the stack off-screen.
 	_toasts = NotificationToasts.new()
 	add_child(_toasts)
-	# …in the lane under the board: the right column's x and width (see
-	# NotificationToasts.set_lane). Followed as the column moves, since it is
-	# laid out after this and re-laid out on every resize.
-	if _right_col != null:
-		_right_col.resized.connect(_fit_toast_lane)
-		_right_col.item_rect_changed.connect(_fit_toast_lane)
-		_fit_toast_lane.call_deferred()
+	# …dead centre at the foot of the screen, its own default (the owner, 19 Dec
+	# 2026). It used to be handed the lane under the board (set_lane), and there
+	# it stood over the board's own foot.
 	# …and the stack starts BELOW the header bar, which is opaque and drawn over
 	# the toasts' layer: its own 56px inset was written against a page with no bar
 	# pinned across the top of it.
@@ -9783,12 +9808,6 @@ func _fit_select_head() -> void:
 		_select_head_clear = clear
 		_select_head_box.add_theme_constant_override("margin_right", int(clear))
 	_select_head.custom_minimum_size.x = ceilf(word)
-
-func _fit_toast_lane() -> void:
-	if _toasts == null or not is_instance_valid(_toasts) or _right_col == null \
-			or not is_instance_valid(_right_col) or _right_col.size.x <= 0.0:
-		return
-	_toasts.set_lane(_right_col.global_position.x - global_position.x, _right_col.size.x)
 
 # --- the header, pinned to the screen --------------------------------------
 

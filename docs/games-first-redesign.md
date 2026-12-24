@@ -5620,7 +5620,7 @@ hands over a kit, on top of the character's own:
 |---|---|
 | Action | 1 random weapon (empty, as one found is) |
 | Deckbuilder | 2 random cards |
-| Traditional | 3 random unidentified loot |
+| Traditional | 3 random unidentified loot and a Scroll of Identify, already known by name |
 | Strategy | an item chest: pick 1 of 3, the chest a body drops |
 
 Every piece is an ordinary roll (`roll_loot_entry`), so a kit is never better

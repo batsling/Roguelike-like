@@ -1242,7 +1242,7 @@ func test_the_coven_is_a_high_tier_three_by_three_with_the_tormentor_behind_it()
 	assert_eq([coven.footprint_rows(), coven.footprint_cols()], [3, 3], "three by three")
 	assert_eq(coven.phase_count(), 2, "two bodies deep")
 	assert_eq([coven.name_at(0), coven.name_at(1)], ["Coven", "Tormentor"])
-	assert_eq(coven.goal_at(0), "Summon a demon")
+	assert_eq(coven.goal_at(0), "Summon 4 demons")
 	assert_eq(coven.goal_at(1), "Ally yourself with a devil")
 	var first: Array = coven.abilities_at(0).map(func(a): return [a["id"], int(a.get("amount", 0))])
 	assert_eq(first, [[&"transformation_ritual", 3]], "phase 1 runs a three-turn ritual")
@@ -1250,6 +1250,31 @@ func test_the_coven_is_a_high_tier_three_by_three_with_the_tormentor_behind_it()
 	assert_eq(second, [&"devour_whole"], "and phase 2 devours")
 	assert_not_null(coven.image_at(1), "the Tormentor has its own picture")
 	assert_ne(coven.image_at(0), coven.image_at(1), "a different one")
+
+# COUNT IS PER PHASE for the Coven (the owner, 19 Dec 2026: "summon 4 demons").
+# Phase 1 is a counter to 4; the Tormentor behind it is a plain tick box again,
+# and walks on with its tally back at 0.
+func test_the_coven_counts_four_demons_and_the_tormentor_is_one_tick() -> void:
+	var coven: GoalEnemyData = Data.get_boss(&"coven")
+	if coven == null:
+		pending("the roster has no Coven")
+		return
+	assert_eq([coven.count_target(0), coven.count_target(1)], [4, 1])
+	assert_eq([coven.is_counted(0), coven.is_counted(1)], [true, false])
+	_put(coven, Vector2i(4, 0))
+	var inst: int = int(GameLoop2.stack[0]["instance"])
+	assert_eq(GameLoop2.goal_target(inst), 4, "the Coven counts to four")
+	assert_true(GameLoop2.goal_is_counted(inst))
+	GameLoop2.stack[0]["progress"] = 2
+	_turn()
+	_turn()
+	_turn()
+	var tormentor: Dictionary = GameLoop2.stack[0]
+	assert_eq(GameLoop2.entry_name(tormentor), "Tormentor")
+	inst = int(tormentor["instance"])
+	assert_eq(GameLoop2.goal_target(inst), 1, "the Tormentor is one tick")
+	assert_false(GameLoop2.goal_is_counted(inst))
+	assert_eq(int(tormentor.get("progress", 0)), 0, "and starts with no tally")
 
 func test_a_ritual_under_way_survives_a_save() -> void:
 	var coven: GoalEnemyData = Data.get_boss(&"coven")

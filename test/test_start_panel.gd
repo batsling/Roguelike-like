@@ -224,12 +224,19 @@ func test_a_deckbuilder_start_hands_over_two_cards() -> void:
 	for e in gear:
 		assert_eq(String(e.get("type", "")), "card")
 
-func test_a_traditional_start_hands_over_three_unidentified_pieces() -> void:
+func test_a_traditional_start_hands_over_three_unidentified_pieces_and_an_identify() -> void:
 	var gear: Array = GameState.roll_start_gear(GameData.GameType.TRADITIONAL)
-	assert_eq(gear.size(), 3)
+	assert_eq(gear.size(), 4)
+	var scroll: Dictionary = gear.pop_back()
+	assert_eq([String(scroll.get("type", "")), scroll.get("id")], ["scroll", &"scroll_of_identify"],
+		"the last piece is a Scroll of Identify")
 	for e in gear:
 		assert_false(LootSystem.is_identified(e),
 			"%s is something the run does not know yet" % LootSystem.display_name(e))
+	assert_eq(GameState.start_gear_scroll(GameData.GameType.TRADITIONAL), &"scroll_of_identify",
+		"and it is handed over known by name")
+	assert_eq(GameState.start_gear_text(GameData.GameType.TRADITIONAL),
+		"+3 unidentified loot, +1 Scroll of Identify")
 
 func test_a_strategy_start_opens_an_item_chest_and_hands_over_no_loot() -> void:
 	assert_eq(GameState.roll_start_gear(GameData.GameType.STRATEGY), [])
@@ -244,7 +251,8 @@ func test_every_genre_has_a_line_for_its_card() -> void:
 # How many pack pieces a genre's kit hands over.
 func _kit_pieces(type_val: int) -> int:
 	var g: Dictionary = GameState.START_GEAR.get(type_val, {})
-	return int(g.get("count", 0)) if g.has("loot") else 0
+	var n: int = int(g.get("count", 0)) if g.has("loot") else 0
+	return n + (1 if g.has("scroll") else 0)
 
 func test_picking_a_start_hands_over_its_kit_once() -> void:
 	var ui = OVERWORLD.instantiate()
@@ -315,12 +323,14 @@ func test_a_strategy_start_queues_its_chest() -> void:
 	assert_eq(chests.size(), 1, "one item chest is waiting")
 	assert_eq((chests[0]["items"] as Array).size(), 3, "pick 1 of 3")
 
-func test_a_traditional_start_seats_its_three_pieces() -> void:
+func test_a_traditional_start_seats_its_three_pieces_and_a_known_identify() -> void:
 	var ui = OVERWORLD.instantiate()
 	add_child_autofree(ui)
 	var before: int = GameState.loot_items.size()
 	ui._grant_start_gear_once(_game_of(GameData.GameType.TRADITIONAL))
-	assert_eq(GameState.loot_items.size() - before, 3)
+	assert_eq(GameState.loot_items.size() - before, 4)
+	assert_true(ScrollSystem.is_identified(GameState.IDENTIFY_SCROLL),
+		"the Scroll of Identify is handed over known by name")
 
 func test_each_start_card_says_what_it_gives() -> void:
 	var ui = OVERWORLD.instantiate()

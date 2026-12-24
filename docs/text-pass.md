@@ -274,7 +274,7 @@ The owner, 19 Dec 2026: leave events alone.
       Bash, Dash, Transmute, Scramble (`Overworld2._hover_card`, `HoverRow`).
 - [x] Two keywords for run-page rules (the owner): **Pressure** and **Enemy
       Turn** (`tools/oneshots/_keywords_pressure_enemy_turn.py`). Their cards
-      come up on each game's pace line (`HoverCard.line`), the board's
+      come up on the game card's pace line (`HoverCard.line`; the Optimal Path rows lost theirs on main the same week), the board's
       difficulty card (subtitle "Pressure: N per game") and the Lost a run
       button ("+1 Enemy Turn." and its spawn chance).
 
