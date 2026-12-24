@@ -1,5 +1,7 @@
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # Main menu — the project's startup scene. Post games-first cut
 # (docs/games-first-redesign.md §11) "Start Run" opens a 2.0 character picker and
 # launches the games-first overworld (Overworld2). The old combat run flow
@@ -739,6 +741,7 @@ func _warm_run_page() -> void:
 	if DisplayServer.get_name() == "headless" or ResourceLoader.has_cached(OVERWORLD2_SCENE):
 		return
 	ResourceLoader.load_threaded_request(OVERWORLD2_SCENE, "", true)
+	ExitCleanup.requested(OVERWORLD2_SCENE)   # collected if the game closes first
 
 func _begin_run(character_id: StringName) -> void:
 	# Overworld2 boots the run itself (rolls the graph, applies the 2.0 loadout);

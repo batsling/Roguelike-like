@@ -221,6 +221,9 @@ func _ready() -> void:
 	# default theme, which has a font of its own, so fallback_font alone was never
 	# reached (UITheme.floor_engine_font has the story).
 	UITheme.floor_engine_font(UITheme.glyph_font())
+	# …and hands all of that back when the game closes, after the last node, so
+	# quitting prints no leaks (scripts/runtime/ExitCleanup.gd).
+	preload("res://scripts/runtime/ExitCleanup.gd").install(get_tree().root)
 	# Headings and buttons in Rogue's font (UITheme "Rogue's font"): every Label and
 	# Button is looked at once as it enters the tree.
 	get_tree().node_added.connect(UITheme._on_node_added)

@@ -1,6 +1,8 @@
 class_name TitleLetters
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # The main menu's title and subtitle, spelled out of letters cut from real
 # roguelikes' logos (tools/logo_letters.py, docs/content-authoring.md "Title
 # letters"), each place's game drawn again every time the menu opens.
@@ -305,6 +307,7 @@ static func request(paths: Array) -> void:
 			continue
 		if ResourceLoader.load_threaded_request(p) == OK:
 			_tex_requested[p] = true
+			ExitCleanup.requested(p)   # collected if the game closes first
 
 static func is_loaded(path: String) -> bool:
 	if _tex_cache.has(path) or not _tex_requested.has(path):

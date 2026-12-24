@@ -1,6 +1,8 @@
 class_name Overworld2
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # Overworld2 — the games-first (2.0) overworld: a CLICK-TO-CHOOSE board that
 # replaces the old walk-around-and-open-a-door overworld (docs/games-first-
 # redesign.md §2 / §6 / §7). There is no walker and no doors: the player is shown
@@ -785,6 +787,7 @@ func _warm_screens() -> void:
 	for path in WARM_SCREENS:
 		if not ResourceLoader.has_cached(path):
 			ResourceLoader.load_threaded_request(path, "", true)
+			ExitCleanup.requested(path)   # collected if the game closes first
 
 # --- public actions (buttons + tests call these) --------------------------
 

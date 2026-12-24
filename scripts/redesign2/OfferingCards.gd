@@ -1,6 +1,8 @@
 class_name OfferingCards
 extends RefCounted
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # The offering — the cards you choose your next game from, and the hover line
 # under them (docs/games-first-redesign.md §4).
 #
@@ -119,6 +121,7 @@ func _ask_cover(rect: TextureRect, game: GameData) -> void:
 	if ResourceLoader.load_threaded_get_status(game.cover_path) \
 			== ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(game.cover_path)
+		ExitCleanup.requested(game.cover_path)   # collected if the game closes first
 	_covers_waiting.append({"rect": rect, "game": game})
 	var tree: SceneTree = _page.get_tree() if _page != null and _page.is_inside_tree() else null
 	if tree != null and not tree.process_frame.is_connected(_poll_covers):

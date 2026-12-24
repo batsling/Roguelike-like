@@ -853,6 +853,16 @@ Machine pays a point on a 5% roll per coin. There is no cap.
 - The repo tracks **source only**. Godot's generated `.godot/` cache, `*.import`,
   `*.uid`, and `export_presets.cfg` are gitignored and regenerate on open.
 - Art filenames are **PascalCase** and matched to content ids by convention.
+- **Quitting prints no leaks, and a new cache has to keep it that way**
+  (`scripts/runtime/ExitCleanup.gd`, the owner, 24 Dec 2026). Godot counts
+  leaked objects before it frees scripts, so whatever a `static var` still
+  holds at exit was reported. A new static cache of objects (pictures,
+  textures, styles, callables) goes in `ExitCleanup.STATIC_CACHES`, by path; a
+  new `ResourceLoader.load_threaded_request` also calls
+  `ExitCleanup.requested(path)`, or a load still running at exit is reported.
+  The glyph font chain holds itself through its last link (a `SystemFont` with
+  no name is filled with the default theme's font, which is the chain), so the
+  cleanup takes that link out after every node is gone.
 - The spreadsheet (`tools/Roguelikes.xlsx`) drives generated content — edit it
   there and regenerate rather than hand-editing generated `.tres` in bulk.
 - **Headings and buttons are in Rogue's font, by one rule, not per screen.**

@@ -1,6 +1,8 @@
 class_name Collection
 extends Control
 
+const ExitCleanup := preload("res://scripts/runtime/ExitCleanup.gd")
+
 # Compendium / collection viewer. A self-contained full-screen modal (dim +
 # centered panel) opened from the main menu. Built entirely in code so it has no
 # scene-file dependencies, and runs PROCESS_MODE_ALWAYS so it works while paused.
@@ -603,6 +605,7 @@ func _game_cover_plate(g: GameData) -> Control:
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(g.cover_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(g.cover_path)
+		ExitCleanup.requested(g.cover_path)   # collected if the game closes first
 	_event_art_waiting.append({"path": g.cover_path, "rect": rect, "game": g})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
@@ -3925,6 +3928,7 @@ func _art_into(rect: TextureRect, path: String, longest: int = EVENT_ART_MAX) ->
 	LoadingTile.cover(rect)
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
+		ExitCleanup.requested(path)   # collected if the game closes first
 	_event_art_waiting.append({"path": path, "rect": rect, "max": longest})
 	if not get_tree().process_frame.is_connected(_poll_event_art):
 		get_tree().process_frame.connect(_poll_event_art)
