@@ -514,7 +514,7 @@ ordinary scene.
     **Every box is named, the Amulet included**: the map used to draw the
     destination as `The Amulet — ???` on a start-picker map, and no longer does
     (see "The Amulet is named from the first screen" above).
-  - **`HoverCard.gd` / `HoverPanel.gd` / `HoverBox.gd` / `HoverButton.gd`** — the small themed card
+  - **`HoverCard.gd` / `HoverPanel.gd` / `HoverBox.gd` / `HoverRow.gd` / `HoverButton.gd`** — the small themed card
     that appears when the mouse rests on something you could click to read in
     full. Four things open a card when clicked — an **enemy** on the board, a
     **status** on a body, an **item** in the pack, and the **enemy-turns**
@@ -525,7 +525,7 @@ ordinary scene.
     and the one or two lines that actually decide something.
     `HoverCard.attach(node, {...})` stores the model and seeds the plain
     fallback; the node has to be a `HoverPanel` (a PanelContainer) or a
-    `HoverBox` (a VBoxContainer) or a `HoverButton`, or define the two-line
+    `HoverBox` (a VBoxContainer), a `HoverRow` (an HBoxContainer) or a `HoverButton`, or define the two-line
     `_make_custom_tooltip` override itself, because Godot only calls that on a
     Control's own script. All three wrappers fall back to `HoverCard.text_card`
     when no card is attached: the plain `tooltip_text` in a small box that wraps
