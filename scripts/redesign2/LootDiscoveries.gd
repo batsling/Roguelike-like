@@ -72,7 +72,7 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT, width: float = 
 		"%s  Known this run (%d)" % ["▾" if open else "▸", learned],
 		Vector2(0, 20), 11)
 	toggle.tooltip_text = "The pills, scrolls, potions and wands this run has identified.\n" \
-		+ "A pill's name belongs to its colour, a potion's to its bottle and a " \
+		+ "A pill's name belongs to its color, a potion's to its bottle and a " \
 		+ "wand's to its material — all only until the run ends."
 	toggle.pressed.connect(func():
 		open = not open
@@ -114,7 +114,7 @@ static func build(on_toggle: Callable, max_height: int = HEIGHT, width: float = 
 	var unknown: int = maxi(0, Data.all_pills().size() - pills.size())
 	if unknown > 0:
 		inner.add_child(note("%s out there, unlearned." % [
-			Plural.count(unknown, "more colour")], width))
+			Plural.count(unknown, "more color")], width))
 	var corked: int = maxi(0, Data.all_potions().size() - potions.size())
 	if corked > 0:
 		inner.add_child(note("%s out there, unlearned." % [

@@ -178,6 +178,8 @@ var _event_goal_checks: Array:
 	get: return _checklist.event_goal_checks if _checklist != null else []
 # The header's always-visible Health readout (see _build_health_chip).
 var _health_chip: Label = null
+# The panel round Health and the run's Shields: their one hover card hangs off it.
+var _health_wrap: HoverPanel = null
 # The shields that stay, beside Health in the same chip: the sprite and its count
 # (see _paint_health_chip). Both hidden while the pool is empty.
 var _shield_chip: Label = null
@@ -7801,7 +7803,7 @@ func _build_character_chip() -> Control:
 	# point the stomach can hold, lit for each point it does. The picture is the
 	# worn Hunger icon, else the basic 🍗 (Cosmetics.hunger_art); drawn, never
 	# written, so no glyph swap is involved.
-	_hunger_chip = HBoxContainer.new()
+	_hunger_chip = HoverRow.new()
 	_hunger_chip.name = "HungerChip"
 	_hunger_chip.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	_hunger_chip.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -7954,8 +7956,9 @@ func _paint_hunger_chip() -> void:
 			pip.modulate = Color(UITheme.DANGER, 0.55)
 		else:
 			pip.modulate = HUNGER_EMPTY
-	_hunger_chip.tooltip_text = ("Hunger %d/%d. -1 for each game you finish, +1 from a "
-		+ "potion or food. At 0, finishing a game or losing a run costs %d Health.") % [h, HungerSystem.MAX, HungerSystem.STARVE_DAMAGE]
+	_hover_card(_hunger_chip, "Hunger %d/%d" % [h, HungerSystem.MAX], UITheme.GOLD, ("-1 for each game you finish, +1 from a "
+		+ "potion or food.\nAt 0, finishing a game or losing a run costs %d Health.") \
+		% HungerSystem.STARVE_DAMAGE)
 
 const HUNGER_PIP := 18
 
@@ -8028,7 +8031,8 @@ func _paint_character_chip() -> void:
 	_paint_hunger_chip()
 
 func _build_health_chip() -> Control:
-	var wrap := PanelContainer.new()
+	var wrap := HoverPanel.new()
+	_health_wrap = wrap
 	wrap.add_theme_stylebox_override("panel",
 		UITheme.flat(Color(UITheme.DANGER.lerp(UITheme.BG_DEEP, 0.85), 0.85), 8, 8, 1, UITheme.DANGER.lerp(UITheme.BORDER, 0.4)))
 	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -8038,7 +8042,6 @@ func _build_health_chip() -> Control:
 	_health_chip = Label.new()
 	_health_chip.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
 	_health_chip.add_theme_color_override("font_color", Color(1.0, 0.62, 0.62))
-	_health_chip.tooltip_text = "Health. At zero the run ends."
 	row.add_child(_health_chip)
 	# The shields that stay, as SHIELDS — the same sprite the board draws over the
 	# hero, so the pool a player learns to recognise on the board is the one they
@@ -8063,16 +8066,16 @@ func _build_health_chip() -> Control:
 # meaningless without it. Health first, gold second — one ends the run, the other
 # only decides what you can afford.
 func _build_gold_chip() -> Control:
-	var wrap := PanelContainer.new()
+	var wrap := HoverPanel.new()
 	wrap.add_theme_stylebox_override("panel",
 		UITheme.flat(Color(UITheme.GOLD.lerp(UITheme.BG_DEEP, 0.88), 0.85), 8, 8, 1, UITheme.GOLD.lerp(UITheme.BORDER, 0.4)))
 	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_gold_chip = Label.new()
 	_gold_chip.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
 	_gold_chip.add_theme_color_override("font_color", UITheme.COIN_GOLD)
-	_gold_chip.tooltip_text = ("Gold. +%d per enemy you defeat, +%d per boss."
+	_hover_card(wrap, "Gold", UITheme.COIN_GOLD, ("+%d per enemy you defeat, +%d per boss."
 		+ "\nSpend it at shops; it's lost when the run ends.") % [
-			GameLoop2.GOLD_PER_ENEMY, GameLoop2.GOLD_PER_BOSS]
+			GameLoop2.GOLD_PER_ENEMY, GameLoop2.GOLD_PER_BOSS])
 	wrap.add_child(_gold_chip)
 	_paint_gold_chip()
 	return wrap
@@ -8187,7 +8190,7 @@ func _paint_shop_bar() -> void:
 		tip += "Full. Extra kills are lost until you can open a shop."
 	else:
 		tip += "%d more to go." % (target - GameState.shop_bar)
-	_shop_bar_chip.tooltip_text = tip
+	_hover_card(_shop_bar_chip, "Shop bar", UITheme.SHOP_GREEN, tip)
 
 func _paint_health_chip() -> void:
 	if _health_chip == null or not is_instance_valid(_health_chip):
@@ -8198,7 +8201,7 @@ func _paint_health_chip() -> void:
 	# most beside is the one they are standing in front of.
 	_health_chip.text = "♥  %d / %d" % [GameState.hp, GameState.max_hp]
 	Cosmetics.apply_glyph(_health_chip)   # a worn Health icon in place of the ♥
-	_health_chip.tooltip_text = "Health. At zero the run ends."
+	var health_tip: String = "At 0 the run ends."
 	if _shield_chip != null and is_instance_valid(_shield_chip):
 		var shields: int = GameState.bonus_shields
 		_shield_chip.text = str(shields)
@@ -8207,13 +8210,13 @@ func _paint_health_chip() -> void:
 		# The tooltip goes on the pair rather than on Health: they are two readings
 		# in one chip, and hovering the shield to be told about your Health is the
 		# chip answering the wrong question.
-		var tip: String = ("%s. They last all run and break after this game's "
-			+ "Temporary Shields.") % GameState.shields_text(shields)
-		_shield_chip.tooltip_text = tip
-		_shield_chip_art.tooltip_text = tip
-		# A TextureRect ignores the mouse by default (UITheme.crisp_tex), and a
-		# tooltip nothing can hover is not a tooltip.
-		_shield_chip_art.mouse_filter = Control.MOUSE_FILTER_STOP
+		# One card for the pair, on the panel round them: the Shields are a line of
+		# it while there are any.
+		if shields > 0:
+			health_tip += ("\n%s. They last all run and break after this game's "
+				+ "Temporary Shields.") % GameState.shields_text(shields)
+	_hover_card(_health_wrap, "Health %d/%d" % [GameState.hp, GameState.max_hp],
+		Color(1.0, 0.62, 0.62), health_tip)
 	# It goes white-hot at a quarter left, because the number people miss is the
 	# one that stopped being comfortable rather than the one that hit zero.
 	var frac: float = float(GameState.hp) / maxf(1.0, float(GameState.max_hp))
@@ -8262,6 +8265,27 @@ const STAT_FONT := 13
 # readout is a charge with no surface here at all: Push and Bombs are spent on a
 # specific enemy, so their tooltip says where, and a charge is never a number with
 # no visible way to use it.
+# THE HEADER'S AND THE VERBS' HOVERS ARE CARDS (the owner, 24 Dec 2026), like the
+# pack's and the board's: a title in the chip's own colour, the facts as lines,
+# and after a rest the keywords they name (Shield, Charge…) in small cards below.
+# One line per "\n" in `tip`. Called again on every repaint, because a card's
+# model is what it shows — setting `tooltip_text` alone would leave it stale.
+func _hover_card(node: Control, title: String, accent: Color, tip: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var lines: Array = []
+	for line in tip.split("\n"):
+		if line.strip_edges() != "":
+			lines.append(line.strip_edges())
+	# The title goes without the chip's glyph: a worn icon replaces 🗝 🍀 ♥ ◉ in a
+	# Label (Cosmetics.apply_glyph), and a card's title is not one of those.
+	var at: int = 0
+	while at < title.length() and title[at].to_lower() == title[at].to_upper():
+		at += 1   # not a letter: a glyph or the space after it
+	title = title.substr(at).strip_edges()
+	HoverCard.attach(node, {"title": title, "accent": accent, "lines": lines,
+		"keywords": true})
+
 func _stat_chip(text: String, count: int, tint: Color, tip: String,
 		fire: Callable = Callable(), armed: bool = false) -> Control:
 	var live: bool = count > 0
@@ -8273,7 +8297,7 @@ func _stat_chip(text: String, count: int, tint: Color, tip: String,
 		# verb's colour at full strength, a white rim, and a ✓ on the label. Pressing
 		# it again is the second way out (`_arm_verb`).
 		b.text = ("✓  " + text) if armed else text
-		b.tooltip_text = tip
+		_hover_card(b, text, tint, tip)
 		b.add_theme_font_size_override("font_size", STAT_FONT)
 		# A PRESSABLE CHIP HAS TO LOOK PRESSABLE. These sat in a row with the readouts
 		# and wore the same flat rectangle, only a shade brighter — and a row where
@@ -8296,8 +8320,8 @@ func _stat_chip(text: String, count: int, tint: Color, tip: String,
 		b.pressed.connect(fire)
 		return b
 	var color: Color = tint if live else UITheme.TEXT_FAINT
-	var chip := PanelContainer.new()
-	chip.tooltip_text = tip
+	var chip := HoverPanel.new()
+	_hover_card(chip, text, tint, tip)
 	chip.add_theme_stylebox_override("panel",
 		UITheme.flat(color.lerp(UITheme.BG, 0.86), 6, 8, 1, color.lerp(UITheme.BG, 0.55)))
 	var label := Label.new()

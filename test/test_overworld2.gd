@@ -12886,3 +12886,24 @@ func test_a_lit_body_is_drawn_over_the_numbers_of_the_body_above() -> void:
 # tree order alone.
 func _drawn_after(a: Node, b: Node) -> bool:
 	return b.is_greater_than(a) == false and a != b and a.is_greater_than(b)
+
+# THE HEADER'S AND THE VERBS' HOVERS ARE CARDS (the owner, 24 Dec 2026): each chip
+# carries a HoverCard model with its keywords on, not a bare tooltip string.
+func test_the_header_and_verb_chips_hover_as_cards() -> void:
+	GameState.bash = 1
+	GameState.keys = 1
+	GameState.bonus_shields = 2
+	_ui._refresh_stats()
+	var carded: Array = []
+	for node in [_ui._health_wrap, _ui._gold_chip.get_parent(), _ui._shop_bar_chip]:
+		assert_true(node.has_meta(HoverCard.META), "%s carries a card" % node.name)
+		carded.append(node)
+	for c in _ui._select_stats.get_children():
+		if c is Control and (c as Control).tooltip_text != "":
+			assert_true(c.has_meta(HoverCard.META), "the chip %s carries a card" % Page.text_of(c))
+	var health: Dictionary = _ui._health_wrap.get_meta(HoverCard.META)
+	assert_true(bool(health.get("keywords", false)), "keywords come up after a rest")
+	assert_true(" ".join(health.get("lines", [])).contains("2 Shields"),
+		"the run's Shields are a line of the Health card: %s" % [health.get("lines")])
+	assert_false(String(health.get("title", "")).contains("♥"),
+		"and the title goes without the glyph a worn icon would replace")
