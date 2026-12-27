@@ -26,9 +26,9 @@ For how the project is laid out and how its systems fit together, see
     and a relic's claim is in the save.
 
 - **The `devilish` tag is gone (27 Dec 2026).** The Dark Room's chest draws from the
-  Devil Room's item pool instead: six relics, where the tag was on three. The
-  location's +20% lean towards devilish things went with it, since nothing carries
-  the tag. The three research candidates that used it no longer do.
+  Devil Room's item pool instead: six relics, where the tag was on three. Its
+  +20% lean reads the same pool (`Locations.favours`: a location's word can name an
+  item pool as well as a tag). The three research candidates that used it no longer do.
 
 - **The 17 Dec upload, and three fixes to Batsaac's deal rooms (18 Dec 2026).**
   - **Two new games** from the owner's sheet, Towers of Babble and Withering

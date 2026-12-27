@@ -4725,16 +4725,15 @@ static func location_favours(loc: LocationData) -> Array:
 		for thing in k[1]:
 			if thing == null:
 				continue
-			for t in Locations.tags_of(thing):
-				if loc.tag_types.has(t):
-					# Named only once seen, like its own cell (GameStats.seen). Units
-					# have no Collection tab, so nothing of theirs is hidden.
-					if k[2] != "" and not GameStats.is_seen(k[2], thing.get("id")):
-						names.append(UNSEEN_NAME)
-						break
-					var n = thing.get("display_name") if "display_name" in thing else null
-					names.append(String(n) if n != null and String(n) != "" else String(thing.get("id")))
-					break
+			if not Locations.favours(loc, thing):
+				continue
+			# Named only once seen, like its own cell (GameStats.seen). Units
+			# have no Collection tab, so nothing of theirs is hidden.
+			if k[2] != "" and not GameStats.is_seen(k[2], thing.get("id")):
+				names.append(UNSEEN_NAME)
+				continue
+			var n = thing.get("display_name") if "display_name" in thing else null
+			names.append(String(n) if n != null and String(n) != "" else String(thing.get("id")))
 		if names.is_empty():
 			continue
 		# The ones seen first, A-Z; the ??? after them.

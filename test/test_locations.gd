@@ -323,6 +323,19 @@ func test_the_lean_weighs_tagged_things_up() -> void:
 	assert_almost_eq(Locations.weight_of(fire), 1.2, 0.0001, "+20% for a fire body")
 	assert_eq(Locations.weight_of(plain), 1.0, "nothing for the rest")
 
+# The Dark Room's word is an item POOL, not a tag (the owner, 27 Dec 2026).
+func test_dark_room_leans_towards_the_devil_rooms_pool() -> void:
+	var loc: LocationData = _enter(&"dark_room")
+	assert_eq(Locations.lean_text(loc), "Devil Room Tags up 20%")
+	var leaned := 0
+	for it: ItemData in Data.all_items2():
+		var devil: bool = it.in_pool(DealRooms.DEVIL)
+		assert_almost_eq(Locations.weight_of(it), 1.2 if devil else 1.0, 0.0001, it.display_name)
+		leaned += int(devil)
+	assert_gt(leaned, 3)
+	assert_false(Locations.tags_of(Data.get_item2(&"goat_head")).has("devil_room"),
+		"a pool is not a tag anywhere else")
+
 func test_a_leaned_pick_favours_the_tag() -> void:
 	var fire: GoalEnemyData = _enemy_with_tag(&"fire", true)
 	var plain: GoalEnemyData = _enemy_with_tag(&"fire", false)

@@ -3,8 +3,8 @@
 Devil Room's item pool instead (the owner, 27 Dec 2026).
 
   items      ~ `devilish` off The Book of Belial, The Mark and Whore of Babylon
-  locations  ~ Dark Room: `gain_chest small devil_room`; its +20% lean towards
-               devilish things goes too, with nothing left to lean towards
+  locations  ~ Dark Room: `gain_chest small devil_room`, and its +20% lean is
+               towards that pool too
 
 After it: generate_item2_tres.py and generate_location_tres.py. Running it twice
 changes nothing.
@@ -41,8 +41,8 @@ def main():
                                       ("Effect", "small devilish", "small devil_room")):
                     i = head.index(col)
                     r[i] = str(r[i]).replace(old, new)
-                r[head.index("Tag Type")] = ""
-                r[head.index("Tag % Up")] = ""
+                r[head.index("Tag Type")] = "devil_room"
+                r[head.index("Tag % Up")] = 0.2
                 print("~ locations: Dark Room")
         wb.write_grid("locations", grid)
 

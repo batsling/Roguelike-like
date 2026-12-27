@@ -123,7 +123,9 @@ player reads, and the Effect is what runs.
 
 `Tag Type` (a comma list) and `Tag % Up` (0.2 = +20%). While the run is in a
 location, **anything carrying one of its tags weighs 1 + Tag % Up** in whatever
-roll it is in. Several matching tags count once. The lean works **inside** the
+roll it is in. A word can also name an item **pool**: Dark Room's `devil_room`
+leans towards every relic in the Devil Room's pool (`Locations.favours`; the
+owner, 27 Dec 2026). Several matching tags count once. The lean works **inside** the
 bucket the roll already chose: an enemy still matches the game's type and the
 run's tier, and an item still lands on its rarity rung. A lean never trades the
 genre or the difficulty away, and it never forces anything.

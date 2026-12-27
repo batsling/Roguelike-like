@@ -13,7 +13,7 @@ tools/Roguelikes.xlsx into data/locations/ (docs/locations-design.md).
                [good]...[/good] and [bad]...[/bad] colour a part green or red.
   Effect       what it does, in the grammar below.
   Tag Type     comma-separated tags the location leans toward (`fire`,
-               `poop, stinky`). Blank: no lean.
+               `poop, stinky`), or an item pool (`devil_room`). Blank: no lean.
   Tag % Up     how much a tagged thing's weight goes up in any roll, as a
                fraction (0.2 is +20%). Blank: 0.
   Img          art base name under images2.0/locations/ (no extension).
