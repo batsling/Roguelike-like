@@ -1203,10 +1203,13 @@ func capture_view_state() -> Dictionary:
 		# A ROLLED chest keeps how it was rolled, so it can still be re-rolled after
 		# a reload. Written as a dictionary only then: a chest of named items is
 		# the bare list it always was.
+		# The same for one already opened, so a reload does not open it again.
+		var kept := {"ids": ids}
 		if d.get("roll") is Dictionary:
-			drops.append({"ids": ids, "roll": (d["roll"] as Dictionary).duplicate()})
-		else:
-			drops.append(ids)
+			kept["roll"] = (d["roll"] as Dictionary).duplicate()
+		if bool(d.get("opened", false)):
+			kept["opened"] = true
+		drops.append(kept if kept.size() > 1 else ids)
 	return {
 		"phase": _phase,
 		"start_options": starts,
@@ -1341,6 +1344,7 @@ func restore_view_state(view: Dictionary) -> void:
 		# An older save wrote one id per chest; a current one writes the list the
 		# chest is offering. Both land as a list here.
 		var how = (raw as Dictionary).get("roll") if raw is Dictionary else null
+		var opened: bool = raw is Dictionary and bool(raw.get("opened", false))
 		if raw is Dictionary:
 			raw = (raw as Dictionary).get("ids", [])
 		var ids: Array = raw if raw is Array else [raw]
@@ -1351,6 +1355,8 @@ func restore_view_state(view: Dictionary) -> void:
 				offer.append(it)
 		if not offer.is_empty():
 			var entry: Dictionary = {"items": offer}
+			if opened:
+				entry["opened"] = true
 			if how is Dictionary:
 				entry["roll"] = {"boss": bool(how.get("boss", false)), "pool": String(how.get("pool", ""))}
 			_drop_queue.append(entry)
@@ -7897,6 +7903,7 @@ func _build_deal_chip() -> Control:
 	return _deal_chip
 
 const DEAL_ICON := 18
+const GOAT_HEAD_LINE := "Goat Head: a door always opens after a difficulty up."
 
 # Arguments ignored: it hangs off signals that carry some (hp_changed's two).
 func _paint_deal_chip(_a = null, _b = null) -> void:
@@ -7918,7 +7925,9 @@ func _paint_deal_chip(_a = null, _b = null) -> void:
 	var parts: Dictionary = DealRooms.chance_parts(-1, next_game)
 	var lines := PackedStringArray(["Deal chance after %s: %d%%"
 		% ["the next game" if next_game else "this game", roundi(door)]])
-	if String(parts.get("why", "")) != "":
+	if bool(parts["sure"]):
+		lines.append(GOAT_HEAD_LINE)
+	elif String(parts.get("why", "")) != "":
 		lines.append("None: %s." % String(parts["why"]))
 	else:
 		lines.append("Base %d%%" % roundi(float(parts["base"])))
@@ -7933,7 +7942,10 @@ func _paint_deal_chip(_a = null, _b = null) -> void:
 		if float(parts["mult"]) < 1.0:
 			lines.append("×%s — a deal door opened recently" % str(parts["mult"]))
 	lines.append("Angel Room chance if a door opens: %d%%" % roundi(DealRooms.angel_chance()))
-	lines.append("Any Health an enemy takes this game rules a door out.")
+	if not bool(parts["sure"]):
+		lines.append("Any Health an enemy takes this game rules a door out.")
+		if DealRooms.guaranteed():
+			lines.append(GOAT_HEAD_LINE)
 	_deal_chip.tooltip_text = "\n".join(lines)
 
 # The relics' chance, for a player without the mechanic: rolled once a difficulty
@@ -7945,8 +7957,11 @@ func _item_deal_tooltip(door: float) -> String:
 	var lines := PackedStringArray(["Deal chance %s: %d%%" % [when, roundi(door)]])
 	if String(parts.get("why", "")) != "":
 		lines.append("None: %s." % String(parts["why"]))
-	lines.append("+%s%% from relics" % str(snappedf(float(parts["items"]), 0.1)))
-	if float(parts["mult"]) < 1.0:
+	if bool(parts["sure"]):
+		lines.append(GOAT_HEAD_LINE)
+	else:
+		lines.append("+%s%% from relics" % str(snappedf(float(parts["items"]), 0.1)))
+	if float(parts["mult"]) < 1.0 and not bool(parts["sure"]):
 		lines.append("×%s — a deal door opened recently" % str(parts["mult"]))
 	lines.append("Angel Room chance if a door opens: %d%%" % roundi(DealRooms.angel_chance()))
 	return "\n".join(lines)

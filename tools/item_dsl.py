@@ -188,6 +188,9 @@ TRIGGER_SIGNALS = {
     # Not `game_selected`, which fires BEFORE the board for the shields' sake
     # (Overworld2._begin_game), when this game's bodies are not there yet.
     "game_started": "game_started",
+    # "when you open a chest" (Bundle of Fireworks, the owner, 27 Dec 2026) — once a
+    # chest, wherever it is opened (ChestLoot.open, or DropQueue's own popup).
+    "chest_opened": "chest_opened",
 }
 # Triggers whose effects default to the player (self) rather than an enemy —
 # every out-of-combat / on-self hook. game_beaten is scene-less run-scope, so
@@ -198,7 +201,8 @@ SELF_DEFAULT_TRIGGERS = ("combat_started", "turn_started", "turn_ended",
                          "gold_gained", "card_obtained", "card_used", "game_won",
                          "shop_entered", "boss_spawned", "loot_used",
                          "card_binned", "weapon_hit", "weapon_charged",
-                         "game_perfected", "action_taken", "game_ending")
+                         "game_perfected", "action_taken", "game_ending",
+                         "chest_opened")
 # Hooks that fire frequently enough to suppress the generic trigger log line.
 # `health_lost` is on the list because in the 2.0 loop it fires on every enemy
 # swing that lands AND on every failed try — a report can be a dozen of them, and

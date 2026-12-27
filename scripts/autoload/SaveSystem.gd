@@ -847,6 +847,9 @@ func _serialize_inventory(inv: Array) -> Array:
 				"current_charge": it.current_charge,
 				"counter_value": it.counter_value,
 			})
+			var claims: Dictionary = GameState.relic_claims(it)
+			if not claims.is_empty():
+				out[-1]["once_game"] = claims.duplicate()
 	return out
 
 func _resolve_inventory(entries: Array) -> Array:
@@ -870,5 +873,9 @@ func _resolve_inventory(entries: Array) -> Array:
 		# which reads as a fresh count — the same place a newly-taken copy starts.
 		if inst.is_incremental():
 			inst.counter_value = maxi(0, int(e.get("counter_value", 0)))
+		# Once-a-game claims (Permafrost), so a reload cannot pay one twice.
+		var claims = e.get("once_game", {})
+		if claims is Dictionary:
+			GameState.set_relic_claims(inst, claims.duplicate())
 		out.append(inst)
 	return out

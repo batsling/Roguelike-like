@@ -228,6 +228,11 @@ signal curse_card_removed(ctx: Dictionary)   # ctx.card — a CURSE-type card le
                                             # curse CARD are separate things —
                                             # Death/Du-Vu/Vitality count curses
                                             # only, Golden Beetle counts both.
+# A CHEST WAS OPENED (Bundle of Fireworks, the owner, 27 Dec 2026): off the reward
+# table, out of the pack, or in a popup of its own. Once a chest, after its gold is
+# paid and before its relics are shown. ctx.chest is the pack entry, {} for one
+# that opened without ever being loot.
+signal chest_opened(ctx: Dictionary)
 signal chest_granted(ctx: Dictionary)        # ctx.count — N item-reward "chests"
                                             # were granted (Golden Beetle). The
                                             # overworld redeems pending chests

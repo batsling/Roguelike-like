@@ -168,6 +168,9 @@ before the next can happen.
 - **Tick a bonus / status goal** — pays through `EffectSystem` at once.
 - **Use loot** — signal `loot_used` plus the kind's own (`card_used`,
   `potion_used`, `bomb_used`, `wand_used`) → items.
+- **Open a chest** (here from the pack, or later off the haul's table) — its gold
+  is paid, then signal `chest_opened` → items (Bundle of Fireworks stuns a random
+  enemy, each copy picking its own), then its relics are shown.
 - **The weapon** — `weapon_charged`, `weapon_hit`, `weapon_stunned` → items; a hit
   runs the kill chain.
 - **A bomb** — one hit to each normal body in the blast (bosses take none), mines
@@ -178,6 +181,13 @@ before the next can happen.
   saved there and then, as ever, but its toast is **held** for the post-game
   wheel (`RankRewardQueue`, while `Overworld2.holds_rank_rewards`): the RANK UP!
   banner only says a reward is waiting. Radio holds lining the song up next as well.
+
+```order
+scripts/runtime/ChestLoot.gd :: open
+GameState.change_gold(paid)
+TriggerBus.chest_opened.emit(
+ItemDropModal.open(
+```
 
 ```order
 scripts/autoload/Cosmetics.gd :: _refresh_unlocks
@@ -205,7 +215,8 @@ everything in it is put back by Undo.
    statuses, your inventory.
 2. Signal `run_lost` → items, **before anything swings**: what an item hands out
    for a lost run (Ripple Basin's +1 Temporary Shield while no goal is done) is
-   armour against this very turn's swing, not a consolation after it.
+   armour against this very turn's swing, not a consolation after it. Stone
+   Calendar's 2 Stun on every 7th is on the board in time to stop this turn too.
 3. **One enemy turn** (`attempt_turn` → `_resolve_enemy_turn`):
    - **a0. The ground first.** Every body standing on a tile fires its turn-start
      effect (fire adds Burn, so the halved damage is on it before it swings). A
@@ -351,7 +362,8 @@ Then, back in `Overworld2.report`:
    (`DealRooms.roll_after_game`) for a bonus deal door that opens before that
    event: Batsaac's after a clean game, never on the first; anyone else's — what
    their relics add, Book of Revelations and the like — once a difficulty up, after
-   the game it lands in, hurt or not. A game the player opened a **shop** at
+   the game it lands in, hurt or not. **Goat Head** makes that last one certain,
+   for Batsaac too. A game the player opened a **shop** at
    queues its button.
 3. Signal `game_beaten` (any report but an escape, won or not) → items (Burning
    Blood), every charged item +1, Harvesting, the toast, the overlay.

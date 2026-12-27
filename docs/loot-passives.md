@@ -134,6 +134,12 @@ Two more came with the 14 Oct 2026 upload, both run-scope like the five above:
 | `weapon_charged` | A charge **landed** on a weapon in the pack, from anything that charges one (its goal, a penny, a Hairpin). Once per charging, whatever its size; a full weapon that took nothing fires nothing. | `GameState.charge_loot_entry` | Dumb Bell (+1 Strength for the next game), Well-Done Steak (+1 Health) |
 | `game_perfected` | A game **won with no lost run logged** on this visit: the game ranks' perfected visit (spec §20.1). Narrower than `game_won`, and fired beside it. | `Overworld2`, beside `game_won` | Performance Based Health Insurance |
 
+and with Bundle of Fireworks (27 Dec 2026):
+
+| Hook | Fires when | Emitted from | Used by |
+|---|---|---|---|
+| `chest_opened` | A chest was opened, from the pack, the haul's table or a popup of its own. Once a chest, after its gold. | `ChestLoot.open`, `DropQueue.open_next` | Bundle of Fireworks |
+
 and one more gate, **`if_shields`**: passes when a Shield was still standing as
 the game ended, Temporary or not (Knight Cap: `game_beaten if_shields:`). The
 report reads `shields_left` in `GameLoop2.beat_game` before the Temporary ones
@@ -145,7 +151,8 @@ expire, and passes it on `game_beaten`'s context.
   (Rocket: `enemy_killed if_boss:`).
 - `once_per_game` fires at most once per game played (`GameState.games_played`).
   The claim is kept on the piece doing the firing, so a Blueprint copying Trading
-  Card has a once-a-game of its own.
+  Card has a once-a-game of its own. A relic (Permafrost) keeps it on its slot,
+  through a save and an undone lost run.
 
 ### New verbs
 

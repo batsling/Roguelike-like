@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Goat Head, Bundle of Fireworks, Permafrost and Stone Calendar (27 Dec 2026).**
+  - Four relics the owner asked for. **Goat Head** (Rare, Devil Room pool) opens a
+    deal door after every difficulty up, for Batsaac too, hurt or not; Isaac's
+    flips still decide Devil or Angel. **Bundle of Fireworks** (Common) puts 1 Stun
+    on a random enemy for each chest opened, on a new `chest_opened` hook.
+    **Permafrost** (Common) pays 1 Temporary Shield for the first defeat of a game.
+    **Stone Calendar** (Rare, Incremental) puts 2 Stun on every enemy at each 7th
+    lost run.
+  - **Undoing a lost run takes back what relics counted.** The undo held the
+    relics by reference, so a counter that moved during the turn stayed moved, and
+    losing and undoing would have charged Stone Calendar for nothing. Counters
+    (Charm of the Vampire's too) and once-a-game claims are in the snapshot now,
+    and a relic's claim is in the save.
+
 - **The 17 Dec upload, and three fixes to Batsaac's deal rooms (18 Dec 2026).**
   - **Two new games** from the owner's sheet, Towers of Babble and Withering
     Rooms, with their covers and their boxes on the drawn map. The owner also

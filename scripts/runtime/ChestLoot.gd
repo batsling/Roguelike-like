@@ -107,6 +107,7 @@ static func open(page: Node, entry: Dictionary, layer: int, on_done: Callable = 
 	if paid > 0:
 		GameState.change_gold(paid)
 		GameLog.add("%s: +%d gold." % [display_name(entry), paid], Color(1.0, 0.9, 0.3))
+	TriggerBus.chest_opened.emit({"chest": entry})
 	var offer: Array = items(entry)
 	if rolls_on_open(entry):
 		var fresh: Array = Data.roll_chest(page.drop_rng(),

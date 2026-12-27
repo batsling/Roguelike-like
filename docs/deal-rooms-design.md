@@ -114,6 +114,19 @@ report makes for both kinds of player.
 The chip shows for them too (`chip_active`) while they hold such a relic, with the
 chance that will be rolled and when.
 
+### 3.2 Goat Head: a certain door, for everyone
+
+The owner, 27 Dec 2026: "it should make sure the devil room spawns 100% of the
+time. it should work after difficulty changes like in the batsaac mode". Rare, in
+the `devil_room` pool; its `deal_guaranteed` (`DealRooms.guaranteed`) opens a door
+at the report of the game each difficulty up lands in, past the recent-door cut.
+
+- **Batsaac too, hurt or not** (the owner, asked): his clean-game gate and the
+  first-game rule do not apply to it. His own chance still runs on the floor's
+  other games, until a door has opened.
+- **A door, not a Devil** (the owner, asked): §4's flips still choose, as in Isaac.
+- Taken mid-floor, it waits for the next difficulty up. More copies add nothing.
+
 ## 4. Devil or Angel (Repentance's coin flips)
 
 Decided when the door OPENS (`open_door` → `pick_kind`), for every player:
@@ -176,8 +189,8 @@ count), as Isaac lives on soul hearts. Everywhere:
 
 - Bombing a statue (Uriel / Gabriel, Key Pieces), Krampus — "we can figure out the
   statue thing later".
-- More items in the two pools, and the chance items (Pentagram, Goat Head, Black
+- More items in the two pools, and the chance items (Pentagram, Black
   Candle, Eucharist, Rosary Bead, Act of Contrition) — the owner is adding items.
-  The devil pool is five so far: Brimstone Bombs, The Mark, The Necronomicon, and
+  The devil pool is six so far: Goat Head (§3.2), Brimstone Bombs, The Mark, The Necronomicon, and
   (21 Nov 2026) The Book of Belial (Charged 3: +4 Temporary Strength; +12.5% deal chance) and
   Whore of Babylon (+3 Strength and +1 Speed at 2 Health or less).

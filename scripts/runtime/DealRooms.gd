@@ -18,6 +18,9 @@ extends RefCounted
 #     Revelations, The Book of Belial) gets that much of it (the owner, 21 Nov
 #     2026): rolled once a floor, after the game a difficulty up lands in, for a
 #     bonus door of the same kind (`roll_item_bonus`). No clean-game gate.
+#   * GOAT HEAD (the owner, 27 Dec 2026) makes a door CERTAIN after the game each
+#     difficulty up lands in, for EVERY player: Batsaac too, whether or not an enemy
+#     hurt him. It guarantees a door, not a Devil: the flips below still choose.
 #   * A room has 2-4 items, with 4 the rarest (Repentance's layout weights). Devil
 #     items cost Max Health by rarity (2/4/6/8); Isaac's three-soul-heart price is
 #     3 Shields when there is no Max Health left to pay with. Angel items are free,
@@ -238,7 +241,11 @@ static func chance_parts(games_before: int = -1, next_game: bool = false) -> Dic
 	if games_before < 0:
 		games_before = GameState.games_played
 	var out := {"base": 0.0, "boss": 0.0, "floor": 0.0, "items": 0.0,
-		"mult": 1.0, "total": 0.0, "why": ""}
+		"mult": 1.0, "total": 0.0, "why": "", "sure": false}
+	if guaranteed_now():
+		out["sure"] = true
+		out["total"] = 100.0
+		return out
 	if games_before < 1:
 		out["why"] = "never on the first game"
 		return out
@@ -276,6 +283,15 @@ static func chip_reads_next_game() -> bool:
 static func item_bonus() -> float:
 	return GameState.held_stat_bonus("deal_chance")
 
+# Does anything held make a floor's door certain (Goat Head)? A second copy adds
+# nothing: certain is certain.
+static func guaranteed() -> bool:
+	return GameState.held_stat_bonus("deal_guaranteed") > 0.0
+
+# …and is that door owed after the game in play?
+static func guaranteed_now() -> bool:
+	return guaranteed() and item_roll_due() and not door_this_floor()
+
 # ×0.25 when a door opened on this floor or the last one, ×0.5 when one opened two
 # floors ago — the worse of the two when both did.
 static func seen_multiplier() -> float:
@@ -305,13 +321,13 @@ static func roll_bonus(rng: RandomNumberGenerator, games_before: int) -> bool:
 
 # Does a player WITHOUT the mechanic hold anything that raises the chance?
 static func item_roll_active() -> bool:
-	return not active() and item_bonus() > 0.0
+	return not active() and (guaranteed() or item_bonus() > 0.0)
 
 # Is there a chance to show at all — Batsaac's, or a relic's for anyone else?
 static func chip_active() -> bool:
-	return active() or item_bonus() > 0.0
+	return active() or item_roll_active()
 
-# A difficulty up has landed since the relics' chance was last rolled.
+# A difficulty up has landed since the last report rolled for one.
 static func item_roll_due() -> bool:
 	var s := _s()
 	return int(s.get("floor", 0)) > int(s.get("rolled_floor", 0))
@@ -320,7 +336,14 @@ static func item_roll_due() -> bool:
 # by a recent door like Batsaac's, and nothing on a floor that has already had its
 # door. Whether an enemy hurt you does not come into it (the owner, 21 Nov 2026).
 static func item_chance_parts() -> Dictionary:
-	var out := {"items": item_bonus(), "mult": seen_multiplier(), "total": 0.0, "why": ""}
+	var out := {"items": item_bonus(), "mult": seen_multiplier(), "total": 0.0, "why": "",
+		"sure": false}
+	# Quoted for the NEXT floor when this one's roll is spent, so a door already
+	# opened here only rules it out while this floor's is the one being asked about.
+	if guaranteed() and not (item_roll_due() and door_this_floor()):
+		out["sure"] = true
+		out["total"] = 100.0
+		return out
 	if float(out["items"]) <= 0.0:
 		out["why"] = "no relic that raises it"
 		return out
@@ -339,7 +362,6 @@ static func item_chance() -> float:
 static func roll_item_bonus(rng: RandomNumberGenerator) -> bool:
 	if active() or not item_roll_due():
 		return false
-	_s()["rolled_floor"] = int(_s().get("floor", 0))
 	var c: float = item_chance()
 	if c <= 0.0:
 		return false
@@ -348,9 +370,9 @@ static func roll_item_bonus(rng: RandomNumberGenerator) -> bool:
 # EVERY bonus door a report can open, whoever the player is: Batsaac's after any
 # clean game, anyone else's relic chance after any difficulty up.
 static func roll_after_game(rng: RandomNumberGenerator, games_before: int) -> bool:
-	if active():
-		return roll_bonus(rng, games_before)
-	return roll_item_bonus(rng)
+	var opens: bool = roll_bonus(rng, games_before) if active() else roll_item_bonus(rng)
+	_s()["rolled_floor"] = int(_s().get("floor", 0))
+	return opens
 
 # The chance the chip quotes, for whichever player this is.
 static func chip_chance() -> float:

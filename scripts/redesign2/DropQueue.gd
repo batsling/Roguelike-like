@@ -464,6 +464,10 @@ func open_next() -> void:
 	# A rolled chest can be asked again for a Reroll charge, the same as on every
 	# other screen a chest is drawn on.
 	var again: Callable = (func(): return reroll_drop(drop)) if can_reroll(drop) else Callable()
+	# Opened once: a save can put a chest still being asked about back in the queue.
+	if not bool(drop.get("opened", false)):
+		drop["opened"] = true
+		TriggerBus.chest_opened.emit({"chest": {}})
 	var item_modal = ItemDropModal.open(_page, drop_items(drop), again)
 	modal = item_modal
 	item_modal.answered.connect(func(taken: bool, chosen: ItemData):
