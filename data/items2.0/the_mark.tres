@@ -13,6 +13,6 @@ triggers = [{"on": "item_acquired", "effects": [{"type": "apply_status", "status
 stat_bonuses = {}
 max_uses = -1
 source_game = "The Binding of Isaac"
-tags = PackedStringArray("devilish")
+tags = PackedStringArray()
 pools = PackedStringArray("devil_room")
 image_path = "res://images2.0/items/TheMark.png"

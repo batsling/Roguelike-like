@@ -25,6 +25,11 @@ For how the project is laid out and how its systems fit together, see
     (Charm of the Vampire's too) and once-a-game claims are in the snapshot now,
     and a relic's claim is in the save.
 
+- **The `devilish` tag is gone (27 Dec 2026).** The Dark Room's chest draws from the
+  Devil Room's item pool instead: six relics, where the tag was on three. The
+  location's +20% lean towards devilish things went with it, since nothing carries
+  the tag. The three research candidates that used it no longer do.
+
 - **The 17 Dec upload, and three fixes to Batsaac's deal rooms (18 Dec 2026).**
   - **Two new games** from the owner's sheet, Towers of Babble and Withering
     Rooms, with their covers and their boxes on the drawn map. The owner also

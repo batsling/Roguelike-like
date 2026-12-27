@@ -4507,7 +4507,7 @@ func _redeem_pending_chests() -> void:
 		return
 	# A CHEST BOUGHT ON THE LOCATION SCREEN OPENS OVER IT (the owner, 11 Nov 2026:
 	# "let's have the chest pop up above the location screen, specifically for the
-	# isaac locations"). Dark Room's "lose 2 Max Health for a devilish chest" used
+	# isaac locations"). Dark Room's "lose 2 Max Health for a Devil Room chest" used
 	# to bank the chest and say nothing: the popup is on a CanvasLayer of its own,
 	# so the chest either opened UNDERNEATH it or — with a game in play — waited for
 	# the game to be reported. Here it is asked the moment it is paid for, above

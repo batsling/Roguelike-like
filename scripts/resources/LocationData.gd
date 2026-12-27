@@ -34,7 +34,7 @@ extends Resource
 #            {"op": "offering_rift", "value": 1}
 #   actions  a button on the location card, usable `limit` times while you are there
 #            {"limit": 4, "cost": {"op": "lose_max_hp", "value": 2},
-#             "pay": {"op": "gain_chest", "size": 0, "pool": "devilish"}}
+#             "pay": {"op": "gain_chest", "size": 0, "pool": "devil_room"}}
 @export var arrive: Array = []
 @export var standing: Array = []
 @export var actions: Array = []

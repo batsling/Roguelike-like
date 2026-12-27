@@ -83,7 +83,7 @@ The eight authored:
 | Dross | Low | `arrive: place_unit poop 2 favour=poop:80` |
 | The Hive | Medium | `arrive: spawn_enemy bug 2` |
 | Caves | High | `arrive: spawn_enemy spider 2; place_tile web 3` |
-| Dark Room | High | `while: damage_taken_mult 2; action 4: lose_max_hp 2 => gain_chest small devilish` |
+| Dark Room | High | `while: damage_taken_mult 2; action 4: lose_max_hp 2 => gain_chest small devil_room` |
 | The Chest | High | `while: damage_taken_mult 2; action 4: spend keys 1 => gain_chest small` |
 | The Moon | High | `arrive: spawn_enemy alien 1; while: push_mult 3` |
 | The Void | Insane | `while: offering_rift 1` |
@@ -98,13 +98,14 @@ player reads, and the Effect is what runs.
 - **`damage_taken_mult`** is folded into `GameState.combat_totals()`. So a
   swing, a status's bill and every preview of them (the strip, the OBS overlay)
   read the same doubled number.
-- **A tagged chest** (`gain_chest small devilish`). `GameState.grant_chest`
+- **A tagged chest** (`gain_chest small devil_room`). `GameState.grant_chest`
   takes a pool, kept in step with the choice counts in `pending_chest_pools`.
   Both chest screens (the RewardScreen between games, the haul screen after
   one) draw such a chest only from items carrying that tag or pool
   (`Data.reward_item2_pool_tagged`), leaned, with no rarity roll. A word that
-  nothing rollable carries rolls an ordinary chest. Today only The Mark is
-  `devilish`, so the Dark Room's chest is The Mark until more items are tagged.
+  nothing rollable carries rolls an ordinary chest. The
+  Dark Room's draws from the Devil Room's pool (`devil_room`, docs/deal-rooms-design.md
+  §5); the `devilish` tag it used to ask for is gone (the owner, 27 Dec 2026).
 - **`offering_rift`** (The Void). `Overworld2._add_location_rift_cards` makes one
   card of every offering a Rift Key card that costs no key (`free_rift`). It
   REPLACES an ordinary card, never the Amulet and never the last card on a

@@ -1384,7 +1384,7 @@ var pending_chests: int = 0
 var pending_chest_choices: Array[int] = []
 # …and the POOL each one draws from, in the same lock-step: "" is the ordinary
 # reward pool, a word is a chest only items carrying that tag or pool can come
-# out of (the Dark Room's devilish chest, docs/locations-design.md §3). Read off
+# out of (the Dark Room's `devil_room` chest, docs/locations-design.md §3). Read off
 # `last_chest_pool` by whoever just called take_pending_chest.
 var pending_chest_pools: Array[String] = []
 var last_chest_pool: String = ""

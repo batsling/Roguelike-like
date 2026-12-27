@@ -67,7 +67,7 @@ var _take_btn: Button = null
 # hosts chests in its own panel, but a single chest there is the only thing on
 # screen and wears the full-size card the pop-up does.
 var _compact: bool = false
-# The word a tagged chest is named with ("Devilish"), or "" for the ordinary pool.
+# The word a tagged chest is named with ("Devil Room"), or "" for the ordinary pool.
 var _pool: String = ""
 # The gift in the heading, the one-item layout's body, and the tween that opens
 # the chest (see _play_open).
@@ -139,7 +139,7 @@ const OPEN_GIFT_SECS := 0.18
 const OPEN_CARD_SECS := 0.16
 const OPEN_CARD_STAGGER := 0.07
 
-# What a chest of `count` is CALLED — "Small Chest", "Devilish Large Chest" — the
+# What a chest of `count` is CALLED — "Small Chest", "Devil Room Large Chest" — the
 # same words the checklist promised it in (Data.CHEST_SIZE_NAMES). A count that is
 # not a rung of the ladder (starting gear's "1 of 4", a Discovery-widened default)
 # has no size name, so it says the count instead.

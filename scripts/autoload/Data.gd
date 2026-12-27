@@ -1051,7 +1051,7 @@ func reward_item2_pool_of(rarity: int) -> Array:
 
 # THE 2.0 POOL NARROWED TO ONE WORD — the items carrying it as a TAG or a POOL,
 # the same either-or a shopkeeper's Pool column reads. What a tagged chest draws
-# from (the Dark Room's devilish chest, docs/locations-design.md §3). Empty when
+# from (the Dark Room's chest, off the Devil Room's pool, docs/locations-design.md §3). Empty when
 # nothing rollable carries the word; the chest then falls back to the ordinary
 # pool rather than offering nothing.
 func reward_item2_pool_tagged(word: String) -> Array:

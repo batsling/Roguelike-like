@@ -172,7 +172,7 @@ static func sub_text(loc: LocationData) -> String:
 # the game's word for it.
 const SPEND_WORDS := {"bonus_shields": "Shields", "shields": "Temporary Shields", "gold": "Gold"}
 
-# An action's button text: "Lose 2 Max Health: +1 Devilish Small Chest (3 left)".
+# An action's button text: "Lose 2 Max Health: +1 Devil Room Small Chest (3 left)".
 static func action_text(action: Dictionary, used: int) -> String:
 	var cost: Dictionary = action.get("cost", {})
 	var pay: Dictionary = action.get("pay", {})
