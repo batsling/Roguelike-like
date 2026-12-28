@@ -390,7 +390,13 @@ func _h_apply_status(effect: Dictionary, ctx: Dictionary) -> void:
 			return
 		GameLoop2.apply_status_to(int(aimed), status_id, stacks, games)
 		return
-	GameLoop2.apply_enemy_status(status_id, stacks, target, games)
+	var hit: int = GameLoop2.apply_enemy_status(status_id, stacks, target, games)
+	# A chest opens over the board (the haul screen, the pack), so what its hook did
+	# to a body out of sight is said in the toast.
+	var hook = ctx.get("hook")
+	if hit > 0 and hook is Dictionary and hook.has("chest"):
+		_did(ctx, "%d %s on a random enemy" % [stacks, Data.get_status(status_id).display_name]
+			if target == "random" else "%d %s" % [stacks, Data.get_status(status_id).display_name])
 
 # TILE EFFECTS AND UNITS (§17) — the two ways an item or a scroll reaches the
 # GROUND rather than a body. Both take the same target vocabulary, and the split

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://item_bundle_of_fireworks"]
+
+[ext_resource type="Script" path="res://scripts/resources/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"bundle_of_fireworks"
+display_name = "Bundle of Fireworks"
+kind = 1
+rarity = 0
+description = "When you open a chest: Apply 1 Stun to a random enemy"
+triggers = [{"on": "chest_opened", "effects": [{"type": "apply_status", "status": "stun", "value": 1, "target": "random"}]}]
+stat_bonuses = {}
+max_uses = -1
+source_game = "Risk of Rain 2"
+tags = PackedStringArray()
+image_path = "res://images2.0/items/BundleOfFireworks.png"

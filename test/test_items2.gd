@@ -1019,7 +1019,7 @@ func test_every_chest_is_named_by_its_size_under_the_gift() -> void:
 	assert_eq(ItemDropModal.chest_heading(5), "🎁  Huge Chest — take 1 of 5")
 	assert_eq(ItemDropModal.chest_heading(4), "🎁  Chest of 4 — take 1 of 4",
 		"a count that is no rung of the ladder says the count")
-	assert_eq(ItemDropModal.chest_heading(1, "devilish"), "🎁  Devilish Small Chest")
+	assert_eq(ItemDropModal.chest_heading(1, "devil_room"), "🎁  Devil Room Small Chest")
 
 # --- one roller, and a reroll on every chest ------------------------------------
 

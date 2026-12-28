@@ -2558,6 +2558,15 @@ Three more run-scope hooks and four more flags carry the Isaac relics, and they
 are listed here because each is a *moment* or a *rule* the 2.0 loop did not
 previously name:
 
+**The 27 Dec 2026 four:**
+
+| Relic | | Brought with it |
+|---|---|---|
+| **Goat Head** | Rare, `devil_room` | **`deal_guaranteed`**: a deal door after every difficulty up (docs/deal-rooms-design.md §3.2). |
+| **Bundle of Fireworks** | Common | The **`chest_opened`** hook: 1 Stun on a random enemy a chest, each copy picking its own. |
+| **Permafrost** | Common | Nothing new: `enemy_killed once_per_game`, the first relic to use Trading Card's gate. |
+| **Stone Calendar** | Rare | Nothing new: Charm of the Vampire's counter on `run_lost`, 2 Stun to the whole board every 7th. An undone lost run takes its count back. |
+
 | Token | What it is |
 |---|---|
 | `health_lost:` | A trigger prefix — the player's Health went **down**, from any source anywhere in the run. Not `damage_taken`: Shields absorb first (§3), so a swing they eat whole is damage taken and no Health lost, and **Piggy Bank** must not pay for it. Emitted once per loss by `GameState.change_hp`, the choke point every drain funnels through, so an event's bill and the swing a failed try bought count exactly as an enemy's swing at the end of a game does. A failed try is the one Health loss that can be **undone**, and `GameLoop2.undo_attempt` restores what the tick's turn moved — the purse it minted included, otherwise the undo would be a coin press. |

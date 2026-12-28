@@ -6,7 +6,7 @@ extends Control
 # difficulty up) the page opens this as the arrival: "You enter Burning
 # Basement", its art, and what it does. Clicking the location chip beside the
 # difficulty on the board's strip opens it again, and that is where a location's
-# ACTIONS live — Dark Room's "lose 2 Max Health for a devilish chest", up to four
+# ACTIONS live — Dark Room's "lose 2 Max Health for a Devil Room chest", up to four
 # times — since a hover card cannot hold a button. A blocked action is greyed with
 # its reason rather than hidden, the way a machine's are.
 #

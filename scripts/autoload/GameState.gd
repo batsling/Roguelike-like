@@ -727,7 +727,9 @@ func _connect_lifecycle_hooks() -> void:
 			# Envenom's and Noxious Fumes' hooks (22 Nov 2026).
 			"enemy_stunned", "enemy_turn_started",
 			# Pain, Decay and Regret's hooks (docs/loot-passives.md §18).
-			"action_taken", "game_ending"]:
+			"action_taken", "game_ending",
+			# Bundle of Fireworks' (27 Dec 2026).
+			"chest_opened"]:
 		var sig: Signal = TriggerBus.get(hook)
 		# One Callable per hook, kept, so is_connected can recognise it on a second
 		# pass (a fresh lambda is a fresh Callable and would connect twice).
@@ -1053,7 +1055,8 @@ func _count_every(item: ItemData, loot: Dictionary, trig: Dictionary, n: int = 0
 # `once_per_game` (Trading Card): the first firing at a game claims it, and every
 # later one at the same game is refused. The claim is kept on the piece DOING the
 # firing — a Blueprint copying Trading Card has a once-a-game of its own — and on
-# the pack entry, so it rides the save. A relic keeps it as metadata on its slot.
+# the pack entry, so it rides the save. A relic (Permafrost) keeps it as metadata on
+# its slot, one {hook: game serial} the save and the undo both carry.
 # "A game" is `games_played`, which ticks once per report.
 func _claim_once_per_game(item: ItemData, loot: Dictionary, hook: String) -> bool:
 	if not loot.is_empty():
@@ -1065,11 +1068,23 @@ func _claim_once_per_game(item: ItemData, loot: Dictionary, hook: String) -> boo
 		once[claim] = games_played
 		entry["once_game"] = once
 		return true
-	var key: String = "once_game_%s" % hook
-	if item.has_meta(key) and int(item.get_meta(key)) == games_played:
+	var claims: Dictionary = relic_claims(item).duplicate()
+	if int(claims.get(hook, -1)) == games_played:
 		return false
-	item.set_meta(key, games_played)
+	claims[hook] = games_played
+	set_relic_claims(item, claims)
 	return true
+
+const RELIC_CLAIMS_META := &"once_game"
+
+static func relic_claims(item: ItemData) -> Dictionary:
+	return item.get_meta(RELIC_CLAIMS_META) if item.has_meta(RELIC_CLAIMS_META) else {}
+
+static func set_relic_claims(item: ItemData, claims: Dictionary) -> void:
+	if not claims.is_empty():
+		item.set_meta(RELIC_CLAIMS_META, claims)
+	elif item.has_meta(RELIC_CLAIMS_META):
+		item.remove_meta(RELIC_CLAIMS_META)
 
 # --- the picture a trigger leaves (the toast) ------------------------------------
 #
@@ -1369,7 +1384,7 @@ var pending_chests: int = 0
 var pending_chest_choices: Array[int] = []
 # …and the POOL each one draws from, in the same lock-step: "" is the ordinary
 # reward pool, a word is a chest only items carrying that tag or pool can come
-# out of (the Dark Room's devilish chest, docs/locations-design.md §3). Read off
+# out of (the Dark Room's `devil_room` chest, docs/locations-design.md §3). Read off
 # `last_chest_pool` by whoever just called take_pending_chest.
 var pending_chest_pools: Array[String] = []
 var last_chest_pool: String = ""
@@ -3288,7 +3303,16 @@ func snapshot_run_resources() -> Dictionary:
 		# clock nothing granted.
 		"timed_statuses": serialize_timed_statuses(),
 		"inventory": inventory.duplicate(),
+		"tallies": _relic_tallies(),
 	}
+
+# What the held relics are COUNTING, slot by slot. The inventory above is held by
+# reference, so a count that moved during the turn would survive the undo: Stone
+# Calendar, counting lost runs, would charge on lose, undo, lose, undo.
+func _relic_tallies() -> Array:
+	return inventory.map(func(it): return {
+		"counter": it.counter_value, "claims": relic_claims(it).duplicate(),
+	} if it is ItemData else {})
 
 # Put one back. Through the setters where there is one (set_hp, set_gold) so the
 # HUD hears about it — an undo that leaves the Health line reading the number the
@@ -3315,6 +3339,11 @@ func restore_run_resources(snap: Dictionary) -> void:
 	if snap.has("timed_statuses"):
 		restore_timed_statuses(snap["timed_statuses"])
 	inventory = (snap.get("inventory", inventory) as Array).duplicate()
+	var tallies: Array = snap.get("tallies", [])
+	for i in mini(tallies.size(), inventory.size()):
+		if inventory[i] is ItemData:
+			inventory[i].counter_value = int(tallies[i]["counter"])
+			set_relic_claims(inventory[i], (tallies[i]["claims"] as Dictionary).duplicate())
 	# The bonuses the pack contributes are DERIVED, never stored, so they are
 	# re-derived rather than snapshotted: a broken trinket that comes back has to
 	# come back with whatever it was granting.
@@ -4036,6 +4065,7 @@ func _mint_item(template: ItemData) -> ItemData:
 	# minted from a duplicated INSTANCE (Duplicator, the dev panel) would inherit
 	# one, so the slot is zeroed here rather than trusted.
 	inst.counter_value = 0
+	set_relic_claims(inst, {})
 	return inst
 
 # Fire item_acquired triggers AFTER the inventory + stat recompute so

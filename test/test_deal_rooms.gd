@@ -441,12 +441,12 @@ func test_an_event_price_is_only_lethal_past_the_shields() -> void:
 
 # --- the devil pool's own items (the owner, 21 Nov 2026) ----------------------
 
-func test_the_book_of_belial_is_a_three_charge_devilish_book() -> void:
+func test_the_book_of_belial_is_a_three_charge_book() -> void:
 	var book: ItemData = Data.get_item2(&"the_book_of_belial")
 	assert_not_null(book)
 	assert_eq(int(book.rarity), ItemData.Rarity.UNCOMMON, "4 Max Health in a Devil Room")
 	assert_eq(book.charge_cost, 3)
-	assert_true(book.tags.has("book") and book.tags.has("devilish"))
+	assert_eq(Array(book.tags), ["book"])
 	assert_true(book.in_pool(DealRooms.DEVIL))
 	assert_almost_eq(float(book.stat_bonuses.get("deal_chance", 0.0)), 12.5, 0.001,
 		"Isaac's +12.5% while held")

@@ -34,14 +34,15 @@ extends Resource
 #            {"op": "offering_rift", "value": 1}
 #   actions  a button on the location card, usable `limit` times while you are there
 #            {"limit": 4, "cost": {"op": "lose_max_hp", "value": 2},
-#             "pay": {"op": "gain_chest", "size": 0, "pool": "devilish"}}
+#             "pay": {"op": "gain_chest", "size": 0, "pool": "devil_room"}}
 @export var arrive: Array = []
 @export var standing: Array = []
 @export var actions: Array = []
 
 # THE TAG BOOST (docs/locations-design.md §4): while you are here, anything
 # carrying one of these tags — an enemy, a boss, a relic, a piece of loot, a unit
-# — weighs (1 + tag_up) in its roll instead of 1. 0.2 is +20%.
+# — weighs (1 + tag_up) in its roll instead of 1. 0.2 is +20%. A word can be an
+# item POOL too (`devil_room`): Locations.favours.
 @export var tag_types: PackedStringArray = PackedStringArray()
 @export var tag_up: float = 0.0
 

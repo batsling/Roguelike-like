@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3 uid="uid://item_stone_calendar"]
+
+[ext_resource type="Script" path="res://scripts/resources/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"stone_calendar"
+display_name = "Stone Calendar"
+kind = 1
+rarity = 2
+description = "Every 7 runs you lose: Apply 2 Stun to all enemies"
+triggers = [{"on": "run_lost", "silent": true, "effects": [{"type": "counter", "key": "runs_lost", "every": 7, "effects": [{"type": "apply_status", "status": "stun", "value": 2, "target": "all"}], "label": "Stone Calendar"}]}]
+stat_bonuses = {}
+max_uses = -1
+source_game = "Slay the Spire"
+tags = PackedStringArray("stone")
+image_path = "res://images2.0/items/StoneCalendar.png"

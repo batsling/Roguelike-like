@@ -130,7 +130,7 @@ itself (§6.7 of research.md), so it drops out of what is left to review.
 | effect | tier | what it does | lean | ready? |
 |---|---|---|---|---|
 | **Blood Price** | Medium | Take 2 Damage to Gain +1 Small Chest, up to 3 times. | blood +20% | needs an action cost of Health (`lose_hp`) |
-| **Devil's Deal** *(on the sheet already: Dark Room does it)* | High | Lose 2 Max Health to Gain +1 Devilish Small Chest, up to 4 times. | devilish +20% | ✓ `action 4: lose_max_hp 2 => gain_chest small devilish` |
+| **Devil's Deal** *(on the sheet already: Dark Room does it)* | High | Lose 2 Max Health to Gain +1 Devil Room Small Chest, up to 4 times. | devil_room +20% | ✓ `action 4: lose_max_hp 2 => gain_chest small devil_room` |
 | **Treasure Vault** | Medium | Spend a Key to Gain +1 Large Chest, once. | key +30% | ✓ `action 1: spend keys 1 => gain_chest large` |
 | **Secret Walls** | Low | Spend a Bomb to Gain +1 Small Chest, up to 3 times. | bomb +20% | ✓ `action 3: spend bombs 1 => gain_chest small` |
 | **Toll Gate** | Medium | Pay 5 Gold, once, to Gain +1 Large Chest. |  | ✓ `action 1: spend gold 5 => gain_chest large` |

@@ -53,17 +53,31 @@ static func tags_of(thing) -> PackedStringArray:
 		return out
 	return PackedStringArray()
 
+# Whether `loc` leans towards `thing`: it carries one of the location's words as a
+# TAG, or — a relic — is drawn from the item POOL of that name (the Dark Room's
+# `devil_room`), the either-or a chest's word reads (Data.reward_item2_pool_tagged).
+# Its own question rather than pools added to `tags_of`, which evolutions, Hunger
+# and achievements ask about real tags.
+static func favours(loc: LocationData, thing) -> bool:
+	if loc == null:
+		return false
+	for t in tags_of(thing):
+		if loc.tag_types.has(t):
+			return true
+	if thing is ItemData:
+		for p in (thing as ItemData).pools:
+			if loc.tag_types.has(p):
+				return true
+	return false
+
 # How much `thing` weighs in a roll here: 1, or 1 + tag_up when it carries any of
-# the location's tags. Several matching tags count once — "+20% for fire things",
-# not +20% per tag.
+# the location's tags (`favours`). Several matching tags count once — "+20% for
+# fire things", not +20% per tag.
 static func weight_of(thing) -> float:
 	var loc: LocationData = current()
 	if loc == null or loc.tag_up <= 0.0:
 		return 1.0
-	for t in tags_of(thing):
-		if loc.tag_types.has(t):
-			return 1.0 + loc.tag_up
-	return 1.0
+	return 1.0 + loc.tag_up if favours(loc, thing) else 1.0
 
 # ONE OF `bucket`, leaned. With nothing to lean it is exactly the uniform pick it
 # replaced — `rng.randi_range` when the caller rolls on its own stream, the global
@@ -172,7 +186,7 @@ static func sub_text(loc: LocationData) -> String:
 # the game's word for it.
 const SPEND_WORDS := {"bonus_shields": "Shields", "shields": "Temporary Shields", "gold": "Gold"}
 
-# An action's button text: "Lose 2 Max Health: +1 Devilish Small Chest (3 left)".
+# An action's button text: "Lose 2 Max Health: +1 Devil Room Small Chest (3 left)".
 static func action_text(action: Dictionary, used: int) -> String:
 	var cost: Dictionary = action.get("cost", {})
 	var pay: Dictionary = action.get("pay", {})

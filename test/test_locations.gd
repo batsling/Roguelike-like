@@ -273,7 +273,7 @@ func test_dark_room_doubles_what_lands_on_you() -> void:
 
 # --- actions ----------------------------------------------------------------------
 
-func test_dark_room_trades_max_health_for_a_devilish_chest_four_times() -> void:
+func test_dark_room_trades_max_health_for_a_devil_room_chest_four_times() -> void:
 	_enter(&"dark_room")
 	GameState.max_hp = 20
 	GameState.hp = 20
@@ -281,7 +281,7 @@ func test_dark_room_trades_max_health_for_a_devilish_chest_four_times() -> void:
 		assert_true(GameLoop2.use_location_action(0), "trade %d goes through" % (i + 1))
 	assert_eq(GameState.max_hp, 12, "8 Max Health spent")
 	assert_eq(GameState.pending_chests, 4, "four chests banked")
-	assert_eq(Array(GameState.pending_chest_pools), ["devilish", "devilish", "devilish", "devilish"])
+	assert_eq(Array(GameState.pending_chest_pools), ["devil_room", "devil_room", "devil_room", "devil_room"])
 	assert_eq(GameLoop2.location_action_blocked(0), "Used up")
 	assert_false(GameLoop2.use_location_action(0), "a fifth is refused")
 
@@ -295,14 +295,15 @@ func test_the_chest_needs_a_key() -> void:
 	assert_eq(GameState.keys, 0, "and spends it")
 	assert_eq(GameState.pending_chests, 1)
 
-func test_a_devilish_chest_only_offers_devilish_things() -> void:
-	var tagged: Array = Data.reward_item2_pool_tagged("devilish")
-	assert_false(tagged.is_empty(), "something rollable is devilish")
+func test_a_devil_room_chest_only_offers_the_devil_rooms_pool() -> void:
+	var pool: Array = Data.reward_item2_pool_tagged("devil_room")
+	assert_eq(pool.size(), DealRooms.pool_of(DealRooms.DEVIL).size(), "the Devil Room's own pool")
+	assert_gt(pool.size(), 3, "wider than the three the old tag had")
 	var screen = load(REWARD_SCREEN).new()
 	add_child_autofree(screen)
-	screen.setup_chests([1], ["devilish"])
+	screen.setup_chests([1], ["devil_room"])
 	for item in screen._choices:
-		assert_true(tagged.has(item), "%s is devilish" % (item as ItemData).display_name)
+		assert_true(pool.has(item), "%s is a Devil Room item" % (item as ItemData).display_name)
 	assert_false(screen._choices.is_empty(), "and the chest offers something")
 
 func test_a_new_location_starts_its_actions_fresh() -> void:
@@ -321,6 +322,19 @@ func test_the_lean_weighs_tagged_things_up() -> void:
 	_enter(&"burning_basement")
 	assert_almost_eq(Locations.weight_of(fire), 1.2, 0.0001, "+20% for a fire body")
 	assert_eq(Locations.weight_of(plain), 1.0, "nothing for the rest")
+
+# The Dark Room's word is an item POOL, not a tag (the owner, 27 Dec 2026).
+func test_dark_room_leans_towards_the_devil_rooms_pool() -> void:
+	var loc: LocationData = _enter(&"dark_room")
+	assert_eq(Locations.lean_text(loc), "Devil Room Tags up 20%")
+	var leaned := 0
+	for it: ItemData in Data.all_items2():
+		var devil: bool = it.in_pool(DealRooms.DEVIL)
+		assert_almost_eq(Locations.weight_of(it), 1.2 if devil else 1.0, 0.0001, it.display_name)
+		leaned += int(devil)
+	assert_gt(leaned, 3)
+	assert_false(Locations.tags_of(Data.get_item2(&"goat_head")).has("devil_room"),
+		"a pool is not a tag anywhere else")
 
 func test_a_leaned_pick_favours_the_tag() -> void:
 	var fire: GoalEnemyData = _enemy_with_tag(&"fire", true)
