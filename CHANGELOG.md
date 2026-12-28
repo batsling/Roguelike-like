@@ -11,6 +11,12 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Excel opens `Roguelikes.xlsx` without a repair prompt again (28 Dec 2026).**
+  The Dark Room retag rewrote `locations` and stretched its table from A–H to A–K,
+  over a stray "Column3" in K1, which left two columns with no name. The table is
+  back to A1:H9, no cell changed. `_xlsx_surgery.write_grid` now stops a table at the
+  first blank header, and refuses to write a blank or repeated column name.
+
 - **Goat Head, Bundle of Fireworks, Permafrost and Stone Calendar (27 Dec 2026).**
   - Four relics the owner asked for. **Goat Head** (Rare, Devil Room pool) opens a
     deal door after every difficulty up, for Batsaac too, hurt or not; Isaac's

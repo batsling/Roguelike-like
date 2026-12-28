@@ -223,7 +223,7 @@ class Workbook:
         Strings are written as inline strings, so nothing has to be appended to
         sharedStrings and no other sheet's indices can shift. The `<dimension>`,
         each row's `spans`, and the sheet's table (its ref, autofilter and column
-        list) are all resized to match.
+        list, up to the first blank header) are all resized to match.
         """
         part, table = self.sheet_parts(sheet_name)
         # sheet_parts returns the FIRST table in the sheet's rels, which on a
@@ -267,7 +267,18 @@ class Workbook:
         self._dirty[part] = xml.encode("utf-8")
 
         if table is not None:
-            self._write_table(table, grid[0], last)
+            # The table covers the unbroken run of headers from A, not the whole
+            # grid: a stray cell further right (`locations` has a "Column3" in K1,
+            # two blank columns past its table) is sheet data, not a column.
+            # Stretching the table over the gap gave it two columns named "",
+            # and Excel offered to repair the workbook on open.
+            headers = []
+            for h in grid[0]:
+                if str(h).strip() == "":
+                    break
+                headers.append(h)
+            self._write_table(table, headers,
+                              "%s%d" % (col_name(len(headers) - 1), rows))
 
     def replace_cells(self, sheet_name: str, edits: dict) -> int:
         """Rewrite the VALUES of named cells in place; touch nothing else.
@@ -429,6 +440,11 @@ class Workbook:
         self._by_name[table_part] = self._dirty[table_part]
 
     def _write_table(self, table_part: str, headers: list, last_ref: str) -> None:
+        # Excel calls the whole file corrupt over a blank or repeated column name.
+        names = [str(h).strip().lower() for h in headers]
+        if not names or "" in names or len(set(names)) != len(names):
+            raise ValueError("%s: a table needs a distinct, non-blank name for every "
+                             "column, got %r" % (table_part, headers))
         xml = self._by_name[table_part].decode("utf-8")
         xml = re.sub(r'(<table[^>]*\sref=")[^"]*(")', r"\g<1>A1:%s\g<2>" % last_ref, xml)
         xml = re.sub(r'(<autoFilter[^>]*\sref=")[^"]*(")', r"\g<1>A1:%s\g<2>" % last_ref, xml)
