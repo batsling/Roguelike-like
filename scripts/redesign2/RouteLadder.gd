@@ -1,6 +1,8 @@
 class_name RouteLadder
 extends RefCounted
 
+const LateCovers := preload("res://scripts/ui/LateCovers.gd")
+
 # RouteLadder — the shortest-path DAG drawn as a MAP: left to right, one column
 # per step of the road, the games in each column spread over the height they are
 # given and nudged a little off their grid, with ink arrows between them.
@@ -417,8 +419,9 @@ static func build(cfg: Dictionary) -> Control:
 		in_the_way.merge(talls, true)
 		if origin != &"":
 			in_the_way[node_key(-1, origin)] = origin_rect
+	var in_columns: Dictionary = columns_of(in_the_way)
 	for seg in segments:
-		var pts: PackedVector2Array = route_around(seg[0], seg[1], in_the_way)
+		var pts: PackedVector2Array = route_through(seg[0], seg[1], in_columns)
 		if pts.size() > 2:
 			while (seg as Array).size() < 4:
 				(seg as Array).append("")
@@ -428,6 +431,10 @@ static func build(cfg: Dictionary) -> Control:
 	canvas.arrow_size = 9.0 * clampf(box.y / BOX.y, 0.6, 1.0)
 	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(back_x, header)
 	canvas.back_x = back_x
+	# MEASURED, NOT DRAWN: where every arrow would run, with no box or label built
+	# (RunMapModal._unbend tries its zooms on this).
+	if bool(cfg.get("measure", false)):
+		return canvas
 
 	var box_cfg: Dictionary = cfg.duplicate()
 	box_cfg["caption_h"] = cap_h
@@ -892,22 +899,44 @@ static func stub_chip(text: String, rect: Rect2, color: Color) -> Control:
 const ROUTE_CLEAR := 4.0
 
 static func route_around(a: Vector2, b: Vector2, rects: Dictionary) -> PackedVector2Array:
-	var direct := PackedVector2Array([a, b])
-	var columns: Dictionary = {}       # depth -> [Rect2]
-	var hit: Dictionary = {}           # depths the straight line crosses a box in
+	return route_through(a, b, columns_of(rects))
+
+# The boxes sorted into their columns once, for every arrow of a map: depth ->
+# {rects, left, right, free}. Worked out per arrow, a Dash's 177 arrows past 177
+# boxes did it 177 times over.
+static func columns_of(rects: Dictionary) -> Dictionary:
+	var columns: Dictionary = {}
 	for k in rects:
 		var r: Rect2 = rects[k]
 		var depth: int = int(String(k).get_slice("|", 0))
 		if not columns.has(depth):
-			columns[depth] = []
-		(columns[depth] as Array).append(r)
-		# The boxes the line starts and ends at are its own.
-		if r.grow(1.0).has_point(a) or r.grow(1.0).has_point(b):
+			columns[depth] = {"rects": [], "left": INF, "right": -INF}
+		var col: Dictionary = columns[depth]
+		(col["rects"] as Array).append(r)
+		col["left"] = minf(col["left"], r.position.x)
+		col["right"] = maxf(col["right"], r.end.x)
+	for depth in columns:
+		columns[depth]["free"] = _free_stretches(columns[depth]["rects"])
+	return columns
+
+static func route_through(a: Vector2, b: Vector2, columns: Dictionary) -> PackedVector2Array:
+	var direct := PackedVector2Array([a, b])
+	var hit: Dictionary = {}           # depths the straight line crosses a box in
+	var x0: float = minf(a.x, b.x)
+	var x1: float = maxf(a.x, b.x)
+	for depth in columns:
+		var col: Dictionary = columns[depth]
+		if float(col["left"]) > x1 or float(col["right"]) < x0:
 			continue
-		if r.position.x > maxf(a.x, b.x) or r.end.x < minf(a.x, b.x):
-			continue
-		if _segment_hits_rect(a, b, r.grow(ROUTE_CLEAR)):
-			hit[depth] = true
+		for r: Rect2 in col["rects"]:
+			if r.position.x > x1 or r.end.x < x0:
+				continue
+			# The boxes the line starts and ends at are its own.
+			if r.grow(1.0).has_point(a) or r.grow(1.0).has_point(b):
+				continue
+			if _segment_hits_rect(a, b, r.grow(ROUTE_CLEAR)):
+				hit[depth] = true
+				break
 	if hit.is_empty():
 		return direct
 	var depths: Array = hit.keys()
@@ -916,16 +945,12 @@ static func route_around(a: Vector2, b: Vector2, rects: Dictionary) -> PackedVec
 		depths.reverse()
 	var out := PackedVector2Array([a])
 	for depth in depths:
-		var col: Array = columns[depth]
-		var left: float = INF
-		var right: float = -INF
-		for r in col:
-			left = minf(left, (r as Rect2).position.x)
-			right = maxf(right, (r as Rect2).end.x)
+		var left: float = columns[depth]["left"]
+		var right: float = columns[depth]["right"]
 		var mid_x: float = (left + right) * 0.5
 		var t: float = 0.0 if is_equal_approx(b.x, a.x) else clampf((mid_x - a.x) / (b.x - a.x), 0.0, 1.0)
 		var want: float = lerpf(a.y, b.y, t)
-		var y: float = _nearest_gap(col, want)
+		var y: float = _nearest_gap(columns[depth]["free"], want)
 		var first: float = left - ROUTE_CLEAR * 2.0 if b.x >= a.x else right + ROUTE_CLEAR * 2.0
 		var last: float = right + ROUTE_CLEAR * 2.0 if b.x >= a.x else left - ROUTE_CLEAR * 2.0
 		out.append(Vector2(first, y))
@@ -933,14 +958,13 @@ static func route_around(a: Vector2, b: Vector2, rects: Dictionary) -> PackedVec
 	out.append(b)
 	return out
 
-# The y nearest `want` that runs clear between the boxes of one column: inside a
-# gap between two of them, or above the first, or below the last.
-static func _nearest_gap(col: Array, want: float) -> float:
+# The free stretches of one column, [from y, to y]: above the first box, between
+# each pair, below the last.
+static func _free_stretches(col: Array) -> Array:
 	var spans: Array = []
 	for r in col:
 		spans.append([(r as Rect2).position.y - ROUTE_CLEAR, (r as Rect2).end.y + ROUTE_CLEAR])
 	spans.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
-	# The free stretches: above the first box, between each pair, below the last.
 	var free: Array = [[-INF, float(spans[0][0])]]
 	var reach: float = float(spans[0][1])
 	for i in range(1, spans.size()):
@@ -948,6 +972,11 @@ static func _nearest_gap(col: Array, want: float) -> float:
 			free.append([reach, float(spans[i][0])])
 		reach = maxf(reach, float(spans[i][1]))
 	free.append([reach, INF])
+	return free
+
+# The y nearest `want` that runs clear between the boxes of one column: inside a
+# gap between two of them, or above the first, or below the last.
+static func _nearest_gap(free: Array, want: float) -> float:
 	var best: float = want
 	var best_d: float = INF
 	for f in free:
@@ -1233,11 +1262,22 @@ static func node_box(cfg: Dictionary, id: StringName, rect: Rect2, depth: int,
 		panel.add_child(frame)
 		# THE COVER FILLS THE FRAME, cut to its shape (cover_crop).
 		var game: GameData = GameLoop2.game_at(id)
-		if game != null and game.cover_image != null:
+		# On a crowded map (`ask_cover`, a Dash) one not decoded yet comes later.
+		var ask: Callable = cfg.get("ask_cover", Callable())
+		var tex: Texture2D = null
+		if game != null:
+			tex = game.cached_cover() if ask.is_valid() else game.cover_image
+		var late: bool = tex == null and ask.is_valid() and LateCovers.has_art(game)
+		if tex != null or late:
 			var inset: float = float(border_w)
 			var art := TextureRect.new()
 			art.name = "Cover"
-			art.texture = cover_crop(game.cover_image, art_rect.size - Vector2(inset, inset) * 2.0)
+			var art_size: Vector2 = art_rect.size - Vector2(inset, inset) * 2.0
+			if late:
+				ask.call(art, game, func(t: Texture2D):
+					art.texture = cover_crop(t, art_size) if t != null else null)
+			else:
+				art.texture = cover_crop(tex, art_size)
 			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			art.stretch_mode = TextureRect.STRETCH_SCALE
 			art.position = art_rect.position + Vector2(inset, inset)

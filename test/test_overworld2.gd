@@ -9920,6 +9920,33 @@ func test_an_arrival_opens_the_games_card_over_the_board() -> void:
 	Page.leave_post_game(_ui)
 	Page.dismiss_event(_ui)
 
+# TWO TELEPORTS IN A ROW: a scroll can be read on the haul screen the first one
+# leaves behind, with the first arrival's card still waiting under it. The card
+# that is up is always the game the run is in (the test bot, 29 Dec 2026).
+func test_a_second_teleport_replaces_the_first_ones_card() -> void:
+	_pick_enemies(0)
+	var places: Array = RunGraph.neighbors(GameState.current_game_id)
+	places = places.filter(func(g): return StringName(g) != GameState.amulet_game_id)
+	if places.is_empty():
+		pending("nowhere but the Amulet next to this start")
+		return
+	var first := StringName(places[0])
+	var second: StringName = GameState.current_game_id
+	_ui.arrive_at_game(first, "Teleported to one place.")
+	var old: GameChoiceModal = _ui._choice_modal
+	assert_not_null(old, "the first arrival is announced")
+	_ui.arrive_at_game(second, "Teleported to another.")
+	assert_eq(GameState.current_game_id, second, "the run is at the second place")
+	var card: GameChoiceModal = _ui._choice_modal
+	assert_not_null(card, "and a card is up")
+	assert_ne(card, old, "a new one")
+	assert_eq((card._choice.get("game") as GameData).id, (_ui._chosen.get("game") as GameData).id,
+		"for the game the run is now in")
+	assert_eq(String(card._notes.get("arrival_note", "")), "Teleported to another.")
+	await get_tree().process_frame
+	assert_false(is_instance_valid(old), "the first card is gone from the screen")
+	card._close()
+
 # An arrival card has NO WAY BACK, because there is nowhere to go back to: the
 # teleport already moved the run and already spawned what is waiting.
 func test_the_arrival_card_offers_no_way_back() -> void:

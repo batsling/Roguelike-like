@@ -11,6 +11,21 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **The second half of the test bot pass: a stale teleport card, and the Dash that
+  froze (29 Dec 2026).**
+  - **Two teleports in a row left the first one's card up.** Read a second scroll on
+    the haul screen and the card said "this is the game you are playing now" of a
+    place the run had already left. The newer arrival replaces it.
+  - **A Dash from Slay the Spire (177 games) froze for seconds, and so did every row
+    clicked in it.** The Optimal Path read every cover on the main thread, which the
+    cards it replaced had stopped doing on 9 Dec; both use `LateCovers` now. It also
+    built the whole map about nine times to find the zoom with the fewest bent
+    arrows. The zooms are tried on paper and the winner drawn once, so the map no
+    longer shrinks in steps as it opens. A click redraws two rows, not the list.
+    A click went from 4-5 s to under 1 s on the save the bot kept.
+  - The walk home with the Amulet (Fracture 10) was played eight times by the bot,
+    with nothing found.
+
 - **Test bot pass: a leak, a confirm that forgot its question, and six things on
   screen (29 Dec 2026).**
   - **"Are you sure?" forgot what it was asking.** Tick a goal, say No, tick it

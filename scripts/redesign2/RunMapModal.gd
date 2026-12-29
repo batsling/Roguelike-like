@@ -1,5 +1,7 @@
 extends Control
 
+const LateCovers := preload("res://scripts/ui/LateCovers.gd")
+
 # RunMapModal — the "Map to the Amulet" overview, ported from the old web build
 # (its map-render.js: showMapModal / generateMapView / drawMapArrows).
 #
@@ -337,9 +339,10 @@ func _road_cfg() -> Dictionary:
 func select_choice(slot: StringName) -> void:
 	if not is_ranked() or row_for(slot).is_empty():
 		return
+	var before: Array = _selected
 	_selected = [slot]
 	close_node_card()
-	_fill_choice_list()
+	_redraw_rows(before + _selected)
 	# A NEW ROAD IS FITTED AND STRAIGHTENED AS IF IT HAD JUST OPENED (the owner,
 	# 17 Dec 2026: a road drawn from another row "should also have been zoomed out
 	# automatically since the arrows bent"). It used to keep the zoom the last
@@ -672,7 +675,15 @@ func _refresh_distance_label() -> void:
 # Build (or rebuild, on zoom) the graph canvas. The drawing is RouteLadder's —
 # this only says WHICH route, at what zoom, and what a rung's click means here.
 func _build_graph() -> Control:
+	_built_room = spread_room()
 	return RouteLadder.build(_ladder_cfg())
+
+# A DASH FROM A HUB lists up to 177 games: their covers come in off a loader thread
+# (LateCovers) rather than holding the click for two seconds.
+var _late := LateCovers.new()
+
+func _late_covers() -> bool:
+	return is_inside_tree() and LateCovers.wanted(_ranked.size())
 
 # This window's model, in the shape RouteLadder reads.
 func _ladder_cfg() -> Dictionary:
@@ -691,6 +702,9 @@ func _ladder_cfg() -> Dictionary:
 			"room": spread_room(),
 			"history": run_history(),
 		}
+		if _late_covers():
+			cfg["ask_cover"] = func(art: TextureRect, game: GameData, done: Callable):
+				_late.ask(art, game, get_tree(), done, false)
 		cfg.merge(_road_cfg())
 		return cfg
 	return {
@@ -768,6 +782,22 @@ func _fill_choice_list() -> void:
 	for i in range(_ranked.size()):
 		_list_box.add_child(_choice_row(_ranked[i], i + 1))
 
+# The rows of `slots` alone, drawn again where they stand: a click changes only the
+# row it puts down and the row it picks up, and a Dash can list 170 of them.
+func _redraw_rows(slots: Array) -> void:
+	if _list_box == null or not is_instance_valid(_list_box):
+		return
+	hide_inspiration()
+	for i in range(_ranked.size()):
+		if not slots.has(StringName(_ranked[i]["slot"])) or i >= _list_box.get_child_count():
+			continue
+		var old: Node = _list_box.get_child(i)
+		_list_box.remove_child(old)
+		old.queue_free()
+		var fresh: Control = _choice_row(_ranked[i], i + 1)
+		_list_box.add_child(fresh)
+		_list_box.move_child(fresh, i)
+
 # One offered game: its cover and name (each opens its card, as a box on the map
 # does), how far it leaves you, why a longer one is longer, its Shields and its
 # pace. The row itself draws that game's road; the drawn one carries Travel.
@@ -805,7 +835,12 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	cover.texture = game.cover_image if game != null else null
+	if not _late_covers():
+		cover.texture = game.cover_image if game != null else null
+	elif LateCovers.has_art(game):
+		cover.texture = game.cached_cover()
+		if cover.texture == null:
+			_late.ask(cover, game, get_tree())
 	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	cover.tooltip_text = _row_tip(slot, drawn)
 	cover.gui_input.connect(func(event):
@@ -1298,9 +1333,14 @@ func _settle() -> void:
 		# Alone, the map is sized to the window's room, which is only known now:
 		# build it once more at the zoom it has. Over the chart it is drawn at its
 		# natural size, so shrink it until the whole route fits.
+		# (Already built to that room, there is nothing to build again.)
 		if spread_room() != Vector2.ZERO:
-			_set_zoom(_zoom)
+			var stale: bool = not spread_room().is_equal_approx(_built_room)
+			if stale:
+				_set_zoom(_zoom)
 			_refit_after_layout()
+			if not stale:
+				_show_origin()
 			return
 		var fit: float = _fit_zoom()
 		if fit < 0.995:
@@ -1355,6 +1395,8 @@ func _refit_after_layout() -> void:
 # waiting on the tree would wake inside a freed object. A callable bound to a
 # freed node is simply dropped.
 var _refit_pass: int = 0
+# The room the map on screen was sized to (`spread_room` when it was built).
+var _built_room: Vector2 = Vector2.ZERO
 
 func _next_frame(cb: Callable) -> void:
 	if is_inside_tree() and not get_tree().process_frame.is_connected(cb):
@@ -1377,7 +1419,8 @@ func _refit_once(i: int) -> bool:
 	var room: Vector2 = _scroller.size
 	if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
 		return false
-	if i == 0 and spread_room() != Vector2.ZERO:
+	if i == 0 and spread_room() != Vector2.ZERO \
+			and not spread_room().is_equal_approx(_built_room):
 		_set_zoom(_zoom)        # the room is measured afresh in the rebuild
 		return true
 	if _zoom <= FIT_ZOOM_MIN + 0.001:
@@ -1402,7 +1445,10 @@ func has_bent_arrows() -> bool:
 func bent_arrow_count() -> int:
 	if _canvas_holder == null or not is_instance_valid(_canvas_holder):
 		return 0
-	var segs = _canvas_holder.get("segments")
+	return _bends_in(_canvas_holder)
+
+static func _bends_in(canvas: Control) -> int:
+	var segs = canvas.get("segments")
 	if not (segs is Array):
 		return 0
 	var n: int = 0
@@ -1415,30 +1461,32 @@ func bent_arrow_count() -> int:
 # Steps down while that straightens arrows, and settles on the LARGEST zoom with
 # the fewest bends: a bend no zoom can straighten (a stub out of your token past a
 # game in the same column) is not worth shrinking the whole map for.
-var _unbend_best_zoom: float = 1.0
-var _unbend_best_n: int = 0
-
+#
+# TRIED ON PAPER (RouteLadder `measure`), then drawn once at the zoom that won.
+# Each step used to be the whole map built again, a frame apart: the map was seen
+# shrinking, and a Dash from a hub took four seconds over it (the test bot,
+# 29 Dec 2026).
 func _unbend() -> void:
-	if not is_inside_tree() or _minimized:
+	if not is_inside_tree() or _minimized or _canvas_holder == null or is_hopping():
 		return
-	_unbend_best_zoom = _zoom
-	_unbend_best_n = bent_arrow_count()
-	_unbend_step(true)
-
-func _unbend_step(first: bool = false) -> void:
-	if not is_inside_tree() or _canvas_holder == null or is_hopping():
+	var best_n: int = bent_arrow_count()
+	if best_n == 0:
 		return
-	if not first:
-		var n: int = bent_arrow_count()
-		if n < _unbend_best_n:
-			_unbend_best_n = n
-			_unbend_best_zoom = _zoom
-	if _unbend_best_n > 0 and _zoom > UNBEND_ZOOM_MIN + 0.001:
-		_set_zoom(maxf(UNBEND_ZOOM_MIN, _zoom * UNBEND_STEP))
-		_next_frame(_unbend_step)
-		return
-	if not is_equal_approx(_zoom, _unbend_best_zoom):
-		_set_zoom(_unbend_best_zoom)
+	var best: float = _zoom
+	var z: float = _zoom
+	var cfg: Dictionary = _ladder_cfg()
+	cfg["measure"] = true
+	while best_n > 0 and z > UNBEND_ZOOM_MIN + 0.001:
+		z = maxf(UNBEND_ZOOM_MIN, z * UNBEND_STEP)
+		cfg["zoom"] = z
+		var canvas: Control = RouteLadder.build(cfg)
+		var n: int = _bends_in(canvas)
+		canvas.free()
+		if n < best_n:
+			best_n = n
+			best = z
+	if not is_equal_approx(_zoom, best):
+		_set_zoom(best)
 
 # Size the window to what is inside it — and, more to the point, size it OURSELVES.
 #

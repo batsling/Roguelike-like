@@ -5056,8 +5056,11 @@ func _open_arrival_card(announce: String = "") -> GameChoiceModal:
 	var game: GameData = _chosen.get("game")
 	if game == null:
 		return null
-	if _choice_modal != null and is_instance_valid(_choice_modal):
-		return _choice_modal
+	# A SECOND TELEPORT REPLACES THE FIRST ONE'S CARD. It waits under the haul (121,
+	# below), and a scroll can be read on the haul screen: the card for the first
+	# place was left up saying "this is the game you are playing now" of a game the
+	# run had already been carried off (the test bot, 29 Dec 2026).
+	_dismiss_choice_modal()
 	var notes: Dictionary = {
 		"route": route_note(_chosen),
 		"pace": turn_note(_chosen),

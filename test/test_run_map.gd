@@ -1335,6 +1335,38 @@ func test_another_rows_road_opens_with_no_more_bends_than_a_bigger_zoom() -> voi
 	await get_tree().process_frame
 	assert_lte(opened, modal.bent_arrow_count(), "at a zoom with no more bent arrows than a bigger one")
 
+# The zoom that straightens the arrows is found ON PAPER (RouteLadder `measure`),
+# so what is measured has to be what is drawn.
+func test_a_measured_map_bends_the_arrows_the_drawn_one_does() -> void:
+	var modal = _ranked()
+	for z in [1.0, 0.7, 0.45]:
+		modal._set_zoom(z)
+		var cfg: Dictionary = modal._ladder_cfg()
+		cfg["measure"] = true
+		var paper: Control = LADDER.build(cfg)
+		assert_eq(paper.get_child_count(), 0, "nothing is built to measure")
+		assert_eq(modal._bends_in(paper), modal.bent_arrow_count(), "the same bends at %.2f" % z)
+		assert_eq(paper.get("segments"), modal._canvas_holder.get("segments"), "the same arrows")
+		paper.free()
+
+# A click draws two rows again, the one put down and the one picked up, and leaves
+# the rest standing: a Dash from a hub lists 177 (the test bot, 29 Dec 2026).
+func test_picking_a_row_redraws_only_the_two_it_changes() -> void:
+	var modal = _ranked()
+	if modal._ranked.size() < 3:
+		pending("this start offers fewer than three games")
+		return
+	var was: Array = modal._list_box.get_children()
+	modal.select_choice(StringName(modal._ranked[1]["slot"]))
+	var now: Array = modal._list_box.get_children()
+	assert_eq(now.size(), modal._ranked.size(), "a row for every game still")
+	for i in now.size():
+		assert_eq(String(now[i].name), "Choice_%s" % modal._ranked[i]["slot"], "in the same order")
+		assert_eq(now[i].find_child("Travel", true, false) != null, i == 1 and modal._travel.is_valid(),
+			"Travel on the picked row alone")
+		if i > 1:
+			assert_eq(now[i], was[i], "row %d was left alone" % (i + 1))
+
 # A row not drawn yet draws its road and opens nothing (the owner, 17 Dec 2026:
 # "if the player clicks on the game on the left that isn't already selected, it
 # should show the other paths. right now it opens the game thing"). A second

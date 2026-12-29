@@ -733,9 +733,13 @@ whatever moved it, with the reason in the message.
   0.6–0.9 s. Building the 176 cards themselves is 19 ms, and putting them in the
   tree 146 ms. The decode was the rest, and the 256-cover LRU doesn't hold a hub's
   list once other screens have walked the catalog. Above
-  `OfferingCards.SYNC_COVERS` (12) cards, covers come off a loader thread, as
-  in the Collection: opening it takes 0.2 s, and covers land in 0.5–1 s with no
-  frame over ~145 ms.
+  `LateCovers.SYNC` (12) cards, covers come off a loader thread, as in the
+  Collection: opening it takes 0.2 s, and covers land in 0.5–1 s with no
+  frame over ~145 ms. **Again on 29 Dec 2026**, on the Optimal Path that had
+  replaced the cards: its rows and boxes read `cover_image` too, and `_unbend`
+  built the whole map once per zoom it tried. `scripts/ui/LateCovers.gd` is the
+  one loader both use, the zooms are tried on a map measured and not built
+  (`RouteLadder.build`'s `measure`), and a click redraws the two rows it changes.
 - **Fixed 9 Dec 2026: every Ultra Duplicator copy offered its loot on its own,
   and the drawn game crashed.** The test bot's session AB (seed 349002, run 3)
   took a Cauldron off the haul screen with 63 Duplicators held. The Cauldron and
