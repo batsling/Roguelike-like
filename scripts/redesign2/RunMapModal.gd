@@ -1361,18 +1361,7 @@ func _show_origin() -> void:
 func _show_origin_now() -> void:
 	if not is_inside_tree() or _canvas_holder == null or not is_instance_valid(_canvas_holder):
 		return
-	var sc := _canvas_holder.get_parent() as ScrollContainer
-	var tok := _canvas_holder.find_child("Origin", true, false) as Control
-	if tok == null:
-		var mark: Node = _canvas_holder.find_child("PlayerMark", true, false)
-		tok = mark.get_parent() as Control if mark != null else null
-	if sc == null or tok == null:
-		return
-	var y: float = tok.global_position.y - _canvas_holder.global_position.y + tok.size.y * 0.5
-	sc.scroll_vertical = int(maxf(0.0, y - sc.size.y * 0.5))
-	# …and across to it: the road behind you is to its LEFT, scrolled back to.
-	var x: float = tok.global_position.x - _canvas_holder.global_position.x
-	sc.scroll_horizontal = int(maxf(0.0, x - RouteLadder.PAD))
+	RouteLadder.scroll_to_you(_canvas_holder.get_parent() as ScrollContainer, _canvas_holder)
 
 # THE ROUTE IS FITTED BEFORE THE WINDOW HAS FINISHED LAYING OUT. The room it is
 # fitted to is the window's ceiling less its furniture (_chrome), and furniture

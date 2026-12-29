@@ -1563,6 +1563,15 @@ func _set_zoom(z: float) -> void:
 	_ladder_holder.queue_free()
 	_ladder_holder = RouteLadder.build(_ladder_cfg())
 	room.add_child(_ladder_holder)
+	# A road too wide for the box scrolls, and it opened at its top edge: the game
+	# this card is about, the first step and the Amulet stand halfway down, so all
+	# three were off the bottom (the test bot, 29 Dec 2026).
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_show_where_you_stand):
+		get_tree().process_frame.connect(_show_where_you_stand, CONNECT_ONE_SHOT)
+
+func _show_where_you_stand() -> void:
+	if is_inside_tree() and is_instance_valid(_ladder_holder):
+		RouteLadder.scroll_to_you(_ladder_room, _ladder_holder)
 
 # --- the answer ------------------------------------------------------------
 

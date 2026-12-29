@@ -1352,10 +1352,16 @@ func test_a_measured_map_bends_the_arrows_the_drawn_one_does() -> void:
 # A click draws two rows again, the one put down and the one picked up, and leaves
 # the rest standing: a Dash from a hub lists 177 (the test bot, 29 Dec 2026).
 func test_picking_a_row_redraws_only_the_two_it_changes() -> void:
+	# Stood on a hub, so there are always rows it does not change.
+	for g in Data.all_games():
+		if not RunGraph.is_off_map(g.id) and RunGraph.neighbors(g.id).size() >= 6 \
+				and g.id != GameState.goal_game_id():
+			GameState.set_current_game(g.id)
+			break
+	_ui._build_choices()
+	_ui._refresh()
 	var modal = _ranked()
-	if modal._ranked.size() < 3:
-		pending("this start offers fewer than three games")
-		return
+	assert_gte(modal._ranked.size(), 3, "a hub fills the offering")
 	var was: Array = modal._list_box.get_children()
 	modal.select_choice(StringName(modal._ranked[1]["slot"]))
 	var now: Array = modal._list_box.get_children()

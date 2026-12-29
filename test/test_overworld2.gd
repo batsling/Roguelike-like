@@ -5750,6 +5750,58 @@ func test_bash_is_refused_when_it_would_leave_nowhere_to_go() -> void:
 	assert_eq(GameState.bash, 1, "the charge is kept")
 	assert_eq(_ui._choices.size(), 1, "and the last card stays on the table")
 
+# …AND A RIFT KEY'S CARDS DO NOT COUNT AS SOMEWHERE TO GO. They lead on along the
+# ordinary roads, so shutting the last of those takes them too, and a dead end
+# with a key in hand was left with no cards at all (the test bot, 29 Dec 2026).
+func test_a_rift_key_does_not_let_the_last_road_be_bashed() -> void:
+	GameState.keys = 1
+	var keyed: bool = false
+	for g in Data.all_games():
+		if RunGraph.neighbors(g.id).size() != 1 or g.id == GameState.goal_game_id() \
+				or RunGraph.neighbors(g.id).has(GameState.goal_game_id()):
+			continue
+		GameState.set_current_game(g.id)
+		_ui._build_choices()
+		if _ui._choices.any(func(c): return c.has("rift_key")):
+			keyed = true
+			break
+	if not keyed:
+		pending("no dead end in this run's graph is dealt a rift card")
+		return
+	GameState.bash = 1
+	var road: int = -1
+	for i in _ui._choices.size():
+		if not _ui._choices[i].has("rift_key"):
+			road = i
+	assert_false(_ui.bash_choice(road), "the only real road out is not for bashing")
+	assert_eq(GameState.bash, 1, "the charge is kept")
+	assert_false(_ui._choices.is_empty(), "and there is still somewhere to go")
+
+# NO TELEPORT LANDS WHERE EVERY WAY ON IS BASHED: once its game was played, the
+# offering there was empty for good (the test bot, 29 Dec 2026).
+func test_no_teleport_lands_on_a_game_the_bashes_have_cut_off() -> void:
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	var wide := {"kind": "teleport", "dir": "same", "spread": 99}
+	var shut: StringName = &""
+	for gid in _ui.loot_teleport_pool(wide):
+		var nbrs: Array = RunGraph.neighbors(gid)
+		if nbrs.size() <= 3 and not nbrs.has(here) and not nbrs.has(amulet):
+			shut = gid
+			break
+	if shut == &"":
+		pending("no small game clear of both ends of this run")
+		return
+	assert_true(_ui._reachable(shut), "on the list while its roads stand")
+	for nb in RunGraph.neighbors(shut):
+		GameLoop2.bashed.append(nb)
+	assert_false(_ui.loot_teleport_pool(wide).has(shut), "the scroll and the wand skip it")
+	assert_false(_ui._reachable(shut), "and so do the cards")
+	assert_false(_ui.loot_teleport_pool(wide).is_empty(), "with somewhere else to land")
+	for gid in _ui.loot_teleport_pool(wide):
+		assert_true(RunGraph.neighbors(gid).any(func(n): return not GameLoop2.is_bashed(n)),
+			"%s has a way on" % gid)
+
 # --- saving and resuming a run --------------------------------------------
 
 func test_a_saved_run_round_trips_through_a_live_overworld() -> void:

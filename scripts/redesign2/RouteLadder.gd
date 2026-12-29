@@ -1813,6 +1813,28 @@ static func fit_zoom(ladder: Vector2, room: Vector2, zoom: float,
 		return 1.0
 	return clampf(zoom * minf(room.x / ladder.x, room.y / ladder.y) * slack, floor_zoom, 1.0)
 
+# Scroll `sc`, which holds the map `canvas`, to where you stand: your token ahead of
+# the road, the cover you stand on, or on a preview with neither, the game the road
+# starts from. Called once the map has been laid out.
+static func scroll_to_you(sc: ScrollContainer, canvas: Control) -> void:
+	if sc == null or canvas == null:
+		return
+	var you := canvas.find_child("Origin", true, false) as Control
+	if you == null:
+		var mark: Node = canvas.find_child("PlayerMark", true, false)
+		you = mark.get_parent() as Control if mark != null else null
+	if you == null:
+		for c in canvas.get_children():
+			if String(c.get_meta("route_key", "")).begins_with("0|"):
+				you = c as Control
+				break
+	if you == null:
+		return
+	var at: Vector2 = you.global_position - (sc.get_child(0) as Control).global_position
+	sc.scroll_vertical = int(maxf(0.0, at.y + you.size.y * 0.5 - sc.size.y * 0.5))
+	# …and across to it: the road behind you is to its LEFT, scrolled back to.
+	sc.scroll_horizontal = int(maxf(0.0, at.x - PAD))
+
 # ---------------------------------------------------------------------------
 # GraphCanvas — the paper, and the arrow segments drawn on it behind the node
 # boxes (which are added as its children).

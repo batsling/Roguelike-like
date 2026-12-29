@@ -2757,29 +2757,11 @@ func loot_teleport(req: Dictionary) -> String:
 	var amulet: StringName = GameState.goal_game_id()
 	if amulet == &"":
 		return _nowhere_to_go(escaped_out)
-	var dist: Dictionary = RunGraph.bfs_distances(amulet)
 	var cur: StringName = GameState.current_game_id
-	if not dist.has(cur):
+	if not RunGraph.bfs_distances(amulet).has(cur):
 		return _nowhere_to_go(escaped_out)
-	var to_amulet: bool = String(req.get("dir", "same")) == "amulet"
-	var spread: int = int(req.get("spread", 1))
-	var near: int = int(req.get("min", 1))
-	var far: int = int(req.get("max", 3))
-	var cur_d: int = int(dist[cur])
-	var band: Array = []
-	var any: Array = []
-	for gid in dist.keys():
-		# Never into a rift (docs/rifts-design.md §7): a teleport lands on the map.
-		if gid == cur or gid == amulet or GameLoop2.is_bashed(gid) or RunGraph.is_rift_game(gid):
-			continue
-		any.append(gid)
-		var d: int = int(dist[gid])
-		if to_amulet:
-			if d >= near and d <= far:
-				band.append(gid)
-		elif absi(d - cur_d) <= spread:
-			band.append(gid)
-	var pool: Array = band if not band.is_empty() else any
+	var dist: Dictionary = RunGraph.open_distances(amulet, cur)
+	var pool: Array = loot_teleport_pool(req)
 	if pool.is_empty():
 		var fizzle: String = _nowhere_to_go(escaped_out)
 		GameLog.add(fizzle, Color(0.61, 0.35, 0.71))
@@ -2809,6 +2791,37 @@ func loot_teleport(req: Dictionary) -> String:
 		_full_inventory.close()
 	arrive_at_game(dest, landed)
 	return landed
+
+# Where a teleport of this kind may land. Counted over the games still STANDING,
+# as every other distance to the Amulet is (`_rebuild_amulet_distances`): a game
+# cut off by bashed ones is not on the list, because there is no way on from it.
+# The test bot was put down on one whose every neighbour it had bashed earlier,
+# and played it into an empty offering (29 Dec 2026).
+func loot_teleport_pool(req: Dictionary) -> Array:
+	var amulet: StringName = GameState.goal_game_id()
+	var cur: StringName = GameState.current_game_id
+	var dist: Dictionary = RunGraph.open_distances(amulet, cur)
+	# Standing somewhere cut off is what a teleport is for: "about as far out" is
+	# then read off the whole map.
+	var cur_d: int = int(dist.get(cur, RunGraph.bfs_distances(amulet).get(cur, 0)))
+	var to_amulet: bool = String(req.get("dir", "same")) == "amulet"
+	var spread: int = int(req.get("spread", 1))
+	var near: int = int(req.get("min", 1))
+	var far: int = int(req.get("max", 3))
+	var band: Array = []
+	var any: Array = []
+	for gid in dist.keys():
+		# Never into a rift (docs/rifts-design.md §7): a teleport lands on the map.
+		if gid == cur or gid == amulet or GameLoop2.is_bashed(gid) or RunGraph.is_rift_game(gid):
+			continue
+		any.append(gid)
+		var d: int = int(dist[gid])
+		if to_amulet:
+			if d >= near and d <= far:
+				band.append(gid)
+		elif absi(d - cur_d) <= spread:
+			band.append(gid)
+	return band if not band.is_empty() else any
 
 # Report the outcome of actually playing the chosen game (the honour-system
 # self-report). `fulfilled` is the list of enemy instances whose goals you
@@ -4781,10 +4794,14 @@ func _start_pool() -> Array:
 
 # On the map, reachable, and not the square you are already standing on. Every
 # teleport pool asks this and no teleport pool asks anything else about a node.
+# A game bashed ones have cut off from the Amulet is not reachable either: it has
+# no way on (see `loot_teleport_pool`).
 func _reachable(gid: StringName) -> bool:
 	return gid != &"" and gid != GameState.current_game_id \
 		and not GameLoop2.is_bashed(gid) and not RunGraph.is_off_map(gid) \
-		and not RunGraph.is_rift_game(gid)       # never lands in a rift (rifts §7)
+		and not RunGraph.is_rift_game(gid) \
+		and (GameState.goal_game_id() == &"" or steps_to_amulet(gid) >= 0)
+		# (never lands in a rift: rifts §7)
 
 # The move itself. Returns the sentence it wrote, for the loot use screen to quote
 # (see LootUseModal._do_teleport); "" is never returned, because every path here
@@ -5926,7 +5943,13 @@ func bash_choice(index: int) -> bool:
 			return true
 	# Resolved BEFORE the bash, while the slot is still on the board.
 	var replacement: StringName = _backfill_id_for(slot)
-	if replacement == &"" and _choices.size() <= 1:
+	# A RIFT CARD IS NOT SOMEWHERE ELSE TO GO. A Rift Key's cards lead two games on
+	# along the ordinary roads, so with the last of those shut they go too: a dead
+	# end with a key in hand let its one game be bashed and left the offering empty
+	# for good (the test bot, 29 Dec 2026).
+	var others: Array = _choices.filter(func(c):
+		return StringName(c["slot"]) != slot and not c.has("rift_key"))
+	if replacement == &"" and others.is_empty():
 		var stuck_msg: String = "Nothing else connects to here — bashing %s would leave nowhere to go." % game.display_name
 		GameLog.add(stuck_msg, UITheme.DANGER)
 		Notifications.notify(stuck_msg, UITheme.DANGER)

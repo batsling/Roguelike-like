@@ -157,6 +157,54 @@ func test_the_route_the_popup_draws_is_the_route_the_badge_claims() -> void:
 	assert_eq(modal.route_steps(), _ui.steps_to_amulet(slot),
 		"the ladder's depth is the distance the offering quotes")
 
+# A ROAD TOO WIDE FOR THE BOX SCROLLS, AND OPENS ON THE GAME THE CARD IS ABOUT. It
+# opened at its top edge, with that game, the first step and the Amulet all off
+# the bottom (the test bot, 29 Dec 2026).
+func test_a_wide_road_opens_on_the_game_the_card_is_about() -> void:
+	# The widest road on the map, whichever Amulet it takes: this run's own may have
+	# none that overflows the box.
+	var amulet: StringName = &""
+	var widest: StringName = &""
+	var most: int = 0
+	var ends: Array = Data.all_games().map(func(g): return g.id).filter(func(id):
+		return not RunGraph.is_off_map(id) and id != GameState.current_game_id)
+	for i in range(0, ends.size(), maxi(1, ends.size() / 12)):
+		for gid in ends:
+			if gid == ends[i]:
+				continue
+			# As it is drawn, with the one-road games between two others bundled.
+			var drawn: Dictionary = RouteLadder.tuck(
+				RunGraph.open_path_dag(gid, ends[i]), RouteLadder.THROUGH_LIMIT)
+			for layer in drawn.get("layers", []):
+				if (layer as Array).size() > most:
+					most = (layer as Array).size()
+					widest = gid
+					amulet = ends[i]
+			if most >= 9:
+				break
+		if most >= 9:
+			break
+	GameState.amulet_game_id = amulet
+	_ui._rebuild_amulet_distances()
+	_ui.arrive_at_game(widest, "Teleported.")
+	var modal = _ui._choice_modal
+	for _i in range(12):
+		await get_tree().process_frame
+	var room: Rect2 = modal._ladder_room.get_global_rect()
+	# Over twice the box, so the middle of the map is below its first screenful.
+	if modal._ladder_holder.size.y <= room.size.y * 2.0:
+		fail_test("a road %d games wide should be twice the box's height" % most)
+		return
+	var seen: Array = []
+	for c in modal._ladder_holder.get_children():
+		var key: String = String(c.get_meta("route_key", ""))
+		if key == "0|%s" % widest or key.ends_with("|%s" % amulet):
+			seen.append(key)
+			assert_true(room.has_point((c as Control).get_global_rect().get_center()),
+				"%s is in view: %s in %s" % [key, (c as Control).get_global_rect(), room])
+	assert_eq(seen.size(), 2, "the game and the Amulet, both looked at: %s" % [seen])
+	modal._close()
+
 func test_the_ladder_is_drawn_with_arrows_between_the_rungs() -> void:
 	var modal = _ui.open_choice(0)
 	var canvas = modal._ladder_holder

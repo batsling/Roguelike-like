@@ -11,6 +11,20 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Two ways a run could get stuck for good, and the card's map opened off the game
+  (29 Dec 2026).**
+  - **The last road out of a dead end could be bashed while a Rift Key was held.** The
+    key's rift cards counted as somewhere else to go, but they lead on along that same
+    road, so they went with it and the offering was empty. That bash is refused now, as
+    it always was without a key.
+  - **A teleport could land on a game whose every neighbour had been bashed.** You
+    played it and then had nowhere to go. No teleport (scroll, pill, wand, The Fool, The
+    Hermit, Ride the Bus) lands on a game bashes have cut off from the Amulet, and "N
+    steps from the Amulet" counts around bashed games like every other distance.
+  - **A game's card opened its map at the top edge** when the road was too wide for the
+    box, with the game itself, the first step and the Amulet all below it. It opens on
+    the game (`RouteLadder.scroll_to_you`, shared with the Optimal Path).
+
 - **The second half of the test bot pass: a stale teleport card, and the Dash that
   froze (29 Dec 2026).**
   - **Two teleports in a row left the first one's card up.** Read a second scroll on
