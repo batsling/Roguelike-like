@@ -1924,7 +1924,7 @@ func _build() -> void:
 	off_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	off_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	off_lbl.position = Vector2(-8, -18)
-	off_lbl.size = Vector2(OFFGRID_TOKEN + 16, 16)
+	off_lbl.size = Vector2(OFFGRID_TOKEN + 16, OFFGRID_LABEL_H)
 	# HIDDEN, NOT TAKEN OUT, while nothing waits. It used to be detached from the
 	# box between uses, and a node out of the tree is an orphan however it is held:
 	# freeing the board left it behind (one per board ever built), and while the
@@ -2150,6 +2150,7 @@ func _paint() -> void:
 				host.add_child(more)
 	if _offgrid_label != null:
 		_offgrid_label.visible = not by_lane.is_empty()
+		_offgrid_label.position.y = _offgrid_label_y()
 		# Over the tokens, which were all added after it.
 		_offgrid_box.move_child(_offgrid_label, -1)
 
@@ -4744,6 +4745,27 @@ func _corner_badge(text: String, color: Color, font_size: int = 12) -> BadgeText
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+# WHERE "off field" STANDS: right over the first waiting body, or right under one
+# with a free lane below it. It stood above the whole column, and with a body in the
+# top lane that is the foot of the difficulty strip: the words ran across its rim on
+# a tall board (the test bot's pictures, 29 Dec 2026). With every lane waiting there
+# is no other room, and it goes back up there.
+const OFFGRID_LABEL_H := 16.0
+
+func _offgrid_label_y() -> float:
+	var tops: Array = []
+	for c in _offgrid_box.get_children():
+		if c != _offgrid_label and not c.is_queued_for_deletion():
+			tops.append((c as Control).position.y)
+	tops.sort()
+	if not tops.is_empty() and float(tops[0]) < OFFGRID_LABEL_H:
+		for i in range(tops.size()):
+			var foot: float = float(tops[i]) + OFFGRID_TOKEN
+			var next: float = float(tops[i + 1]) if i + 1 < tops.size() else _field_size().y
+			if next - foot >= OFFGRID_LABEL_H:
+				return foot
+	return (float(tops[0]) if not tops.is_empty() else 0.0) - OFFGRID_LABEL_H - 2.0
 
 # The rest of the off-field queue, counted rather than drawn (see refresh). A
 # token-sized chip, so the lane's height does not depend on how many are behind

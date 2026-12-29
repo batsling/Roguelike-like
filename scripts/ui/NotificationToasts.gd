@@ -306,7 +306,18 @@ func _on_carded(title: String, line: String, color: Color, image: Texture2D = nu
 	var head := _card_line(title, color, UITheme.FONT_SUB, room)
 	col.add_child(head)
 	if line != "":
-		col.add_child(_card_line(line, Color(0.97, 0.97, 0.97), UITheme.FONT_TEXT, room))
+		# TWO LINES, where a headline toast has one: beside the picture there is
+		# room for ~37 letters, and "You enter The Hive. The battlefield grows to
+		# 6×5." lost the half that says what changed (29 Dec 2026). The picture is
+		# still the taller of the two, so the lane is no higher for it.
+		var said := _card_line(line, Color(0.97, 0.97, 0.97), UITheme.FONT_TEXT, room)
+		said.name = "Line"
+		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		said.max_lines_visible = 2
+		# A label that wraps AND trims asks for no height at all, and the line is gone.
+		said.clip_text = false
+		said.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		col.add_child(said)
 	_stack.add_child(toast)
 	_retire_overflow()
 	var tw := create_tween().bind_node(toast)

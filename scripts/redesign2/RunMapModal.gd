@@ -14,7 +14,7 @@ extends Control
 # ladder of decisions here, and the same corridor drawn across the real sky
 # behind it. Nothing is dimmed and nothing is blocked; drag the panel by its
 # header to get it out of the way of the stars, roll it up to its title bar with
-# the ▁ in its corner, and click any game on the ladder to fly the sky to it.
+# the _ in its corner, and click any game on the ladder to fly the sky to it.
 #
 # Over a chart it has no Close of its own — the chart owns the screen and its
 # Close takes the window with it. Opened WITHOUT a chart (the start picker) it is
@@ -594,7 +594,10 @@ func is_minimized() -> bool:
 func _refresh_min_button() -> void:
 	if _min_btn == null or not is_instance_valid(_min_btn):
 		return
-	_min_btn.text = "▣" if _minimized else "▁"
+	# AN UNDERSCORE, not the block glyph drawn for this (U+2581): none of the shipped
+	# fonts has that one, so it came off the player's own fonts, or as an empty box
+	# on a machine with none (the test bot, 29 Dec 2026).
+	_min_btn.text = "▣" if _minimized else "_"
 	_min_btn.tooltip_text = ("Unroll the map." if _minimized
 		else "Roll the map up to its title bar — it stays where it is, and the chart behind it comes clear.")
 

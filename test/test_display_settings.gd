@@ -248,13 +248,8 @@ func _glyphs_in_source() -> Dictionary:
 func test_the_shipped_fonts_cover_the_glyphs_the_ui_draws() -> void:
 	var font: Font = UITheme.glyph_font()
 	assert_not_null(font, "the theme has a glyph font")
-	# U+2581 is knowingly uncovered — no Noto web subset ships Block Elements, and
-	# it is one button on one modal. It still renders, off the end of the chain.
-	var known_gap := "▁"
 	var missing: Array = []
 	for ch in _glyphs_in_source().keys():
-		if known_gap.contains(ch):
-			continue
 		if not font.has_char(ch.unicode_at(0)):
 			missing.append("%s (U+%04X, in %s)" % [ch, ch.unicode_at(0),
 				_glyphs_in_source()[ch]])

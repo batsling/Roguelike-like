@@ -2739,6 +2739,56 @@ func test_an_attached_bag_has_a_hover_card() -> void:
 	if not handles.is_empty():
 		assert_true((handles[0] as Control).has_meta(HoverCard.META), "and so does its tab")
 
+# …AND ITS TAB DOES NOT COVER A PIECE'S NAME (29 Dec 2026: "CH RECH GRIT…").
+func test_a_name_in_a_bag_starts_past_the_bag_s_tab() -> void:
+	GameState.loot_items.clear()
+	if not GameState.add_bag_loot(&"leather_bag"):
+		pending("no bag could be attached")
+		return
+	GameState.take_loot_entry_at({"type": "scroll", "id": &"scroll_of_teleportation"},
+		GameState.bag_slot_start(0))
+	var grid := LootGrid.new()
+	grid.allow_reorder = true
+	add_child_autofree(grid)
+	grid.rebuild()
+	await wait_process_frames(3)
+	var tab: Control = grid.get_children(true).filter(
+		func(c): return c is LootGrid.BagHandle)[0]
+	var slot: LootSlot = grid.get_child(GameState.bag_slot_start(0))
+	var label: Label = slot.find_child("PieceName", true, false)
+	assert_not_null(label, "the piece is in the bag's first cell")
+	if label == null:
+		return
+	label.text = "BLECH RECH GRIT BLOTO"
+	grid._relayout()
+	await wait_process_frames(1)
+	assert_gte(label.get_global_rect().position.x, tab.get_global_rect().end.x,
+		"a long name starts where the tab ends")
+	label.text = "Fire"
+	grid._relayout()
+	await wait_process_frames(1)
+	assert_almost_eq(label.get_global_rect().get_center().x, slot.get_global_rect().get_center().x,
+		1.0, "a short one stays centred")
+	# A piece wearing a +X: the name AND its number move past the tab together.
+	GameState.loot_items.clear()
+	GameState.take_loot_entry_at({"type": "card", "id": &"cleave", "rarity": "Common",
+		"roll": 2, "roll_known": true}, GameState.bag_slot_start(0))
+	grid.rebuild()
+	await wait_process_frames(2)
+	slot = grid.get_child(GameState.bag_slot_start(0))
+	var row: Control = slot.find_child("NameRow", true, false)
+	assert_not_null(row, "it wears its number")
+	if row == null:
+		return
+	(row.get_child(0) as Label).text = "Curse of the Bellows"
+	grid._relayout()
+	await wait_process_frames(2)
+	tab = grid.get_children(true).filter(func(c): return c is LootGrid.BagHandle)[0]
+	assert_gte((row.get_child(0) as Control).get_global_rect().position.x,
+		tab.get_global_rect().end.x, "the name starts where the tab ends")
+	assert_lte((row.get_child(1) as Control).get_global_rect().end.x,
+		slot.get_global_rect().end.x + 1.0, "and the number is still on the tile")
+
 func test_loot_cannot_be_rearranged_mid_report() -> void:
 	GameState.add_scroll_loot(&"scroll_of_fire")
 	GameState.add_pill_loot(&"luck_up")
@@ -10554,6 +10604,46 @@ func test_the_goal_confirm_names_the_enemy_and_its_goal() -> void:
 	assert_eq((subject.find_child("Goal", true, false) as Label).text, GameLoop2.entry_goal(entry))
 	assert_eq(subject.find_children("*", "TextureRect", true, false).size(), 1, "with its picture")
 	_say_no(_ui)
+
+# ASKED TWICE. A No takes the popup away with everything mounted in it; the face
+# and the goal were built once with the row, so the second tick handed the popup a
+# freed node and got a bare "Are you sure?" about nothing, and an engine error with
+# it (29 Dec 2026, found behind the bot's orphan count).
+func test_a_goal_can_be_asked_about_again_after_a_no() -> void:
+	_pick_solo(0)
+	if _ui._fulfil_checks.is_empty():
+		pending("the offering rolled a game with no goal rows on it")
+		return
+	var check: CheckBox = _ui._fulfil_checks[0]["check"]
+	for i in 3:
+		check.button_pressed = true
+		var confirm: Node = _confirm_panel()
+		assert_not_null(confirm, "tick %d asks" % (i + 1))
+		if confirm == null:
+			return
+		assert_not_null(confirm.find_child("ConfirmSubject", true, false),
+			"and says what it is asking about, every time")
+		_say_no(_ui)
+		await wait_process_frames(2)
+		assert_false(check.button_pressed, "No puts the box back")
+
+# …and a row nobody ticks builds nothing for a popup nobody saw: every repaint of
+# the checklist left one subject a row behind for good, ~3,000 nodes in a run.
+func test_a_repaint_of_the_checklist_leaves_no_confirm_subjects_behind() -> void:
+	_pick_solo(0)
+	if _ui._fulfil_checks.is_empty():
+		pending("the offering rolled a game with no goal rows on it")
+		return
+	var before: Array = Node.get_orphan_node_ids()
+	for i in 3:
+		_ui._populate_play_panel()
+		await wait_process_frames(2)
+	var left: Array = []
+	for id in Node.get_orphan_node_ids():
+		var node: Object = instance_from_id(id)
+		if not before.has(id) and node is Node and String((node as Node).name) == "ConfirmSubject":
+			left.append(id)
+	assert_eq(left, [], "nothing is built until it is asked for")
 
 func test_the_report_does_not_hit_a_body_twice_for_one_goal() -> void:
 	_pick_solo(0)

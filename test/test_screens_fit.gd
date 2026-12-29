@@ -902,3 +902,54 @@ func test_a_standing_toast_narrows_with_its_lane() -> void:
 		var r: Rect2 = (t as Control).get_global_rect()
 		assert_lte(r.end.x, 690.0 + 573.0 + 1.0,
 			"the toast ends where its lane does: %s" % r)
+
+# A CARD TOAST SAYS ITS WHOLE LINE (29 Dec 2026): "You enter The Hive. The
+# battlefield grows to 6×5." was cut at "gro…", which is the half that is news.
+func test_a_card_toast_shows_every_arrival_whole() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.theme = UITheme.shared()
+	add_child_autofree(host)
+	var toasts := NotificationToasts.new()
+	host.add_child(toasts)
+	await wait_process_frames(2)
+	# Off the files: the suite empties the roster (test/pre_run_hook.gd).
+	for file in DirAccess.get_files_at("res://data/locations"):
+		if not file.ends_with(".tres"):
+			continue
+		var loc: LocationData = load("res://data/locations/" + file)
+		for line in ["You enter %s. The battlefield grows to 10×10." % loc.display_name,
+				"You enter %s. Click it on the strip to see what changed." % loc.display_name]:
+			toasts._on_carded("Difficulty up — Medium", line, UITheme.GOLD, loc.image)
+			await wait_process_frames(2)
+			var toast: Control = toasts._stack.get_child(-1)
+			var said: Label = toast.find_child("Line", true, false)
+			assert_eq(said.get_visible_line_count(), said.get_line_count(),
+				"all of it shows: %s" % line)
+			assert_gte(said.size.y, float(said.get_line_height() * said.get_line_count()),
+				"at its full height")
+			assert_lte(toast.size.y, NotificationToasts.CARD_ART.y + NotificationToasts.PAD_Y * 2 + 1.0,
+				"and the toast is no taller than its picture")
+			toast.free()
+
+# "off field" STANDS CLEAR OF THE STRIP ABOVE THE BOARD, whichever lane waits.
+func test_the_off_field_label_stands_by_the_body_that_waits() -> void:
+	var board := BattlefieldView.new()
+	add_child_autofree(board)
+	await wait_process_frames(1)
+	for lanes in [[0], [0, 1], [2]]:
+		for c in board._offgrid_box.get_children():
+			if c != board._offgrid_label:
+				c.free()
+		for lane in lanes:
+			var tok := Control.new()
+			tok.size = Vector2(BattlefieldView.OFFGRID_TOKEN, BattlefieldView.OFFGRID_TOKEN)
+			tok.position.y = board._cell_pos(lane, 1).y
+			board._offgrid_box.add_child(tok)
+		var y: float = board._offgrid_label_y()
+		assert_gte(y, 0.0, "inside the board with lanes %s waiting" % str(lanes))
+		for c in board._offgrid_box.get_children():
+			if c != board._offgrid_label:
+				assert_false(Rect2(0, y, 10, BattlefieldView.OFFGRID_LABEL_H - 0.5).intersects(
+					Rect2(0, c.position.y, 10, BattlefieldView.OFFGRID_TOKEN - 0.5)),
+					"and not over a waiting body")

@@ -11,6 +11,31 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Test bot pass: a leak, a confirm that forgot its question, and six things on
+  screen (29 Dec 2026).**
+  - **"Are you sure?" forgot what it was asking.** Tick a goal, say No, tick it
+    again, and the second popup had no picture, name or goal on it, and logged an
+    engine error. They were built once with the row, and the No freed them. They
+    are built when the popup asks now (`ReportChecklist._arm_row`).
+  - **The same thing was a leak.** Every repaint of the checklist left one of those
+    behind per row for good: 5,399 nodes after the bot's first two runs.
+  - **The map window's minimise button** was a character no shipped font has, so it
+    drew as an empty box on a machine without it. It is an underscore, and the
+    test's exception for it is gone.
+  - **A long loot name ran under a bag's handle** ("BLECH RECH GRIT…" read "CH RECH
+    GRIT…"). It starts past the handle; short names stay centred.
+  - **"off field"** was written across the difficulty strip's rim when a body waited
+    in the top lane. It stands beside the waiting body.
+  - **The difficulty-up toast** cut its line at "The battlefield gro…". It wraps to
+    a second line beside the picture, and is no taller.
+  - The location chip's NEW no longer touches its rim, and the two XP bars on the
+    game summary start at the same place.
+  - **The bot says No sometimes** (one confirm in seven), then ticks again, and files
+    it if the question changed. It only ever said Yes, which is why it missed this.
+  - **`map_calc.py --check` reads a workbook Excel saved.** Excel writes a
+    copied-down formula once and points the other cells at it; the check read only
+    the written ones and called all 148,053 broken. The 27 Dec sheet is sound.
+
 - **Excel opens `Roguelikes.xlsx` without a repair prompt again (28 Dec 2026).**
   The Dark Room retag rewrote `locations` and stretched its table from A–H to A–K,
   over a stray "Column3" in K1, which left two columns with no name. The table is

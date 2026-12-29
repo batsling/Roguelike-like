@@ -508,13 +508,57 @@ def split_sheet(xml):
     return head, rows, tail
 
 
+# A reference, or a quoted string to step over: "$A3", "W2" (not "LOG10(", nor the
+# tail of a name).
+_REF = re.compile(r'("(?:[^"]|"")*")|(?<![A-Za-z0-9_.$])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(.])')
+
+
+def _shared_pieces(formula):
+    """A shared formula cut at its relative references, ready to be moved:
+    plain strings, and (col or None, col text, row or None, row text) tuples."""
+    out, at = [], 0
+    for m in _REF.finditer(formula):
+        if m.group(1) is not None or (m.group(2) and m.group(4)):
+            continue
+        out.append(formula[at:m.start()])
+        out.append((None if m.group(2) else col_index(m.group(3)), "$" + m.group(3),
+                    None if m.group(4) else int(m.group(5)), "$" + m.group(5)))
+        at = m.end()
+    out.append(formula[at:])
+    return out
+
+
+def _moved(pieces, dc, dr):
+    return "".join(p if isinstance(p, str) else
+                   (p[1] if p[0] is None else letters(p[0] + dc)) +
+                   (p[3] if p[2] is None else str(p[2] + dr)) for p in pieces)
+
+
 def formulas_in(xml):
-    """{address: formula text} for every cell with a written (unshared) formula."""
-    out = {}
+    """{address: formula text} for every cell with a formula.
+
+    EXCEL SAVES A COPIED-DOWN FORMULA ONCE. The first cell carries the text
+    (`<f t="shared" ref="D2:D99" si="0">…</f>`) and the rest only its number
+    (`<f t="shared" si="0"/>`), to be read with the relative references moved.
+    Every save from Excel turns this sheet's 150,000 formulas into that form, and
+    reading only the written ones called all of them broken (29 Dec 2026)."""
+    out, masters, users = {}, {}, []
     for col, r, a, b in CELL.findall(xml):
-        f = re.search(r"<f[^>]*>(.*?)</f>", b or "", re.S)
-        if f:
-            out["%s%s" % (col, r)] = f.group(1)
+        f = re.search(r"<f([^>]*?)(?:/>|>(.*?)</f>)", b or "", re.S)
+        if not f:
+            continue
+        text = _unesc(f.group(2) or "")
+        si = re.search(r'\bsi="(\d+)"', f.group(1)) if 't="shared"' in f.group(1) else None
+        if text:
+            out["%s%s" % (col, r)] = text
+            if si:
+                masters[si.group(1)] = (col_index(col), int(r), _shared_pieces(text))
+        elif si:
+            users.append((col, int(r), si.group(1)))
+    for col, r, si in users:
+        if si in masters:
+            c0, r0, pieces = masters[si]
+            out["%s%d" % (col, r)] = _moved(pieces, col_index(col) - c0, r - r0)
     return out
 
 
@@ -930,7 +974,7 @@ def check(wb):
         for r in range(2, max(G, C) + 1):
             for c, f in calc_cells(r, G, C).items():
                 want["%s%d" % (c, r)] = f
-        drift = [a for a, f in want.items() if _unesc(fc.get(a, "")) != f]
+        drift = [a for a, f in want.items() if fc.get(a, "") != f]
         if drift:
             drift.sort(key=lambda a: (int(re.sub(r"[A-Z]", "", a)), col_index(re.sub(r"\d", "", a))))
             problems.append("%s: %d formula(s) are not what map_calc.py writes (first: %s)"
@@ -940,7 +984,7 @@ def check(wb):
         years = [int(r[1]) for r in games if len(r) > 1 and str(r[1] or "").strip().isdigit()]
         owned_cells = dash_cells(G, C, max(years + [FIRST_YEAR]))
         drift = [a for a, (kind, v, _) in owned_cells.items()
-                 if kind in ("f", "a") and _unesc(fd.get(a, "")) != v]
+                 if kind in ("f", "a") and fd.get(a, "") != v]
         if drift:
             drift.sort(key=lambda a: (int(re.sub(r"[A-Z]", "", a)), col_index(re.sub(r"\d", "", a))))
             problems.append("%s: %d formula(s) are not what map_calc.py writes (first: %s). If the "

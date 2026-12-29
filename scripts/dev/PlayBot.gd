@@ -31,7 +31,8 @@ extends Node
 #              goals; any other is beaten 50-95% of the time by where its Win %
 #              (the games sheet) ranks (_game_odds). It logs 0-4 lost runs, ticks
 #              K goals, sometimes the level-up, each weapon's goal (its charge)
-#              and the status, bonus and event rows
+#              and the status, bonus and event rows. One confirm in seven it
+#              answers No first and ticks again (_think_again)
 #   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
 #              push, piece of loot, active item and shop buy whenever it may, to
 #              hit rare interactions fast; SENSIBLE heals when low, buys only what
@@ -1251,8 +1252,44 @@ func _tick(cb: CheckBox) -> void:
 	if pick != null and not pick.candidates.is_empty():
 		report.act("pick which of %d on the board to %s" % [pick.candidates.size(), pick.verb])
 		pick.choose(pick.candidates[_rng.randi_range(0, pick.candidates.size() - 1)])
+	elif _rng.randf() < SAY_NO_CHANCE:
+		await _think_again(cb)
 	_press_confirm()
 	await _frames(1)
+
+# SAY NO, THEN TICK IT AGAIN, as a player who clicked the wrong row does. The bot
+# only ever said Yes, and a confirm that came back empty the second time shipped for
+# ten days (29 Dec 2026). The question has to ask the same thing both times, and a
+# No has to put the box back.
+const SAY_NO_CHANCE := 0.15
+
+func _think_again(cb: CheckBox) -> void:
+	var asked: String = _confirm_text()
+	var panel = _ui.find_child("Confirm", true, false) if not _left() else null
+	if panel == null:
+		return
+	report.act("say no, and tick it again")
+	(panel as ConfirmPanel).dismiss()
+	await _frames(2)
+	if _left() or not is_instance_valid(cb):
+		return
+	if cb.button_pressed:
+		report.record("invariant", "a No left the box ticked", asked)
+		return
+	cb.button_pressed = true
+	if _confirm_text() != asked:
+		report.record("invariant", "a confirm asks something else the second time", "", "",
+			"first: %s\nthen: %s" % [asked, _confirm_text()])
+
+# Every word on the open confirm, or "" when none is up.
+func _confirm_text() -> String:
+	var panel = _ui.find_child("Confirm", true, false) if not _left() else null
+	if panel == null:
+		return ""
+	var words: PackedStringArray = []
+	for l in panel.find_children("*", "Label", true, false):
+		words.append((l as Label).text)
+	return " | ".join(words)
 
 # Spend things: bombs, pushes, loot and active items, by the run's style.
 func _use_things(row: Dictionary) -> void:

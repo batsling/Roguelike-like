@@ -328,7 +328,8 @@ func _add_weapon_rows() -> void:
 		_add_row(row["row"], GameLoop2.row_answered(key))
 		_arm_row(row["check"], key, "You completed %s's goal: %s." % [w.display_name, w.goal],
 			func() -> void: _resolve_weapon_goal(entry, key), {},
-			confirm_subject(LootPassives.load_weapon_art(w), w.display_name, w.goal))
+			func() -> Control: return confirm_subject(LootPassives.load_weapon_art(w),
+				w.display_name, w.goal))
 		weapon_checks.append({"check": row["check"], "key": key})
 
 func _resolve_weapon_goal(entry: Dictionary, key: String) -> void:
@@ -806,7 +807,7 @@ func _arm_goal_row(cb: CheckBox, instance: int, enemy: GoalEnemyData,
 	_arm_row(cb, "goal:%d" % instance,
 		("You cleared ONE %s's goal — the others still need theirs." % name_of
 			if grouped else "You cleared %s's goal." % name_of),
-		on_yes, _enemy_note_hooks(enemy), _body_subject(instance))
+		on_yes, _enemy_note_hooks(enemy), _body_subject.bind(instance))
 
 # WHAT ANSWERING A BODY'S GOAL ACTUALLY DOES. Split out of `_arm_goal_row`
 # because it now has two ways in: a tick box, and the press of `+` that reaches a
@@ -1198,11 +1199,11 @@ func _arm_instead_row(cb: CheckBox, instance: int, sd: StatusData, stacks: int,
 				UITheme.SUCCESS if gone else UITheme.GOLD)
 			if grouped or (gone and standing > GameLoop2.stack.size()):
 				_rebuild_soon()
-	var alt_entry: Dictionary = GameLoop2.entry_for(instance)
+	var subject := func() -> Control:
+		return confirm_subject(GameLoop2.entry_image(GameLoop2.entry_for(instance)), alt_name,
+			sd.alternative_text(StatusData.ENEMY, stacks, any_time))
 	_arm_row(cb, "instead:%d" % instance,
-		"You cleared %s the other way." % alt_name, on_yes, {},
-		confirm_subject(GameLoop2.entry_image(alt_entry), alt_name,
-			sd.alternative_text(StatusData.ENEMY, stacks, any_time)))
+		"You cleared %s the other way." % alt_name, on_yes, {}, subject)
 
 # A GROUP'S SUB-ROW: bound to every body, a hidden box per body wired by `wire`,
 # and its own box turned into the launcher that asks which. `arms` as for
@@ -1572,8 +1573,12 @@ func _lock_row(cb: CheckBox) -> void:
 # placeholder}, the same accessors EnemyNoteModal is built on. Given one, the
 # panel carries an editor under the question and saves it on Yes — a No throws it
 # away with the panel, exactly as a No throws away the tick.
+# `subject` BUILDS what the confirm is about (`confirm_subject`), once a time it
+# asks. It used to be the control itself, made with the row: a No freed it, so the
+# next tick asked about nothing, and a row never ticked left it behind for good on
+# every repaint (the test bot, 29 Dec 2026: 5,399 orphans after two runs).
 func _arm_row(cb: CheckBox, key: String, _what: String, on_yes: Callable,
-		note: Dictionary = {}, subject: Control = null) -> void:
+		note: Dictionary = {}, subject: Callable = Callable()) -> void:
 	if cb == null:
 		return
 	if GameLoop2.row_answered(key):
@@ -1603,8 +1608,9 @@ func _arm_row(cb: CheckBox, key: String, _what: String, on_yes: Callable,
 		var on_no := func() -> void:
 			if is_instance_valid(cb) and not cb.disabled:
 				cb.button_pressed = false
+		var about: Control = subject.call() if subject.is_valid() else null
 		ConfirmPanel.ask(_page, CONFIRM_TITLE, "", "Yes, I did it",
-			on_confirm, on_no, _confirm_extra(subject, _note_block(editor))))
+			on_confirm, on_no, _confirm_extra(about, _note_block(editor))))
 
 # WHAT THE CONFIRM IS ABOUT (the owner, 19 Dec 2026: "add the goal to the are you
 # sure popup"). The title stays the one question; under it, the enemy's face, its

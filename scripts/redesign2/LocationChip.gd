@@ -42,7 +42,8 @@ func _init() -> void:
 	_glow.set_border_width_all(1)
 	_glow.set_corner_radius_all(4)
 	_glow.content_margin_left = UITheme.GAP_HAIR
-	_glow.content_margin_right = UITheme.GAP_HAIR
+	# A little more on the right, where NEW ends: at a hairline the W sat on the rim.
+	_glow.content_margin_right = UITheme.GAP_SNUG
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
