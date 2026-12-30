@@ -163,10 +163,9 @@ class owning the state under a public name and the page publishing a view of it.
   the page answers four small questions for it (`drops_are_done`,
   `drops_are_held`, `offer_loot_to_open_screen`, `drag_pack_anchor`) so the class
   needs to know nothing about `Phase`, `_resolving`, or which screens are up.
-  `DashFilterBar` takes `dash_mode` in on all three entry points, and where its
-  own widgets have to re-check it they read **their own bar's visibility** rather
-  than the page — a control on a hidden bar cannot be pressed, so that is both the
-  truth the callback needs and the only part of the phase the class should know.
+  `DashFilterBar` went further on 30 Dec 2026: its bar stands in the Optimal Path
+  window, the page hands it over only while a Dash is open (`options.filter`), and
+  the class never asks what phase it is.
 - **A const the page still uses moves with the class**, and the page names it.
 - Leave the old entry points as one-line forwards. Zero call-site churn, in the
   page or in the tests. Some forwards end up with no caller left in the page and

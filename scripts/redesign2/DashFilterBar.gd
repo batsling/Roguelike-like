@@ -1,55 +1,41 @@
 class_name DashFilterBar
 extends RefCounted
 
-# THE DASH PANEL'S SEARCH, FILTER AND SORT (§4).
+# THE DASH LIST'S SEARCH, SORT AND FILTERS (§4).
 #
-# An ordinary offering is three cards and needs none of this. A Dash is a LIST —
-# a hub has twenty connections — and `_offered_ids` has said so in a comment for
-# as long as it has sorted them A-Z: "the question stops being *which of these
-# three* and becomes *is the game I have in mind in here*". These are the controls
-# that question actually wants, and they are the Collection's, because a player
-# who has used the search box there already knows how this one works.
+# An ordinary offering is three games and needs none of this. A Dash is a LIST — a
+# hub has twenty connections and Slay the Spire has 177 — so the question stops
+# being *which of these three* and becomes *is the game I have in mind in here*.
+# The controls are the Collection's, orders and all (`GameSort`, which both read),
+# plus the one order a Dash is for: closest to the Amulet.
 #
-# Split out of Overworld2 (docs/performance-backlog.md §1). It is the region that
-# had ACCRETED since that document's seam table was last measured — 146 lines the
-# table had never seen, which is the pattern §1 warns about in its own words: this
-# file does not creep, it absorbs. It was also the most scattered thing in the
-# page, four fragments up to 5,200 lines apart: the three filter values declared
-# beside the Dash flag, the list filter down in offering construction, the bar
-# itself a thousand lines below that, and its container built in `_build_ui`.
+# THE BAR STANDS IN THE OPTIMAL PATH WINDOW, over the list it narrows
+# (RunMapModal `options.filter`). It used to be a row of the page behind it, from
+# when the offering was cards, and the window covered it (the owner, 30 Dec 2026:
+# "let's make sure there's a search bar").
 #
-# The class owns the three filter values, the bar and its widgets. The PAGE still
-# owns the offering, the phase and the graph; everything this needs from them it
-# asks for (see the `_page.` calls below), and the page passes the Dash phase IN
-# rather than this reaching back for `_dash_mode`.
+# NARROWING IS NOT BASHING. What is filtered out is still connected and still
+# there the moment the search is cleared: this decides which ROWS the window
+# shows. The page's own offering never hears of it.
 #
-# `_page` is the Overworld2 that owns this bar, typed loosely because Overworld2
-# names DashFilterBar and two class_names that name each other are a cyclic
-# reference Godot resolves badly.
+# The class owns the values and builds the widgets; the window owns the rows, and
+# is told when a control moves. `_page` is the Overworld2, typed loosely because
+# it names this class and two that name each other are a cyclic reference.
+
+const GameSort := preload("res://scripts/ui/GameSort.gd")
+
 var _page: Node = null
 
-# ALL THREE ARE DASH-ONLY and reset every time a Dash is opened (see `reset`, and
-# `Overworld2.dash`). A filter that outlived the panel would be a silently
-# shortened offering the next time round, which is the one thing an offering must
-# never be.
-#
-# The page publishes these as `_dash_search`, `_dash_sort` and `_dash_type` — with
-# SETTERS, because `test_overworld2.gd` sets all three by hand to drive the panel
-# without typing into it.
+# ALL OF THEM ARE DASH-ONLY and go back to these when a Dash opens or is put down
+# (`reset`): a search left standing would silently shorten the next list.
 var search: String = ""
-# &"name" (A-Z, the default), &"distance" (fewest steps left to the Amulet
-# first) or &"year". Distance is the one this panel exists for: every dash target
-# is one hop away, so "how far away" can only mean how far the AMULET still is
-# from it, which is the number the whole run is counting down.
-var sort: StringName = &"name"
-# A GameData.GameType, or -1 for every type.
-var type_filter: int = -1
+# &"distance" (fewest steps left to the Amulet first, as the window ranks any
+# offering) or one of GameSort.SORTS.
+var sort: StringName = &"distance"
+var type_filter: int = -1          # a GameData.GameType, or -1 for every type
+var status: String = "all"         # one of GameSort.STATUSES
 
-# The bar itself, published as `_dash_bar`. Empty and hidden outside dash mode.
-var bar: HFlowContainer = null
-# Kept so a change to the sort or the type can repaint the LIST without rebuilding
-# the bar the player is typing into. Published as `_dash_search_box`,
-# `_dash_count_label` and `_dash_sort_buttons`.
+# The widgets of the bar standing now, for the tests; freed with its window.
 var search_box: LineEdit = null
 var count_label: Label = null
 var sort_buttons: Array = []
@@ -57,199 +43,119 @@ var sort_buttons: Array = []
 func _init(page: Node) -> void:
 	_page = page
 
-# The container, built with the rest of the page and mounted on a row of its own
-# BELOW the controls. Empty until a Dash opens.
-func mount(parent: Control) -> void:
-	bar = HFlowContainer.new()
-	bar.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
-	bar.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
-	bar.visible = false
-	parent.add_child(bar)
-
-# Take the panel back to the state it opens in. Called when a Dash is opened and
-# when one is put down, so a search typed into one Dash can never quietly shorten
-# the next.
 func reset() -> void:
 	search = ""
-	sort = &"name"
+	sort = &"distance"
 	type_filter = -1
+	status = "all"
 
-# ---------------------------------------------------------------------------
-# The list itself
-# ---------------------------------------------------------------------------
-
-# NARROWING IS NOT BASHING. What is filtered out is still connected, still
-# reachable and still there the moment the search box is cleared — this only
-# decides what is DRAWN. That is why it lives here rather than in
-# `Overworld2._sorted_neighbors`, which is what the ordinary three-card offering
-# draws from and must never see a filter.
-func filter(nbrs: Array) -> Array:
-	var out: Array = []
-	var term: String = search.strip_edges().to_lower()
-	for gid in nbrs:
-		var game: GameData = GameLoop2.game_at(gid)
-		if game == null:
-			continue
-		if type_filter >= 0 and int(game.type) != type_filter:
-			continue
-		if term != "" and not term in game.display_name.to_lower():
-			continue
-		out.append(gid)
-	# The page owns the tiebreak, because the ordinary offering sorts by it too.
-	var by_name := Callable(_page, "_by_display_name")
-	match sort:
-		&"distance":
-			# Fewest steps LEFT first. A game the distance map has no answer for
-			# (-1, off the run's component) sorts to the back rather than to the
-			# front, where a raw -1 would put it: "unknown" is not "nearly there".
-			out.sort_custom(func(a, b):
-				var da: int = _page.steps_to_amulet(a)
-				var db: int = _page.steps_to_amulet(b)
-				if da < 0:
-					da = 1 << 30
-				if db < 0:
-					db = 1 << 30
-				if da != db:
-					return da < db
-				return by_name.call(a, b))
-		&"year":
-			out.sort_custom(func(a, b):
-				var ga: GameData = GameLoop2.game_at(a)
-				var gb: GameData = GameLoop2.game_at(b)
-				var ya: int = ga.year if ga != null else 0
-				var yb: int = gb.year if gb != null else 0
-				if ya != yb:
-					return ya > yb
-				return by_name.call(a, b))
-		_:
-			out.sort_custom(by_name)
+# The rows left in, in the order chosen. `all` comes in best first, which is what
+# "closest to the Amulet" is, so that order is left alone.
+func rows(all: Array) -> Array:
+	var term: String = search.strip_edges()
+	var out: Array = all.filter(func(r):
+		return GameSort.matches(game_of(r), term, type_filter, status))
+	if sort != &"distance":
+		GameSort.sort(out, sort, game_of)
 	return out
 
-# ---------------------------------------------------------------------------
-# The bar
-# ---------------------------------------------------------------------------
-#
-# BUILT ONCE PER DASH, not once per refresh. Everything else on this page is torn
-# down and redrawn whenever anything changes, which is fine for labels and fatal
-# for a text field: rebuilding the LineEdit under the player mid-word takes the
-# focus and the caret with it, and the search box would be unusable. So the bar is
-# built when a Dash opens and torn down when it closes, and a change to any of its
-# three controls repaints the CARDS only (see `_repaint`).
+# The game a row shows: a transmuted slot is the game painted over it.
+static func game_of(row: Dictionary) -> GameData:
+	return GameLoop2.game_at(StringName(row["slot"]))
 
-func rebuild(dash_mode: bool) -> void:
-	if bar == null:
-		return
-	sort_buttons.clear()
-	search_box = null
-	count_label = null
-	_page._clear(bar)
-	bar.visible = dash_mode
-	if not dash_mode:
-		return
+# A row is numbered while the list is a ranking. "57. 20XX" in an A-Z list is not.
+func numbered() -> bool:
+	return sort == &"distance"
+
+# The bar, built with the window. `changed` is called when a button or a menu
+# moves and `typed` on every letter, which the window waits out before it redraws.
+func build(changed: Callable, typed: Callable) -> Control:
+	var bar := HFlowContainer.new()
+	bar.name = "DashBar"
+	bar.add_theme_constant_override("h_separation", UITheme.GAP_SNUG)
+	bar.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
 
 	search_box = LineEdit.new()
 	search_box.placeholder_text = "Search…"
 	search_box.text = search
-	search_box.custom_minimum_size = Vector2(150, 0)
+	search_box.clear_button_enabled = true
+	search_box.custom_minimum_size = Vector2(200, 0)
+	search_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_box.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	# Live rather than debounced: a Dash offers the games CONNECTED to where you
-	# stand — a couple of dozen at the worst hub — so re-filtering is a sort of a
-	# short list, not the Collection's sweep of 865.
 	search_box.text_changed.connect(func(t: String):
 		search = t
-		_repaint())
+		typed.call())
 	bar.add_child(search_box)
 
-	bar.add_child(_sort_button("A-Z", &"name",
-		"Alphabetical, so a game you have in mind is where you expect it."))
-	# THE ONE THIS PANEL EXISTS FOR. Every dash target is one hop from here, so
-	# the only distance worth sorting on is how much road is LEFT after taking it.
+	sort_buttons = []
 	bar.add_child(_sort_button("Closest to Amulet", &"distance",
-		"Fewest games left between there and %s." % _page.amulet_name()))
-	bar.add_child(_sort_button("Newest", &"year",
-		"Most recently released first."))
+		"Fewest games left between there and %s." % _page.amulet_name(), changed))
+	for s in GameSort.SORTS:
+		bar.add_child(_sort_button(s[1], s[0], "", changed))
 
-	var type_opt := OptionButton.new()
-	type_opt.add_item("All types", -1)
-	for i in [GameData.GameType.ACTION, GameData.GameType.STRATEGY,
-			GameData.GameType.DECKBUILDER, GameData.GameType.TRADITIONAL]:
-		type_opt.add_item(RunGraph.type_label(i), i)
-	for i in range(type_opt.item_count):
-		if type_opt.get_item_id(i) == type_filter:
-			type_opt.select(i)
-	type_opt.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	type_opt.focus_mode = Control.FOCUS_NONE
-	type_opt.item_selected.connect(func(idx: int):
-		type_filter = type_opt.get_item_id(idx)
-		_repaint())
-	bar.add_child(type_opt)
+	var types := _menu(["All Types"] + GameSort.TYPES, type_filter + 1)
+	types.item_selected.connect(func(i: int):
+		type_filter = i - 1
+		changed.call())
+	bar.add_child(types)
+	var names: Array = GameSort.STATUSES.map(func(s): return s[0])
+	var at: int = 0
+	for i in GameSort.STATUSES.size():
+		if GameSort.STATUSES[i][1] == status:
+			at = i
+	var statuses := _menu(names, at)
+	statuses.item_selected.connect(func(i: int):
+		status = GameSort.STATUSES[i][1]
+		changed.call())
+	bar.add_child(statuses)
 
 	count_label = Label.new()
 	count_label.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	count_label.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
 	count_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(count_label)
-	refresh_count()
 
-# THE BAR IS REBUILT ON THE TRANSITION AND ONLY ON IT. A dozen paths drop out of
-# dash mode (a pick, a report, arming a verb, a teleport), and none of them should
-# have to remember to tear the bar down — but rebuilding it on every refresh would
-# take the focus and the caret out of the search box every time the player typed a
-# letter. Comparing what the bar is SHOWING against the mode is what tells the two
-# cases apart.
-func sync_to_mode(dash_mode: bool) -> void:
-	if bar != null and bar.visible != dash_mode:
-		rebuild(dash_mode)
+	var cancel := HoverButton.new()
+	cancel.name = "CancelDash"
+	cancel.text = "Cancel"
+	cancel.tooltip_text = "Put the Dash away. Nothing is spent."
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+	# Deferred: it takes down the window this button stands in.
+	cancel.pressed.connect(func(): _page.cancel_dash.call_deferred())
+	bar.add_child(cancel)
+	return bar
 
-# One of the three sort buttons. Pressed-looking when it is the one in force, so
-# the row says which order the list is in without a label.
-func _sort_button(text: String, key: StringName, tip: String) -> Button:
+func _menu(items: Array, at: int) -> OptionButton:
+	var opt := OptionButton.new()
+	for i in items.size():
+		opt.add_item(String(items[i]), i)
+	opt.select(at)
+	opt.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+	opt.focus_mode = Control.FOCUS_NONE
+	return opt
+
+# Pressed-looking when it is the one in force, so the row says which order the
+# list is in.
+func _sort_button(text: String, key: StringName, tip: String, changed: Callable) -> Button:
 	var b := HoverButton.new()
 	b.text = text
 	b.tooltip_text = tip
 	b.toggle_mode = true
 	b.button_pressed = sort == key
 	b.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	b.focus_mode = Control.FOCUS_NONE      # so tabbing stays in the search box
+	b.focus_mode = Control.FOCUS_NONE      # so typing stays in the search box
 	b.pressed.connect(func():
 		sort = key
 		for other in sort_buttons:
 			if is_instance_valid(other):
 				other.button_pressed = other == b
-		_repaint())
+		changed.call())
 	sort_buttons.append(b)
 	return b
 
-# "7 of 20" — and it is not decoration. A search that matches nothing leaves an
-# empty strip, which reads exactly like a dead end (the offering's own empty state
-# says "No reachable games"); this is what tells the player the games are still
-# there and the box is what is hiding them.
-#
-# Both counts come off the page: what it is SHOWING is the offering it built, and
-# what it COULD show is the neighbour list before this filter ran.
-func refresh_count() -> void:
-	if count_label == null or not is_instance_valid(count_label):
-		return
-	var shown: int = _page.dash_visible_count()
-	var total: int = _page.dash_total_count()
-	count_label.text = (Plural.count(total, "game")
-		if shown == total else "%d of %d" % [shown, total])
-
-# The page's entry point, with the Dash phase passed in rather than read out.
-func apply(dash_mode: bool) -> void:
-	if not dash_mode:
-		return
-	_repaint()
-
-# A control on the bar moved: redraw the CARDS and leave the bar alone, so the
-# search box keeps the focus and the caret the player is typing at.
-#
-# The guard is the bar's OWN visibility rather than the page's phase: a widget on
-# a hidden bar cannot be pressed, so "the bar is up" is both the truth this needs
-# and the only part of the phase this class has any business knowing.
-func _repaint() -> void:
-	if bar == null or not bar.visible:
-		return
-	_page._build_choices()
-	_page._render_choices()
-	refresh_count()
+# "7 of 20": what tells a list with nothing left in it from a dead end.
+func show_count(shown: int, total: int) -> void:
+	if count_label != null and is_instance_valid(count_label):
+		count_label.text = (Plural.count(total, "game")
+			if shown == total else "%d of %d" % [shown, total])

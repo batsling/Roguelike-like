@@ -136,6 +136,18 @@ var _to_full: Callable = Callable()
 # the run page (Overworld2._ranked_rows): {index, slot, steps, pace, shields,
 # shield_color}. `options.travel` is Callable(index) — the page's own `pick`.
 var _ranked: Array = []          # the rows, best first
+# A DASH'S LIST IS SEARCHED AND SORTED (the owner, 30 Dec 2026). `options.filter` is
+# the page's DashFilterBar: its bar stands over the list and the map, `_shown` is
+# the list as it leaves it, and `_ranked` (the map's first column) the same games
+# best first. `_all_rows` is every game on offer, which is what "best" is measured
+# against whatever the search has left.
+var _filter: DashFilterBar = null
+var _all_rows: Array = []
+var _shown: Array = []
+var _row_of: Dictionary = {}     # slot -> its row
+var _no_match: Label = null
+var _search_timer: Timer = null
+const SEARCH_DEBOUNCE := 0.18    # the Collection's
 var _selected: Array = []        # the slots whose roads are drawn
 var _travel: Callable = Callable()
 var _hopping: bool = false       # the token is on its way: one Travel at a time
@@ -198,7 +210,14 @@ func _setup(current: StringName, amulet: StringName, choice_ids: Array, options:
 	_atlas = options.get("atlas")
 	_offer_chart = bool(options.get("offer_chart", true))
 	_to_full = options.get("to_full", Callable())
-	_ranked = rank_rows(options.get("choices", []))
+	_all_rows = rank_rows(options.get("choices", []))
+	_ranked = _all_rows
+	_shown = _all_rows
+	_filter = options.get("filter")
+	if _filter != null:
+		_shown = _filter.rows(_all_rows)
+		if not _shown.is_empty():
+			_ranked = rank_rows(_shown)
 	_travel = options.get("travel", Callable())
 	_peek = options.get("inventory", Callable())
 	_open_game = options.get("open", Callable())
@@ -206,6 +225,8 @@ func _setup(current: StringName, amulet: StringName, choice_ids: Array, options:
 	_aim_colors = options.get("aim_colors", {})
 	var best: Array = best_slots()
 	_selected = [best[0]] if not best.is_empty() else []
+	if _selected.is_empty() and _filter != null and not _ranked.is_empty():
+		_selected = [StringName(_ranked[0]["slot"])]
 	# Kept across a rebuild of the same offering (options.selected): the road the
 	# player chose to look at stays drawn when the page repaints under it.
 	var keep: StringName = StringName(options.get("selected", &""))
@@ -259,7 +280,7 @@ static func rank_rows(rows: Array) -> Array:
 # The fewest steps any offered game leaves to the Amulet, or -1 when none reaches it.
 func best_steps() -> int:
 	var best: int = -1
-	for row in _ranked:
+	for row in _all_rows:
 		var st: int = int(row.get("steps", -1))
 		if st >= 0 and (best < 0 or st < best):
 			best = st
@@ -401,6 +422,8 @@ func _build() -> void:
 	var scroller := ScrollContainer.new()
 	scroller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _filter != null:
+		root.add_child(_filter.build(apply_filter, _filter_soon))
 	if is_ranked():
 		var split := HBoxContainer.new()
 		split.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
@@ -683,7 +706,7 @@ func _build_graph() -> Control:
 var _late := LateCovers.new()
 
 func _late_covers() -> bool:
-	return is_inside_tree() and LateCovers.wanted(_ranked.size())
+	return is_inside_tree() and LateCovers.wanted(_all_rows.size())
 
 # This window's model, in the shape RouteLadder reads.
 func _ladder_cfg() -> Dictionary:
@@ -706,6 +729,8 @@ func _ladder_cfg() -> Dictionary:
 			cfg["ask_cover"] = func(art: TextureRect, game: GameData, done: Callable):
 				_late.ask(art, game, get_tree(), done, false)
 		cfg.merge(_road_cfg())
+		if not _selected.is_empty():
+			cfg["focus"] = _selected[0]
 		return cfg
 	return {
 		"data": map_data(),
@@ -724,12 +749,19 @@ func _ladder_cfg() -> Dictionary:
 # THE ROAD BEHIND YOU, for RouteLadder `history`: one {options, chosen} per stop
 # of the run's walk (GameState.path_taken / path_offers), the last the game you
 # stand on. None when this map is not drawn from where you stand.
+const PAST_MOST := 8               # more games than any offering deals
+
 func run_history() -> Array:
 	if _current != GameState.current_game_id:
 		return []
 	var out: Array = []
 	for k in range(GameState.path_taken.size()):
 		var offered: Array = GameState.path_offers[k] if k < GameState.path_offers.size() else []
+		# A stop reached by a big Dash was picked from everything connected to it: 177
+		# covers in a column behind you, on every map after it, with the road ahead
+		# spread as tall as they are. It shows the game you went to.
+		if offered.size() > PAST_MOST:
+			offered = [GameState.path_taken[k]]
 		out.append({"options": offered.duplicate(), "chosen": GameState.path_taken[k]})
 	return out
 
@@ -779,8 +811,76 @@ func _fill_choice_list() -> void:
 	for c in _list_box.get_children():
 		_list_box.remove_child(c)
 		c.queue_free()
-	for i in range(_ranked.size()):
-		_list_box.add_child(_choice_row(_ranked[i], i + 1))
+	_row_of.clear()
+	for row in _all_rows:
+		var slot := StringName(row["slot"])
+		_row_of[slot] = _choice_row(row)
+		_list_box.add_child(_row_of[slot])
+	_no_match = null
+	if _filter != null:
+		_no_match = Label.new()
+		_no_match.name = "NoMatch"
+		_no_match.text = "No game here matches that."
+		_no_match.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
+		_list_box.add_child(_no_match)
+	_order_rows()
+
+# The rows put in the list's order, the ones it leaves out hidden. The rows
+# themselves stand: 177 built again for every letter typed is a second a letter.
+func _order_rows() -> void:
+	for slot in _row_of:
+		(_row_of[slot] as Control).visible = false
+	for i in _shown.size():
+		var slot := StringName(_shown[i]["slot"])
+		var row: Control = _row_of[slot]
+		row.visible = true
+		_list_box.move_child(row, i)
+		(row.find_child("Name", true, false) as Button).text = _row_name(slot)
+	if _filter != null:
+		_no_match.visible = _shown.is_empty()
+		_filter.show_count(_shown.size(), _all_rows.size())
+
+func _row_name(slot: StringName) -> String:
+	if _filter != null and not _filter.numbered():
+		return node_name(slot)
+	for i in _shown.size():
+		if StringName(_shown[i]["slot"]) == slot:
+			return "%d. %s" % [i + 1, node_name(slot)]
+	return node_name(slot)
+
+# A control on the Dash's bar moved: the list, and the map's first column with it.
+# The road drawn stays drawn while its game is still on the list, else the list's
+# first game's is drawn. A search nothing matches leaves the map as it was.
+# Public: the tests set the filter by hand and call it.
+func apply_filter() -> void:
+	if _filter == null or _list_box == null or not is_instance_valid(_list_box):
+		return
+	if _search_timer != null:
+		_search_timer.stop()
+	hide_inspiration()
+	_shown = _filter.rows(_all_rows)
+	_order_rows()
+	(_list_box.get_parent() as ScrollContainer).scroll_vertical = 0
+	if _shown.is_empty():
+		return
+	var was: Array = _ranked
+	_ranked = rank_rows(_shown)
+	var slots: Array = _ranked.map(func(r): return StringName(r["slot"]))
+	if _selected.is_empty() or not slots.has(StringName(_selected[0])):
+		select_choice(StringName(_shown[0]["slot"]))
+	elif was != _ranked:
+		close_node_card()
+		_auto_zoomed = false
+		_set_zoom(1.0)
+
+# Once the typing stops, as the Collection's search waits.
+func _filter_soon() -> void:
+	if _search_timer == null:
+		_search_timer = Timer.new()
+		_search_timer.one_shot = true
+		_search_timer.timeout.connect(apply_filter)
+		add_child(_search_timer)
+	_search_timer.start(SEARCH_DEBOUNCE)
 
 # The rows of `slots` alone, drawn again where they stand: a click changes only the
 # row it puts down and the row it picks up, and a Dash can list 170 of them.
@@ -788,20 +888,24 @@ func _redraw_rows(slots: Array) -> void:
 	if _list_box == null or not is_instance_valid(_list_box):
 		return
 	hide_inspiration()
-	for i in range(_ranked.size()):
-		if not slots.has(StringName(_ranked[i]["slot"])) or i >= _list_box.get_child_count():
+	for row in _all_rows:
+		var slot := StringName(row["slot"])
+		if not slots.has(slot) or not _row_of.has(slot):
 			continue
-		var old: Node = _list_box.get_child(i)
+		var old: Control = _row_of[slot]
+		var at: int = old.get_index()
+		var fresh: Control = _choice_row(row)
+		fresh.visible = old.visible
 		_list_box.remove_child(old)
 		old.queue_free()
-		var fresh: Control = _choice_row(_ranked[i], i + 1)
 		_list_box.add_child(fresh)
-		_list_box.move_child(fresh, i)
+		_list_box.move_child(fresh, at)
+		_row_of[slot] = fresh
 
 # One offered game: its cover and name (each opens its card, as a box on the map
 # does), how far it leaves you, why a longer one is longer, its Shields and its
 # pace. The row itself draws that game's road; the drawn one carries Travel.
-func _choice_row(row: Dictionary, rank: int) -> Control:
+func _choice_row(row: Dictionary) -> Control:
 	var slot := StringName(row["slot"])
 	var drawn: bool = _selected.has(slot)
 	var color: Color = road_color(slot)
@@ -856,7 +960,7 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	line.add_child(col)
 	var name_btn := Button.new()
 	name_btn.name = "Name"
-	name_btn.text = "%d. %s" % [rank, node_name(slot)]
+	name_btn.text = _row_name(slot)
 	name_btn.flat = true
 	name_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	# The WHOLE name (the owner, 15 Dec 2026): wrapped, never trimmed.

@@ -11,6 +11,28 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A Dash is searched and sorted like the Collection (30 Dec 2026).** The owner: "On a
+  large dash I'd like the player to be able to choose whichever they want so let's
+  make sure there's a search bar and the same sorting options as the collection
+  screen."
+  - **The bar stands in the Optimal Path window**, over the list and the map: search,
+    Closest to Amulet, A-Z, Year, Beaten, Rank, the types, the statuses, "6 of 177",
+    and the Dash's Cancel. There was one with fewer orders on the page behind that window, from
+    when the offering was cards, where nobody could reach it. The orders and filters are
+    one list the Collection reads too (`scripts/ui/GameSort.gd`).
+  - **A search leaves the window standing** and narrows the map's first column with
+    the list. One that matches nothing says so and keeps the map as it was.
+  - **Every game stays on the map, and the picked one's road is in view.** The column of
+    up to 177 games spread the road down the whole of it, off the top or the bottom.
+    The picked game stands in the column's middle, beside your token, with its road
+    laid out in one window's height (`RouteLadder.LONG_COLUMN`).
+  - **A Dash opens on its closest game**, not on whichever of the offering's was being
+    looked at.
+  - **The maps after a big Dash are their own size again.** The games it passed over
+    were drawn in a column behind you for the rest of the run, 177 of them, and the road
+    ahead was spread as tall. That stop shows the game you went to.
+  - The test bot types into the bar and changes the order when it Dashes.
+
 - **Two ways a run could get stuck for good, and the card's map opened off the game
   (29 Dec 2026).**
   - **The last road out of a dead end could be bashed while a Rift Key was held.** The

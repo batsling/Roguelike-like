@@ -57,11 +57,10 @@ const LOOT_BAGS := "bags"
 const LOOT_WEAPONS := "weapons"
 const LOOT_EVOLUTIONS := "evolutions"
 
-const GAME_TYPE_NAMES := ["Action", "Strategy", "Deckbuilder", "Traditional"]
-const GAME_STATUS_OPTIONS := [
-	["All", "all"], ["Completed", "completed"],
-	["Not Completed", "uncompleted"], ["Amulet Won", "amulet"],
-]
+# The Games tab's orders, types and statuses, shared with a Dash's list.
+const GameSort := preload("res://scripts/ui/GameSort.gd")
+const GAME_TYPE_NAMES := GameSort.TYPES
+const GAME_STATUS_OPTIONS := GameSort.STATUSES
 const ITEM_KIND_NAMES := ["Passive", "Triggered", "Usable", "Weapon", "Scaling", "Pickup", "Charged"]
 
 const ACCENT := UITheme.ACCENT
@@ -1501,10 +1500,9 @@ func _build_games() -> void:
 	row.add_child(_search_box("games"))
 	row.add_child(VSeparator.new())
 	row.add_child(_label("Sort:", Color(0.7, 0.7, 0.75), 12))
-	row.add_child(_sort_button("A-Z", _games_sort == "name", func(): _games_sort = "name"; _refresh()))
-	row.add_child(_sort_button("Year", _games_sort == "year", func(): _games_sort = "year"; _refresh()))
-	row.add_child(_sort_button("Beaten", _games_sort == "beaten", func(): _games_sort = "beaten"; _refresh()))
-	row.add_child(_sort_button("Rank", _games_sort == "rank", func(): _games_sort = "rank"; _refresh()))
+	for o in GameSort.SORTS:
+		var key := String(o[0])
+		row.add_child(_sort_button(o[1], _games_sort == key, func(): _games_sort = key; _refresh()))
 	row.add_child(VSeparator.new())
 	var type_opt := OptionButton.new()
 	type_opt.add_item("All Types", -1)
@@ -1556,45 +1554,13 @@ func _populate_games() -> void:
 	var term: String = _search["games"].to_lower()
 	var list: Array = []
 	for g in Data.all_games():
-		if g == null:
+		if not GameSort.matches(g, term, _games_type, _games_status):
 			continue
-		if _games_type >= 0 and int(g.type) != _games_type:
-			continue
-		match _games_status:
-			"completed":
-				if GameStats.beaten_count(g.id) <= 0:
-					continue
-			"uncompleted":
-				if GameStats.beaten_count(g.id) > 0:
-					continue
-			"amulet":
-				if GameStats.amulet_wins(g.id) <= 0:
-					continue
 		# A hidden entry is not found by what it hides, nor listed under Hide unseen.
 		if (term != "" or _hide_unseen) and not GameStats.is_seen("game", g.id):
 			continue
-		if term != "" and not term in g.display_name.to_lower():
-			continue
 		list.append(g)
-	match _games_sort:
-		"year":
-			list.sort_custom(func(a, b): return a.year > b.year if a.year != b.year else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		"beaten":
-			list.sort_custom(func(a, b):
-				var ab: int = GameStats.beaten_count(a.id)
-				var bb: int = GameStats.beaten_count(b.id)
-				return ab > bb if ab != bb else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		"rank":
-			# Highest rank first, then the most XP inside it: the XP is read once a
-			# game, not once a comparison, over a thousand rows.
-			var xp: Dictionary = {}
-			for g in list:
-				xp[g.id] = GameRanks.xp(g.id)
-			list.sort_custom(func(a, b):
-				return xp[a.id] > xp[b.id] if xp[a.id] != xp[b.id] \
-					else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		_:
-			list.sort_custom(func(a, b): return a.display_name.naturalnocasecmp_to(b.display_name) < 0)
+	GameSort.sort(list, StringName(_games_sort), func(g): return g)
 	for g in list:
 		_grid.add_child(_game_cell(g))
 	if list.is_empty():

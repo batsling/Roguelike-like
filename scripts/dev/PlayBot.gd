@@ -803,7 +803,25 @@ func _every_verb(row: Dictionary) -> void:
 	if GameState.dash_charges > 0:
 		await _act("dash")
 		_ui.dash()
+		await _use_dash_bar()
 		await _settle(row)
+
+# The Dash's own controls: a letter typed, another order, then the search cleared,
+# as a player looking for a game would.
+func _use_dash_bar() -> void:
+	var window = _ui.offer_path()
+	if not _ui._dash_mode or window == null or _ui._dash.search_box == null:
+		return
+	var letter: String = "aeiostrz"[_rng.randi_range(0, 7)]
+	await _act("dash search \"%s\"" % letter)
+	_ui._dash.search = letter
+	window.apply_filter()
+	await get_tree().process_frame
+	var orders: Array = _ui._dash.sort_buttons
+	(orders[_rng.randi_range(0, orders.size() - 1)] as Button).pressed.emit()
+	await get_tree().process_frame
+	_ui._dash.search = ""
+	window.apply_filter()
 
 # SENSIBLE: a scramble, or failing that a Dash, when no card on offer gets it
 # nearer the Amulet than where it stands; a bash or a transmute now and then.
@@ -819,6 +837,7 @@ func _sensible_verb(row: Dictionary) -> void:
 	elif no_help and GameState.dash_charges > 0:
 		await _act("dash: no card gets nearer the Amulet")
 		_ui.dash()
+		await _use_dash_bar()
 	elif roll < 0.05 and GameState.bash > 0 and not _ui._choices.is_empty():
 		await _act("bash")
 		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))

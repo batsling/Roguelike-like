@@ -156,9 +156,19 @@ static func node_name(id: StringName) -> String:
 #   stubs        Dictionary  optional: game id -> String. A first-column game whose
 #                            road is NOT drawn: its road in from you is dashed and
 #                            the string ("+2") rides on a chip over its cover.
+#   focus        StringName  optional: the first-column game whose road is drawn.
+#                            Past LONG_COLUMN games it stands in the column's middle.
 #
 # Returns the canvas: a Control whose custom_minimum_size is the map's real
 # extent, so the caller can fit a window to it.
+#
+# A FIRST COLUMN LONGER THAN THIS IS A LIST (a Dash from a hub: up to 177 games),
+# more than the window shows at once, and the map is not sized to it. Every game on it stays, scrolled to; the picked
+# one stands in its middle, beside your token, and the road from it is laid out in
+# one window's height there. Spread over the column's height instead, the road ran
+# off the top or the bottom of the window (the owner, 30 Dec 2026).
+const LONG_COLUMN := 5
+
 static func build(cfg: Dictionary) -> Control:
 	var data: Dictionary = tuck(cfg.get("data", {}), int(cfg.get("through_limit", THROUGH_LIMIT)))
 	var edges: Array = data.get("edges", [])
@@ -183,9 +193,16 @@ static func build(cfg: Dictionary) -> Control:
 		origin = &""
 	var off: int = 0 if origin == &"" else 1
 	var cols: int = layers.size() + off
+	var focus: StringName = cfg.get("focus", &"")
+	var long: bool = origin != &"" and (layers[0] as Array).size() > LONG_COLUMN \
+		and (layers[0] as Array).has(focus)
+	if long:
+		(layers[0] as Array).erase(focus)
+		(layers[0] as Array).insert((layers[0] as Array).size() / 2, focus)
 	var densest: int = 1
-	for layer in layers:
-		densest = maxi(densest, (layer as Array).size())
+	for i in range(layers.size()):
+		if i > 0 or not long:
+			densest = maxi(densest, (layers[i] as Array).size())
 
 	# THE ROAD BEHIND YOU (the owner, 15 Dec 2026: "scroll back to see the path
 	# they took … in the same spot that the player chose it"). `you` is the game
@@ -257,6 +274,13 @@ static func build(cfg: Dictionary) -> Control:
 	if inner.x > 0.0:
 		stage.x = clampf(inner.x, need.x, cols * box.x + (cols - 1) * COL_GAP_MAX * zoom)
 		stage.y = maxf(need.y, minf(inner.y, need.y * 2.2 + 60.0 * zoom))
+	# …and the height of it everything but a long first column keeps to, in the
+	# middle: the whole stage without one.
+	var band: float = stage.y
+	if long:
+		var rest: float = densest * box.y + (densest - 1) * ROW_GAP * zoom
+		band = clampf(maxf(inner.y, rest), rest, stage.y)
+	var band_top: float = (stage.y - band) * 0.5
 
 	# Each column spread over the stage's height, its games nudged off their slots.
 	# Not the first column or the last: they hold you and the Amulet alone, and the
@@ -269,7 +293,7 @@ static func build(cfg: Dictionary) -> Control:
 	# The road behind you hangs off the LEFT of the map as it would be without it,
 	# so the room is still the room for the road ahead; the view scrolls back.
 	var back_x: float = past.size() * step_x
-	var top_left := Vector2(pad + back_x, pad + header)
+	var top_left := Vector2(pad + back_x, pad + header + band_top)
 	for i in range(layers.size()):
 		var c: int = i + off            # the column it is DRAWN in
 		var layer: Array = layers[i]
@@ -278,14 +302,15 @@ static func build(cfg: Dictionary) -> Control:
 		var used: float = 0.0
 		for id in layer:
 			used += box.y + float(extra.get(node_key(i, StringName(id)), 0.0))
-		var spacing: float = maxf(0.0, (stage.y - used) / float(layer.size()))
-		var y: float = spacing * 0.5
+		var list: bool = long and i == 0
+		var spacing: float = maxf(0.0, ((stage.y if list else band) - used) / float(layer.size()))
+		var y: float = spacing * 0.5 - (band_top if list else 0.0)
 		for j in range(layer.size()):
 			var id := StringName(layer[j])
 			var key: String = node_key(i, id)
 			var h: float = box.y + float(extra.get(key, 0.0))
 			var nudge := Vector2.ZERO
-			if c != 0 and c != cols - 1:
+			if c != 0 and c != cols - 1 and not list:
 				nudge.y = jitter(key, 2) * maxf(0.0, spacing - ROW_GAP * zoom) * JITTER_Y
 			var x: float = (stage.x - box.x) * 0.5 if cols == 1 else c * step_x
 			rects[key] = Rect2(Vector2(x, y) + nudge + top_left, box)
@@ -294,7 +319,7 @@ static func build(cfg: Dictionary) -> Control:
 			y += h + spacing
 	var origin_rect := Rect2()
 	if origin != &"":
-		origin_rect = Rect2(Vector2(0.0, (stage.y - box.y) * 0.5) + top_left, box)
+		origin_rect = Rect2(Vector2(0.0, (band - box.y) * 0.5) + top_left, box)
 	# Your game in the spot it was picked from, and the stops behind you in theirs.
 	var past_boxes: Array = []     # [id, Rect2, chosen?, step] to draw
 	var walked: Array = []         # the chosen boxes, oldest first, yours last
@@ -306,7 +331,7 @@ static func build(cfg: Dictionary) -> Control:
 			opts = [chosen]
 		var x: float = top_left.x + (h - past.size()) * step_x
 		for j in range(opts.size()):
-			var r := Rect2(Vector2(x, top_left.y + spot_y(j, opts.size(), stage.y, box.y)), box)
+			var r := Rect2(Vector2(x, top_left.y + spot_y(j, opts.size(), band, box.y)), box)
 			var is_it: bool = StringName(opts[j]) == chosen
 			past_boxes.append([StringName(opts[j]), r, is_it, h + 1])
 			if is_it:
@@ -316,11 +341,11 @@ static func build(cfg: Dictionary) -> Control:
 		var you_rect: Rect2 = origin_rect if origin != &"" else rects.get(you_key, Rect2())
 		if not here.is_empty():
 			var j: int = here.find(you)
-			you_rect.position.y = top_left.y + spot_y(j, here.size(), stage.y, box.y)
+			you_rect.position.y = top_left.y + spot_y(j, here.size(), band, box.y)
 			for k in range(here.size()):
 				if k != j:
 					past_boxes.append([StringName(here[k]), Rect2(Vector2(you_rect.position.x,
-						top_left.y + spot_y(k, here.size(), stage.y, box.y)), box), false,
+						top_left.y + spot_y(k, here.size(), band, box.y)), box), false,
 						past.size() + 1])
 			if origin != &"":
 				origin_rect = you_rect
@@ -431,6 +456,7 @@ static func build(cfg: Dictionary) -> Control:
 	canvas.arrow_size = 9.0 * clampf(box.y / BOX.y, 0.6, 1.0)
 	canvas.custom_minimum_size = stage + Vector2(pad, pad) * 2.0 + Vector2(back_x, header)
 	canvas.back_x = back_x
+	canvas.over_y = stage.y - band
 	# MEASURED, NOT DRAWN: where every arrow would run, with no box or label built
 	# (RunMapModal._unbend tries its zooms on this).
 	if bool(cfg.get("measure", false)):
@@ -460,7 +486,7 @@ static func build(cfg: Dictionary) -> Control:
 		canvas.add_child(head)
 		# Shrunk to its text and centred on the column.
 		head.size = head.get_combined_minimum_size()
-		head.position = Vector2(cx - head.size.x * 0.5, pad)
+		head.position = Vector2(cx - head.size.x * 0.5, pad + (0.0 if long and c == off else band_top))
 
 	# The stops behind you: "game N" over each column, then its games.
 	var past_heads: Dictionary = {}
@@ -481,7 +507,7 @@ static func build(cfg: Dictionary) -> Control:
 		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		canvas.add_child(ph)
 		ph.size = ph.get_combined_minimum_size()
-		ph.position = Vector2((pb[1] as Rect2).get_center().x - ph.size.x * 0.5, pad)
+		ph.position = Vector2((pb[1] as Rect2).get_center().x - ph.size.x * 0.5, pad + band_top)
 	for pb in past_boxes:
 		canvas.add_child(past_box(StringName(pb[0]), pb[1], bool(pb[2]), int(pb[3]), box_cfg))
 	if origin != &"":
@@ -1831,7 +1857,10 @@ static func scroll_to_you(sc: ScrollContainer, canvas: Control) -> void:
 	if you == null:
 		return
 	var at: Vector2 = you.global_position - (sc.get_child(0) as Control).global_position
-	sc.scroll_vertical = int(maxf(0.0, at.y + you.size.y * 0.5 - sc.size.y * 0.5))
+	# Beside a LONG_COLUMN the road stands in the map's middle, all of it in view.
+	var mid: float = canvas.custom_minimum_size.y * 0.5 \
+		if canvas is GraphCanvas and (canvas as GraphCanvas).over_y > 0.0 else at.y + you.size.y * 0.5
+	sc.scroll_vertical = int(maxf(0.0, mid - sc.size.y * 0.5))
 	# …and across to it: the road behind you is to its LEFT, scrolled back to.
 	sc.scroll_horizontal = int(maxf(0.0, at.x - PAD))
 
@@ -1850,6 +1879,8 @@ class GraphCanvas extends Control:
 	# How wide the road BEHIND you is, at the map's left: scrolled back to, never
 	# fitted to the window (ahead_size()).
 	var back_x: float = 0.0
+	# How much taller a LONG_COLUMN is than the road beside it: scrolled to as well.
+	var over_y: float = 0.0
 	var seg_colors: Array = []        # per segment: [] (the map's green) or [Color, …]
 	var arrow_size: float = 9.0
 	var _dragging: bool = false
@@ -1857,9 +1888,10 @@ class GraphCanvas extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
 
-	# The map's size without the road behind you: what a window is fitted to.
+	# The map's size without the road behind you, or the rest of a list too long to
+	# show: what a window is fitted to.
 	func ahead_size() -> Vector2:
-		return custom_minimum_size - Vector2(back_x, 0.0)
+		return custom_minimum_size - Vector2(back_x, over_y)
 
 	# The nearest ScrollContainer above the map, or null.
 	func scroller() -> ScrollContainer:

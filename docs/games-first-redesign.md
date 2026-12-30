@@ -512,34 +512,33 @@ thing that aims at the board is a new use, not a new field.
 
 #### Searching the Dash panel
 
-An ordinary offering is **three cards** and needs no controls at all. A Dash is a
-**menu**: a hub has twenty connections, so the question stops being *which of these
-three* and becomes *is the game I have in mind in here*. That is why the list has
-been sorted A-Z rather than shuffled for as long as it has existed, and it is why
-it now carries a **search box, a type filter and three sort orders**
-(`Overworld2._rebuild_dash_bar`, `_dash_list`) — the Collection's controls, so a
-player who has used the search there already knows how this one works.
+An ordinary offering is **three games** and needs no controls at all. A Dash is a
+**list**: a hub has twenty connections and Slay the Spire has 177, so the question
+stops being *which of these three* and becomes *is the game I have in mind in here*.
+Every one of them can be picked, and the Optimal Path window a Dash opens in has a bar
+over its list with **the Collection's controls** (the owner, 30 Dec 2026): a search box,
+its four orders (A-Z, Year, Beaten, Rank), its type and status filters, and a count
+(`DashFilterBar`, whose orders and statuses are `GameSort`'s, the list the Collection's
+Games tab reads too).
 
-The sort worth naming is **Closest to Amulet**. Every dash target is one hop from
-where you stand, so "how far away" can only mean how much road is **left** after
-taking it — the number the whole run is counting down. A game the distance map has
-no answer for sorts to the **back**, not the front: "unknown" is not "nearly there".
-
-Two rules keep a filter from ever becoming a lie:
+It opens in the order the Collection has no use for, **Closest to Amulet**. Every dash
+target is one hop from where you stand, so "how far away" can only mean how much road is
+**left** after taking it. A game with no road left sorts to the **back**.
 
 - **Narrowing is not bashing.** What is filtered out is still connected, still
-  reachable, and back the instant the box is cleared. `_dash_list` decides what is
-  *drawn*; `_sorted_neighbors`, which the ordinary offering draws from, never sees
-  a filter.
-- **A filter never outlives the Dash that set it** (`_reset_dash_filters`, called
-  when a Dash opens *and* when one is put down). A search left standing would
-  silently shorten the next panel, and a silently shortened offering is the one
-  thing an offering must never be.
+  reachable, and back the instant the box is cleared. The offering (`_choices`) is
+  always the whole list; the filter decides which rows the window shows, and which
+  games stand in the map's first column.
+- **A filter never outlives the Dash that set it** (`DashFilterBar.reset`, called when a
+  Dash opens *and* when one is put down). A search left standing would silently
+  shorten the next list, which is the one thing an offering must never be.
+- **The picked game's road is always in view.** Past `RouteLadder.LONG_COLUMN` games
+  the picked one stands in the middle of the map's first column, beside your token, and
+  its road is laid out in one window's height; the rest of the column is scrolled to.
 
-A search that matches nothing says so in words, because an empty strip and a dead
-end look identical and are opposite facts: the panel prints *"No game here matches
-that — clear the search to see all N"* where the offering would print *"No
-reachable games — dead end."*
+A search that matches nothing says so in words, *"No game here matches that."*, with
+"0 of 177" beside it, because an empty list and a dead end look identical and are
+opposite facts.
 
 ### Consumables
 | Item | Effect |

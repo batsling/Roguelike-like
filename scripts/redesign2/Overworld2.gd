@@ -398,39 +398,12 @@ var _dash_mode: bool = false        # Dash (§4): offer ANY connected game
 # Dash is not silently cancelled by the charge that paid for the trip.
 var _dashed_here: bool = false
 
-# --- the Dash panel's own search, filter and sort ---------------------------
+# --- a Dash's own search, sort and filters -----------------------------------
 #
-# ALL OF IT IS `DashFilterBar`'S, AND THE PAGE ONLY PUBLISHES IT
-# (docs/performance-backlog.md §1). The class owns the three filter values, the
-# bar and its widgets; these names stay here because `test_overworld2.gd` reaches
-# for them, and they read straight through.
-#
-# All three values are DASH-ONLY and reset every time a Dash is opened (see
-# `dash`). A filter that outlived the panel would be a silently shortened offering
-# the next time round, which is the one thing an offering must never be.
+# `DashFilterBar`'s, all of it: the values and the bar, which stands in the Optimal
+# Path window over the list it narrows (`_render_offer_path`). They go back to
+# nothing whenever a Dash opens or is put down.
 var _dash: DashFilterBar = null
-# These three need SETTERS as well as getters: the tests drive the panel by
-# assigning them rather than by typing into the box.
-var _dash_search: String:
-	get: return _dash.search if _dash != null else ""
-	set(value):
-		if _dash != null:
-			_dash.search = value
-# &"name" (A-Z, the default), &"distance" (fewest steps left to the Amulet
-# first) or &"year". Distance is the one this panel exists for: every dash target
-# is one hop away, so "how far away" can only mean how far the AMULET still is
-# from it, which is the number the whole run is counting down.
-var _dash_sort: StringName:
-	get: return _dash.sort if _dash != null else &"name"
-	set(value):
-		if _dash != null:
-			_dash.sort = value
-# A GameData.GameType, or -1 for every type.
-var _dash_type: int:
-	get: return _dash.type_filter if _dash != null else -1
-	set(value):
-		if _dash != null:
-			_dash.type_filter = value
 
 # --- the armed verb (§4) ----------------------------------------------------
 #
@@ -491,17 +464,6 @@ var _controls_sig: String = ""
 # The third signature lives with the section it guards, in ReportChecklist.
 
 var _controls_row: HBoxContainer
-# The Dash panel's search / filter / sort bar, and the widgets on it. Empty and
-# hidden outside dash mode. All four are `DashFilterBar`'s and read through, like
-# the three filter values above; nothing outside the class rebinds them.
-var _dash_bar: HFlowContainer:
-	get: return _dash.bar if _dash != null else null
-var _dash_search_box: LineEdit:
-	get: return _dash.search_box if _dash != null else null
-var _dash_count_label: Label:
-	get: return _dash.count_label if _dash != null else null
-var _dash_sort_buttons: Array:
-	get: return _dash.sort_buttons if _dash != null else []
 # The offering half of the page (heading, verbs, cards, hover preview) — hidden
 # once a game is in play, which is what frees the room for the stage below.
 var _select_box: VBoxContainer
@@ -648,10 +610,7 @@ var _last_played_game: GameData = null
 # would otherwise be reading through a null.
 func _init() -> void:
 	_drops = DropQueue.new(self)
-	# Same reason as the drop queue: it holds state the page publishes under names
-	# with SETTERS (`_dash_search`, `_dash_sort`, `_dash_type`), and a test that
-	# assigned one of those before `_ready` had run would otherwise write through a
-	# null and be silently dropped. Its BAR is still mounted in `_build_ui`.
+	# Same reason: the Dash's search and sort are values the tests set by hand.
 	_dash = DashFilterBar.new(self)
 
 func _ready() -> void:
@@ -2229,18 +2188,16 @@ func dash() -> void:
 	_dash_mode = true
 	# A fresh panel every time: a search left over from the last Dash would be a
 	# silently shortened offering, which is the one thing an offering must not be.
-	_reset_dash_filters()
+	_dash.reset()
 	_build_choices()
-	_rebuild_dash_bar()
 	_refresh()
 
 func cancel_dash() -> void:
 	if not _dash_mode:
 		return
 	_dash_mode = false
-	_reset_dash_filters()
+	_dash.reset()
 	_build_choices()
-	_rebuild_dash_bar()
 	_refresh()
 
 # --- Bash and Transmute, armed and aimed (§4) --------------------------------
@@ -2391,6 +2348,8 @@ func _rank_into(opts: Dictionary) -> void:
 	opts["choices"] = rows
 	opts["travel"] = func(i: int): pick(i)
 	opts["inventory"] = func(): return peek_inventory()
+	if _dash_mode:
+		opts["filter"] = _dash
 
 # The offered games as the ranked map reads them: where each sits in the offering,
 # its distance to the Amulet, and the Shields and pace its card quotes.
@@ -6241,27 +6200,14 @@ func _guarantee_onward(offered: Array, pool: Array) -> Array:
 # it's also the pool a BASHED slot is refilled from (see _backfill_id_for): a
 # destroyed game is replaced by another game connected to the same node, not by
 # something off the route.
-# The Dash panel's list: every connected game, narrowed by the panel's own search
-# and type filter and put in the panel's own order. Forwards, both of them —
-# `DashFilterBar` owns the filter and the values it runs on.
+# The Dash's list: every connected game but the rifts, A-Z. A RIFT is not a Dash
+# target (docs/rifts-design.md §7): Dash names a game the player has in mind, and a
+# rift game is one nobody routed to on purpose. Searching and sorting it is the
+# window's (`DashFilterBar`), so this is always the whole of it.
 func _dash_list(nbrs: Array) -> Array:
-	# A RIFT is not a Dash target (docs/rifts-design.md §7): Dash names a game the
-	# player has in mind, and a rift game is one nobody routed to on purpose.
-	return _dash.filter(nbrs.filter(func(gid): return not RunGraph.is_rift_game(StringName(gid))))
-
-# Take the Dash panel back to the state it opens in. Called when a Dash is opened
-# and when one is put down, so a search typed into one Dash can never quietly
-# shorten the next.
-func _reset_dash_filters() -> void:
-	_dash.reset()
-
-# What the panel is showing versus what it could show — read by the filter row's
-# count, and by the tests, so neither has to re-derive it.
-func dash_visible_count() -> int:
-	return _choices.size() if _dash_mode else 0
-
-func dash_total_count() -> int:
-	return dash_total() if _dash_mode else 0
+	var out: Array = nbrs.filter(func(gid): return not RunGraph.is_rift_game(StringName(gid)))
+	out.sort_custom(_by_display_name)
+	return out
 
 # How many games a Dash could list from here, open or not: the connected games
 # not bashed and not rifts.
@@ -7204,10 +7150,6 @@ func _render_controls() -> void:
 	# children" is a legitimate thing for it to have last drawn.
 	var sig: String = "%s|%s|%s" % [str(_asking_return()), str(_dash_mode),
 		String(_armed_verb)]
-	# The Dash bar is rebuilt on the TRANSITION and only on it — a dozen paths drop
-	# out of dash mode and none of them should have to remember to tear it down.
-	# DashFilterBar.sync_to_mode is where that comparison lives.
-	_dash.sync_to_mode(_dash_mode)
 	if sig == _controls_sig:
 		return
 	_controls_sig = sig
@@ -7239,28 +7181,6 @@ func _render_controls() -> void:
 	# ★ Rate is not on this row any more: it lives on the card a game opens
 	# (GameChoiceModal._rate_button), scoring the game on that card, and on the
 	# haul screen for the game that just ended.
-
-# --- the Dash panel's search / filter / sort bar ------------------------------
-#
-# THE BAR IS `DashFilterBar` (docs/performance-backlog.md §1). What is left here
-# is the two entry points the page and the tests call, each passing the Dash
-# phase IN rather than letting the class read `_dash_mode` back out.
-#
-# There were three until the dead-code scan (same doc) was re-run after the split
-# and found `_refresh_dash_count` with both its callers gone into the class and no
-# test reaching for it — which is the fourth time that scan has caught a forward a
-# refactor had just orphaned. Run it after a split, not before.
-
-func _rebuild_dash_bar() -> void:
-	_dash.rebuild(_dash_mode)
-
-# A control on the bar moved: redraw the CARDS and leave the bar alone, so the
-# search box keeps the focus and the caret the player is typing at. No caller left
-# in the page — the bar's own widgets call straight through to the class — but
-# `test_overworld2.gd` drives the panel with it after setting a filter by hand.
-func _apply_dash_filter() -> void:
-	_dash.apply(_dash_mode)
-
 
 # --- the offering ------------------------------------------------------------
 #
@@ -7354,7 +7274,7 @@ func _render_offer_path() -> void:
 		_dismiss_offer_path()
 		return
 	var rows: Array = _offer_rows()
-	var sig: String = "%s|%s|%s|%s|%d|%d" % [String(GameState.current_game_id),
+	var sig: String = "%s|%s|%s|%s|%s|%d|%d" % [str(_dash_mode), String(GameState.current_game_id),
 		String(GameState.goal_game_id()), String(_armed_verb), JSON.stringify(rows.map(func(r):
 			return [String(r["slot"]), r["index"], r["steps"], r.get("flag", ""), r["shields"]])),
 		GameLoop2.bashed.size(), int(GameState.carrying_amulet)]
@@ -7366,7 +7286,10 @@ func _render_offer_path() -> void:
 	var mini: bool = false
 	if offer_path() != null:
 		var sel: Array = _offer_path.get("_selected")
-		keep = StringName(sel[0]) if not sel.is_empty() else &""
+		# Not into a Dash or out of one: a Dash opens on its own best game, not on
+		# whichever of three was being looked at, 100 rows down its list.
+		if (_offer_path.get("_filter") != null) == _dash_mode and not sel.is_empty():
+			keep = StringName(sel[0])
 		at = _offer_path.panel_position()
 		mini = bool(_offer_path.get("_minimized"))
 		_drop_offer_path()
@@ -7383,6 +7306,7 @@ func _render_offer_path() -> void:
 			"aim_colors": {&"bash": BASH_ORANGE, &"transmute": UITheme.ACCENT},
 			"inventory": func(): return peek_inventory(),
 			"to_full": func(): open_full_map(),
+			"filter": _dash if _dash_mode else null,
 		})
 	# Its own Close (or Escape) is a Hide: the checklist behind it stays.
 	m.finished.connect(func():
@@ -9392,11 +9316,6 @@ func _build_ui() -> void:
 	_controls_row = HBoxContainer.new()
 	_controls_row.add_theme_constant_override("separation", UITheme.GAP)
 	_select_box.add_child(_controls_row)
-	# The Dash panel's search / filter / sort bar, on a row of its own BELOW the
-	# controls: it is only ever populated in dash mode, and its widgets are built
-	# once per Dash rather than on every refresh — a LineEdit rebuilt under the
-	# player mid-word loses both the focus and the caret (see DashFilterBar).
-	_dash.mount(_select_box)
 	_choices_row = HFlowContainer.new()
 	_choices_row.add_theme_constant_override("h_separation", UITheme.GAP_LOOSE)
 	_choices_row.add_theme_constant_override("v_separation", UITheme.GAP_WIDE)
