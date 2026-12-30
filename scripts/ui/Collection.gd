@@ -555,8 +555,8 @@ func _cover_plate(tex: Texture2D, game_id = &"") -> Control:
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(tr)
 	if TierList.tier_of(game_id) < 0:
-		# The game's rank, with its star and trophy either side, hanging half
-		# below the plate (§20.5) — outside it, so its clipping cannot cut them.
+		# The game's rank, with its star and trophy, standing out past the plate's
+		# corner (§20.5) — outside it, so its clipping cannot cut them.
 		return RankBadge.wrap(plate, game_id, true)
 	# THE BADGE NEEDS A PARENT THAT NEITHER LAYS OUT NOR CLIPS, and the plate is
 	# both: it is a PanelContainer, so a badge handed to it is stretched to fill
@@ -605,16 +605,18 @@ func _game_cover_plate(g: GameData) -> Control:
 # corner (RankBadge), so half of it stands above and to the right of the art. In a
 # grid cell the cell's padding holds that half; at the top of a detail page the
 # scroll area would cut it off, so the page's art gets the room itself.
+#
+# The rank circle stands out past the bottom-left corner the same way, on every
+# art here, so the left side always has its room.
 func _trophy_room(art: Control, has_trophy: bool) -> Control:
-	if not has_trophy:
-		return art
-	var half: int = ceili(RankBadge.TROPHY_MAX * 0.5)
+	var half: int = ceili(RankBadge.TROPHY_MAX * 0.5) if has_trophy else 0
 	var room := MarginContainer.new()
 	room.name = "TrophyRoom"
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.size_flags_horizontal = art.size_flags_horizontal
 	room.add_theme_constant_override("margin_top", half)
 	room.add_theme_constant_override("margin_right", half)
+	room.add_theme_constant_override("margin_left", ceili(RankBadge.CORNER_INSET.x + RankBadge.RIM))
 	room.add_child(art)
 	return room
 
@@ -910,7 +912,7 @@ func _fill_cell(index: int) -> void:
 		spacer.custom_minimum_size = Vector2(GRID_COVER_W, roundi(GRID_COVER_W * 4.0 / 3.0))
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spacer.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		# Still ranked: the badge sits where the cover's bottom edge would be.
+		# Still ranked: the badge sits where the cover's corner would be.
 		box.add_child(RankBadge.wrap(spacer, g.id, true))
 	box.add_child(_game_name_label(g.display_name, tc))
 	var type_name: String = GAME_TYPE_NAMES[clampi(int(g.type), 0, 3)]
@@ -1625,7 +1627,7 @@ func _game_cell_height() -> float:
 	# `_fill_cell`), so it is as tall as the taller of the two rather than one line
 	# of text. Counted here or the cell clips its own last row.
 	_cell_height_cache = roundi(GRID_COVER_W * 4.0 / 3.0) \
-		+ RankBadge.overhang_for(GRID_COVER_W) \
+		+ RankBadge.overhang() \
 		+ _name_block_height() \
 		+ _line_height(GRID_META_FONT) \
 		+ maxf(_line_height(GRID_META_FONT), float(OWNED_BADGE)) \

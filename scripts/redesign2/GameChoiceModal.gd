@@ -533,10 +533,10 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		UITheme.attach_tier_badge(art, game.id)
-		# The offering card's key, on the same cover — lifted clear of the rank
-		# circle that sits on this frame's bottom middle.
+		# The offering card's key, on the same cover and in the same place: the rank
+		# circle is on the corner, clear of the middle.
 		if _key_dest() != &"" and not bool(_choice.get("free_rift", false)):
-			UITheme.attach_key_badge(art, RankBadge.diameter_for(COVER.x) * 0.5)
+			UITheme.attach_key_badge(art)
 		var frame := PanelContainer.new()
 		frame.add_theme_stylebox_override("panel", UITheme.flat(UITheme.BG, 8, 5, 1, accent))
 		frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -555,7 +555,7 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 			frame.add_child(holder)
 		else:
 			frame.add_child(art)
-		# The game's rank, half below the frame's bottom middle (§20.5).
+		# The game's rank, on the frame's bottom-left corner (§20.5).
 		under.add_child(UITheme.tier_badge_room(RankBadge.wrap(frame, game.id), game.id))
 		under.move_child(under.get_child(under.get_child_count() - 1), 0)
 	var cover_row := HBoxContainer.new()

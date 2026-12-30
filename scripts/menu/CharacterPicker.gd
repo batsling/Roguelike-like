@@ -317,8 +317,7 @@ func _character_tile(ch: CharacterData, state: Dictionary, select: Callable) -> 
 	tile.add_child(vb)
 	var tex: Texture2D = ch.shown_icon()
 	if tex != null:
-		# The character's rank on its token (§20.9), hung half below it like a
-		# game cover's.
+		# The character's rank on its token (§20.9), on the corner like a game's.
 		var icon := UITheme.crisp_tex(tex, 76)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		# A locked hero is their silhouette, as on the Achievements screen.

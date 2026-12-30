@@ -150,26 +150,28 @@ func _badge(awards: bool) -> RankBadge:
 	_holder.size = _holder.custom_minimum_size
 	return _holder.get_node("RankBadge")
 
-func test_a_game_with_no_xp_shows_a_zero_and_an_empty_bar() -> void:
+func test_a_game_with_no_xp_shows_a_zero_and_an_empty_ring() -> void:
 	var b := _badge(false)
 	assert_eq(b._number.text, "0")
 	assert_eq(b.fraction(), 0.0)
 
-func test_the_badge_hangs_half_below_the_cover_with_the_bar_under_it() -> void:
+# THE RIM IS THE XP BAR, on the bottom-left corner (the owner, 30 Dec 2026).
+func test_the_badge_stands_on_the_bottom_left_corner() -> void:
 	var b := _badge(true)
 	var c: Vector2 = b.circle_center()
-	assert_almost_eq(c.x, 60.0, 0.5, "centred")
-	assert_eq(c.y, 160.0, "the circle is centred ON the cover's bottom edge: half in, half out")
-	assert_true(b.bar_rect().position.y > c.y + b.diameter() * 0.5, "the bar is under the circle")
-	assert_true(b.bar_rect().end.y <= _holder.size.y, "and the holder leaves room for all of it")
+	var r: float = b.diameter() * 0.5
+	assert_true(c.x - r < 0.0 and c.x > 0.0, "out past the left edge, mostly on the art: %s" % c)
+	assert_true(c.y + r > 160.0 and c.y < 160.0, "and out past the bottom one: %s" % c)
+	assert_true(c.y + r + RankBadge.RIM <= _holder.size.y, "the holder leaves room for all of it")
 	var art: Control = _holder.get_child(0)
 	assert_eq(art.size, Vector2(120, 160), "the cover keeps its own size, at the top")
 
-func test_the_star_sits_on_the_edge_and_the_trophy_on_the_top_right_corner() -> void:
+func test_the_star_sits_beside_the_circle_and_the_trophy_on_the_top_right_corner() -> void:
 	GameStats.record_amulet_win(GAME)
 	var b := _badge(true)
-	assert_almost_eq(b._star.position.y + b._star.size.y * 0.5, 160.0, 0.5,
-		"the star is centred on the bottom edge, beside the circle")
+	assert_almost_eq(b._star.position.y + b._star.size.y * 0.5, b.circle_center().y, 0.5,
+		"the star is level with the circle")
+	assert_true(b._star.position.x >= b.circle_center().x + b.diameter() * 0.5, "and clear of it")
 	# The owner, 8 Nov 2026: the trophy is centred ON the art's top-right corner.
 	var centre: Vector2 = b._trophy.position + b._trophy.size * 0.5
 	assert_almost_eq(centre.x, 120.0, 0.5, "on the right edge")
@@ -181,7 +183,7 @@ func test_a_holder_makes_room_for_the_overhang() -> void:
 	var art := Control.new()
 	art.custom_minimum_size = Vector2(100, 130)
 	var holder := RankBadge.wrap(art, GAME)
-	assert_eq(holder.custom_minimum_size, Vector2(100, 130 + RankBadge.overhang_for(100)))
+	assert_eq(holder.custom_minimum_size, Vector2(100, 130 + RankBadge.overhang()))
 	holder.free()
 
 func test_only_the_collection_badge_carries_the_star_and_trophy() -> void:
@@ -192,7 +194,7 @@ func test_only_the_collection_badge_carries_the_star_and_trophy() -> void:
 	var b := _badge(true)
 	assert_not_null(b._star, "beaten: a star")
 	assert_not_null(b._trophy, "beaten as the Amulet: a trophy")
-	assert_true(b._star.position.x < b.circle_center().x, "star on the left")
+	assert_true(b._star.position.x > b.circle_center().x, "star beside the circle")
 	assert_true(b._trophy.position.x > b.circle_center().x, "trophy on the right")
 
 func test_the_star_is_silver_for_beaten_and_gold_for_perfected() -> void:
@@ -306,18 +308,22 @@ func test_a_character_badge_shows_the_characters_rank() -> void:
 	assert_eq(b._number.text, "1", "5 wins as them is 300 XP: rank 1")
 	assert_null(b._star, "a character's badge carries no awards")
 
-# On a figure the bottom edge is their feet (the owner, 30 Dec 2026).
-func test_a_characters_rank_is_on_the_top_left_corner_with_the_bar_under_them() -> void:
+func test_a_characters_rank_is_on_the_same_corner_as_a_games() -> void:
 	var art := TextureRect.new()
-	art.custom_minimum_size = Vector2(80, 80)
+	art.custom_minimum_size = Vector2(120, 160)
 	_holder = RankBadge.wrap_character(art, HERO)
 	add_child_autofree(_holder)
-	await wait_process_frames(2)
-	var b: RankBadge = _holder.get_node("RankBadge")
-	assert_true(b.circle_center().x < 20.0 and b.circle_center().y < 20.0,
-		"the circle is on the corner: %s" % b.circle_center())
-	assert_true(b.bar_rect().position.y >= 80.0, "and the bar clears the art: %s" % b.bar_rect())
-	assert_true(b.bar_rect().end.y <= _holder.size.y, "inside the room the holder keeps")
+	_holder.size = _holder.custom_minimum_size
+	var c: Vector2 = (_holder.get_node("RankBadge") as RankBadge).circle_center()
+	assert_eq(c, _badge(false).circle_center())
+
+# One number behind both, so the ring and the bar beside it never disagree.
+func test_the_end_of_game_ring_fills_with_the_bar() -> void:
+	var f := RankFill.make(0, GameRanks.XP_PER_RANK / 2)
+	add_child_autofree(f)
+	assert_eq(f.shown_fraction(), 0.0)
+	f._set_shown(GameRanks.XP_PER_RANK * 0.5)
+	assert_almost_eq(f.shown_fraction(), 0.5, 0.01)
 
 # Under the game's theme, as every screen that shows a badge draws it. Bare, the
 # number measured in Godot's own Open Sans, wide enough that "120" spilled; in the
@@ -344,3 +350,14 @@ func test_a_character_fill_names_the_character() -> void:
 	var f := RankFill.make(0, 40, "Ironclad")
 	add_child_autofree(f)
 	assert_string_starts_with(f._gain.text, "Ironclad")
+
+# The page scrolls, and a scroll cuts what stands out past its left edge: the art
+# keeps the circle's room there itself.
+func test_a_collection_pages_art_keeps_room_for_the_circle() -> void:
+	var c := Collection.new()
+	var art := Control.new()
+	var room: Control = c._trophy_room(art, false)
+	assert_true(float(room.get_theme_constant("margin_left"))
+		>= RankBadge.CORNER_INSET.x + RankBadge.RIM)
+	room.free()
+	c.free()

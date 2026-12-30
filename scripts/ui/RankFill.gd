@@ -65,6 +65,9 @@ func ranks_gained() -> int:
 func shown_rank() -> int:
 	return GameRanks.rank_for(roundi(shown_xp))
 
+func shown_fraction() -> float:
+	return float(GameRanks.progress_for(roundi(shown_xp))["fraction"])
+
 func _ready() -> void:
 	name = "RankFill"
 	add_theme_constant_override("separation", UITheme.GAP)
@@ -132,14 +135,13 @@ func _paint() -> void:
 func _draw_circle() -> void:
 	var d: float = circle()
 	var c := Vector2(d, d) * 0.5
-	var up: bool = shown_rank() > GameRanks.rank_for(from_xp)
-	_circle.draw_circle(c, d * 0.5, Color(UITheme.BG_DEEP, 0.95))
-	_circle.draw_arc(c, d * 0.5 - 1.5, 0.0, TAU, 48,
-		UITheme.GOLD if up or shown_rank() > 0 else UITheme.BORDER, 3.0 if large else 2.0, true)
+	# The badge's own ring, filling with the bar beside it: a full gold rim here
+	# would say something else than the same rim on a cover.
+	RankBadge.draw_ring(_circle, c, d, shown_fraction())
 
 func _draw_bar() -> void:
 	var r := Rect2(Vector2.ZERO, _bar.size)
 	_bar.draw_rect(r, Color(0, 0, 0, 0.6))
-	var f: float = float(GameRanks.progress_for(roundi(shown_xp))["fraction"])
+	var f: float = shown_fraction()
 	if f > 0.0:
 		_bar.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), UITheme.GOLD)

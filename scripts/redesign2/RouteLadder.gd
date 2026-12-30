@@ -1725,7 +1725,7 @@ const NODE_CARD_W := 400.0
 
 # THE COVER, with what it can say for itself drawn on it: the node's KIND as its
 # mark in the top-right corner (the same mark the route's box wears, bigger), and
-# ⚔ and the times you have beaten the game in the bottom-left.
+# ⚔ and the times you have beaten the game in the bottom-right.
 static func card_cover(id: StringName, game: GameData) -> Control:
 	var tex: Texture2D = game.cover_image if game != null else null
 	var size: Vector2 = UITheme.card_art_size(tex, CARD_ART_W, CARD_ART_MAX_H) \
@@ -1764,12 +1764,14 @@ static func card_cover(id: StringName, game: GameData) -> Control:
 	beaten_pill.tooltip_text = ("You have beaten %s %s." % [
 		game.display_name if game != null else String(id), Plural.count(beaten, "time")]) \
 		if beaten > 0 else "You have never beaten this game."
-	beaten_pill.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	# Bottom RIGHT: the rank has the left corner (§20.5).
+	beaten_pill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	beaten_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	beaten_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	beaten_pill.offset_left = CORNER_INSET
+	beaten_pill.offset_right = -CORNER_INSET
 	beaten_pill.offset_bottom = -CORNER_INSET
 	stack.add_child(beaten_pill)
-	# The game's rank, half below the cover's bottom middle (§20.5).
+	# The game's rank, on the cover's bottom-left corner (§20.5).
 	return RankBadge.wrap(stack, game.id if game != null else &"")
 
 const CORNER_INSET := 4.0

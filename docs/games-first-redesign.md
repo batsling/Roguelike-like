@@ -6172,21 +6172,21 @@ an Amulet win is a win **and** the +200, as the table says.
 
 Wherever a game's cover carries its information, the cover carries its rank:
 
-- **The rank number in a circle at the bottom middle of the cover**, and a
-  **very thin XP bar directly under it**. A game with no XP shows **0** and an
-  empty bar.
-- **It hangs half below the cover** (the owner's call, so it hides less of the
-  picture): the circle, the star and the trophy are centred ON the cover's
-  bottom edge, and the bar sits under the circle, entirely below it. The screen
-  makes room for the overhang, so what comes after the cover moves down rather
-  than being covered.
+- **The rank number in a circle on the cover's bottom-left corner, and the circle's
+  rim is the XP bar** (the owner, 30 Dec 2026): gold runs round it clockwise from the
+  top and starts again at each rank. A game with no XP shows a dim **0** and an empty
+  ring. It was a circle on the bottom middle with a thin bar under it, which took a
+  strip under every cover.
+- **It stands a little out past the corner**, so it hides less of the picture. The
+  screen makes room for that, so what comes after the cover moves down rather than
+  being covered.
 - On: the **Collection** (grid and game page), the **run map's game card**, the
   **game-choice screen** (§4.2), the **Atlas**, the **Radio screen's** locked-songs
   rows, and the **OBS overlay** (§9).
-- **Collection only**, either side of the circle:
-  - **left:** a **silver star** if the game has been beaten, a **gold star**
-    instead if it has been perfected;
-  - **right:** a **trophy** if it has been beaten as the Amulet.
+- **Collection only**, beside the circle and on the opposite corner:
+  - **right of the circle:** a **silver star** if the game has been beaten, a **gold
+    star** instead if it has been perfected;
+  - **top right:** a **trophy** if it has been beaten as the Amulet.
 
 ### 20.6 Settings
 
@@ -6206,24 +6206,21 @@ favourites are kept either way. It changes no rank.
   sits over the draw (`is_unlocked`) without touching it (`is_drawn`), saved in
   the radio's machine config.
 - **The badge:** `scripts/ui/RankBadge.gd`. `RankBadge.wrap(cover, game, awards)`
-  hands back a holder that is the cover plus `overhang_for(width)` underneath,
+  hands back a holder that is the cover plus `overhang()` underneath,
   laid out in the cover's place. That is how the overhang gets room in a layout,
   and why it is never added to the art itself: the Collection's plate clips, and
   would cut it. Hand it the outermost box of the cover (the choice screen's frame,
-  the Collection's plate) so it sits on the edge you see. The bar is capped at
-  1.8 circles wide, so it reads as part of the badge. **A character's circle is on
-  the art's top-left corner** (`wrap_character`, the owner, 30 Dec 2026), because the
-  bottom edge of a figure is their feet; the bar stays under them.
+  the Collection's plate) so it sits on the corner you see. The ring is
+  `RankBadge.draw_ring`, which the end-of-game fill's circle uses too. A character's
+  badge (`wrap_character`) is the same one.
 - **The end-of-game fill:** `scripts/ui/RankFill.gd`, in `PostCombatScreen`'s
   header, under the game's name beside its cover (the character's under it,
   §20.9). It fills from `GameLoop2.rank_start` (taken in `Overworld2._begin_game`,
   saved with the run) to the XP after the report. Those two ends ride the
   post-game snapshot as `rank_from` / `rank_to`.
 - **The overlay:** the `now` payload carries `rank: {rank, fraction}`, and the page
-  hangs it half below `#now-cover` in CSS. It is absolutely positioned, so the
-  page's documented heights do not move. `.now-cover-wrap`'s 4px bottom margin
-  lifts the cover just enough for the bar to clear the health bar under it,
-  without growing the row; 8px grows the page.
+  draws the same ring on `#now-cover`'s corner in CSS (a `conic-gradient` up to
+  `--xp`). It is absolutely positioned, so the page's documented heights do not move.
 
 ### 20.8 Not (yet)
 

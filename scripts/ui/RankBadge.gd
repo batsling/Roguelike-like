@@ -2,44 +2,42 @@ class_name RankBadge
 extends Control
 
 # A GAME'S RANK ON ITS COVER (docs/games-first-redesign.md §20.5): the rank as a
-# number in a circle at the bottom middle of the art, and a very thin XP bar
-# directly under it. A game with no XP shows 0 and an empty bar.
+# number in a circle on the art's bottom-left corner, and THE CIRCLE'S RIM IS THE XP
+# BAR (the owner, 30 Dec 2026): gold runs round it clockwise from the top as the game
+# earns XP, and it starts again at the next rank. A game with no XP shows a dim 0 and
+# an empty ring. It was a circle on the bottom middle with a thin bar under it.
 #
-# With `awards` (the Collection only), the circle is flanked by what the game's
-# record has won: on the LEFT a star — silver for beaten, gold instead once it
+# With `awards` (the Collection only), the circle is joined by what the game's
+# record has won: on its RIGHT a star — silver for beaten, gold instead once it
 # has been perfected — and a trophy for an Amulet win on the art's TOP-RIGHT corner.
 #
-# HALF OUTSIDE THE ART (the owner's call): the circle, the star and the trophy are
-# centred ON the cover's bottom edge, and the bar hangs below the circle, so the
-# badge covers as little of the picture as it can. An overhang is something a
-# layout has to make room for and a clipping parent would cut, so the badge is
-# never added to the art itself: `wrap` hands back a holder that is the cover
-# plus the overhang, laid out as one piece — whatever sits under the cover moves
-# down to clear it, and nothing between the badge and the holder clips.
+# IT STANDS A LITTLE OFF THE CORNER (CORNER_INSET), so it covers as little of the
+# picture as it can. An overhang is something a layout has to make room for and a
+# clipping parent would cut, so the badge is never added to the art itself: `wrap`
+# hands back a holder that is the cover plus the overhang, laid out as one piece —
+# whatever sits under the cover moves down to clear it, and nothing between the
+# badge and the holder clips.
 #
 # A CHARACTER'S RANK (§20.9) wears the same badge, on its portrait: `wrap_character`.
-# Same circle and bar, the circle on the top-left corner instead.
 
 const SILVER := Color(0.80, 0.82, 0.88)
 const RING := Color(0.0, 0.0, 0.0, 0.55)
 const FACE := Color(UITheme.BG_DEEP, 0.88)
+# The XP still to earn on the ring, and the well of a plain XP bar (the Collection's
+# character page).
+const TRACK := Color(UITheme.BORDER, 1.0)
 const BAR_BACK := Color(0.0, 0.0, 0.0, 0.6)
 
 # The circle as a share of the art's width, held between a floor that keeps the
 # number legible and a ceiling that keeps a large cover's circle from shouting.
-const CIRCLE_SHARE := 0.2
-const CIRCLE_MIN := 18.0
-const CIRCLE_MAX := 30.0
-const BAR_H := 2.0
-# The bar as a share of the art's width, but never wider than BAR_MAX_SHARE
-# circles: it reads as part of the badge rather than a rule across the cover, and
-# it stays clear of whatever a card pins in the bottom corners (the run map's
-# "⚔ N" pill).
-const BAR_SHARE := 0.62
-const BAR_MAX_SHARE := 1.8
-const BAR_GAP := 2.0   # between the circle and the bar under it
-const CORNER_INSET := Vector2(-6.0, -4.0)   # how far a character's circle stands off the corner
-const FOOT := 2.0      # below the bar, so it never touches what comes next
+const CIRCLE_SHARE := 0.22
+const CIRCLE_MIN := 22.0
+const CIRCLE_MAX := 34.0
+# The ring's thickness, as a share of the circle, with a floor it can be read at.
+const RING_SHARE := 0.13
+const RING_MIN := 3.0
+const RIM := 1.5       # the dark line round the ring, so it holds on any picture
+const CORNER_INSET := Vector2(6.0, 4.0)   # how far the circle stands out past the corner
 # The trophy's box on the art's top-right corner: a share of the art's width,
 # held between a floor that keeps the level on it legible and a ceiling that
 # keeps it from covering a big portrait.
@@ -63,12 +61,26 @@ var _trophy_level: Label
 static func diameter_for(width: float) -> float:
 	return clampf(width * CIRCLE_SHARE, CIRCLE_MIN, CIRCLE_MAX)
 
-# How far the badge hangs below a cover `width` wide: half the circle, then the
-# bar and its gaps. The space a layout has to leave under the cover for it.
-static func overhang_for(width: float, character: bool = false) -> float:
-	return ceilf((0.0 if character else diameter_for(width) * 0.5) + BAR_GAP + BAR_H + FOOT)
+# How far the badge hangs below a cover: the space a layout has to leave for it.
+static func overhang() -> float:
+	return ceilf(CORNER_INSET.y + RIM)
 
-# `cover` with `game`'s badge on its bottom edge, as one Control to lay out in
+static func ring_width(d: float) -> float:
+	return maxf(RING_MIN, d * RING_SHARE)
+
+# THE RING ITSELF, drawn the same wherever a rank is a circle (RankFill's too): the
+# face, the whole track, and `fraction` of it in gold, clockwise from the top.
+static func draw_ring(on: CanvasItem, c: Vector2, d: float, fraction: float) -> void:
+	var w: float = ring_width(d)
+	var r: float = d * 0.5 - w * 0.5
+	on.draw_circle(c, d * 0.5 + RIM, RING, true, -1.0, true)
+	on.draw_circle(c, d * 0.5, FACE, true, -1.0, true)
+	on.draw_arc(c, r, 0.0, TAU, 48, TRACK, w, true)
+	if fraction > 0.0:
+		on.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(fraction, 0.0, 1.0),
+			48, UITheme.GOLD, w, true)
+
+# `cover` with `game`'s badge on its bottom-left corner, as one Control to lay out in
 # its place. `cover` keeps its own minimum size (it must have one) and sits at
 # the top of the holder; the holder is that much taller again, for the overhang.
 # Hand it the outermost box of the cover — a frame, a plate — so the badge sits
@@ -113,7 +125,7 @@ static func _wrap(cover: Control, game: String, character: String,
 	# popup's facts lost their first few letters to it.
 	var fit := func() -> void:
 		var b: Vector2 = cover.get_combined_minimum_size()
-		holder.custom_minimum_size = Vector2(b.x, b.y + (overhang_for(b.x, character != "") if ranked else 0.0))
+		holder.custom_minimum_size = Vector2(b.x, b.y + (overhang() if ranked else 0.0))
 		cover.offset_bottom = b.y
 		if badge != null:
 			badge.edge_y = b.y
@@ -126,7 +138,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_progress = GameRanks.character_progress(character_id) if character_id != &"" \
 		else GameRanks.progress(game_id)
-	_number = _make_label(str(int(_progress["rank"])), UITheme.TEXT)
+	_number = _make_label(str(int(_progress["rank"])),
+		UITheme.TEXT if rank() > 0 or fraction() > 0.0 else UITheme.TEXT_DIM)
 	if awards and character_id == &"":
 		var beaten: bool = GameStats.beaten_count(game_id) > 0
 		if beaten:
@@ -191,22 +204,11 @@ func fraction() -> float:
 func diameter() -> float:
 	return diameter_for(size.x)
 
-# Where the circle's centre sits: the middle of the cover's bottom edge, so half
-# of it is on the picture and half below.
-#
-# A CHARACTER'S IS ON THE TOP-LEFT CORNER (the owner, 30 Dec 2026): on a figure the
-# bottom edge is their feet. The bar stays under them either way.
+# Where the circle's centre sits: the art's bottom-left corner, standing CORNER_INSET
+# out past it.
 func circle_center() -> Vector2:
-	if character_id != &"":
-		return Vector2(diameter() * 0.5, diameter() * 0.5) + CORNER_INSET
-	return Vector2(size.x * 0.5, edge_y)
-
-# The bar, under the circle and so entirely below the cover.
-func bar_rect() -> Rect2:
-	var d: float = diameter()
-	var w: float = clampf(size.x * BAR_SHARE, d, d * BAR_MAX_SHARE)
-	var top: float = edge_y + BAR_GAP + (0.0 if character_id != &"" else d * 0.5)
-	return Rect2(Vector2((size.x - w) * 0.5, top), Vector2(w, BAR_H))
+	var r: float = diameter() * 0.5
+	return Vector2(r - CORNER_INSET.x, edge_y - r + CORNER_INSET.y)
 
 # Where the trophy's centre sits: the art's top-right corner, or the right edge
 # just under a tier badge on that corner.
@@ -231,7 +233,7 @@ func _layout() -> void:
 	# there is already what a small badge uses, and "281" at it still spills.
 	var text_w: float = _number.get_theme_font("font").get_string_size(_number.text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font).x
-	var room: float = d - 4.0
+	var room: float = d - ring_width(d) * 2.0 - 2.0
 	var k: float = minf(1.0, room / text_w) if text_w > 0.0 else 1.0
 	_number.pivot_offset = Vector2(d, d) * 0.5
 	_number.scale = Vector2(k, k)
@@ -239,12 +241,11 @@ func _layout() -> void:
 	var glyph: int = UITheme.FONT_SUB if d >= 24.0 else UITheme.FONT_LABEL
 	if _star != null:
 		_star.add_theme_font_size_override("font_size", glyph)
-		_star.position = c - Vector2(d * 1.5 + UITheme.GAP_HAIR, d * 0.5)
+		_star.position = c + Vector2(d * 0.5 + UITheme.GAP_HAIR, -d * 0.5)
 		_star.size = side
 	if _trophy != null:
 		# THE TROPHY IS CENTRED ON THE ART'S TOP-RIGHT CORNER (the owner, 8 Nov
-		# 2026): half on the picture and half off it, the way the rank circle sits
-		# on the bottom edge. Sized off the art rather than the circle, with the
+		# 2026): half on the picture and half off it. Sized off the art rather than the circle, with the
 		# Fracture level written on the cup. A tier-listed game already wears its
 		# tier badge centred on that corner, so its trophy is centred on the right
 		# edge just under it instead.
@@ -272,12 +273,4 @@ func _layout() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var d: float = diameter()
-	var c: Vector2 = circle_center()
-	draw_circle(c, d * 0.5 + 1.5, RING)
-	draw_circle(c, d * 0.5, FACE)
-	draw_arc(c, d * 0.5, 0.0, TAU, 32, UITheme.GOLD if rank() > 0 else UITheme.BORDER, 1.5, true)
-	var bar: Rect2 = bar_rect()
-	draw_rect(bar, BAR_BACK)
-	if fraction() > 0.0:
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * fraction(), bar.size.y)), UITheme.GOLD)
+	draw_ring(self, circle_center(), diameter(), fraction())

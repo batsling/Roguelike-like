@@ -20,8 +20,11 @@ For how the project is laid out and how its systems fit together, see
     `screen_header`. "Cancel" is only for backing out of a choice, so Custom Run lost the
     ✕ that did the same thing, and a relic's card lost its second Close. A card or a pane
     over a screen keeps its small ✕; the run's two maps keep their switch as the title.
-  - **A character's rank is on the top-left corner** instead of over their feet, with the
-    XP bar still under them: the picker, the Collection and the Radio.
+  - **The rank's circle is its XP bar.** Gold runs round the rim as the XP comes in, and
+    the thin bar under it is gone, so a cover takes less room. The badge moved from the
+    bottom middle, over a character's feet, to the bottom-left corner, for games and
+    characters alike and on the OBS overlay; the star is beside it, and the ⚔ count on a
+    map card moved to the right corner for it. The end-of-game ring fills with its bar.
   - **Back stands apart** in Play and Extras: a line of its own under the options, smaller,
     with an arrow.
   - **A location's page has no "About"**, which said "What it does" a second time.
