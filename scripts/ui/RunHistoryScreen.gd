@@ -109,11 +109,7 @@ func _header() -> Control:
 	row.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	bar.add_child(row)
 
-	var title := Label.new()
-	title.text = "🕮  Run History"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	row.add_child(title)
+	row.add_child(UITheme.screen_title("Run History"))
 
 	var count := Label.new()
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -127,10 +123,7 @@ func _header() -> Control:
 	count.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	row.add_child(count)
 
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(_finish)
-	row.add_child(close)
+	row.add_child(UITheme.close_button(_finish))
 	return bar
 
 # One run: a header line, then its route as covers and arrows left to right.
@@ -205,7 +198,7 @@ func _run_caption(run: Dictionary) -> Control:
 		parts.append("%s Fracture %d" % [Fracture.GLYPH, int(run.get("fracture", 0))])
 	if bool(run.get("custom", false)):
 		parts.append("custom run")
-	parts.append(Plural.count(int(run.get("beaten", 0)), "game"))
+	parts.append("%d beaten" % int(run.get("beaten", 0)))
 	var when: int = int(run.get("at", 0))
 	if when > 0:
 		var d: Dictionary = Time.get_datetime_dict_from_unix_time(when)

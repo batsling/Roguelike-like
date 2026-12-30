@@ -18,7 +18,7 @@ extends Control
 # down to clear it, and nothing between the badge and the holder clips.
 #
 # A CHARACTER'S RANK (§20.9) wears the same badge, on its portrait: `wrap_character`.
-# Same circle, same bar, never any awards.
+# Same circle and bar, the circle on the top-left corner instead.
 
 const SILVER := Color(0.80, 0.82, 0.88)
 const RING := Color(0.0, 0.0, 0.0, 0.55)
@@ -38,6 +38,7 @@ const BAR_H := 2.0
 const BAR_SHARE := 0.62
 const BAR_MAX_SHARE := 1.8
 const BAR_GAP := 2.0   # between the circle and the bar under it
+const CORNER_INSET := Vector2(-6.0, -4.0)   # how far a character's circle stands off the corner
 const FOOT := 2.0      # below the bar, so it never touches what comes next
 # The trophy's box on the art's top-right corner: a share of the art's width,
 # held between a floor that keeps the level on it legible and a ceiling that
@@ -64,8 +65,8 @@ static func diameter_for(width: float) -> float:
 
 # How far the badge hangs below a cover `width` wide: half the circle, then the
 # bar and its gaps. The space a layout has to leave under the cover for it.
-static func overhang_for(width: float) -> float:
-	return ceilf(diameter_for(width) * 0.5 + BAR_GAP + BAR_H + FOOT)
+static func overhang_for(width: float, character: bool = false) -> float:
+	return ceilf((0.0 if character else diameter_for(width) * 0.5) + BAR_GAP + BAR_H + FOOT)
 
 # `cover` with `game`'s badge on its bottom edge, as one Control to lay out in
 # its place. `cover` keeps its own minimum size (it must have one) and sits at
@@ -112,7 +113,7 @@ static func _wrap(cover: Control, game: String, character: String,
 	# popup's facts lost their first few letters to it.
 	var fit := func() -> void:
 		var b: Vector2 = cover.get_combined_minimum_size()
-		holder.custom_minimum_size = Vector2(b.x, b.y + (overhang_for(b.x) if ranked else 0.0))
+		holder.custom_minimum_size = Vector2(b.x, b.y + (overhang_for(b.x, character != "") if ranked else 0.0))
 		cover.offset_bottom = b.y
 		if badge != null:
 			badge.edge_y = b.y
@@ -192,14 +193,20 @@ func diameter() -> float:
 
 # Where the circle's centre sits: the middle of the cover's bottom edge, so half
 # of it is on the picture and half below.
+#
+# A CHARACTER'S IS ON THE TOP-LEFT CORNER (the owner, 30 Dec 2026): on a figure the
+# bottom edge is their feet. The bar stays under them either way.
 func circle_center() -> Vector2:
+	if character_id != &"":
+		return Vector2(diameter() * 0.5, diameter() * 0.5) + CORNER_INSET
 	return Vector2(size.x * 0.5, edge_y)
 
 # The bar, under the circle and so entirely below the cover.
 func bar_rect() -> Rect2:
 	var d: float = diameter()
 	var w: float = clampf(size.x * BAR_SHARE, d, d * BAR_MAX_SHARE)
-	return Rect2(Vector2((size.x - w) * 0.5, edge_y + d * 0.5 + BAR_GAP), Vector2(w, BAR_H))
+	var top: float = edge_y + BAR_GAP + (0.0 if character_id != &"" else d * 0.5)
+	return Rect2(Vector2((size.x - w) * 0.5, top), Vector2(w, BAR_H))
 
 # Where the trophy's centre sits: the art's top-right corner, or the right edge
 # just under a tier badge on that corner.

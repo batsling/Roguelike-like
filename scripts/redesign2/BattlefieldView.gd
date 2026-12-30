@@ -87,7 +87,7 @@ var _pressure_ladder_text: String = ""
 var _pressure_turns: Label          # "DIFFICULTY", the strip's heading
 var _tier_rungs: Array = []          # the tier's four pips, Low → Insane
 var _pressure_rungs: Array = []     # the three ladder pips, far -> near
-var _pressure_why: Label            # "Amulet 4 hops away — Closing"
+var _pressure_why: Label            # "Amulet 4 steps (Closing)"
 var _spawn_price: Label             # "☠ +2 on a loss" (§19.8)
 var _boss_count: Label              # "boss in 2 spawns" (§19.8)
 var _size_label: Label              # "Medium difficulty"
@@ -1031,7 +1031,7 @@ func _refresh_pressure() -> void:
 			RunDifficulty.band_name(pressure)]
 	else:
 		_pressure_why.text = "%s %s (%s)" % [goal,
-			Plural.count(hops, "hop"), RunDifficulty.band_name(pressure)]
+			Plural.count(hops, "step"), RunDifficulty.band_name(pressure)]
 
 	var price: Dictionary = GameLoop2.end_of_game_price()
 	var owed: int = int(price["bodies"])

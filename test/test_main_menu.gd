@@ -392,3 +392,19 @@ func test_the_map_is_in_extras_after_the_collection_showing_every_game() -> void
 		c.queue_free()
 	MapView.owned_only_menu = was
 	await wait_frames(2)
+
+# BACK STANDS APART (the owner, 30 Dec 2026): under the options, on a line of its own,
+# and smaller than they are.
+func test_back_stands_apart_from_the_options() -> void:
+	var menu: Control = load("res://scenes/menu/MainMenu.tscn").instantiate()
+	add_child_autofree(menu)
+	await wait_process_frames(5)
+	for which in [[&"play", "%PlayList", "%PlayBackBtn"], [&"extras", "%ExtrasList", "%ExtrasBackBtn"]]:
+		menu.show_list(which[0])
+		await wait_process_frames(4)
+		var back := menu.get_node(which[2]) as Button
+		for c in menu.get_node(which[1]).get_children():
+			if c is Button and c != back and c.visible:
+				assert_true(back.global_position.y >= c.get_global_rect().end.y,
+					"Back is under %s" % c.name)
+				assert_true(back.size.y < c.size.y, "and smaller than it")

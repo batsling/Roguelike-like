@@ -911,7 +911,7 @@ func _build_rift_block(here: GameData, there: GameData) -> Control:
 	box.add_child(claim)
 	if _key_dest() != &"":
 		var dest: GameData = Data.get_game(_key_dest())
-		box.add_child(_source_note("A Rift Key opens a one-way rift to %s, on to %s two hops away." % [there.display_name,
+		box.add_child(_source_note("A Rift Key opens a one-way rift to %s, on to %s two steps away." % [there.display_name,
 			dest.display_name if dest != null else String(_key_dest())]))
 		return box
 	box.add_child(_source_note("Two dimensions have merged here. %s has no known link to %s; a rift pulled it onto the map." % [rift_game.display_name,

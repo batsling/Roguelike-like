@@ -1063,3 +1063,34 @@ func test_the_death_card_leaves_out_the_twitch_reminder() -> void:
 	assert_eq(load("res://scripts/redesign2/DeathCard.gd").recent_lines(),
 		["one", "two", "three", "four"], "the last four things that happened")
 	GameLog.messages.assign(was)
+
+# EVERY SCREEN SAYS WHAT IT IS AND CLOSES THE SAME WAY (the owner, 30 Dec 2026: "Make
+# them all match"): the big gold title top left, "✕  Close" top right, on the glass.
+func test_every_screen_has_the_same_title_and_close() -> void:
+	var paths: Array = ["res://scripts/ui/SettingsModal.gd", "res://scripts/ui/RadioScreen.gd",
+		"res://scripts/ui/AchievementsScreen.gd", "res://scripts/ui/TierListScreen.gd",
+		"res://scripts/ui/Collection.gd", "res://scripts/menu/CustomizeScreen.gd",
+		"res://scripts/menu/ProfilePicker.gd", "res://scripts/redesign2/RunLogScreen.gd"]
+	for path in paths:
+		var host := Control.new()
+		host.size = Vector2(1280, 720)
+		add_child_autofree(host)
+		var screen: Node = load(path).open(host)
+		await wait_process_frames(4)
+		var title := screen.find_child("ScreenTitle", true, false) as Label
+		var close := screen.find_child("CloseBtn", true, false) as Button
+		assert_not_null(title, "%s has a title" % path)
+		assert_not_null(close, "%s has a way out" % path)
+		if title == null or close == null:
+			continue
+		# 32, not FONT_HERO's 28: the rogue rule draws a heading in Px437's own size.
+		assert_eq(title.get_theme_font_size("font_size"), 32, path)
+		assert_eq(title.get_theme_color("font_color"), UITheme.GOLD, path)
+		assert_eq(close.text, UITheme.CLOSE_TEXT, path)
+		var t: Rect2 = title.get_global_rect()
+		var c: Rect2 = close.get_global_rect()
+		assert_true(t.position.x < c.position.x and t.intersects(Rect2(t.position.x, c.position.y,
+			t.size.x, c.size.y)), "%s: both on one line, the title first" % path)
+		assert_true(c.end.x <= 1280.0 and c.position.y >= 0.0, "%s: Close is on the glass: %s" % [path, c])
+		if is_instance_valid(screen):
+			screen.queue_free()

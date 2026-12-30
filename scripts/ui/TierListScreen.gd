@@ -184,13 +184,10 @@ func _build_shell() -> void:
 	header.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	vbox.add_child(header)
 
-	var title := Label.new()
-	title.text = "Tier List"
+	var title := UITheme.screen_title("Tier List")
 	# How to use the board, on hover: it was a line across the header every visit.
 	title.tooltip_text = "Click a game for your notes  •  drag it to move tiers  •  click a tier name to rename"
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
 	header.add_child(title)
 
 	# Kept as a field because it is a LIE on an empty board: all three of the
@@ -210,12 +207,8 @@ func _build_shell() -> void:
 	# you are reading rather than the board you are reading it on. Two identical
 	# glyphs, one of which leaves the screen, is a coin flip. It also matches the
 	# Collection and the manual, which the run's menu opens alongside this.
-	var close_btn := Button.new()
-	close_btn.text = "✕  Close"
-	close_btn.tooltip_text = "Leave the tier list and go back to where you were."
-	close_btn.custom_minimum_size = Vector2(0, 36)
-	close_btn.pressed.connect(close)
-	header.add_child(close_btn)
+	header.add_child(UITheme.close_button(close,
+		"Leave the tier list and go back to where you were."))
 
 	# Board on the left, the clicked game's card on the right — the same
 	# master/detail shape the Collection uses, so the two screens read alike.

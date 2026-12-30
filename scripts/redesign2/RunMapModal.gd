@@ -519,7 +519,7 @@ func _build_header() -> Control:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE)
+	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
 	title.add_theme_color_override("font_color", UITheme.GOLD)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_row.add_child(title)
@@ -540,11 +540,7 @@ func _build_header() -> Control:
 	# only be rolled up is a window with no way out. There, and only there, it
 	# keeps a Close of its own.
 	if _atlas == null:
-		var close := Button.new()
-		close.text = "Close"
-		close.tooltip_text = "Close the map."
-		close.pressed.connect(_finish)
-		title_row.add_child(close)
+		title_row.add_child(UITheme.close_button(_finish, "Close the map."))
 
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", UITheme.GAP)

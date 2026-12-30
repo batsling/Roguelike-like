@@ -6211,7 +6211,9 @@ favourites are kept either way. It changes no rank.
   and why it is never added to the art itself: the Collection's plate clips, and
   would cut it. Hand it the outermost box of the cover (the choice screen's frame,
   the Collection's plate) so it sits on the edge you see. The bar is capped at
-  1.8 circles wide, so it reads as part of the badge.
+  1.8 circles wide, so it reads as part of the badge. **A character's circle is on
+  the art's top-left corner** (`wrap_character`, the owner, 30 Dec 2026), because the
+  bottom edge of a figure is their feet; the bar stays under them.
 - **The end-of-game fill:** `scripts/ui/RankFill.gd`, in `PostCombatScreen`'s
   header, under the game's name beside its cover (the character's under it,
   §20.9). It fills from `GameLoop2.rank_start` (taken in `Overworld2._begin_game`,

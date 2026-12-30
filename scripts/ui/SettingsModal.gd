@@ -145,10 +145,7 @@ func _build_ui() -> void:
 	page.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	margin.add_child(page)
 
-	var title := Label.new()
-	title.text = "Settings"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	page.add_child(title)
+	page.add_child(UITheme.screen_header("Settings", queue_free))
 
 	# Scrolls only if the window is shorter than the page — Close stays put.
 	var scroll := ScrollContainer.new()
@@ -182,22 +179,10 @@ func _build_ui() -> void:
 	# handed the page's, capped at what the window leaves.
 	_fit_scroll.call_deferred(scroll, cols, panel)
 
-	var footer := HBoxContainer.new()
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(gap)
-	var close_btn := Button.new()
-	close_btn.name = "CloseBtn"
-	close_btn.text = "Close"
-	close_btn.custom_minimum_size = Vector2(140, 40)
-	close_btn.pressed.connect(queue_free)
-	footer.add_child(close_btn)
-	page.add_child(footer)
-
 func _fit_scroll(scroll: ScrollContainer, content: Control, panel: Control) -> void:
 	if not is_instance_valid(scroll) or not is_instance_valid(content) or not is_instance_valid(panel):
 		return
-	# Title, footer, gaps and margins: what the panel spends that isn't the page,
+	# Title, gaps and margins: what the panel spends that isn't the page,
 	# MEASURED with the page at nothing. A guess of 180 here was some 40 over, which
 	# at 720p gave a page 18px taller than its cap a scroll bar, and cut the last
 	# line of Developer mode in half with room to spare round the panel.

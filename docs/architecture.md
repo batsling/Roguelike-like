@@ -267,7 +267,7 @@ ordinary scene.
   bar and never lets its top edge start above it; the map window
   (`RunMapModal`) sizes, opens and clamps its drag inside that band; and
   **`MapView` offsets its whole page down by it**, so the chart's own header —
-  which holds its search box, its ✦ jump buttons and the `←  Back to the run`
+  which holds its search box, its ✦ jump buttons and the `✕  Close`
   button that is the only way off it — lands under the bar instead of beneath it.
   It is cleared when the page leaves the tree and while the bar is down, so the
   main menu's own screens are unaffected.

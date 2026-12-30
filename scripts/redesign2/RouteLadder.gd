@@ -1708,7 +1708,7 @@ static func node_card_body(cfg: Dictionary) -> VBoxContainer:
 		box.add_child(card_button("▶  Play the real game", func(): game.launch()))
 	var on_close = cfg.get("on_close")
 	if on_close is Callable and (on_close as Callable).is_valid():
-		box.add_child(card_button("Close", on_close))
+		box.add_child(card_button(UITheme.CLOSE_TEXT, on_close))
 	return box
 
 const GOALS_VIEW_SCRIPT := "res://scripts/ui/GoalsBeatenView.gd"

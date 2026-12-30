@@ -404,6 +404,41 @@ static func tint_action_button(btn: Button, color: Color) -> void:
 	btn.add_theme_color_override("font_hover_color", color.lerp(Color.WHITE, 0.7))
 	btn.add_theme_color_override("font_disabled_color", TEXT_FAINT)
 
+# EVERY SCREEN'S TITLE AND WAY OUT (the owner, 30 Dec 2026: "Make them all match").
+# A screen you open to look at something says what it is top left, big and gold,
+# and closes with "✕  Close" top right. A bare ✕ is a card or a pane standing over
+# a screen, "Cancel" backs out of a choice, and "Leave" / "Onward" walk the run on.
+static func screen_title(text: String) -> Label:
+	var l := Label.new()
+	l.name = "ScreenTitle"
+	l.text = text
+	l.add_theme_font_size_override("font_size", FONT_HERO)
+	l.add_theme_color_override("font_color", GOLD)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+const CLOSE_TEXT := "✕  Close"
+
+static func close_button(on_close: Callable, tip: String = "") -> Button:
+	var b := Button.new()
+	b.name = "CloseBtn"
+	b.text = CLOSE_TEXT
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(0, 36)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(on_close)
+	return b
+
+# The two on one line, for a screen with nothing else in its header.
+static func screen_header(text: String, on_close: Callable, tip: String = "") -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", GAP_LOOSE)
+	var title := screen_title(text)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	row.add_child(close_button(on_close, tip))
+	return row
+
 static func quiet_button(text: String, min_size: Vector2 = Vector2.ZERO, font_size: int = 0) -> Button:
 	var btn := Button.new()
 	btn.text = text

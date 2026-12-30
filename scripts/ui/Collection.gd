@@ -293,11 +293,7 @@ func _build_shell() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	root.add_child(header)
-	var title := Label.new()
-	title.text = "Collection"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE)
-	title.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
-	header.add_child(title)
+	header.add_child(UITheme.screen_title("Collection"))
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", UITheme.GAP_TIGHT)
 	tabs.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
@@ -315,12 +311,7 @@ func _build_shell() -> void:
 	_add_tab_button(tabs, Tab.LOCATIONS, "Locations (%d)" % Data.all_locations().size())
 	_add_tab_button(tabs, Tab.OBJECTS, "Objects (%d)" % Data.all_objects2().size())
 	_add_tab_button(tabs, Tab.SHOPKEEPERS, "Shopkeepers (%d)" % Data.all_shopkeepers().size())
-	var close_btn := HoverButton.new()
-	close_btn.text = "✕ Close"
-	close_btn.pressed.connect(close)
-	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_compact(close_btn)
-	header.add_child(close_btn)
+	header.add_child(UITheme.close_button(close))
 
 	root.add_child(HSeparator.new())
 
@@ -4625,15 +4616,8 @@ func _show_location_detail(loc: LocationData) -> void:
 		_detail_box.add_child(_label("From: %s" % loc.game, UITheme.TEXT_DIM,
 			UITheme.FONT_SMALL, true, true))
 
-	if loc.description != "":
-		var about := _section_card("About", ac)
-		# Its good parts green and its bad parts red (LocationData.rich_description).
-		var said: Control = LiveNumbers.body(loc.rich_description(),
-			Color(0.86, 0.86, 0.89), UITheme.FONT_BODY)
-		said.add_theme_constant_override("line_spacing", UITheme.GAP_HAIR)
-		about.add_child(said)
-		_detail_box.add_child(about.get_meta(&"card"))
-
+	# No "About" card: the location's own line says what "What it does" says, and
+	# the page read it twice (the owner, 30 Dec 2026).
 	var effects := _section_card("What it does", ac)
 	var said: bool = false
 	for pair in [["When you arrive", loc.arrive.map(_arrive_words)],

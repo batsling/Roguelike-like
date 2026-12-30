@@ -392,8 +392,12 @@ func _spell_button(btn: Button) -> void:
 	var fixed: float = btn.get_meta("fixed_width", btn.custom_minimum_size.x)
 	btn.set_meta("fixed_width", fixed)
 	var in_row: bool = btn.get_parent() == _main_buttons
+	# BACK IS NOT ONE OF THE LIST (the owner, 30 Dec 2026): a line of its own under
+	# it (the scene's BackGap), in the corners' small letters, with an arrow.
+	var is_back: bool = String(btn.name).ends_with("BackBtn")
 	var tall: float = ROW_LETTERS * _row_scale if in_row else \
-		(CORNER_LETTERS if btn.get_parent() is not Container or btn.name == &"ProfileBtn" else BUTTON_LETTERS)
+		(CORNER_LETTERS if btn.get_parent() is not Container or btn.name == &"ProfileBtn" or is_back
+			else BUTTON_LETTERS)
 	var row := TitleLetters.make(word, tall,
 		_button_rng, false, maxf(fixed - 2.0 * LETTER_MARGIN, 0.0))
 	var spelled := row.placed.size() == word.replace(" ", "").length() and not row.placed.is_empty()
@@ -413,7 +417,7 @@ func _spell_button(btn: Button) -> void:
 	if old_icon != null:
 		btn.remove_child(old_icon)
 		old_icon.queue_free()
-	if in_row and glyph != "":
+	if (in_row or is_back) and glyph != "":
 		var icon := Label.new()
 		icon.name = "Icon"
 		icon.text = glyph

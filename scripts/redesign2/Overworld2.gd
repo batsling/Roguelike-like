@@ -4249,11 +4249,7 @@ func _build_splits_popup() -> Control:
 	box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	wrap.add_child(box)
 
-	var title := Label.new()
-	title.text = "⏱  SPLITS"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	box.add_child(title)
+	box.add_child(UITheme.screen_header("Splits", _dismiss_splits))
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, SPLIT_LIST_HEIGHT)
@@ -4278,11 +4274,6 @@ func _build_splits_popup() -> Control:
 	total.add_theme_color_override("font_color", UITheme.GOLD)
 	box.add_child(total)
 
-	var close := HoverButton.new()
-	close.text = "Close"
-	close.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	close.pressed.connect(_dismiss_splits)
-	box.add_child(close)
 	return root
 
 # One row per finished game, its tries indented under it, then the game in play.

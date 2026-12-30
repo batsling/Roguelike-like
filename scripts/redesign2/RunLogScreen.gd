@@ -93,19 +93,15 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", UITheme.GAP)
 	panel.add_child(box)
 
-	var head := HBoxContainer.new()
+	var head := UITheme.screen_header("Run History", close)
 	box.add_child(head)
-	var title := Label.new()
-	title.text = "🕮  RUN HISTORY"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
-	title.add_theme_color_override("font_color", UITheme.ACCENT)
-	head.add_child(title)
 	_sub = Label.new()
 	_sub.text = "newest first"
 	_sub.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
 	_sub.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
+	_sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_sub)
+	head.move_child(_sub, 1)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", UITheme.GAP_TIGHT)
@@ -134,11 +130,6 @@ func _build() -> void:
 	scroll.add_child(_rows)
 	_fill()
 
-	var close_btn := Button.new()
-	close_btn.text = "Close"
-	close_btn.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
-	close_btn.pressed.connect(close)
-	box.add_child(close_btn)
 
 # Switch tab. Public so the page can open the screen on the Fallen, and a test can
 # turn the page without a click.

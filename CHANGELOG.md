@@ -11,6 +11,23 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Every screen has the same title and the same way out (30 Dec 2026).** The owner's
+  answers to the questions from the pass below.
+  - **"Make them all match":** the name top left, big and gold, and `✕  Close` top right,
+    on Settings, Run History, the Radio, Profiles, the Collection, the Tier List,
+    Achievements, Customization, the maps, and a run's History, Full Inventory, Splits,
+    Completed and Fallen. All of it from `UITheme.screen_title` / `close_button` /
+    `screen_header`. "Cancel" is only for backing out of a choice, so Custom Run lost the
+    ✕ that did the same thing, and a relic's card lost its second Close. A card or a pane
+    over a screen keeps its small ✕; the run's two maps keep their switch as the title.
+  - **A character's rank is on the top-left corner** instead of over their feet, with the
+    XP bar still under them: the picker, the Collection and the Radio.
+  - **Back stands apart** in Play and Extras: a line of its own under the options, smaller,
+    with an arrow.
+  - **A location's page has no "About"**, which said "What it does" a second time.
+  - **"2 beaten"** in Run History, not "2 games"; the road is counted in **steps**
+    everywhere, not hops.
+
 - **A critical look at every screen (30 Dec 2026).** The owner: "do some more tests and
   be more critical with design and visuals". Every menu and run screen photographed and
   gone over; what was plainly wrong is fixed here, what is a matter of taste went back

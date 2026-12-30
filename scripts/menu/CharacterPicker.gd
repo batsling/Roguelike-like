@@ -103,11 +103,7 @@ func _build() -> void:
 	var header := VBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	vbox.add_child(header)
-	var title := Label.new()
-	title.text = "Choose Your Character"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := UITheme.screen_title("Choose Your Character")
 	title.tooltip_text = "Each hero opens the run with their own Health, gold, starting loot and level-up goal."
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
 	header.add_child(title)

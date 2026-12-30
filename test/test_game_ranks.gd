@@ -306,6 +306,19 @@ func test_a_character_badge_shows_the_characters_rank() -> void:
 	assert_eq(b._number.text, "1", "5 wins as them is 300 XP: rank 1")
 	assert_null(b._star, "a character's badge carries no awards")
 
+# On a figure the bottom edge is their feet (the owner, 30 Dec 2026).
+func test_a_characters_rank_is_on_the_top_left_corner_with_the_bar_under_them() -> void:
+	var art := TextureRect.new()
+	art.custom_minimum_size = Vector2(80, 80)
+	_holder = RankBadge.wrap_character(art, HERO)
+	add_child_autofree(_holder)
+	await wait_process_frames(2)
+	var b: RankBadge = _holder.get_node("RankBadge")
+	assert_true(b.circle_center().x < 20.0 and b.circle_center().y < 20.0,
+		"the circle is on the corner: %s" % b.circle_center())
+	assert_true(b.bar_rect().position.y >= 80.0, "and the bar clears the art: %s" % b.bar_rect())
+	assert_true(b.bar_rect().end.y <= _holder.size.y, "inside the room the holder keeps")
+
 # Under the game's theme, as every screen that shows a badge draws it. Bare, the
 # number measured in Godot's own Open Sans, wide enough that "120" spilled; in the
 # game's VT323 it fits, and only a four-digit rank still needs shrinking (the

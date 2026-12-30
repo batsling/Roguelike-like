@@ -221,9 +221,9 @@ static func bodies_text(n: int) -> String:
 # costs.
 static func ladder_text(pressure: int) -> String:
 	var rungs: Array = [
-		["%d+ hops away" % FAR_HOPS, SPAWN_FAR],
-		["%d-%d hops away" % [MID_HOPS, FAR_HOPS - 1], SPAWN_MID],
-		["%d-0 hops away" % (MID_HOPS - 1), SPAWN_NEAR],
+		["%d+ steps away" % FAR_HOPS, SPAWN_FAR],
+		["%d-%d steps away" % [MID_HOPS, FAR_HOPS - 1], SPAWN_MID],
+		["%d-0 steps away" % (MID_HOPS - 1), SPAWN_NEAR],
 	]
 	var lines: Array = []
 	for r in rungs:
