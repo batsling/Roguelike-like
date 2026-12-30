@@ -285,19 +285,30 @@ func test_xp_landing_mid_game_slides_the_bars_up() -> void:
 	_ui._check_xp_gain()
 	assert_eq(_ui._xp_popup, pop, "and nothing new is shown when nothing moved")
 
-# The card and the toast stack share the foot of the right column. The test bot
-# (LayoutCheck) found the card drawn over two toasts, both cut off (10 Dec 2026):
-# the stack now rises over the card while it is up, and back down after.
-func test_the_toasts_rise_over_the_xp_card_and_settle_after() -> void:
+# The card and the toast stack both come up from the foot. The test bot
+# (LayoutCheck) found the card drawn over two toasts, both cut off (10 Dec 2026),
+# and lifting them whenever it was up put them on the Lost a run button once they
+# had moved to the foot's middle (30 Dec 2026). So they never overlap, and the
+# stack rises only when the card stands in its column.
+func test_the_toasts_and_the_xp_card_never_overlap() -> void:
 	Page.open_at_first_offering(_ui)
 	_ui.pick(0)
-	assert_eq(_ui._toasts._bottom_inset, 0.0, "nothing at the foot to start with")
+	_ui._toasts.clear()
+	Notifications.announce("one line")
+	Notifications.announce("and another")
 	var pop = _ui.show_xp_gain(10, 40, 10, 40)
 	await wait_seconds(0.5)       # slid up (XpPopup.SLIDE), and holding for seconds yet
 	var card: Rect2 = pop._card.get_global_rect()
-	var view: Rect2 = pop.get_viewport_rect()
-	assert_almost_eq(_ui._toasts._bottom_inset, view.end.y - card.position.y, 1.0,
-		"the stack stands on the card's top edge")
+	assert_true(card.has_area(), "the card is up")
+	assert_false(card.intersects(_ui._toasts._stack.get_global_rect()),
+		"card %s, toasts %s" % [card, _ui._toasts._stack.get_global_rect()])
+	assert_eq(_ui._toasts._bottom_inset, 0.0, "beside the card, so they stay at the foot")
+	# …and with the card in their column they stand on its top edge.
+	_ui._toasts.set_lane(card.position.x, card.size.x)
+	await wait_process_frames(2)
+	var foot: float = pop.get_viewport_rect().end.y - card.position.y
+	_ui._on_xp_foot(foot)
+	assert_almost_eq(_ui._toasts._bottom_inset, foot, 1.0, "the stack stands on the card's top edge")
 	pop.queue_free()
 	await wait_process_frames(2)
 	assert_eq(_ui._toasts._bottom_inset, 0.0, "and goes back down when the card goes")
