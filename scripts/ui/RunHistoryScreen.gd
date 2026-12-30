@@ -22,6 +22,8 @@ signal finished
 signal handed_to_map
 
 const COVER := Vector2(84, 112)
+# How far a cover's tier badge stands outside its corner (UITheme.attach_tier_badge).
+const BADGE_ROOM := int(ceil(UITheme.TIER_BADGE_H * UITheme.TIER_BADGE_OUT))
 const ARROW_W := 26.0
 
 var _atlas: MapView = null       # the map underneath, if one was opened with us
@@ -148,13 +150,19 @@ func _run_row(run: Dictionary) -> Control:
 	var strip_scroll := ScrollContainer.new()
 	strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	strip_scroll.custom_minimum_size.y = COVER.y + 34
+	strip_scroll.custom_minimum_size.y = COVER.y + 34 + BADGE_ROOM
 	strip_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(strip_scroll)
 
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", UITheme.GAP_NONE)
-	strip_scroll.add_child(strip)
+	# Room for the tier badge, which stands half outside its cover's corner: the
+	# scroller clips, and cut every badge in half (as RunOverScreen's strip did).
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_top", BADGE_ROOM)
+	pad.add_theme_constant_override("margin_right", BADGE_ROOM)
+	strip_scroll.add_child(pad)
+	pad.add_child(strip)
 
 	var path: Array = run.get("path", [])
 	var amulet := StringName(String(run.get("amulet", "")))

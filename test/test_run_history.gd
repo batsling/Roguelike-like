@@ -179,3 +179,25 @@ func test_framing_unknown_games_is_refused() -> void:
 		return
 	assert_false(atlas.frame_games(["not_a_game", "also_not"]),
 		"a route the sky doesn't hold frames nothing")
+
+# A RANKED COVER'S BADGE IS WHOLE. It stands half outside the cover's corner, and
+# the strip's scroller cut that half off.
+func test_a_ranked_covers_badge_is_not_cut_by_the_strip() -> void:
+	var id: StringName = Data.all_games()[0].id
+	var was: Array = TierList.tiers.duplicate(true)
+	TierList.place(id, 0)
+	GameStats.runs = [{"path": [String(id)], "won": false, "character": "ironclad"}]
+	var screen = HISTORY.new()
+	add_child_autofree(screen)
+	await wait_process_frames(4)
+	var checked: int = 0
+	for sc in screen.find_children("*", "ScrollContainer", true, false):
+		if (sc as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+			continue
+		for art in sc.find_children("*", "TextureRect", true, false):
+			for badge in art.get_children():
+				checked += 1
+				assert_true(sc.get_global_rect().encloses((badge as Control).get_global_rect()),
+					"badge %s inside %s" % [(badge as Control).get_global_rect(), sc.get_global_rect()])
+	TierList.tiers = was
+	assert_gt(checked, 0, "there was a badge to look at")

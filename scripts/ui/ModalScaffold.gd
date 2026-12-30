@@ -40,6 +40,17 @@ const DEFAULT_SIZE := Vector2(900, 560)
 # the main menu's modals and the Collection are unaffected.
 static var reserved_top: float = 0.0
 
+# The strip as `node` has to reckon with it: nothing when the node is drawn over the
+# bar, the bar's height when it is drawn under it. For a screen that opens both ways
+# — the Tier List is full-screen off the menu and off the run's own menu, and stands
+# on the haul's layer when a rating there opens it, which put its title behind the bar.
+static func strip_over(node: Node) -> float:
+	var at: Node = node
+	while at != null and not (at is CanvasLayer):
+		at = at.get_parent()
+	var layer: int = (at as CanvasLayer).layer if at != null else 0
+	return reserved_top if layer < UITheme.Layer.HEADER else 0.0
+
 # The screen minus the reserved strip: where a modal is allowed to be, and how
 # big it may get. `basis` is any Control in the tree, used to reach the viewport.
 static func free_rect(basis: Control) -> Rect2:

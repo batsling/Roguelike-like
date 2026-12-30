@@ -1691,9 +1691,16 @@ func show_xp_gain(gfrom: int, gto: int, cfrom: int, cto: int) -> Control:
 	_xp_popup.foot_changed.connect(_on_xp_foot)
 	return _xp_popup
 
+#
+# ONLY WHEN THEY SHARE IT. The toasts moved to the foot's middle (19 Dec 2026) and
+# the card stands in the corner, so on an ordinary canvas they do not meet — and
+# the lift put the toasts on the Lost a run button every time a goal was ticked.
 func _on_xp_foot(px: float) -> void:
-	if _toasts != null and is_instance_valid(_toasts):
-		_toasts.set_bottom_inset(px)
+	if _toasts == null or not is_instance_valid(_toasts):
+		return
+	var meets: bool = _xp_popup != null and is_instance_valid(_xp_popup) \
+		and _toasts.reaches(_xp_popup.card_rect())
+	_toasts.claim_foot(&"xp", px if meets else 0.0)
 
 # WHILE A RANK-UP'S REWARD IS HELD FOR THE WHEEL (RankRewardQueue): a game in
 # play, the report resolving, the haul not opened yet, and the haul's summary page
@@ -5293,8 +5300,9 @@ func _take_return_choice(index: int) -> void:
 # the floor) without leaving the screen first.
 #
 # So the page PEEKS: every covering layer is hidden, the board underneath is the
-# real one with every hover and drag it always had, and a bar in the top-right
-# corner says what is going on and has the way Back. Two doors in:
+# real one with every hover and drag it always had. A plain look at the board has
+# a bar in the top-right corner with the way Back; an aim has its own Cancel and
+# gets no bar (`_build_peek_bar`). Two doors in:
 #
 #   * the ⚔ COMBAT button, top right, shown whenever something covers the board;
 #   * anything that ARMS the board while it is covered — a throw, a weapon, a
@@ -5327,7 +5335,7 @@ func board_covered() -> bool:
 	return not _covering_layers().is_empty()
 
 func is_peeking() -> bool:
-	return _peek_bar != null
+	return not _peeked.is_empty()
 
 # Show the board: hide what covers it and put the Back bar up. `for_aim` when an
 # aim armed it, so the screens come back on their own when the aim is done.
@@ -5345,13 +5353,20 @@ func peek_board(for_aim: bool = false) -> void:
 	for l in cover:
 		(l as CanvasLayer).visible = false
 	_peek_for_aim = for_aim
+	_paint_peek_bar()
+
+# The bar is for a look at the board, not for an aim. An armed aim already says
+# what it is and has its own way out — the board's strip ("Throw Fizzy Potion: ✕
+# Cancel"), or a pick's banner — and Cancel brings the screen back as Back did.
+# With the bar as well there were two cancels, or three prompts for one click, and
+# the bar stood over the pack's name and count to do it.
+func _build_peek_bar() -> void:
 	_ensure_peek_layer()
 	_peek_bar = PanelContainer.new()
 	_peek_bar.name = "BoardPeekBar"
 	# Its layer is its own, and a theme does not cross a CanvasLayer.
 	UITheme.dress(_peek_bar)
 	_peek_layer.add_child(_peek_bar)
-	_paint_peek_bar()
 
 # Put the covering screens back.
 func end_peek() -> void:
@@ -5387,8 +5402,13 @@ func _ensure_peek_layer() -> void:
 	add_child(_peek_layer)
 
 func _paint_peek_bar() -> void:
-	if _peek_bar == null or not is_instance_valid(_peek_bar):
+	if _peek_for_aim:
+		if _peek_bar != null and is_instance_valid(_peek_bar):
+			_peek_bar.queue_free()
+		_peek_bar = null
 		return
+	if _peek_bar == null or not is_instance_valid(_peek_bar):
+		_build_peek_bar()
 	for c in _peek_bar.get_children():
 		_peek_bar.remove_child(c)
 		c.queue_free()
@@ -5398,14 +5418,13 @@ func _paint_peek_bar() -> void:
 	row.add_theme_constant_override("separation", UITheme.GAP)
 	_peek_bar.add_child(row)
 	var label := Label.new()
-	label.text = "⚔ Choose a target" if _peek_for_aim else "⚔ The battlefield"
+	label.text = "⚔ The battlefield"
 	label.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)
 	var back := UITheme.confirm_button("◀ Back", Vector2(0, 30), UITheme.FONT_BODY)
 	back.name = "PeekBack"
-	back.tooltip_text = ("Put the target away and go back to the screen you used it from."
-		if _peek_for_aim else "Go back to the screen you were on.")
+	back.tooltip_text = "Go back to the screen you were on."
 	back.pressed.connect(_peek_back)
 	row.add_child(back)
 	_place_top_right(_peek_bar)

@@ -953,3 +953,113 @@ func test_the_off_field_label_stands_by_the_body_that_waits() -> void:
 				assert_false(Rect2(0, y, 10, BattlefieldView.OFFGRID_LABEL_H - 0.5).intersects(
 					Rect2(0, c.position.y, 10, BattlefieldView.OFFGRID_TOKEN - 0.5)),
 					"and not over a waiting body")
+
+# --- the critical look (30 Dec 2026): faults found by eye, held by number ------
+
+# A TIER LIST OPENED BY A RATING stands on the haul's layer, under the run's
+# header, and its title and Close were behind the bar.
+func test_the_tier_list_clears_a_header_drawn_over_it() -> void:
+	var was: float = ModalScaffold.reserved_top
+	ModalScaffold.reserved_top = 62.0
+	var tops: Dictionary = {}
+	for layer_no in [UITheme.Layer.POST_COMBAT, UITheme.Layer.FULL_SCREEN]:
+		var layer := CanvasLayer.new()
+		layer.layer = layer_no
+		add_child_autofree(layer)
+		var s := TierListScreen.open(layer)
+		await wait_process_frames(2)
+		for c in s.get_children():
+			if c is PanelContainer:
+				tops[layer_no] = (c as Control).get_global_rect().position.y
+	ModalScaffold.reserved_top = was
+	assert_gte(float(tops[UITheme.Layer.POST_COMBAT]), 62.0, "below the bar it is drawn under")
+	assert_eq(float(tops[UITheme.Layer.FULL_SCREEN]), 32.0, "and at the top when it covers the bar")
+
+# THE TOASTS RISE ONLY OVER WHAT THEY STAND ON. The XP card is in the corner and
+# the toasts are in the middle, so lifting them for it put them on Lost a run.
+func test_the_toasts_rise_only_for_what_stands_in_their_column() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child_autofree(host)
+	var toasts := NotificationToasts.new()
+	host.add_child(toasts)
+	await wait_process_frames(2)
+	assert_false(toasts.reaches(Rect2(884, 580, 380, 124)), "the XP card at 1280 is beside them")
+	assert_true(toasts.reaches(Rect2(700, 580, 380, 124)), "a card over their column is not")
+	var rest: float = toasts._stack.offset_bottom
+	toasts.claim_foot(&"xp", 130.0)
+	toasts.claim_foot(&"pick", 70.0)
+	assert_eq(toasts._stack.offset_bottom, rest - 130.0, "they clear the taller of two")
+	toasts.claim_foot(&"xp", 0.0)
+	assert_eq(toasts._stack.offset_bottom, rest - 70.0, "then the one still standing")
+	toasts.claim_foot(&"pick", 0.0)
+	assert_eq(toasts._stack.offset_bottom, rest, "then come back down")
+
+func test_a_picks_banner_lifts_the_toasts_while_it_stands() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child_autofree(host)
+	var toasts := NotificationToasts.new()
+	host.add_child(toasts)
+	var pick: Node = load("res://scripts/redesign2/OwnedPick.gd").new()
+	pick.setup({"candidates": [1, 2], "verb": "remove", "noun": "enemy", "where": "on the board"})
+	host.add_child(pick)
+	await wait_process_frames(3)
+	var banner: Control = pick.find_child("PickBanner", true, false)
+	assert_not_null(banner)
+	assert_lt(toasts._stack.get_global_rect().end.y, banner.get_global_rect().position.y,
+		"the toasts stand above the banner")
+	pick.free()
+	assert_eq(toasts._bottom_inset, 0.0, "and come down when it goes")
+
+# EVERY BODY'S NUMBERS FIT ITS OWN SQUARE on the smallest board cell.
+func test_a_bodys_numbers_fit_the_smallest_cell() -> void:
+	for texts in [["♥1", "⚔4"], ["♥2", "⚔9"]]:
+		var font: int = BattlefieldView.fit_stat_font(texts, BattlefieldView.CELL_MIN,
+			BattlefieldView.stat_badge_font(BattlefieldView.CELL_MIN))
+		assert_lte(BattlefieldView.stat_row_width(texts, font), float(BattlefieldView.CELL_MIN),
+			"%s at %dpx" % [texts, font])
+
+# NOTHING TO SCROLL, NO SCROLL BAR: Settings asked for 18px more than it was given
+# at 720p, with room to spare round the panel.
+func test_settings_shows_its_whole_page_at_720p() -> void:
+	var host := Control.new()
+	host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.theme = UITheme.shared()
+	add_child_autofree(host)
+	var m = load("res://scripts/ui/SettingsModal.gd").open(host)
+	await wait_process_frames(6)
+	var scroll: ScrollContainer = null
+	for sc in m.find_children("*", "ScrollContainer", true, false):
+		scroll = sc
+		break
+	assert_false(scroll.get_v_scroll_bar().visible, "the page is %d tall in a scroll of %d" % [
+		scroll.get_child(0).get_combined_minimum_size().y, scroll.size.y])
+	_assert_fits("Settings", m)
+	m.queue_free()
+
+# ONE WORD, ONE LINE: "Unranked" broke as "Unranke / d" at 720p.
+func test_the_unranked_label_fits_its_cell() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var s := TierListScreen.open(layer)
+	await wait_process_frames(3)
+	var seen: int = 0
+	for l in s.find_children("*", "Label", true, false):
+		if (l as Label).text != "Unranked":
+			continue
+		seen += 1
+		assert_eq((l as Label).get_line_count(), 1)
+		assert_gte((l as Label).get_theme_font_size("font_size"), 9, "and big enough to read")
+		assert_lte((l as Control).get_parent_control().size.x,
+			s._label_w(s._scale) + 1.0, "in a cell as wide as the others")
+	assert_eq(seen, 1)
+
+func test_the_death_card_leaves_out_the_twitch_reminder() -> void:
+	var was: Array = GameLog.messages.duplicate(true)
+	GameLog.messages.clear()
+	for t in ["one", "two", "three", "four", "📺  Twitch category → Hades"]:
+		GameLog.add(t)
+	assert_eq(load("res://scripts/redesign2/DeathCard.gd").recent_lines(),
+		["one", "two", "three", "four"], "the last four things that happened")
+	GameLog.messages.assign(was)

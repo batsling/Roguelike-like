@@ -121,7 +121,7 @@ custom_minimum_size = Vector2(1180, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/h_separation = 24
-theme_override_constants/v_separation = 4
+theme_override_constants/v_separation = 16
 alignment = 1
 
 [node name="StartRunBtn" type="Button" parent="Below/PlayList"]
@@ -155,7 +155,7 @@ custom_minimum_size = Vector2(1180, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/h_separation = 24
-theme_override_constants/v_separation = 4
+theme_override_constants/v_separation = 16
 alignment = 1
 
 [node name="CollectionBtn" type="Button" parent="Below/ExtrasList"]

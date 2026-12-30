@@ -31,6 +31,9 @@ const UNRANKED_COLOR := Color(UITheme.BORDER * 1.25, 1.0)
 
 const TILE_SIZE := Vector2(88, 104)
 const LABEL_CELL := Vector2(96, 100)
+# …though never too narrow for "Unranked" at a size that can be read (_label_w).
+const LABEL_MIN_W := 48.0
+const UNRANKED_FONT_MIN := 9
 const DETAIL_W := 306.0
 
 # THE WHOLE BOARD, ON ONE SCREEN. A tier list you have to scroll is a tier list
@@ -166,7 +169,7 @@ func _build_shell() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.offset_left = 36
-	panel.offset_top = 32
+	panel.offset_top = 32 + ModalScaffold.strip_over(self)
 	panel.offset_right = -36
 	panel.offset_bottom = -32
 	panel.add_theme_stylebox_override("panel",
@@ -404,7 +407,7 @@ func _board_space() -> Vector2:
 # of wrapped tiles, and the slab's height is however many lines the tiles wrap onto.
 func _board_height(width: float, s: float) -> float:
 	var tile: Vector2 = TILE_SIZE * s
-	var zone_w: float = width - LABEL_CELL.x * s - ROW_SEP - ZONE_PAD * 2.0
+	var zone_w: float = width - _label_w(s) - ROW_SEP - ZONE_PAD * 2.0
 	var per_line: int = maxi(1, int(floor((zone_w + TILE_SEP) / (tile.x + TILE_SEP))))
 	var total: float = 0.0
 	var rows: Array = []
@@ -482,8 +485,16 @@ func _build_unranked_row(game_ids: Array) -> Control:
 	lbl.text = "Unranked"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", _font(15, 9))
+	# One word on one line, at the largest size that fits the cell: wrapped, a small
+	# window broke it as "Unranke / d".
+	var face: Font = UITheme.tight_font()
+	var font_px: int = _font(15, 9)
+	var room: float = _label_w(_scale) - 2.0 * (maxi(2, _font(4, 2)) + 1)
+	while font_px > UNRANKED_FONT_MIN and face.get_string_size(lbl.text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x > room:
+		font_px -= 1
+	lbl.add_theme_font_override("font", face)
+	lbl.add_theme_font_size_override("font_size", font_px)
 	lbl.add_theme_color_override("font_color", UITheme.TEXT)
 	label_cell.add_child(lbl)
 	row.add_child(label_cell)
@@ -491,10 +502,14 @@ func _build_unranked_row(game_ids: Array) -> Control:
 	row.add_child(_build_zone(-1, game_ids, UITheme.BORDER))
 	return row
 
+# How wide every row's label cell is at scale `s` (LABEL_MIN_W).
+func _label_w(s: float) -> float:
+	return maxf(LABEL_CELL.x * s, LABEL_MIN_W)
+
 # A row's label cell: the full cell, or the short lane's height when the row is
 # empty (EMPTY_ROW_H).
 func _label_cell_size(game_ids: Array) -> Vector2:
-	return Vector2(LABEL_CELL.x * _scale,
+	return Vector2(_label_w(_scale),
 		LABEL_CELL.y * _scale if not game_ids.is_empty() else _empty_row_h(_scale))
 
 # The drop target for one row, on its own recessed slab so an empty tier still

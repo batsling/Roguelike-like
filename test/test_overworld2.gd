@@ -2997,6 +2997,8 @@ func test_a_covered_board_raises_no_combat_button() -> void:
 	cover.queue_free()
 
 func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> void:
+	await wait_frames(3)
+	var stood: Vector2 = _ui._board._field.global_position
 	# Pommel Strike off the reward screen: the target was armed on a board nobody
 	# could see. Now the board is shown for the aim, and the screen comes back when
 	# the aim is done.
@@ -3015,7 +3017,16 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 		return
 	assert_false(cover.visible, "the board is shown for the aim")
 	assert_true(_ui._peek_for_aim)
+	# ONE PROMPT, ONE CANCEL: the board's strip has both, so no bar over the pack.
+	assert_null(_ui.find_child("BoardPeekBar", true, false), "no second way back")
+	assert_true(_ui._board.aim_btn.visible, "the strip's Cancel is the way out")
+	await wait_frames(3)
+	assert_eq(_ui._board._field.global_position, stood, "and arming it does not move the board")
+	assert_gt(_ui._board._badge_layer.get_index(), _ui._board._arrow_layer.get_index(),
+		"the bodies' numbers stand over the lit squares")
 	_ui._board.disarm()
+	assert_gt(_ui._board._arrow_layer.get_index(), _ui._board._badge_layer.get_index(),
+		"and under the push arrows once the aim is away")
 	await wait_process_frames(3)
 	assert_true(cover.visible, "and the screen it came from is back once the aim is put away")
 	assert_false(_ui.is_peeking())

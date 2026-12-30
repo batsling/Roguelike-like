@@ -180,7 +180,7 @@ func _build_ui() -> void:
 
 	# Fitted once laid out: the scroll claims no height of its own, so it is
 	# handed the page's, capped at what the window leaves.
-	_fit_scroll.call_deferred(scroll, cols)
+	_fit_scroll.call_deferred(scroll, cols, panel)
 
 	var footer := HBoxContainer.new()
 	var gap := Control.new()
@@ -194,11 +194,16 @@ func _build_ui() -> void:
 	footer.add_child(close_btn)
 	page.add_child(footer)
 
-func _fit_scroll(scroll: ScrollContainer, content: Control) -> void:
-	if not is_instance_valid(scroll) or not is_instance_valid(content):
+func _fit_scroll(scroll: ScrollContainer, content: Control, panel: Control) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(content) or not is_instance_valid(panel):
 		return
-	# Title, footer, gaps and margins: what the panel spends that isn't the page.
-	var cap: float = get_viewport_rect().size.y - 48 - 40 - 140
+	# Title, footer, gaps and margins: what the panel spends that isn't the page,
+	# MEASURED with the page at nothing. A guess of 180 here was some 40 over, which
+	# at 720p gave a page 18px taller than its cap a scroll bar, and cut the last
+	# line of Developer mode in half with room to spare round the panel.
+	scroll.custom_minimum_size.y = 0.0
+	var chrome: float = panel.get_combined_minimum_size().y
+	var cap: float = get_viewport_rect().size.y - 24 * 2 - chrome
 	scroll.custom_minimum_size.y = clampf(content.get_combined_minimum_size().y, 120.0, maxf(120.0, cap))
 
 # --- display ----------------------------------------------------------------

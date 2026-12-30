@@ -1431,8 +1431,9 @@ func aim_hint() -> String:
 			# a wand is zapped, never thrown (docs/wands-design.md §4.2).
 			return "%s %s %s:" % [LootSystem.glyph(throwing_loot), _aim_verb(throwing_loot),
 				LootSystem.display_name(throwing_loot)]
-		&"pick":
-			return "%s — click a body:" % String(body_pick.verb).capitalize()
+		# A PICK SAYS NOTHING HERE: its own banner (OwnedPick) reads "Click 1 enemy on
+		# the board to remove" and carries the way out, and the strip saying it a
+		# second time pushed the board down a row to do it.
 	return ""
 
 # The CELLS a ground-aimed thing could be pointed at right now: every square of
@@ -1685,6 +1686,7 @@ func refresh_toolbar() -> void:
 	if _toolbar != null:
 		_toolbar.visible = (_hint_label != null and _hint_label.visible) \
 			or (aim_btn != null and aim_btn.visible)
+		_pressure_panel.modulate.a = 0.0 if _toolbar.visible else 1.0
 
 	# An icon and a number; "✕" while armed, because the button is then the way
 	# out. Gone at zero, and stood aside while an item or a throw is aiming (arming
@@ -1728,9 +1730,22 @@ func _build() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", UITheme.GAP_WIDE)
 	add_child(outer)
-	outer.add_child(_build_pressure_bar())
-	_toolbar = _build_battle_toolbar()
-	outer.add_child(_toolbar)
+	# THE AIM'S STRIP STANDS OVER THE DIFFICULTY PLATE, not under it. As a row of its
+	# own it pushed the board down 48px the moment a throw was armed: the square the
+	# player was about to click moved, and an 8-row board's bottom row went off the
+	# page (30 Dec 2026). Both share one slot; the plate keeps its room and fades.
+	var head := MarginContainer.new()
+	head.name = "HeadSlot"
+	outer.add_child(head)
+	head.add_child(_build_pressure_bar())
+	_toolbar = PanelContainer.new()
+	_toolbar.name = "AimStrip"
+	_toolbar.visible = false
+	_toolbar.add_theme_stylebox_override("panel", UITheme.flat(UITheme.PANEL, 6, 5, 1, UITheme.ACCENT))
+	var strip: Control = _build_battle_toolbar()
+	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_toolbar.add_child(strip)
+	head.add_child(_toolbar)
 	_battlefield = HBoxContainer.new()
 	_battlefield.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	_battlefield.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -3206,7 +3221,20 @@ func target_cells() -> Array:
 func _refresh_aim_cells() -> void:
 	if _arrow_layer == null:
 		return
-	for cell in target_cells():
+	var cells: Array = target_cells()
+	# THE NUMBERS STAND OVER THE LIT SQUARES, UNDER THE PUSH ARROWS. The arrow layer
+	# is the last on the board, and the lit squares share it: each square's gold rim
+	# was struck through the ♥ and ⚔ of the body above it, at the one moment the
+	# player is choosing by them. The badges take no clicks, so standing them over
+	# the picker costs it nothing.
+	if _badge_layer != null and _badge_layer.get_parent() == _arrow_layer.get_parent():
+		var field: Node = _arrow_layer.get_parent()
+		if cells.is_empty():
+			field.move_child(_arrow_layer, -1)
+		else:
+			field.move_child(_arrow_layer, _badge_layer.get_index()
+				- (1 if _arrow_layer.get_index() < _badge_layer.get_index() else 0))
+	for cell in cells:
 		var btn := HoverButton.new()
 		btn.position = _cell_pos(cell.y, cell.x)
 		btn.size = Vector2(_cell, _cell)
@@ -4579,10 +4607,19 @@ static func stat_badge_font(cell: int) -> int:
 	return UITheme.FONT_BODY
 
 # The largest font, from `start` down to FONT_TINY, at which a row of stat
-# badges reading `texts` fits across `width` px (each pill's 4px side margins and
+# badges reading `texts` fits across `width` px (each pill's side margins and
 # the row's hairline gaps included). FONT_TINY when nothing fits — the floor is
 # what keeps the numbers readable at all.
-const STAT_PILL_PAD := 10    # 4px content margin each side, plus the 1px rim each side
+#
+# A SMALL FONT TAKES A TIGHTER PILL. On an 8-row board the cells are at CELL_MIN
+# (44px), and "♥1" beside "⚔4" was 51px wide at FONT_TINY with the roomy margin:
+# every body's damage hung over the square to its right, on exactly the boards
+# with a body in it.
+const STAT_PILL_MARGIN := 4
+const STAT_PILL_MARGIN_SMALL := 1
+static func stat_pill_margin(font_size: int) -> int:
+	return STAT_PILL_MARGIN if font_size > UITheme.FONT_SMALL else STAT_PILL_MARGIN_SMALL
+
 static func stat_row_width(texts: Array, font_size: int) -> float:
 	var font: Font = UITheme.glyph_font()
 	if font == null:
@@ -4592,7 +4629,8 @@ static func stat_row_width(texts: Array, font_size: int) -> float:
 		# As it will stand: a worn Health or damage icon is laid over room a little
 		# wider than the glyph it replaces (Cosmetics.roomed).
 		total += font.get_string_size(Cosmetics.roomed(String(t), font, font_size, true),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + STAT_PILL_PAD
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
+			+ (stat_pill_margin(font_size) + 1) * 2   # the margin and the 1px rim, each side
 	return total
 
 static func fit_stat_font(texts: Array, width: float, start: int) -> int:
@@ -4628,8 +4666,8 @@ func _stat_badge(text: String, accent: Color, font_size: int) -> BadgeText:
 	l.add_theme_constant_override("outline_size", 2)
 	var pill := UITheme.flat(Color(UITheme.WELL, 0.9), 4, 0, 1,
 		accent.lerp(UITheme.BG, 0.25))
-	pill.content_margin_left = 4
-	pill.content_margin_right = 4
+	pill.content_margin_left = stat_pill_margin(font_size)
+	pill.content_margin_right = stat_pill_margin(font_size)
 	l.add_theme_stylebox_override("normal", pill)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l

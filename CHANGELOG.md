@@ -11,6 +11,28 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **A critical look at every screen (30 Dec 2026).** The owner: "do some more tests and
+  be more critical with design and visuals". Every menu and run screen photographed and
+  gone over; what was plainly wrong is fixed here, what is a matter of taste went back
+  to the owner as questions.
+  - **Aiming says itself once.** A throw off another screen had two cancels (a bar over
+    the pack and the board's own strip) and a pick had three prompts. Now it is the
+    strip, or the pick's banner. The strip stands in the DIFFICULTY plate's place, so
+    arming no longer pushes the board down, which on 8 rows put the last one off the page.
+  - **A body's ♥ and ⚔ fit its square on a big board**, and stand over the lit squares
+    while you aim instead of having the gold rims drawn through them.
+  - **The toasts rise only for what they stand on.** They climbed over the Lost a run
+    button for an XP card that is nowhere near them, and hid behind a pick's banner.
+  - **The Tier List opened by a rating** had its title and Close behind the run's header.
+    "Unranked" is one word on one line.
+  - **Tier badges in Run History are whole**; the run over screen has a scroll bar only
+    when the road runs off it; Settings shows its whole page at 720p; the two rows of
+    Extras no longer touch; Antonio Belpaese's name is spelled out in the picker.
+  - **The reward screen's relics take the width the pack does not**, rather than leaving
+    a band of nothing down the right.
+  - **The death card's "What happened" leaves out the Twitch reminder**, and a curse card
+    is not labelled a curse twice.
+
 - **A Dash is searched and sorted like the Collection (30 Dec 2026).** The owner: "On a
   large dash I'd like the player to be able to choose whichever they want so let's
   make sure there's a search bar and the same sorting options as the collection

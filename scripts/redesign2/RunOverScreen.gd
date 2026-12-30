@@ -294,10 +294,10 @@ func _route_strip() -> Control:
 	col.add_child(head_row)
 
 	var scroller := ScrollContainer.new()
-	# ALWAYS, not AUTO. The bar is how the player knows there is more road off the
-	# right-hand edge, and an AUTO bar that appears only on long runs is a control
-	# that is missing exactly until the moment it is load-bearing.
-	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	# AUTO: the bar says there is more road off the right-hand edge, so it is there
+	# when there is. It used to be always drawn, and on a road that fits it was a
+	# solid orange line across the panel that read as a full progress bar.
+	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroller.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroller.custom_minimum_size.y = COVER.y + 52 + BADGE_ROOM
 	scroller.size_flags_horizontal = Control.SIZE_EXPAND_FILL

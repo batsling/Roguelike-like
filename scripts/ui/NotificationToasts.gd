@@ -60,6 +60,9 @@ const PAD_Y := 4
 const BOTTOM_MARGIN := 6.0
 const SIDE_MARGIN := 16.0
 
+# How something with no page to ask (OwnedPick) finds the stack, to claim the foot.
+const GROUP := &"notification_toasts"
+
 var _stack: VBoxContainer
 
 # What is already standing at the foot of the screen, in pixels, that the stack
@@ -73,6 +76,7 @@ func _ready() -> void:
 	# Animate even while the tree is paused (e.g. backpack open / action
 	# overlay) so a toast fired just before a pause still resolves.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(GROUP)
 	# Offsets as well as anchors: set_anchors_preset keeps the current offsets by
 	# default, so a layer built in code (size 0 at that moment) would stay 0 wide and
 	# park its top-right-anchored stack off the left edge of the screen.
@@ -125,8 +129,25 @@ func set_lane(left: float, width: float) -> void:
 				(l as Label).custom_minimum_size.x = maxf(0.0, width - float(l.get_meta(&"lane_less")))
 
 # Lift the stack clear of whatever else is standing at the foot of the screen.
-# Called by the overworld as its shop pointer comes and goes; 0 puts the stack
-# back on the bottom margin.
+# 0 puts the stack back on the bottom margin. Two things can stand there at once
+# (the XP card and a pick's banner), so each claims its height under its own name
+# and the stack clears the taller.
+var _foot_claims: Dictionary = {}
+
+func claim_foot(who: StringName, px: float) -> void:
+	if px > 0.0:
+		_foot_claims[who] = px
+	else:
+		_foot_claims.erase(who)
+	set_bottom_inset(_foot_claims.values().max() if not _foot_claims.is_empty() else 0.0)
+
+# Whether `rect` stands in the stack's column, a gap's breadth included.
+func reaches(rect: Rect2) -> bool:
+	if _stack == null or not is_instance_valid(_stack) or not rect.has_area():
+		return false
+	var mine: Rect2 = _stack.get_global_rect().grow(UITheme.GAP)
+	return rect.position.x < mine.end.x and rect.end.x > mine.position.x
+
 func set_bottom_inset(px: float) -> void:
 	var want: float = maxf(0.0, px)
 	if is_equal_approx(want, _bottom_inset):
