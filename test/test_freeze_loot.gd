@@ -8,7 +8,7 @@ const Fixtures := preload("res://test/helpers/fixtures.gd")
 #   Ice Cubes (Mewgenics)         weapon  — an enemy in the front 3 columns: Stun 1, Freeze 1
 #   Potion of Frost (Pixel Dungeon), Rare — drunk +5 Freeze to you; thrown +5 Freeze to
 #                                 the enemy there, THEN the Ice tile on that square
-# Both chances roll through Luck (Stats.roll_chance), so a run piled high with Luck
+# Both chances roll through Luck (Stats.roll_chance), so a run piled high with Luck (400)
 # is all but certain to hit and one piled low all but certain to miss — which is how
 # these tests take the coin out of it.
 
@@ -58,7 +58,7 @@ func test_the_four_pieces_are_in_the_catalog() -> void:
 
 func test_ice_cube_freezes_a_random_enemy_when_a_game_starts() -> void:
 	Fixtures.trinket(self, &"ice_cube", 0)
-	GameState.luck = 40          # twenty sure rerolls: a 20% roll all but lands
+	GameState.luck = 400         # 200 sure rerolls: at 40, a 20% roll still missed 1 time in 100
 	var inst: int = Fixtures.choose_solo(_enemy())
 	GameState.fire_run_item_triggers("game_started", {})
 	assert_eq(_freeze_of(inst), 1, "the one body on the board gained +1 Freeze")
@@ -72,7 +72,7 @@ func test_ice_cube_reaches_the_bodies_the_picked_game_brought() -> void:
 	var ui = OVERWORLD.instantiate()
 	add_child_autofree(ui)
 	Fixtures.trinket(self, &"ice_cube", 0)
-	GameState.luck = 40
+	GameState.luck = 400
 	ui.choose_start(0)
 	var frozen: int = 0
 	for e in GameLoop2.stack:
@@ -90,7 +90,7 @@ func test_ice_cube_misses_when_its_luck_is_out() -> void:
 
 func test_ring_of_frost_freezes_the_enemy_that_hits_you() -> void:
 	Fixtures.trinket(self, &"ring_of_frost", 0)
-	GameState.luck = 40
+	GameState.luck = 400
 	var inst: int = Fixtures.choose_solo(_enemy())
 	GameLoop2.entry_for(inst)["abilities"] = []
 	Fixtures.park(inst, Vector2i(1, 0))
@@ -101,7 +101,7 @@ func test_ring_of_frost_freezes_the_enemy_that_hits_you() -> void:
 
 func test_ring_of_frost_leaves_a_body_that_did_not_swing() -> void:
 	Fixtures.trinket(self, &"ring_of_frost", 0)
-	GameState.luck = 40
+	GameState.luck = 400
 	var inst: int = Fixtures.choose_solo(_enemy())
 	GameLoop2.entry_for(inst)["abilities"] = []
 	Fixtures.park(inst, Vector2i(4, 0))      # too far back to reach you
