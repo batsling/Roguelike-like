@@ -49,6 +49,7 @@ Measured on the first pass (October 2026), over the 892 games on the chart:
 | Studio websites and press kits | `site` | Not measured yet. A press kit's History section is written by the studio for journalists. 6 of 8 tested had a site, and 3 a press page |
 | Reddit | `reddit` | Not measured yet. Developer AMAs and "I made…" launch posts, plus r/roguelikedev (mostly Sharing Saturday). Read through the Arctic Shift archive, which rate-limits hard (see Traps) |
 | Kickstarter campaigns | `kickstarter` | Not measured yet. A pitch says what it is like, often under an "Inspirations" heading. **Run it from your own computer**: Kickstarter refuses the cloud container |
+| Game\*Spark's developer interviews | page the special, read each interview's "influences" answer (*Game\*Spark asks every developer the question*, below) | **The best source found since Steam.** Its small-developer series always asks "are there any works that influenced this one?", so the answer is first-hand and names games. Most of the December 2026 retest's strong pairs came from it |
 | Bluesky | `bluesky`: the studio's own account (matched by the Steam developer's name), read back through posts and replies, plus a post search | **Measured once, thin but real.** Over the 386 games with one connection or none: 63 lines, one strong find (Mumpitz Games naming four chart games for Sir, We Have an Orc Problem). Most lines are publishers plugging other games, and fan accounts that share a studio's name. Uses `api.bsky.app`: `public.api.bsky.app` answers 403 from the cloud container |
 | Substack | `substack`: Substack's own search, public posts read in full | **Nothing first-hand** over the same 386 games: every hit was a journalist or newsletter writing about the game |
 | Patreon | `patreon`: finds the campaign only | **Can't be read from here**: the API returns post text empty without a login and post pages answer 403. About 13 real developer pages among 124 name matches, listed in section 5 of the candidates doc |
@@ -424,6 +425,30 @@ Among the games with no recorded influences, the studios to do this for first ar
 Realm (China), Skul, Magic Survival and Metallic Child (Korea), Super Bullet
 Break, Million Depth and Auto Rogue (Japan).
 
+### Game\*Spark asks every developer the question
+
+[Game\*Spark](https://www.gamespark.jp/)'s series 「注目インディーミニ問答」 (special 264,
+about 1,170 interviews from February 2018 on, still running) puts the same
+questions to small studios all over the world, one of them
+「本作が影響を受けた作品はありますか？」 ("are there any works that influenced this
+game?"). Special 680 is its roguelike section.
+
+- **Page the special by its full address**, slug included:
+  `https://www.gamespark.jp/special/264/recent/%E6%B3%A8%E7%9B%AE%E3%82%A4%E3%83%B3%E3%83%87%E3%82%A3%E3%83%BC%E3%83%9F%E3%83%8B%E5%95%8F%E7%AD%94?page=2`.
+  The short `/special/264/recent/` redirects and drops `?page=`, so every page
+  comes back as page 1. The first crawl lost 414 interviews that way.
+- **Read the answer, not the match.** The title and lead compare the game to
+  others in the writer's words. Only what follows the influence question and
+  the developer's name (`〇〇氏`, or the name alone) counts.
+- **Names are in Japanese or English and don't always match the sheet**:
+  アイザックの伝説 is The Binding of Isaac, 幸運の大家様 is Luck be a Landlord,
+  満月の夜 is Night of Full Moon, オムレツにそれ入れる? is Omelet You Cook.
+- **A game named elsewhere in the interview is not an influence.** "What do you
+  play?" and "who is it for?" are asked too.
+- The interviews are translated from the developer's English, so a quote here is
+  a translation back. Keep the Japanese beside it, as for any other language.
+- For a game off the chart, the same answers make good leads.
+
 ### Everyone else
 
 For interviews, web-search `"<game>" developer interview inspired`, then fetch
@@ -662,6 +687,12 @@ naming the game was found.
 
 ## Traps
 
+- **itch.io refuses the cloud container** (403 on every game page, December
+  2026). `itch` run from here reports nothing found when it has read nothing: run
+  it from your own computer. Epic's news pages and Giant Bomb refuse it too.
+  Siliconera and Niche Gamer refuse the article page but serve the same text from
+  their WordPress feed (`/wp-json/wp/v2/posts?search=`).
+
 - **Game names that are ordinary words.** Rogue, Hack, Roll, Crawl, Haste,
   Rounds, Omega and others match patch notes ("Haste now affects…"), class names
   ("the Rogue class") and "Roll the dice". `AMBIGUOUS` in the script matches them
@@ -789,3 +820,4 @@ What each pass covered, moved here from the old candidates doc when the candidat
 - **The second October upload (October 2026)**: all eighteen new games, the first batch through `influence_research.py new`, which runs the cloud-friendly scans over just the games missing from `tools/influence_researched.json`. Two weaker lines on Conquest Dark (one unconfirmed), better sources for Kingdom: New Lands → Crab God and Noita → Lumencraft, one roguelike the chart lacks (Teleglitch), and nothing first-hand for the ten new games with no connection.
 - **Your wanted list, 12 December 2026**: nine games not on the sheet (Walk Hero, Terracards, GrimKeep, Sparrow Warfare, Froguelike, Appulse, DWARRF, ArcaneBound, Antipaint), `wanted` then by hand. One weaker line, Slay the Spire → Sparrow Warfare (the designer's pitch, `waiting for game row`); the other influences named are off the chart (Space Cadet, Pokémon Pinball, Super Hot, The Seventh Seal).
 - **The third October upload (October 2026)**: all four new games. Nothing first-hand: two came with their rows and proofs, and the two with no connection (Moonsigil Atlas, Touhou: Red Empress Devil) have only journalists' comparisons.
+- **The whole chart, tested again (31 December 2026)**: all 1,030 games, for interviews and Steam posts the earlier passes missed or that came out since. Every developer Steam post was read again with a wider window, 2,800 Game\*Spark articles were crawled (its interview series is by far the best new source), then other sites' interviews, and every studio's Bluesky. About 110 new pairs, better sources for about 45 rows already on the sheet, and some 35 roguelikes off the chart as leads, all in `research/connections.csv` under this heading. Two rows look wrong: Teddy Lee says they had not played The Binding of Isaac or Spelunky before Rogue Legacy shipped. One more is in doubt: Knock on the Coffin Lid's developers say Slay the Spire "is not a source of inspiration, but a starting point". itch.io couldn't be read (403 from the cloud), and the Steam forum scan got twelve games further before being stopped; its progress is saved.
