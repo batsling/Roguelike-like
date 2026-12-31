@@ -54,6 +54,7 @@ Measured on the first pass (October 2026), over the 892 games on the chart:
 | Substack | `substack`: Substack's own search, public posts read in full | **Nothing first-hand** over the same 386 games: every hit was a journalist or newsletter writing about the game |
 | Patreon | `patreon`: finds the campaign only | **Can't be read from here**: the API returns post text empty without a login and post pages answer 403. About 13 real developer pages among 124 name matches, listed in section 5 of the candidates doc |
 | Video captions | `transcripts`, **your computer only** | Not measured yet. Reads the media doc's videos for every chart game said, with a timestamped link |
+| Public source code | clone it, then search the text (*Source files*, in the log below) | **Good for traditional roguelikes, nothing for the rest.** About 50 repositories gave 16 new pairs and 9 better sources. What paid: credits text inside the code, old version notes, design documents, manuals. Modern READMEs mostly say how to build the game |
 | Roguelike Radio | `radio` | A listening list, not a source: 180 episodes since 2011, many with one game's developer as the guest. 43 chart games are named in an episode's title or notes |
 
 **The degree-1 pass (October 2026)** went after the 335 games the map holds by a
@@ -855,3 +856,19 @@ What each pass covered, moved here from the old candidates doc when the candidat
   and in the developer's own replies under an article. `rosetta.to/u/piratesoftware/` has
   whole transcripts of developer streams. Sites that refuse this machine: itch.io, IndieDB,
   ModDB, Reddit, Epic's news, Kotaku, GameSpot, Dread Central, Niche Gamer.
+- **Source files (31 December 2026)**: every chart game with public source that could be found,
+  about 50 repositories plus POWDER's release notes, LambdaRogue's changelog and Hack's 1980s
+  READ_ME in NetBSD. 16 new pairs, 9 better sources and one lead (EvilHack and NerfHack). To do it again:
+  `git clone --depth 1 --filter=blob:limit=250k` (public repositories need no login; filtering
+  out every blob is far slower), then search with ripgrep for the influence wording **and** for
+  every chart game's name, since a credits screen is often a bare list (Transcendence's
+  `INSPIRATION[]`, Incursion's title screen). Three traps: a comment inherited from the game a
+  variant forks is not the variant's own; "if you've played NetHack or Angband" is a comparison;
+  and under the sequel rule NetHack and Angband don't go on Dungeon Crawl Stone Soup, whose code
+  borrows from both, because Linley's Crawl already had them. Nothing usable: Barony, Delver,
+  KeeperRL, Red Rogue, SNKRX (its screen names Nimble Quest and Dota Underlords, off the chart),
+  Infra Arcana, HyperRogue, PokéRogue, Rogue Legacy, GearHead, Cthangband, DoomRL, Elona,
+  CastlevaniaRL, Expedition, Strange Adventures in Infinite Space, Worlds Upon The Wind.
+  No public source found: ZMAngband, Lootplot, Touhou Crawl, Rogue-Fp, Lost Labyrinth,
+  Cardinal Quest, Spellmasons, A Robot Named Fight!, Pathos, Warsim (an empty repository).
+  Tales of Maj'Eyal's needs a login.
