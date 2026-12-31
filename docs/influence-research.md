@@ -49,10 +49,14 @@ Measured on the first pass (October 2026), over the 892 games on the chart:
 | Studio websites and press kits | `site` | Not measured yet. A press kit's History section is written by the studio for journalists. 6 of 8 tested had a site, and 3 a press page |
 | Reddit | `reddit` | Not measured yet. Developer AMAs and "I made…" launch posts, plus r/roguelikedev (mostly Sharing Saturday). Read through the Arctic Shift archive, which rate-limits hard (see Traps) |
 | Kickstarter campaigns | `kickstarter` | Not measured yet. A pitch says what it is like, often under an "Inspirations" heading. **Run it from your own computer**: Kickstarter refuses the cloud container |
+| Game\*Spark's developer interviews | page the special, read each interview's "influences" answer (*Game\*Spark asks every developer the question*, below) | **The best source found since Steam.** Its small-developer series always asks "are there any works that influenced this one?", so the answer is first-hand and names games. Most of the December 2026 retest's strong pairs came from it |
 | Bluesky | `bluesky`: the studio's own account (matched by the Steam developer's name), read back through posts and replies, plus a post search | **Measured once, thin but real.** Over the 386 games with one connection or none: 63 lines, one strong find (Mumpitz Games naming four chart games for Sir, We Have an Orc Problem). Most lines are publishers plugging other games, and fan accounts that share a studio's name. Uses `api.bsky.app`: `public.api.bsky.app` answers 403 from the cloud container |
 | Substack | `substack`: Substack's own search, public posts read in full | **Nothing first-hand** over the same 386 games: every hit was a journalist or newsletter writing about the game |
 | Patreon | `patreon`: finds the campaign only | **Can't be read from here**: the API returns post text empty without a login and post pages answer 403. About 13 real developer pages among 124 name matches, listed in section 5 of the candidates doc |
 | Video captions | `transcripts`, **your computer only** | Not measured yet. Reads the media doc's videos for every chart game said, with a timestamped link |
+| Public source code | clone it, then search the text (*Source files*, in the log below) | **Good for traditional roguelikes, nothing for the rest.** About 50 repositories gave 16 new pairs and 9 better sources. What paid: credits text inside the code, old version notes, design documents, manuals. Modern READMEs mostly say how to build the game |
+| Turn Based Lovers' interviews | the site's open feed, `turnbasedlovers.com/wp-json/wp/v2/posts?categories=9` | **Finished, nothing left in it.** It does ask every developer about influences, but only seven or so of its 51 interviews are with a chart game. Good for leads only |
+| Internet Archive | title search, then each item's own text or caption file (*Internet Archive*, in the log below) | **Manuals: nothing about influences. Talks and magazines: good.** About 45 manuals and guidebooks gave one line. The captions of 182 Roguelike Celebration talks (2018 to 2024) gave most of the finds, first-hand and readable from the cloud, where YouTube isn't |
 | Roguelike Radio | `radio` | A listening list, not a source: 180 episodes since 2011, many with one game's developer as the guest. 43 chart games are named in an episode's title or notes |
 
 **The degree-1 pass (October 2026)** went after the 335 games the map holds by a
@@ -158,6 +162,7 @@ python3 tools/influence_research.py forums    # ~1 h for the targets, English + 
 python3 tools/influence_research.py devcheck  # opens each forum hit, keeps developer-badged posts
 python3 tools/influence_research.py media     # interview videos + podcasts to listen to -> docs/influence-media.md
 python3 tools/influence_research.py status    # which candidates are in the sheet now; --tick marks them
+python3 tools/influence_research.py retest    # the next 20 games for the hand search; --mark GAME... --note "..." when done
 python3 tools/influence_research.py titles    # each game's Japanese/Chinese/Korean Steam title, ~20 min, cached; run before the scans
 python3 tools/influence_research.py itch      # itch.io pages + devlogs -> .influence_work/itch.md
 python3 tools/influence_research.py site      # studio websites + press kits -> .influence_work/site.md
@@ -236,6 +241,32 @@ interview gave Lumencraft's whole influence list. Write up what holds up as
 rows in `research/connections.csv` (`to review` for a pair of chart games, `lead`
 for a roguelike the chart lacks, `nothing found` for a game searched with
 nothing found), then `new --mark`.
+
+### Every game again, a batch at a time: `retest`
+
+The owner asked (31 December 2026) for the hand search to go round the whole
+chart over time. The scans can read all 1,030 games in a sitting; a web search
+per game can't. `research/retest.json` holds the games this round has reached,
+and `retest` prints the next ones: owned first, then the ones that influenced the
+most others, since those are the developers who got interviewed. A batch is:
+
+1. **Start from the owner's latest.** Fetch `main` and merge it into the working
+   branch (restart the branch from `main` if its pull request has merged). If
+   `tools/Research.xlsx` conflicts, take `main`'s copy: it may hold ticks. Then
+   run `python3 tools/research.py sync` before anything can rebuild it.
+2. `python3 tools/influence_research.py retest` for the next 20 games. For each,
+   search for an interview, a devlog or an AMA in the developer's own words, and
+   once in the studio's language if that isn't English. **Open the page and read
+   the quote** before using it: a search result's summary is not a source.
+3. Check each pair against the sheet and `research/connections.csv`, then write
+   rows by the rules above, under the heading `Hand search, round 2`. That
+   includes a `source check` row for a better source on a pair the sheet has.
+   Never write to `Roguelikes.xlsx`.
+4. `retest --mark` **every** game searched, with a note, whether or not it gave
+   anything. A game whose pages were all refused is not marked: say so instead.
+5. `python3 tools/research.py build`, `python3 tools/research.py check` and
+   `python3 tools/check_doc_paths.py`, then commit and push. No pull request
+   unless the owner asks.
 
 ### Interviews and podcasts: `media`
 
@@ -423,6 +454,30 @@ it was too long to be read at all. The `forums` pass searches each forum in Engl
 Among the games with no recorded influences, the studios to do this for first are: Crown Trick and Juicy
 Realm (China), Skul, Magic Survival and Metallic Child (Korea), Super Bullet
 Break, Million Depth and Auto Rogue (Japan).
+
+### Game\*Spark asks every developer the question
+
+[Game\*Spark](https://www.gamespark.jp/)'s series 「注目インディーミニ問答」 (special 264,
+about 1,170 interviews from February 2018 on, still running) puts the same
+questions to small studios all over the world, one of them
+「本作が影響を受けた作品はありますか？」 ("are there any works that influenced this
+game?"). Special 680 is its roguelike section.
+
+- **Page the special by its full address**, slug included:
+  `https://www.gamespark.jp/special/264/recent/%E6%B3%A8%E7%9B%AE%E3%82%A4%E3%83%B3%E3%83%87%E3%82%A3%E3%83%BC%E3%83%9F%E3%83%8B%E5%95%8F%E7%AD%94?page=2`.
+  The short `/special/264/recent/` redirects and drops `?page=`, so every page
+  comes back as page 1. The first crawl lost 414 interviews that way.
+- **Read the answer, not the match.** The title and lead compare the game to
+  others in the writer's words. Only what follows the influence question and
+  the developer's name (`〇〇氏`, or the name alone) counts.
+- **Names are in Japanese or English and don't always match the sheet**:
+  アイザックの伝説 is The Binding of Isaac, 幸運の大家様 is Luck be a Landlord,
+  満月の夜 is Night of Full Moon, オムレツにそれ入れる? is Omelet You Cook.
+- **A game named elsewhere in the interview is not an influence.** "What do you
+  play?" and "who is it for?" are asked too.
+- The interviews are translated from the developer's English, so a quote here is
+  a translation back. Keep the Japanese beside it, as for any other language.
+- For a game off the chart, the same answers make good leads.
 
 ### Everyone else
 
@@ -662,6 +717,12 @@ naming the game was found.
 
 ## Traps
 
+- **itch.io refuses the cloud container** (403 on every game page, December
+  2026). `itch` run from here reports nothing found when it has read nothing: run
+  it from your own computer. Epic's news pages and Giant Bomb refuse it too.
+  Siliconera and Niche Gamer refuse the article page but serve the same text from
+  their WordPress feed (`/wp-json/wp/v2/posts?search=`).
+
 - **Game names that are ordinary words.** Rogue, Hack, Roll, Crawl, Haste,
   Rounds, Omega and others match patch notes ("Haste now affects…"), class names
   ("the Rogue class") and "Roll the dice". `AMBIGUOUS` in the script matches them
@@ -789,3 +850,52 @@ What each pass covered, moved here from the old candidates doc when the candidat
 - **The second October upload (October 2026)**: all eighteen new games, the first batch through `influence_research.py new`, which runs the cloud-friendly scans over just the games missing from `tools/influence_researched.json`. Two weaker lines on Conquest Dark (one unconfirmed), better sources for Kingdom: New Lands → Crab God and Noita → Lumencraft, one roguelike the chart lacks (Teleglitch), and nothing first-hand for the ten new games with no connection.
 - **Your wanted list, 12 December 2026**: nine games not on the sheet (Walk Hero, Terracards, GrimKeep, Sparrow Warfare, Froguelike, Appulse, DWARRF, ArcaneBound, Antipaint), `wanted` then by hand. One weaker line, Slay the Spire → Sparrow Warfare (the designer's pitch, `waiting for game row`); the other influences named are off the chart (Space Cadet, Pokémon Pinball, Super Hot, The Seventh Seal).
 - **The third October upload (October 2026)**: all four new games. Nothing first-hand: two came with their rows and proofs, and the two with no connection (Moonsigil Atlas, Touhou: Red Empress Devil) have only journalists' comparisons.
+- **The whole chart, tested again (31 December 2026)**: all 1,030 games, for interviews and Steam posts the earlier passes missed or that came out since. Every developer Steam post was read again with a wider window, 2,800 Game\*Spark articles were crawled (its interview series is by far the best new source), then other sites' interviews, and every studio's Bluesky. About 110 new pairs, better sources for about 45 rows already on the sheet, and some 35 roguelikes off the chart as leads, all in `research/connections.csv` under this heading. Two rows look wrong: Teddy Lee says they had not played The Binding of Isaac or Spelunky before Rogue Legacy shipped. One more is in doubt: Knock on the Coffin Lid's developers say Slay the Spire "is not a source of inspiration, but a starting point". itch.io couldn't be read (403 from the cloud), and the Steam forum scan got twelve games further before being stopped; its progress is saved.
+- **Hand search, round 2 (from 31 December 2026)**: the whole chart again in batches of 20, through `retest`; `research/retest.json` says which games are done and what came of each. **Finished: all 1,030 games searched in 52 batches**, giving 94 new pairs and
+  133 source checks. What it taught: the well-known games gave little that was new, because
+  earlier passes had read them. The gains were in small interviews with the developer of a
+  middling game (Game\*Spark, GamesBeat, gamedeveloper.com, Automaton, 80.lv, Rogueliker)
+  and in the developer's own replies under an article. `rosetta.to/u/piratesoftware/` has
+  whole transcripts of developer streams. Sites that refuse this machine: itch.io, IndieDB,
+  ModDB, Reddit, Epic's news, Kotaku, GameSpot, Dread Central, Niche Gamer.
+- **Source files (31 December 2026)**: every chart game with public source that could be found,
+  about 50 repositories plus POWDER's release notes, LambdaRogue's changelog and Hack's 1980s
+  READ_ME in NetBSD. 16 new pairs, 9 better sources and one lead (EvilHack and NerfHack). To do it again:
+  `git clone --depth 1 --filter=blob:limit=250k` (public repositories need no login; filtering
+  out every blob is far slower), then search with ripgrep for the influence wording **and** for
+  every chart game's name, since a credits screen is often a bare list (Transcendence's
+  `INSPIRATION[]`, Incursion's title screen). Three traps: a comment inherited from the game a
+  variant forks is not the variant's own; "if you've played NetHack or Angband" is a comparison;
+  and under the sequel rule NetHack and Angband don't go on Dungeon Crawl Stone Soup, whose code
+  borrows from both, because Linley's Crawl already had them. Nothing usable: Barony, Delver,
+  KeeperRL, Red Rogue, SNKRX (its screen names Nimble Quest and Dota Underlords, off the chart),
+  Infra Arcana, HyperRogue, PokéRogue, Rogue Legacy, GearHead, Cthangband, DoomRL, Elona,
+  CastlevaniaRL, Expedition, Strange Adventures in Infinite Space, Worlds Upon The Wind.
+  No public source found: ZMAngband, Lootplot, Touhou Crawl, Rogue-Fp, Lost Labyrinth,
+  Cardinal Quest, Spellmasons, A Robot Named Fight!, Pathos, Warsim (an empty repository).
+  Tales of Maj'Eyal's needs a login.
+- **Internet Archive (31 December 2026)**: the manuals of every older chart game that has one,
+  then the magazines and talks kept beside them. 6 new pairs, 11 better sources, 3 leads.
+  **Manuals don't talk about influences**: about 45 read, and only Shiren's (it names Torneko's
+  game as the first of the series) said anything. Diablo's thanks list is long and names no
+  roguelike. Scans with no text, so not read: Beneath Apple Manor, Azure Dreams (PlayStation and
+  Game Boy Color), Chocobo's Mysterious Dungeon, Shiren GB, Shiren 5 on Vita, Torneko: The Last
+  Hope. No manual found: ToeJam & Earl, Fatal Labyrinth, Dragon Crystal, Izuna, Tao's Adventure,
+  Rogue Hearts Dungeon, Young Yangus.
+  **What paid was the talks.** `RoguelikeCelebration2018` to `RoguelikeCelebration2024` hold an
+  English caption file per talk: list them with `https://archive.org/metadata/ID`, fetch
+  `https://archive.org/download/ID/FILE`. 2016 and 2017 have no captions. Names come out
+  misspelt ("deablo", "golden chrome hotel", "net hug"), so read around "inspired" and "fan of" as well as
+  searching for titles. *Game Developer Magazine* (`GDM_November_2012` and so on, 1994 to 2013)
+  prints a developer's own postmortem in most issues: McMillen's on Isaac is the find.
+  About 1,000 GDC slide decks (`GDC2015Pittman` is the pattern) gave one, Eldritch's; slides carry
+  headings, not the talk.
+  Full-text search over the whole Archive
+  (`/services/search/beta/page_production/?user_query="exact phrase"&service_backend=fts`) takes
+  about 10 s a phrase, fails when hurried, has no OR, and returned only journalists.
+- **Turn Based Lovers (31 December 2026)**: all 51 interviews in its "10 Turns" series, then all
+  4,333 articles on the site for a developer's words about a chart game. No new pair and ten leads.
+  The series asks the influences question every time, like Game\*Spark's, but it covers turn-based
+  RPGs and tactics games, so few of its guests are on the chart. The site is WordPress with its feed
+  open: 44 pages of `wp-json/wp/v2/posts?per_page=100&page=N` is every article in full, in under a
+  minute. The same address works on many small game sites and beats a web search.

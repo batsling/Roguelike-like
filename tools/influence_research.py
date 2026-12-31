@@ -28,6 +28,7 @@ SUBCOMMANDS (all write into --work, default `.influence_work/`, gitignored):
     python3 tools/influence_research.py xsources  # who posted each X/Twitter source the sheet cites
     python3 tools/influence_research.py media     # interview videos + podcasts to listen to -> docs/influence-media.md
     python3 tools/influence_research.py status    # which candidates are in the sheet now (--tick marks them)
+    python3 tools/influence_research.py retest    # the next games for the hand search (--mark GAME... when done)
     python3 tools/influence_research.py titles    # each game's Japanese/Chinese/Korean title, so CJK text is read
     python3 tools/influence_research.py itch      # itch.io pages + devlogs -> itch.md
     python3 tools/influence_research.py site      # studio websites + press kits -> site.md
@@ -67,6 +68,7 @@ import openpyxl  # read-only here. NEVER save the workbook with it: it drops the
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XLSX = os.path.join(ROOT, "tools", "Roguelikes.xlsx")
+RETEST = os.path.join(ROOT, "research", "retest.json")  # the hand search's progress
 LEGACY = os.path.join(ROOT, "tools", "legacy_games.txt")  # one name a line, `#` comments
 # A full browser string: some studio sites (Grid Sage Games, for Cogmind)
 # answer 406 to the bare "Mozilla/5.0" that bots send.
@@ -2581,6 +2583,56 @@ def cmd_radio(args):
 # ── status ──────────────────────────────────────────────────────────────────
 
 
+def cmd_retest(args):
+    """The hand search, a batch at a time: which games still need one this round.
+
+    The scans read every game in one go; a web search per game can't, so the
+    games it has reached are kept in `research/retest.json` (game -> date and
+    what came of it) and this prints the next ones. Owned games come first, then
+    the ones that influenced the most others: a game people followed is a game
+    whose developer got interviewed. Every `look at it` row was searched in
+    October 2026, so a missing source is flagged here but doesn't set the order.
+    """
+    import research
+    done = research.load_json(RETEST, {})
+    games = research.catalog()
+    if args.mark:
+        unknown = [g for g in args.mark if g not in games]
+        if unknown:
+            sys.exit(f"not a game on the sheet: {', '.join(unknown)}")
+        for g in args.mark:
+            done[g] = research.TODAY + (f": {args.note}" if args.note else "")
+        research.save_json(RETEST, done)
+    todo = [g for g in games if g not in done]
+    print(f"{len(games) - len(todo)} of {len(games)} games searched by hand this round, {len(todo)} to go")
+    if args.mark:
+        return
+    into, out = {}, {}
+    for r in load_sheet()[1]:
+        into.setdefault(str(r[1]).lower(), []).append(r)
+        out[str(r[0]).lower()] = out.get(str(r[0]).lower(), 0) + 1
+    # A row whose proof is a file in the folder, or whose better source is already
+    # written up for the owner, needs nothing more from a search.
+    proofs = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(ROOT, "images2.0", "proof"))}
+    noted = {(r["Influencer"].lower(), r["Influencee"].lower()) for r in research.read_rows("connections")
+             if r["Status"] == "source check" and r["Source"]}
+    weak = {g: [r for r in into.get(g.lower(), []) if weak_source(r) and str(r[5] or "") not in proofs
+                and (str(r[0]).lower(), g.lower()) not in noted] for g in todo}
+    todo.sort(key=lambda g: (not games[g]["owned"], -out.get(g.lower(), 0), len(into.get(g.lower(), [])), g.lower()))
+    for g in todo[:args.n]:
+        print(f"\n{g} ({games[g]['year']}{', owned' if games[g]['owned'] else ''})")
+        for r in into.get(g.lower(), []):
+            print(f"  <- {r[0]}: {'Dev/Series' if r[3] else r[4] or 'no source'}"
+                  + ("   ** needs a better source" if r in weak[g] else ""))
+
+
+def weak_source(row):
+    """A `connections` row with no first-hand source written down: a placeholder,
+    nothing, or a wiki. A Dev/Series row needs none."""
+    src = str(row[4] or "").strip().lower()
+    return not row[3] and (src in ("", "look at it", "check folder") or "wikipedia.org" in src or "roguebasin" in src)
+
+
 def cmd_status(args):
     """Which candidates in `research/connections.csv` are in the sheet now.
 
@@ -2639,6 +2691,10 @@ def main():
     np_.add_argument("--write-only", action="store_true", help="rewrite new_games.md from the caches, no fetching")
     sub.add_parser("status").add_argument("--tick", action="store_true",
                                           help="tick the candidate lines that are in the sheet now")
+    rp = sub.add_parser("retest")
+    rp.add_argument("-n", type=int, default=20, help="how many games to list")
+    rp.add_argument("--mark", nargs="+", metavar="GAME", help="these games have been searched")
+    rp.add_argument("--note", default="", help="with --mark: what came of it")
     sub.add_parser("titles")
     sub.add_parser("radio")
     tp = sub.add_parser("transcripts")
@@ -2676,6 +2732,7 @@ def main():
     args = ap.parse_args()
     {"targets": cmd_targets, "devs": cmd_devs, "samedev": cmd_samedev, "studio": cmd_studio, "steam": cmd_steam,
      "lang": cmd_lang, "forums": cmd_forums, "devcheck": cmd_devcheck, "xsources": cmd_xsources, "status": cmd_status,
+     "retest": cmd_retest,
      "cues": cmd_cues, "wanted": cmd_wanted, "media": cmd_media, "titles": cmd_titles,
      "itch": cmd_itch, "kickstarter": cmd_kickstarter, "reddit": cmd_reddit, "site": cmd_site,
      "radio": cmd_radio, "bluesky": cmd_bluesky, "substack": cmd_substack, "patreon": cmd_patreon,
