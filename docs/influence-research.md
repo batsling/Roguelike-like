@@ -55,6 +55,7 @@ Measured on the first pass (October 2026), over the 892 games on the chart:
 | Patreon | `patreon`: finds the campaign only | **Can't be read from here**: the API returns post text empty without a login and post pages answer 403. About 13 real developer pages among 124 name matches, listed in section 5 of the candidates doc |
 | Video captions | `transcripts`, **your computer only** | Not measured yet. Reads the media doc's videos for every chart game said, with a timestamped link |
 | Public source code | clone it, then search the text (*Source files*, in the log below) | **Good for traditional roguelikes, nothing for the rest.** About 50 repositories gave 16 new pairs and 9 better sources. What paid: credits text inside the code, old version notes, design documents, manuals. Modern READMEs mostly say how to build the game |
+| Internet Archive | title search, then each item's own text or caption file (*Internet Archive*, in the log below) | **Manuals: nothing about influences. Talks and magazines: good.** About 45 manuals and guidebooks gave one line. The captions of 182 Roguelike Celebration talks (2018 to 2024) gave most of the finds, first-hand and readable from the cloud, where YouTube isn't |
 | Roguelike Radio | `radio` | A listening list, not a source: 180 episodes since 2011, many with one game's developer as the guest. 43 chart games are named in an episode's title or notes |
 
 **The degree-1 pass (October 2026)** went after the 335 games the map holds by a
@@ -872,3 +873,22 @@ What each pass covered, moved here from the old candidates doc when the candidat
   No public source found: ZMAngband, Lootplot, Touhou Crawl, Rogue-Fp, Lost Labyrinth,
   Cardinal Quest, Spellmasons, A Robot Named Fight!, Pathos, Warsim (an empty repository).
   Tales of Maj'Eyal's needs a login.
+- **Internet Archive (31 December 2026)**: the manuals of every older chart game that has one,
+  then the magazines and talks kept beside them. 6 new pairs, 11 better sources, 3 leads.
+  **Manuals don't talk about influences**: about 45 read, and only Shiren's (it names Torneko's
+  game as the first of the series) said anything. Diablo's thanks list is long and names no
+  roguelike. Scans with no text, so not read: Beneath Apple Manor, Azure Dreams (PlayStation and
+  Game Boy Color), Chocobo's Mysterious Dungeon, Shiren GB, Shiren 5 on Vita, Torneko: The Last
+  Hope. No manual found: ToeJam & Earl, Fatal Labyrinth, Dragon Crystal, Izuna, Tao's Adventure,
+  Rogue Hearts Dungeon, Young Yangus.
+  **What paid was the talks.** `RoguelikeCelebration2018` to `RoguelikeCelebration2024` hold an
+  English caption file per talk: list them with `https://archive.org/metadata/ID`, fetch
+  `https://archive.org/download/ID/FILE`. 2016 and 2017 have no captions. Names come out
+  misspelt ("deablo", "golden chrome hotel", "net hug"), so read around "inspired" and "fan of" as well as
+  searching for titles. *Game Developer Magazine* (`GDM_November_2012` and so on, 1994 to 2013)
+  prints a developer's own postmortem in most issues: McMillen's on Isaac is the find.
+  About 1,000 GDC slide decks (`GDC2015Pittman` is the pattern) gave one, Eldritch's; slides carry
+  headings, not the talk.
+  Full-text search over the whole Archive
+  (`/services/search/beta/page_production/?user_query="exact phrase"&service_backend=fts`) takes
+  about 10 s a phrase, fails when hurried, has no OR, and returned only journalists.
