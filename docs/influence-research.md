@@ -159,6 +159,7 @@ python3 tools/influence_research.py forums    # ~1 h for the targets, English + 
 python3 tools/influence_research.py devcheck  # opens each forum hit, keeps developer-badged posts
 python3 tools/influence_research.py media     # interview videos + podcasts to listen to -> docs/influence-media.md
 python3 tools/influence_research.py status    # which candidates are in the sheet now; --tick marks them
+python3 tools/influence_research.py retest    # the next 20 games for the hand search; --mark GAME... --note "..." when done
 python3 tools/influence_research.py titles    # each game's Japanese/Chinese/Korean Steam title, ~20 min, cached; run before the scans
 python3 tools/influence_research.py itch      # itch.io pages + devlogs -> .influence_work/itch.md
 python3 tools/influence_research.py site      # studio websites + press kits -> .influence_work/site.md
@@ -237,6 +238,32 @@ interview gave Lumencraft's whole influence list. Write up what holds up as
 rows in `research/connections.csv` (`to review` for a pair of chart games, `lead`
 for a roguelike the chart lacks, `nothing found` for a game searched with
 nothing found), then `new --mark`.
+
+### Every game again, a batch at a time: `retest`
+
+The owner asked (31 December 2026) for the hand search to go round the whole
+chart over time. The scans can read all 1,030 games in a sitting; a web search
+per game can't. `research/retest.json` holds the games this round has reached,
+and `retest` prints the next ones: owned first, then the ones that influenced the
+most others, since those are the developers who got interviewed. A batch is:
+
+1. **Start from the owner's latest.** Fetch `main` and merge it into the working
+   branch (restart the branch from `main` if its pull request has merged). If
+   `tools/Research.xlsx` conflicts, take `main`'s copy: it may hold ticks. Then
+   run `python3 tools/research.py sync` before anything can rebuild it.
+2. `python3 tools/influence_research.py retest` for the next 20 games. For each,
+   search for an interview, a devlog or an AMA in the developer's own words, and
+   once in the studio's language if that isn't English. **Open the page and read
+   the quote** before using it: a search result's summary is not a source.
+3. Check each pair against the sheet and `research/connections.csv`, then write
+   rows by the rules above, under the heading `Hand search, round 2`. That
+   includes a `source check` row for a better source on a pair the sheet has.
+   Never write to `Roguelikes.xlsx`.
+4. `retest --mark` **every** game searched, with a note, whether or not it gave
+   anything. A game whose pages were all refused is not marked: say so instead.
+5. `python3 tools/research.py build`, `python3 tools/research.py check` and
+   `python3 tools/check_doc_paths.py`, then commit and push. No pull request
+   unless the owner asks.
 
 ### Interviews and podcasts: `media`
 
