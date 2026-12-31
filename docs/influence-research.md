@@ -55,6 +55,7 @@ Measured on the first pass (October 2026), over the 892 games on the chart:
 | Patreon | `patreon`: finds the campaign only | **Can't be read from here**: the API returns post text empty without a login and post pages answer 403. About 13 real developer pages among 124 name matches, listed in section 5 of the candidates doc |
 | Video captions | `transcripts`, **your computer only** | Not measured yet. Reads the media doc's videos for every chart game said, with a timestamped link |
 | Public source code | clone it, then search the text (*Source files*, in the log below) | **Good for traditional roguelikes, nothing for the rest.** About 50 repositories gave 16 new pairs and 9 better sources. What paid: credits text inside the code, old version notes, design documents, manuals. Modern READMEs mostly say how to build the game |
+| Turn Based Lovers' interviews | the site's open feed, `turnbasedlovers.com/wp-json/wp/v2/posts?categories=9` | **Finished, nothing left in it.** It does ask every developer about influences, but only seven or so of its 51 interviews are with a chart game. Good for leads only |
 | Internet Archive | title search, then each item's own text or caption file (*Internet Archive*, in the log below) | **Manuals: nothing about influences. Talks and magazines: good.** About 45 manuals and guidebooks gave one line. The captions of 182 Roguelike Celebration talks (2018 to 2024) gave most of the finds, first-hand and readable from the cloud, where YouTube isn't |
 | Roguelike Radio | `radio` | A listening list, not a source: 180 episodes since 2011, many with one game's developer as the guest. 43 chart games are named in an episode's title or notes |
 
@@ -892,3 +893,9 @@ What each pass covered, moved here from the old candidates doc when the candidat
   Full-text search over the whole Archive
   (`/services/search/beta/page_production/?user_query="exact phrase"&service_backend=fts`) takes
   about 10 s a phrase, fails when hurried, has no OR, and returned only journalists.
+- **Turn Based Lovers (31 December 2026)**: all 51 interviews in its "10 Turns" series, then all
+  4,333 articles on the site for a developer's words about a chart game. No new pair and ten leads.
+  The series asks the influences question every time, like Game\*Spark's, but it covers turn-based
+  RPGs and tactics games, so few of its guests are on the chart. The site is WordPress with its feed
+  open: 44 pages of `wp-json/wp/v2/posts?per_page=100&page=N` is every article in full, in under a
+  minute. The same address works on many small game sites and beats a web search.
