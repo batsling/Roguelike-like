@@ -630,19 +630,20 @@ async function main() {
   });
   check('the two games share a line, Amulet on the right',
     pair.dy < 12 && pair.right, JSON.stringify(pair));
-  /* THE GAME'S RANK (spec §20.5) hangs HALF BELOW the cover: the circle's
-   * centre on the cover's bottom edge, the bar under it, and the number and
-   * the fill the payload sent. */
+  /* THE GAME'S RANK (spec §20.5) stands on the cover's bottom-left corner, with the
+   * number and the XP the payload sent, the XP as how far round its rim the gold is. */
   const rank = await page.evaluate(() => {
     const cover = document.getElementById('now-cover').getBoundingClientRect();
-    const num = document.getElementById('now-rank-num');
-    const r = num.getBoundingClientRect();
-    return { shown: !document.getElementById('now-rank').hidden, text: num.textContent,
-      centre: Math.round(r.top + r.height / 2 - cover.bottom),
-      fill: document.getElementById('now-rank-fill').style.width };
+    const badge = document.getElementById('now-rank');
+    const r = badge.getBoundingClientRect();
+    return { shown: !badge.hidden, text: document.getElementById('now-rank-num').textContent,
+      left: Math.round(r.left - cover.left), below: Math.round(r.bottom - cover.bottom),
+      xp: badge.style.getPropertyValue('--xp'),
+      rim: getComputedStyle(badge).backgroundImage.includes('40%') };
   });
-  check('the rank hangs half below the current game\'s cover',
-    rank.shown && rank.text === '3' && Math.abs(rank.centre) <= 1 && rank.fill === '40%',
+  check('the rank stands on the corner of the current game\'s cover, its rim part gold',
+    rank.shown && rank.text === '3' && rank.left < 0 && rank.left > -8 && rank.below > 0
+      && rank.below < 8 && rank.xp === '40%' && rank.rim,
     JSON.stringify(rank));
   /* THE HEAD OF THE CHECKLIST: the chat command, then the list's label, then the
    * list. Asserted in that ORDER and not merely present — the command is above
@@ -1115,8 +1116,8 @@ async function main() {
   /* The whole page grew by the clock card (183px on this fixture): the run card
    * and the clock are `#top` now, the checklist and the ticker `#bottom`, and
    * `#timer` is the clock alone at its own source size. */
-  /* +1px on the whole page and `#top`: the rank badge (spec §20) hangs half below
-   * the current game's cover and the run card makes room for its overhang. */
+  /* +1px on the whole page and `#top`: the rank badge (spec §20) stands a
+   * little below the current game's cover and the run card makes room for its overhang. */
   const DOCUMENTED = { '': 716, '#top': 386, '#bottom': 346, '#goals': 346,
     '#road': 116, '#timer': 224 };
   console.log('the shape docs/streaming.md documents');

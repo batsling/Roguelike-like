@@ -504,7 +504,7 @@ thing that aims at the board is a new use, not a new field.
 ### Verbs (map manipulation)
 | Verb | Effect |
 |---|---|
-| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it. **A bashed game is not a way through** (the owner, 11 Dec 2026): every route the run SHOWS — the route badge, the steps on each card, the Optimal Path, the map's road, the Amulet on the route strip, the way home, the overlay — counts only games still standing (`RunGraph.open_distances` / `open_path_dag`), so bashing a corridor shut can turn a card into a Detour or `⛔ No route`. The **Amulet pressure (§7.4) counts the same map** (the owner, the same day: "It's not on the map so why would it count"), so a bash that lengthens the road eases the pressure with it. |
+| **Bash** | **Destroy a game outright — it is removed from the pool and can never show up again.** The card it vacated is **refilled from the same pool the offering is drawn from**: another game *connected to where you are standing*, with its own freshly-rolled goal-enemy (the other cards keep the enemies they were already showing). When that node has no other connection left to give, the slot simply goes — bash is destruction, not a guaranteed reroll. Two bashes are refused outright, because both end the run rather than shape it: the **Amulet game** (destroying the goal makes the run unwinnable) and the **last card on the table** with nothing to replace it (a Rift Key's cards do not count: they lead on along the same road, and go with it). **No teleport lands on a game the bashes have cut off from the Amulet** (`Overworld2.loot_teleport_pool`, `_reachable`). **A bashed game is not a way through** (the owner, 11 Dec 2026): every route the run SHOWS — the route badge, the steps on each card, the Optimal Path, the map's road, the Amulet on the route strip, the way home, the overlay — counts only games still standing (`RunGraph.open_distances` / `open_path_dag`), so bashing a corridor shut can turn a card into a Detour or `⛔ No route`. The **Amulet pressure (§7.4) counts the same map** (the owner, the same day: "It's not on the map so why would it count"), so a bash that lengthens the road eases the pressure with it. |
 | **Transmute** | **Turn a game into a random game, of *any* type, that is *not connected to the map*.** (New verb — this is the "replace with a fresh game" role bash used to have, now pulling from off-graph games.) It used to keep the game's type, with a setting that let Traditional out of its own; the owner dropped the type rule in October 2026 because the off-map pool is small and lopsided by type, and because Fracture 10's Collapse transmutes every game a run played at once (`docs/fracture-design.md` §7.4). |
 | **Dash** | **As in the current project: a total select, not a skip** — pick *any* connected game and move to it (bypassing the normal limited offering). Costs 1 dash charge. See `Overworld._try_dash`. **Earned by going back**: beat a game **this run has already played** — cleared, failed, or walked away from — and it pays **+1 Dash** (`Overworld2._grant_repeat_dash`). The trip back is what earns it; the goal still has to be met on the return. The offering flags such a card with `⚡ +1 DASH`. **The Dash panel is a LIST, and it has the controls a list wants** — see *Searching the Dash panel* below. |
 | **Scramble** | **Reroll the offering** — re-draw the games filling the (base three) choice slots, each with a freshly-rolled enemy/goal. At a node with no spare neighbours the slots hold and only the enemies change. Granted by the **D6** item. |
@@ -512,34 +512,33 @@ thing that aims at the board is a new use, not a new field.
 
 #### Searching the Dash panel
 
-An ordinary offering is **three cards** and needs no controls at all. A Dash is a
-**menu**: a hub has twenty connections, so the question stops being *which of these
-three* and becomes *is the game I have in mind in here*. That is why the list has
-been sorted A-Z rather than shuffled for as long as it has existed, and it is why
-it now carries a **search box, a type filter and three sort orders**
-(`Overworld2._rebuild_dash_bar`, `_dash_list`) — the Collection's controls, so a
-player who has used the search there already knows how this one works.
+An ordinary offering is **three games** and needs no controls at all. A Dash is a
+**list**: a hub has twenty connections and Slay the Spire has 177, so the question
+stops being *which of these three* and becomes *is the game I have in mind in here*.
+Every one of them can be picked, and the Optimal Path window a Dash opens in has a bar
+over its list with **the Collection's controls** (the owner, 30 Dec 2026): a search box,
+its four orders (A-Z, Year, Beaten, Rank), its type and status filters, and a count
+(`DashFilterBar`, whose orders and statuses are `GameSort`'s, the list the Collection's
+Games tab reads too).
 
-The sort worth naming is **Closest to Amulet**. Every dash target is one hop from
-where you stand, so "how far away" can only mean how much road is **left** after
-taking it — the number the whole run is counting down. A game the distance map has
-no answer for sorts to the **back**, not the front: "unknown" is not "nearly there".
-
-Two rules keep a filter from ever becoming a lie:
+It opens in the order the Collection has no use for, **Closest to Amulet**. Every dash
+target is one hop from where you stand, so "how far away" can only mean how much road is
+**left** after taking it. A game with no road left sorts to the **back**.
 
 - **Narrowing is not bashing.** What is filtered out is still connected, still
-  reachable, and back the instant the box is cleared. `_dash_list` decides what is
-  *drawn*; `_sorted_neighbors`, which the ordinary offering draws from, never sees
-  a filter.
-- **A filter never outlives the Dash that set it** (`_reset_dash_filters`, called
-  when a Dash opens *and* when one is put down). A search left standing would
-  silently shorten the next panel, and a silently shortened offering is the one
-  thing an offering must never be.
+  reachable, and back the instant the box is cleared. The offering (`_choices`) is
+  always the whole list; the filter decides which rows the window shows, and which
+  games stand in the map's first column.
+- **A filter never outlives the Dash that set it** (`DashFilterBar.reset`, called when a
+  Dash opens *and* when one is put down). A search left standing would silently
+  shorten the next list, which is the one thing an offering must never be.
+- **The picked game's road is always in view.** Past `RouteLadder.LONG_COLUMN` games
+  the picked one stands in the middle of the map's first column, beside your token, and
+  its road is laid out in one window's height; the rest of the column is scrolled to.
 
-A search that matches nothing says so in words, because an empty strip and a dead
-end look identical and are opposite facts: the panel prints *"No game here matches
-that — clear the search to see all N"* where the offering would print *"No
-reachable games — dead end."*
+A search that matches nothing says so in words, *"No game here matches that."*, with
+"0 of 177" beside it, because an empty list and a dead end look identical and are
+opposite facts.
 
 ### Consumables
 | Item | Effect |
@@ -2756,25 +2755,27 @@ by the card being fully readable the instant it is picked up.
 - **The bin DESTROYS**, and says so ("Drag here to destroy", "Destroy it?"),
   so putting down and destroying read as two different verbs.
 
-#### The board off the board — ⚔ Combat, and aiming from a covering screen
+#### The board off the board — aiming from a covering screen
 
-Every screen that covers the board (the reward screen, Camp, an event, a shop, a
-game's card, the use screen: any CanvasLayer on the page from the arrival card's
-121 up to, not including, the header's 135) gets a **⚔ Combat** button in the
-top-right corner. Pressing it PEEKS: the covering layers are hidden, the real
-board underneath is shown with every hover and drag it always had (so floor loot
-can be picked up after a report), and a bar in the corner reads *⚔ The
-battlefield* with **◀ Back**, which puts the screens back exactly as they were.
-Layers are hidden rather than screens closed, so nothing rebuilds.
+Screens that cover the board (the reward screen, Camp, an event, a shop, a game's
+card, the use screen: any CanvasLayer on the page from the arrival card's 121 up
+to, not including, the header's 135) can be PEEKED past: the covering layers are
+hidden, and the real board underneath is shown with every hover and drag it always
+had. Layers are hidden rather than screens closed, so nothing rebuilds, and they
+come back exactly as they were.
 
-**Anything that arms the board while it is covered peeks too** — a throw, a
-weapon, a wand, a card (Pommel Strike played off the reward screen armed its
-target on a board nobody could see), an aimed relic, a pick of bodies. The bar
-reads *⚔ Choose a target*, Back cancels the aim, and the screen it came from
-comes back by itself once the aim lands or is put away. The old refusal to arm
-under the drop modal went with it. `Overworld2` "the board off the board":
-`peek_board`, `end_peek`, `_tick_board_peek` (once a frame, so no screen has to
-know about any of this). Owner request, 28 Oct 2026.
+**Anything that arms the board while it is covered peeks** — a throw, a weapon, a
+wand, a card (Pommel Strike played off the reward screen armed its target on a
+board nobody could see), an aimed relic, a pick of bodies. **One prompt, one
+Cancel** (30 Dec 2026): the strip over the board's DIFFICULTY plate names what is
+being aimed and holds the Cancel, or a pick's own banner at the foot does; the
+*⚔ Choose a target ◀ Back* bar that used to stand in the corner as well is gone.
+The strip takes the plate's place rather than a row of its own, so arming never
+moves the board. The screen the aim came from comes back by itself once it lands
+or is put away. `Overworld2` "the board off the board": `peek_board`, `end_peek`,
+`_tick_board_peek` (once a frame, so no screen has to know about any of this).
+Owner request, 28 Oct 2026. A look without an aim (`peek_board(false)`) keeps a
+corner bar with **◀ Back**; its *⚔ Combat* button has since been cut.
 
 #### The drag — the pack shows up for as long as you are holding something
 
@@ -6171,21 +6172,21 @@ an Amulet win is a win **and** the +200, as the table says.
 
 Wherever a game's cover carries its information, the cover carries its rank:
 
-- **The rank number in a circle at the bottom middle of the cover**, and a
-  **very thin XP bar directly under it**. A game with no XP shows **0** and an
-  empty bar.
-- **It hangs half below the cover** (the owner's call, so it hides less of the
-  picture): the circle, the star and the trophy are centred ON the cover's
-  bottom edge, and the bar sits under the circle, entirely below it. The screen
-  makes room for the overhang, so what comes after the cover moves down rather
-  than being covered.
+- **The rank number in a circle on the cover's bottom-left corner, and the circle's
+  rim is the XP bar** (the owner, 30 Dec 2026): gold runs round it clockwise from the
+  top and starts again at each rank. A game with no XP shows a dim **0** and an empty
+  ring. It was a circle on the bottom middle with a thin bar under it, which took a
+  strip under every cover.
+- **It stands a little out past the corner**, so it hides less of the picture. The
+  screen makes room for that, so what comes after the cover moves down rather than
+  being covered.
 - On: the **Collection** (grid and game page), the **run map's game card**, the
   **game-choice screen** (§4.2), the **Atlas**, the **Radio screen's** locked-songs
   rows, and the **OBS overlay** (§9).
-- **Collection only**, either side of the circle:
-  - **left:** a **silver star** if the game has been beaten, a **gold star**
-    instead if it has been perfected;
-  - **right:** a **trophy** if it has been beaten as the Amulet.
+- **Collection only**, beside the circle and on the opposite corner:
+  - **right of the circle:** a **silver star** if the game has been beaten, a **gold
+    star** instead if it has been perfected;
+  - **top right:** a **trophy** if it has been beaten as the Amulet.
 
 ### 20.6 Settings
 
@@ -6205,22 +6206,21 @@ favourites are kept either way. It changes no rank.
   sits over the draw (`is_unlocked`) without touching it (`is_drawn`), saved in
   the radio's machine config.
 - **The badge:** `scripts/ui/RankBadge.gd`. `RankBadge.wrap(cover, game, awards)`
-  hands back a holder that is the cover plus `overhang_for(width)` underneath,
+  hands back a holder that is the cover plus `overhang()` underneath,
   laid out in the cover's place. That is how the overhang gets room in a layout,
   and why it is never added to the art itself: the Collection's plate clips, and
   would cut it. Hand it the outermost box of the cover (the choice screen's frame,
-  the Collection's plate) so it sits on the edge you see. The bar is capped at
-  1.8 circles wide, so it reads as part of the badge.
+  the Collection's plate) so it sits on the corner you see. The ring is
+  `RankBadge.draw_ring`, which the end-of-game fill's circle uses too. A character's
+  badge (`wrap_character`) is the same one.
 - **The end-of-game fill:** `scripts/ui/RankFill.gd`, in `PostCombatScreen`'s
   header, under the game's name beside its cover (the character's under it,
   §20.9). It fills from `GameLoop2.rank_start` (taken in `Overworld2._begin_game`,
   saved with the run) to the XP after the report. Those two ends ride the
   post-game snapshot as `rank_from` / `rank_to`.
 - **The overlay:** the `now` payload carries `rank: {rank, fraction}`, and the page
-  hangs it half below `#now-cover` in CSS. It is absolutely positioned, so the
-  page's documented heights do not move. `.now-cover-wrap`'s 4px bottom margin
-  lifts the cover just enough for the bar to clear the health bar under it,
-  without growing the row; 8px grows the page.
+  draws the same ring on `#now-cover`'s corner in CSS (a `conic-gradient` up to
+  `--xp`). It is absolutely positioned, so the page's documented heights do not move.
 
 ### 20.8 Not (yet)
 

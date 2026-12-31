@@ -24,6 +24,8 @@ signal continued
 
 # How many of the log's last lines it shows.
 const LINES := 4
+# How a line that is a chore and not an event begins (Overworld2._remind_twitch_category).
+const CHORE := "📺"
 const ACCENT := UITheme.DANGER
 
 var _layer: CanvasLayer = null
@@ -44,10 +46,13 @@ static func open(host: Node, log_lines: Array) -> Control:
 static func recent_lines() -> Array:
 	var out: Array = []
 	var msgs: Array = GameLog.messages
-	for i in range(maxi(0, msgs.size() - LINES), msgs.size()):
+	for i in range(msgs.size() - 1, -1, -1):
 		var t: String = String((msgs[i] as Dictionary).get("text", "")).strip_edges()
-		if t != "":
-			out.append(t)
+		# The Twitch reminder is a chore, and never what killed anyone.
+		if t != "" and not t.begins_with(CHORE):
+			out.push_front(t)
+			if out.size() >= LINES:
+				break
 	return out
 
 func _init() -> void:

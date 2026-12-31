@@ -380,3 +380,8 @@ failure; diffing a passing and failing run's Control tree) are the reusable part
     random**: Scramble re-deals from the node's neighbours, and with one spare
     (4 neighbours, 3 slots) it deals the same three about one time in four. The
     test now scrambles up to 8 times before calling the redraw stuck.
+  - `test_freeze_loot.gd::test_ice_cube_reaches_the_bodies_the_picked_game_brought`
+    failed once in a full run (30 Dec 2026) at "[0] expected to equal [1]". **Enough
+    luck, usually**: 40 Luck is twenty rerolls, and a 20% roll misses all
+    twenty-one of its goes 0.9% of the time (0.8^21). The file asks for 400 now,
+    which misses never (0.8^201).

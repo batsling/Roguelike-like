@@ -65,11 +65,7 @@ func _build() -> void:
 	vbox.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	panel.add_child(vbox)
 
-	var title := Label.new()
-	title.text = "Choose Your Player"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := UITheme.screen_title("Choose Your Player")
 	vbox.add_child(title)
 
 	var body := HBoxContainer.new()

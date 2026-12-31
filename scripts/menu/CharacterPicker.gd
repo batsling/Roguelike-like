@@ -103,11 +103,7 @@ func _build() -> void:
 	var header := VBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_HAIR)
 	vbox.add_child(header)
-	var title := Label.new()
-	title.text = "Choose Your Character"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := UITheme.screen_title("Choose Your Character")
 	title.tooltip_text = "Each hero opens the run with their own Health, gold, starting loot and level-up goal."
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
 	header.add_child(title)
@@ -321,8 +317,7 @@ func _character_tile(ch: CharacterData, state: Dictionary, select: Callable) -> 
 	tile.add_child(vb)
 	var tex: Texture2D = ch.shown_icon()
 	if tex != null:
-		# The character's rank on its token (§20.9), hung half below it like a
-		# game cover's.
+		# The character's rank on its token (§20.9), on the corner like a game's.
 		var icon := UITheme.crisp_tex(tex, 76)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		# A locked hero is their silhouette, as on the Achievements screen.
@@ -344,10 +339,19 @@ func _character_tile(ch: CharacterData, state: Dictionary, select: Callable) -> 
 	name_lbl.custom_minimum_size = Vector2(TILE_SIZE.x - 16, 0)
 	if tile.tooltip_text == "":
 		tile.tooltip_text = ch.display_name
-	name_lbl.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
+	name_lbl.add_theme_font_size_override("font_size", name_font(ch.display_name))
 	name_lbl.add_theme_color_override("font_color", UITheme.TEXT)
 	vb.add_child(name_lbl)
 	return tile
+
+# The largest size a name fits its tile at: a step or two down spells "Antonio
+# Belpaese" out where the usual size stopped at "Antonio Belpae…".
+static func name_font(text: String) -> int:
+	var face: Font = UITheme.glyph_font()
+	for px in [UITheme.FONT_BODY, UITheme.FONT_SMALL]:
+		if face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= TILE_SIZE.x - 16:
+			return px
+	return UITheme.FONT_TINY
 
 # EVERY TILE AS TALL AS THE TALLEST, measured after layout rather than predicted.
 # Two predictions were tried and both came up short: `line height × 2` by 7px, and

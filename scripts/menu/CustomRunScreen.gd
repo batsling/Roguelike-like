@@ -180,10 +180,7 @@ func _header() -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 
-	var title := Label.new()
-	title.text = "Custom Run"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
+	var title := UITheme.screen_title("Custom Run")
 	col.add_child(title)
 
 	# The explanations on this screen are tooltips: each section's heading carries
@@ -192,13 +189,7 @@ func _header() -> Control:
 	title.tooltip_text = "Three filters: what the map is made of, where you may start, and what you're looking for."
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
 
-	var close := Button.new()
-	close.text = "✕"
-	close.tooltip_text = "Back to the menu — nothing is started."
-	close.custom_minimum_size = Vector2(38, 0)
-	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	close.pressed.connect(_cancel)
-	row.add_child(close)
+	# No ✕ beside it: this is a choice, and Cancel at the foot backs out of it.
 	return row
 
 # One column: a heading, what the filter is FOR in a sentence, the four axes, and
@@ -588,7 +579,7 @@ func _update_verdict() -> void:
 		if genres < RunGraph.NUM_START_OPTIONS:
 			var target: GameData = Data.get_game(_amulet_id)
 			problems.append(
-				"%s can only be opened on %s at %d–%d hops; the panel needs %d. Widen the band, the map or the start filter — or pick another target."
+				"%s can only be opened on %s at %d–%d steps; the panel needs %d. Widen the band, the map or the start filter — or pick another target."
 				% [target.display_name if target != null else String(_amulet_id),
 					Plural.count(genres, "genre"),
 					mini(_min_path, _max_path), maxi(_min_path, _max_path),
@@ -651,6 +642,7 @@ func _buttons() -> Control:
 
 	var back := Button.new()
 	back.text = "Cancel"
+	back.tooltip_text = "Back to the menu — nothing is started."
 	back.custom_minimum_size = Vector2(110, 42)
 	back.pressed.connect(_cancel)
 	row.add_child(back)

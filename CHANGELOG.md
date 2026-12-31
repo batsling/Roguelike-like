@@ -11,6 +11,124 @@ For how the project is laid out and how its systems fit together, see
 
 ---
 
+- **Every screen has the same title and the same way out (30 Dec 2026).** The owner's
+  answers to the questions from the pass below.
+  - **"Make them all match":** the name top left, big and gold, and `✕  Close` top right,
+    on Settings, Run History, the Radio, Profiles, the Collection, the Tier List,
+    Achievements, Customization, the maps, and a run's History, Full Inventory, Splits,
+    Completed and Fallen. All of it from `UITheme.screen_title` / `close_button` /
+    `screen_header`. "Cancel" is only for backing out of a choice, so Custom Run lost the
+    ✕ that did the same thing, and a relic's card lost its second Close. A card or a pane
+    over a screen keeps its small ✕; the run's two maps keep their switch as the title.
+  - **The rank's circle is its XP bar.** Gold runs round the rim as the XP comes in, and
+    the thin bar under it is gone, so a cover takes less room. The badge moved from the
+    bottom middle, over a character's feet, to the bottom-left corner, for games and
+    characters alike and on the OBS overlay; the star is beside it, and the ⚔ count on a
+    map card moved to the right corner for it. The end-of-game ring fills with its bar.
+  - **Back stands apart** in Play and Extras: a line of its own under the options, smaller,
+    with an arrow.
+  - **A location's page has no "About"**, which said "What it does" a second time.
+  - **"2 beaten"** in Run History, not "2 games"; the road is counted in **steps**
+    everywhere, not hops.
+
+- **A critical look at every screen (30 Dec 2026).** The owner: "do some more tests and
+  be more critical with design and visuals". Every menu and run screen photographed and
+  gone over; what was plainly wrong is fixed here, what is a matter of taste went back
+  to the owner as questions.
+  - **Aiming says itself once.** A throw off another screen had two cancels (a bar over
+    the pack and the board's own strip) and a pick had three prompts. Now it is the
+    strip, or the pick's banner. The strip stands in the DIFFICULTY plate's place, so
+    arming no longer pushes the board down, which on 8 rows put the last one off the page.
+  - **A body's ♥ and ⚔ fit its square on a big board**, and stand over the lit squares
+    while you aim instead of having the gold rims drawn through them.
+  - **The toasts rise only for what they stand on.** They climbed over the Lost a run
+    button for an XP card that is nowhere near them, and hid behind a pick's banner.
+  - **The Tier List opened by a rating** had its title and Close behind the run's header.
+    "Unranked" is one word on one line.
+  - **Tier badges in Run History are whole**; the run over screen has a scroll bar only
+    when the road runs off it; Settings shows its whole page at 720p; the two rows of
+    Extras no longer touch; Antonio Belpaese's name is spelled out in the picker.
+  - **The reward screen's relics take the width the pack does not**, rather than leaving
+    a band of nothing down the right.
+  - **The death card's "What happened" leaves out the Twitch reminder**, and a curse card
+    is not labelled a curse twice.
+
+- **A Dash is searched and sorted like the Collection (30 Dec 2026).** The owner: "On a
+  large dash I'd like the player to be able to choose whichever they want so let's
+  make sure there's a search bar and the same sorting options as the collection
+  screen."
+  - **The bar stands in the Optimal Path window**, over the list and the map: search,
+    Closest to Amulet, A-Z, Year, Beaten, Rank, the types, the statuses, "6 of 177",
+    and the Dash's Cancel. There was one with fewer orders on the page behind that window, from
+    when the offering was cards, where nobody could reach it. The orders and filters are
+    one list the Collection reads too (`scripts/ui/GameSort.gd`).
+  - **A search leaves the window standing** and narrows the map's first column with
+    the list. One that matches nothing says so and keeps the map as it was.
+  - **Every game stays on the map, and the picked one's road is in view.** The column of
+    up to 177 games spread the road down the whole of it, off the top or the bottom.
+    The picked game stands in the column's middle, beside your token, with its road
+    laid out in one window's height (`RouteLadder.LONG_COLUMN`).
+  - **A Dash opens on its closest game**, not on whichever of the offering's was being
+    looked at.
+  - **The maps after a big Dash are their own size again.** The games it passed over
+    were drawn in a column behind you for the rest of the run, 177 of them, and the road
+    ahead was spread as tall. That stop shows the game you went to.
+  - The test bot types into the bar and changes the order when it Dashes.
+
+- **Two ways a run could get stuck for good, and the card's map opened off the game
+  (29 Dec 2026).**
+  - **The last road out of a dead end could be bashed while a Rift Key was held.** The
+    key's rift cards counted as somewhere else to go, but they lead on along that same
+    road, so they went with it and the offering was empty. That bash is refused now, as
+    it always was without a key.
+  - **A teleport could land on a game whose every neighbour had been bashed.** You
+    played it and then had nowhere to go. No teleport (scroll, pill, wand, The Fool, The
+    Hermit, Ride the Bus) lands on a game bashes have cut off from the Amulet, and "N
+    steps from the Amulet" counts around bashed games like every other distance.
+  - **A game's card opened its map at the top edge** when the road was too wide for the
+    box, with the game itself, the first step and the Amulet all below it. It opens on
+    the game (`RouteLadder.scroll_to_you`, shared with the Optimal Path).
+
+- **The second half of the test bot pass: a stale teleport card, and the Dash that
+  froze (29 Dec 2026).**
+  - **Two teleports in a row left the first one's card up.** Read a second scroll on
+    the haul screen and the card said "this is the game you are playing now" of a
+    place the run had already left. The newer arrival replaces it.
+  - **A Dash from Slay the Spire (177 games) froze for seconds, and so did every row
+    clicked in it.** The Optimal Path read every cover on the main thread, which the
+    cards it replaced had stopped doing on 9 Dec; both use `LateCovers` now. It also
+    built the whole map about nine times to find the zoom with the fewest bent
+    arrows. The zooms are tried on paper and the winner drawn once, so the map no
+    longer shrinks in steps as it opens. A click redraws two rows, not the list.
+    A click went from 4-5 s to under 1 s on the save the bot kept.
+  - The walk home with the Amulet (Fracture 10) was played eight times by the bot,
+    with nothing found.
+
+- **Test bot pass: a leak, a confirm that forgot its question, and six things on
+  screen (29 Dec 2026).**
+  - **"Are you sure?" forgot what it was asking.** Tick a goal, say No, tick it
+    again, and the second popup had no picture, name or goal on it, and logged an
+    engine error. They were built once with the row, and the No freed them. They
+    are built when the popup asks now (`ReportChecklist._arm_row`).
+  - **The same thing was a leak.** Every repaint of the checklist left one of those
+    behind per row for good: 5,399 nodes after the bot's first two runs.
+  - **The map window's minimise button** was a character no shipped font has, so it
+    drew as an empty box on a machine without it. It is an underscore, and the
+    test's exception for it is gone.
+  - **A long loot name ran under a bag's handle** ("BLECH RECH GRIT…" read "CH RECH
+    GRIT…"). It starts past the handle; short names stay centred.
+  - **"off field"** was written across the difficulty strip's rim when a body waited
+    in the top lane. It stands beside the waiting body.
+  - **The difficulty-up toast** cut its line at "The battlefield gro…". It wraps to
+    a second line beside the picture, and is no taller.
+  - The location chip's NEW no longer touches its rim, and the two XP bars on the
+    game summary start at the same place.
+  - **The bot says No sometimes** (one confirm in seven), then ticks again, and files
+    it if the question changed. It only ever said Yes, which is why it missed this.
+  - **`map_calc.py --check` reads a workbook Excel saved.** Excel writes a
+    copied-down formula once and points the other cells at it; the check read only
+    the written ones and called all 148,053 broken. The 27 Dec sheet is sound.
+
 - **Excel opens `Roguelikes.xlsx` without a repair prompt again (28 Dec 2026).**
   The Dark Room retag rewrote `locations` and stretched its table from A–H to A–K,
   over a stray "Column3" in K1, which left two columns with no name. The table is

@@ -67,13 +67,11 @@ func _build() -> void:
 	vbox.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	margin.add_child(vbox)
 
-	var title := Label.new()
-	title.text = "Profiles"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	var head := UITheme.screen_header("Profiles", queue_free)
+	vbox.add_child(head)
+	var title: Label = head.get_node("ScreenTitle")
 	title.tooltip_text = "Each profile keeps its own runs, stats, tier list, owned games and run settings. The window and dev settings are shared."
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
-	vbox.add_child(title)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -110,13 +108,6 @@ func _build() -> void:
 	_status.add_theme_font_size_override("font_size", UITheme.FONT_TEXT)
 	_status.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	vbox.add_child(_status)
-
-	var close_btn := Button.new()
-	close_btn.text = "Close"
-	close_btn.custom_minimum_size = Vector2(120, 36)
-	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close_btn.pressed.connect(queue_free)
-	vbox.add_child(close_btn)
 
 	refresh()
 

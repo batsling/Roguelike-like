@@ -398,39 +398,12 @@ var _dash_mode: bool = false        # Dash (§4): offer ANY connected game
 # Dash is not silently cancelled by the charge that paid for the trip.
 var _dashed_here: bool = false
 
-# --- the Dash panel's own search, filter and sort ---------------------------
+# --- a Dash's own search, sort and filters -----------------------------------
 #
-# ALL OF IT IS `DashFilterBar`'S, AND THE PAGE ONLY PUBLISHES IT
-# (docs/performance-backlog.md §1). The class owns the three filter values, the
-# bar and its widgets; these names stay here because `test_overworld2.gd` reaches
-# for them, and they read straight through.
-#
-# All three values are DASH-ONLY and reset every time a Dash is opened (see
-# `dash`). A filter that outlived the panel would be a silently shortened offering
-# the next time round, which is the one thing an offering must never be.
+# `DashFilterBar`'s, all of it: the values and the bar, which stands in the Optimal
+# Path window over the list it narrows (`_render_offer_path`). They go back to
+# nothing whenever a Dash opens or is put down.
 var _dash: DashFilterBar = null
-# These three need SETTERS as well as getters: the tests drive the panel by
-# assigning them rather than by typing into the box.
-var _dash_search: String:
-	get: return _dash.search if _dash != null else ""
-	set(value):
-		if _dash != null:
-			_dash.search = value
-# &"name" (A-Z, the default), &"distance" (fewest steps left to the Amulet
-# first) or &"year". Distance is the one this panel exists for: every dash target
-# is one hop away, so "how far away" can only mean how far the AMULET still is
-# from it, which is the number the whole run is counting down.
-var _dash_sort: StringName:
-	get: return _dash.sort if _dash != null else &"name"
-	set(value):
-		if _dash != null:
-			_dash.sort = value
-# A GameData.GameType, or -1 for every type.
-var _dash_type: int:
-	get: return _dash.type_filter if _dash != null else -1
-	set(value):
-		if _dash != null:
-			_dash.type_filter = value
 
 # --- the armed verb (§4) ----------------------------------------------------
 #
@@ -491,17 +464,6 @@ var _controls_sig: String = ""
 # The third signature lives with the section it guards, in ReportChecklist.
 
 var _controls_row: HBoxContainer
-# The Dash panel's search / filter / sort bar, and the widgets on it. Empty and
-# hidden outside dash mode. All four are `DashFilterBar`'s and read through, like
-# the three filter values above; nothing outside the class rebinds them.
-var _dash_bar: HFlowContainer:
-	get: return _dash.bar if _dash != null else null
-var _dash_search_box: LineEdit:
-	get: return _dash.search_box if _dash != null else null
-var _dash_count_label: Label:
-	get: return _dash.count_label if _dash != null else null
-var _dash_sort_buttons: Array:
-	get: return _dash.sort_buttons if _dash != null else []
 # The offering half of the page (heading, verbs, cards, hover preview) — hidden
 # once a game is in play, which is what frees the room for the stage below.
 var _select_box: VBoxContainer
@@ -648,10 +610,7 @@ var _last_played_game: GameData = null
 # would otherwise be reading through a null.
 func _init() -> void:
 	_drops = DropQueue.new(self)
-	# Same reason as the drop queue: it holds state the page publishes under names
-	# with SETTERS (`_dash_search`, `_dash_sort`, `_dash_type`), and a test that
-	# assigned one of those before `_ready` had run would otherwise write through a
-	# null and be silently dropped. Its BAR is still mounted in `_build_ui`.
+	# Same reason: the Dash's search and sort are values the tests set by hand.
 	_dash = DashFilterBar.new(self)
 
 func _ready() -> void:
@@ -1732,9 +1691,16 @@ func show_xp_gain(gfrom: int, gto: int, cfrom: int, cto: int) -> Control:
 	_xp_popup.foot_changed.connect(_on_xp_foot)
 	return _xp_popup
 
+#
+# ONLY WHEN THEY SHARE IT. The toasts moved to the foot's middle (19 Dec 2026) and
+# the card stands in the corner, so on an ordinary canvas they do not meet — and
+# the lift put the toasts on the Lost a run button every time a goal was ticked.
 func _on_xp_foot(px: float) -> void:
-	if _toasts != null and is_instance_valid(_toasts):
-		_toasts.set_bottom_inset(px)
+	if _toasts == null or not is_instance_valid(_toasts):
+		return
+	var meets: bool = _xp_popup != null and is_instance_valid(_xp_popup) \
+		and _toasts.reaches(_xp_popup.card_rect())
+	_toasts.claim_foot(&"xp", px if meets else 0.0)
 
 # WHILE A RANK-UP'S REWARD IS HELD FOR THE WHEEL (RankRewardQueue): a game in
 # play, the report resolving, the haul not opened yet, and the haul's summary page
@@ -2229,18 +2195,16 @@ func dash() -> void:
 	_dash_mode = true
 	# A fresh panel every time: a search left over from the last Dash would be a
 	# silently shortened offering, which is the one thing an offering must not be.
-	_reset_dash_filters()
+	_dash.reset()
 	_build_choices()
-	_rebuild_dash_bar()
 	_refresh()
 
 func cancel_dash() -> void:
 	if not _dash_mode:
 		return
 	_dash_mode = false
-	_reset_dash_filters()
+	_dash.reset()
 	_build_choices()
-	_rebuild_dash_bar()
 	_refresh()
 
 # --- Bash and Transmute, armed and aimed (§4) --------------------------------
@@ -2391,6 +2355,8 @@ func _rank_into(opts: Dictionary) -> void:
 	opts["choices"] = rows
 	opts["travel"] = func(i: int): pick(i)
 	opts["inventory"] = func(): return peek_inventory()
+	if _dash_mode:
+		opts["filter"] = _dash
 
 # The offered games as the ranked map reads them: where each sits in the offering,
 # its distance to the Amulet, and the Shields and pace its card quotes.
@@ -2757,29 +2723,11 @@ func loot_teleport(req: Dictionary) -> String:
 	var amulet: StringName = GameState.goal_game_id()
 	if amulet == &"":
 		return _nowhere_to_go(escaped_out)
-	var dist: Dictionary = RunGraph.bfs_distances(amulet)
 	var cur: StringName = GameState.current_game_id
-	if not dist.has(cur):
+	if not RunGraph.bfs_distances(amulet).has(cur):
 		return _nowhere_to_go(escaped_out)
-	var to_amulet: bool = String(req.get("dir", "same")) == "amulet"
-	var spread: int = int(req.get("spread", 1))
-	var near: int = int(req.get("min", 1))
-	var far: int = int(req.get("max", 3))
-	var cur_d: int = int(dist[cur])
-	var band: Array = []
-	var any: Array = []
-	for gid in dist.keys():
-		# Never into a rift (docs/rifts-design.md §7): a teleport lands on the map.
-		if gid == cur or gid == amulet or GameLoop2.is_bashed(gid) or RunGraph.is_rift_game(gid):
-			continue
-		any.append(gid)
-		var d: int = int(dist[gid])
-		if to_amulet:
-			if d >= near and d <= far:
-				band.append(gid)
-		elif absi(d - cur_d) <= spread:
-			band.append(gid)
-	var pool: Array = band if not band.is_empty() else any
+	var dist: Dictionary = RunGraph.open_distances(amulet, cur)
+	var pool: Array = loot_teleport_pool(req)
 	if pool.is_empty():
 		var fizzle: String = _nowhere_to_go(escaped_out)
 		GameLog.add(fizzle, Color(0.61, 0.35, 0.71))
@@ -2809,6 +2757,37 @@ func loot_teleport(req: Dictionary) -> String:
 		_full_inventory.close()
 	arrive_at_game(dest, landed)
 	return landed
+
+# Where a teleport of this kind may land. Counted over the games still STANDING,
+# as every other distance to the Amulet is (`_rebuild_amulet_distances`): a game
+# cut off by bashed ones is not on the list, because there is no way on from it.
+# The test bot was put down on one whose every neighbour it had bashed earlier,
+# and played it into an empty offering (29 Dec 2026).
+func loot_teleport_pool(req: Dictionary) -> Array:
+	var amulet: StringName = GameState.goal_game_id()
+	var cur: StringName = GameState.current_game_id
+	var dist: Dictionary = RunGraph.open_distances(amulet, cur)
+	# Standing somewhere cut off is what a teleport is for: "about as far out" is
+	# then read off the whole map.
+	var cur_d: int = int(dist.get(cur, RunGraph.bfs_distances(amulet).get(cur, 0)))
+	var to_amulet: bool = String(req.get("dir", "same")) == "amulet"
+	var spread: int = int(req.get("spread", 1))
+	var near: int = int(req.get("min", 1))
+	var far: int = int(req.get("max", 3))
+	var band: Array = []
+	var any: Array = []
+	for gid in dist.keys():
+		# Never into a rift (docs/rifts-design.md §7): a teleport lands on the map.
+		if gid == cur or gid == amulet or GameLoop2.is_bashed(gid) or RunGraph.is_rift_game(gid):
+			continue
+		any.append(gid)
+		var d: int = int(dist[gid])
+		if to_amulet:
+			if d >= near and d <= far:
+				band.append(gid)
+		elif absi(d - cur_d) <= spread:
+			band.append(gid)
+	return band if not band.is_empty() else any
 
 # Report the outcome of actually playing the chosen game (the honour-system
 # self-report). `fulfilled` is the list of enemy instances whose goals you
@@ -4270,11 +4249,7 @@ func _build_splits_popup() -> Control:
 	box.add_theme_constant_override("separation", UITheme.GAP_SNUG)
 	wrap.add_child(box)
 
-	var title := Label.new()
-	title.text = "⏱  SPLITS"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HEAD)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	box.add_child(title)
+	box.add_child(UITheme.screen_header("Splits", _dismiss_splits))
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, SPLIT_LIST_HEIGHT)
@@ -4299,11 +4274,6 @@ func _build_splits_popup() -> Control:
 	total.add_theme_color_override("font_color", UITheme.GOLD)
 	box.add_child(total)
 
-	var close := HoverButton.new()
-	close.text = "Close"
-	close.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
-	close.pressed.connect(_dismiss_splits)
-	box.add_child(close)
 	return root
 
 # One row per finished game, its tries indented under it, then the game in play.
@@ -4781,10 +4751,14 @@ func _start_pool() -> Array:
 
 # On the map, reachable, and not the square you are already standing on. Every
 # teleport pool asks this and no teleport pool asks anything else about a node.
+# A game bashed ones have cut off from the Amulet is not reachable either: it has
+# no way on (see `loot_teleport_pool`).
 func _reachable(gid: StringName) -> bool:
 	return gid != &"" and gid != GameState.current_game_id \
 		and not GameLoop2.is_bashed(gid) and not RunGraph.is_off_map(gid) \
-		and not RunGraph.is_rift_game(gid)       # never lands in a rift (rifts §7)
+		and not RunGraph.is_rift_game(gid) \
+		and (GameState.goal_game_id() == &"" or steps_to_amulet(gid) >= 0)
+		# (never lands in a rift: rifts §7)
 
 # The move itself. Returns the sentence it wrote, for the loot use screen to quote
 # (see LootUseModal._do_teleport); "" is never returned, because every path here
@@ -5056,8 +5030,11 @@ func _open_arrival_card(announce: String = "") -> GameChoiceModal:
 	var game: GameData = _chosen.get("game")
 	if game == null:
 		return null
-	if _choice_modal != null and is_instance_valid(_choice_modal):
-		return _choice_modal
+	# A SECOND TELEPORT REPLACES THE FIRST ONE'S CARD. It waits under the haul (121,
+	# below), and a scroll can be read on the haul screen: the card for the first
+	# place was left up saying "this is the game you are playing now" of a game the
+	# run had already been carried off (the test bot, 29 Dec 2026).
+	_dismiss_choice_modal()
 	var notes: Dictionary = {
 		"route": route_note(_chosen),
 		"pace": turn_note(_chosen),
@@ -5314,8 +5291,9 @@ func _take_return_choice(index: int) -> void:
 # the floor) without leaving the screen first.
 #
 # So the page PEEKS: every covering layer is hidden, the board underneath is the
-# real one with every hover and drag it always had, and a bar in the top-right
-# corner says what is going on and has the way Back. Two doors in:
+# real one with every hover and drag it always had. A plain look at the board has
+# a bar in the top-right corner with the way Back; an aim has its own Cancel and
+# gets no bar (`_build_peek_bar`). Two doors in:
 #
 #   * the ⚔ COMBAT button, top right, shown whenever something covers the board;
 #   * anything that ARMS the board while it is covered — a throw, a weapon, a
@@ -5348,7 +5326,7 @@ func board_covered() -> bool:
 	return not _covering_layers().is_empty()
 
 func is_peeking() -> bool:
-	return _peek_bar != null
+	return not _peeked.is_empty()
 
 # Show the board: hide what covers it and put the Back bar up. `for_aim` when an
 # aim armed it, so the screens come back on their own when the aim is done.
@@ -5366,13 +5344,20 @@ func peek_board(for_aim: bool = false) -> void:
 	for l in cover:
 		(l as CanvasLayer).visible = false
 	_peek_for_aim = for_aim
+	_paint_peek_bar()
+
+# The bar is for a look at the board, not for an aim. An armed aim already says
+# what it is and has its own way out — the board's strip ("Throw Fizzy Potion: ✕
+# Cancel"), or a pick's banner — and Cancel brings the screen back as Back did.
+# With the bar as well there were two cancels, or three prompts for one click, and
+# the bar stood over the pack's name and count to do it.
+func _build_peek_bar() -> void:
 	_ensure_peek_layer()
 	_peek_bar = PanelContainer.new()
 	_peek_bar.name = "BoardPeekBar"
 	# Its layer is its own, and a theme does not cross a CanvasLayer.
 	UITheme.dress(_peek_bar)
 	_peek_layer.add_child(_peek_bar)
-	_paint_peek_bar()
 
 # Put the covering screens back.
 func end_peek() -> void:
@@ -5408,8 +5393,13 @@ func _ensure_peek_layer() -> void:
 	add_child(_peek_layer)
 
 func _paint_peek_bar() -> void:
-	if _peek_bar == null or not is_instance_valid(_peek_bar):
+	if _peek_for_aim:
+		if _peek_bar != null and is_instance_valid(_peek_bar):
+			_peek_bar.queue_free()
+		_peek_bar = null
 		return
+	if _peek_bar == null or not is_instance_valid(_peek_bar):
+		_build_peek_bar()
 	for c in _peek_bar.get_children():
 		_peek_bar.remove_child(c)
 		c.queue_free()
@@ -5419,14 +5409,13 @@ func _paint_peek_bar() -> void:
 	row.add_theme_constant_override("separation", UITheme.GAP)
 	_peek_bar.add_child(row)
 	var label := Label.new()
-	label.text = "⚔ Choose a target" if _peek_for_aim else "⚔ The battlefield"
+	label.text = "⚔ The battlefield"
 	label.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)
 	var back := UITheme.confirm_button("◀ Back", Vector2(0, 30), UITheme.FONT_BODY)
 	back.name = "PeekBack"
-	back.tooltip_text = ("Put the target away and go back to the screen you used it from."
-		if _peek_for_aim else "Go back to the screen you were on.")
+	back.tooltip_text = "Go back to the screen you were on."
 	back.pressed.connect(_peek_back)
 	row.add_child(back)
 	_place_top_right(_peek_bar)
@@ -5923,7 +5912,13 @@ func bash_choice(index: int) -> bool:
 			return true
 	# Resolved BEFORE the bash, while the slot is still on the board.
 	var replacement: StringName = _backfill_id_for(slot)
-	if replacement == &"" and _choices.size() <= 1:
+	# A RIFT CARD IS NOT SOMEWHERE ELSE TO GO. A Rift Key's cards lead two games on
+	# along the ordinary roads, so with the last of those shut they go too: a dead
+	# end with a key in hand let its one game be bashed and left the offering empty
+	# for good (the test bot, 29 Dec 2026).
+	var others: Array = _choices.filter(func(c):
+		return StringName(c["slot"]) != slot and not c.has("rift_key"))
+	if replacement == &"" and others.is_empty():
 		var stuck_msg: String = "Nothing else connects to here — bashing %s would leave nowhere to go." % game.display_name
 		GameLog.add(stuck_msg, UITheme.DANGER)
 		Notifications.notify(stuck_msg, UITheme.DANGER)
@@ -6215,27 +6210,14 @@ func _guarantee_onward(offered: Array, pool: Array) -> Array:
 # it's also the pool a BASHED slot is refilled from (see _backfill_id_for): a
 # destroyed game is replaced by another game connected to the same node, not by
 # something off the route.
-# The Dash panel's list: every connected game, narrowed by the panel's own search
-# and type filter and put in the panel's own order. Forwards, both of them —
-# `DashFilterBar` owns the filter and the values it runs on.
+# The Dash's list: every connected game but the rifts, A-Z. A RIFT is not a Dash
+# target (docs/rifts-design.md §7): Dash names a game the player has in mind, and a
+# rift game is one nobody routed to on purpose. Searching and sorting it is the
+# window's (`DashFilterBar`), so this is always the whole of it.
 func _dash_list(nbrs: Array) -> Array:
-	# A RIFT is not a Dash target (docs/rifts-design.md §7): Dash names a game the
-	# player has in mind, and a rift game is one nobody routed to on purpose.
-	return _dash.filter(nbrs.filter(func(gid): return not RunGraph.is_rift_game(StringName(gid))))
-
-# Take the Dash panel back to the state it opens in. Called when a Dash is opened
-# and when one is put down, so a search typed into one Dash can never quietly
-# shorten the next.
-func _reset_dash_filters() -> void:
-	_dash.reset()
-
-# What the panel is showing versus what it could show — read by the filter row's
-# count, and by the tests, so neither has to re-derive it.
-func dash_visible_count() -> int:
-	return _choices.size() if _dash_mode else 0
-
-func dash_total_count() -> int:
-	return dash_total() if _dash_mode else 0
+	var out: Array = nbrs.filter(func(gid): return not RunGraph.is_rift_game(StringName(gid)))
+	out.sort_custom(_by_display_name)
+	return out
 
 # How many games a Dash could list from here, open or not: the connected games
 # not bashed and not rifts.
@@ -7178,10 +7160,6 @@ func _render_controls() -> void:
 	# children" is a legitimate thing for it to have last drawn.
 	var sig: String = "%s|%s|%s" % [str(_asking_return()), str(_dash_mode),
 		String(_armed_verb)]
-	# The Dash bar is rebuilt on the TRANSITION and only on it — a dozen paths drop
-	# out of dash mode and none of them should have to remember to tear it down.
-	# DashFilterBar.sync_to_mode is where that comparison lives.
-	_dash.sync_to_mode(_dash_mode)
 	if sig == _controls_sig:
 		return
 	_controls_sig = sig
@@ -7213,28 +7191,6 @@ func _render_controls() -> void:
 	# ★ Rate is not on this row any more: it lives on the card a game opens
 	# (GameChoiceModal._rate_button), scoring the game on that card, and on the
 	# haul screen for the game that just ended.
-
-# --- the Dash panel's search / filter / sort bar ------------------------------
-#
-# THE BAR IS `DashFilterBar` (docs/performance-backlog.md §1). What is left here
-# is the two entry points the page and the tests call, each passing the Dash
-# phase IN rather than letting the class read `_dash_mode` back out.
-#
-# There were three until the dead-code scan (same doc) was re-run after the split
-# and found `_refresh_dash_count` with both its callers gone into the class and no
-# test reaching for it — which is the fourth time that scan has caught a forward a
-# refactor had just orphaned. Run it after a split, not before.
-
-func _rebuild_dash_bar() -> void:
-	_dash.rebuild(_dash_mode)
-
-# A control on the bar moved: redraw the CARDS and leave the bar alone, so the
-# search box keeps the focus and the caret the player is typing at. No caller left
-# in the page — the bar's own widgets call straight through to the class — but
-# `test_overworld2.gd` drives the panel with it after setting a filter by hand.
-func _apply_dash_filter() -> void:
-	_dash.apply(_dash_mode)
-
 
 # --- the offering ------------------------------------------------------------
 #
@@ -7328,7 +7284,7 @@ func _render_offer_path() -> void:
 		_dismiss_offer_path()
 		return
 	var rows: Array = _offer_rows()
-	var sig: String = "%s|%s|%s|%s|%d|%d" % [String(GameState.current_game_id),
+	var sig: String = "%s|%s|%s|%s|%s|%d|%d" % [str(_dash_mode), String(GameState.current_game_id),
 		String(GameState.goal_game_id()), String(_armed_verb), JSON.stringify(rows.map(func(r):
 			return [String(r["slot"]), r["index"], r["steps"], r.get("flag", ""), r["shields"]])),
 		GameLoop2.bashed.size(), int(GameState.carrying_amulet)]
@@ -7340,7 +7296,10 @@ func _render_offer_path() -> void:
 	var mini: bool = false
 	if offer_path() != null:
 		var sel: Array = _offer_path.get("_selected")
-		keep = StringName(sel[0]) if not sel.is_empty() else &""
+		# Not into a Dash or out of one: a Dash opens on its own best game, not on
+		# whichever of three was being looked at, 100 rows down its list.
+		if (_offer_path.get("_filter") != null) == _dash_mode and not sel.is_empty():
+			keep = StringName(sel[0])
 		at = _offer_path.panel_position()
 		mini = bool(_offer_path.get("_minimized"))
 		_drop_offer_path()
@@ -7357,6 +7316,7 @@ func _render_offer_path() -> void:
 			"aim_colors": {&"bash": BASH_ORANGE, &"transmute": UITheme.ACCENT},
 			"inventory": func(): return peek_inventory(),
 			"to_full": func(): open_full_map(),
+			"filter": _dash if _dash_mode else null,
 		})
 	# Its own Close (or Escape) is a Hide: the checklist behind it stays.
 	m.finished.connect(func():
@@ -9366,11 +9326,6 @@ func _build_ui() -> void:
 	_controls_row = HBoxContainer.new()
 	_controls_row.add_theme_constant_override("separation", UITheme.GAP)
 	_select_box.add_child(_controls_row)
-	# The Dash panel's search / filter / sort bar, on a row of its own BELOW the
-	# controls: it is only ever populated in dash mode, and its widgets are built
-	# once per Dash rather than on every refresh — a LineEdit rebuilt under the
-	# player mid-word loses both the focus and the caret (see DashFilterBar).
-	_dash.mount(_select_box)
 	_choices_row = HFlowContainer.new()
 	_choices_row.add_theme_constant_override("h_separation", UITheme.GAP_LOOSE)
 	_choices_row.add_theme_constant_override("v_separation", UITheme.GAP_WIDE)

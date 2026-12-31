@@ -22,6 +22,8 @@ signal finished
 signal handed_to_map
 
 const COVER := Vector2(84, 112)
+# How far a cover's tier badge stands outside its corner (UITheme.attach_tier_badge).
+const BADGE_ROOM := int(ceil(UITheme.TIER_BADGE_H * UITheme.TIER_BADGE_OUT))
 const ARROW_W := 26.0
 
 var _atlas: MapView = null       # the map underneath, if one was opened with us
@@ -107,11 +109,7 @@ func _header() -> Control:
 	row.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	bar.add_child(row)
 
-	var title := Label.new()
-	title.text = "🕮  Run History"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	row.add_child(title)
+	row.add_child(UITheme.screen_title("Run History"))
 
 	var count := Label.new()
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -125,10 +123,7 @@ func _header() -> Control:
 	count.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	row.add_child(count)
 
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(_finish)
-	row.add_child(close)
+	row.add_child(UITheme.close_button(_finish))
 	return bar
 
 # One run: a header line, then its route as covers and arrows left to right.
@@ -148,13 +143,19 @@ func _run_row(run: Dictionary) -> Control:
 	var strip_scroll := ScrollContainer.new()
 	strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	strip_scroll.custom_minimum_size.y = COVER.y + 34
+	strip_scroll.custom_minimum_size.y = COVER.y + 34 + BADGE_ROOM
 	strip_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(strip_scroll)
 
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", UITheme.GAP_NONE)
-	strip_scroll.add_child(strip)
+	# Room for the tier badge, which stands half outside its cover's corner: the
+	# scroller clips, and cut every badge in half (as RunOverScreen's strip did).
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_top", BADGE_ROOM)
+	pad.add_theme_constant_override("margin_right", BADGE_ROOM)
+	strip_scroll.add_child(pad)
+	pad.add_child(strip)
 
 	var path: Array = run.get("path", [])
 	var amulet := StringName(String(run.get("amulet", "")))
@@ -197,7 +198,7 @@ func _run_caption(run: Dictionary) -> Control:
 		parts.append("%s Fracture %d" % [Fracture.GLYPH, int(run.get("fracture", 0))])
 	if bool(run.get("custom", false)):
 		parts.append("custom run")
-	parts.append(Plural.count(int(run.get("beaten", 0)), "game"))
+	parts.append("%d beaten" % int(run.get("beaten", 0)))
 	var when: int = int(run.get("at", 0))
 	if when > 0:
 		var d: Dictionary = Time.get_datetime_dict_from_unix_time(when)

@@ -153,19 +153,7 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	margin.add_child(vbox)
 
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", UITheme.GAP)
-	vbox.add_child(head)
-	var title := Label.new()
-	title.text = "📻  Roguelike Radio"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var close_btn := Button.new()
-	close_btn.text = "Close"
-	close_btn.pressed.connect(close)
-	head.add_child(close_btn)
+	vbox.add_child(UITheme.screen_header("Roguelike Radio", close))
 
 	vbox.add_child(_build_now_playing())
 	vbox.add_child(_build_controls())

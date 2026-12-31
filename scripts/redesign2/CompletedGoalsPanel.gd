@@ -68,20 +68,7 @@ func setup() -> void:
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel",
 		UITheme.flat(DONE.lerp(UITheme.BG, 0.78), 12, 14, 0))
-	var head_row := HBoxContainer.new()
-	head_row.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
-	header.add_child(head_row)
-	var title := Label.new()
-	title.text = "✓  Completed"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", DONE.lerp(Color.WHITE, 0.4))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head_row.add_child(title)
-	var close_btn := Button.new()
-	close_btn.text = "✕"
-	close_btn.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
-	close_btn.pressed.connect(close)
-	head_row.add_child(close_btn)
+	header.add_child(UITheme.screen_header("Completed", close))
 	body.add_child(header)
 
 	var inner := VBoxContainer.new()

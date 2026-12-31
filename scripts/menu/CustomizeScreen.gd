@@ -93,11 +93,7 @@ func _build_shell() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	vbox.add_child(header)
-	var title := Label.new()
-	title.text = "Customization"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	header.add_child(title)
+	header.add_child(UITheme.screen_title("Customization"))
 	for i in TABS.size():
 		var b := Button.new()
 		b.name = "Tab%d" % i
@@ -112,12 +108,7 @@ func _build_shell() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	var close_btn := Button.new()
-	close_btn.name = "CloseBtn"
-	close_btn.text = "✕  Close"
-	close_btn.custom_minimum_size = Vector2(0, 36)
-	close_btn.pressed.connect(close)
-	header.add_child(close_btn)
+	header.add_child(UITheme.close_button(close))
 
 	_status = Label.new()
 	_status.name = "Status"

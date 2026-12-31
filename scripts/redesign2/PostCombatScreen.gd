@@ -740,6 +740,7 @@ func _left_column() -> Control:
 	_inv_row = HBoxContainer.new()
 	_inv_row.add_theme_constant_override("separation", UITheme.GAP_SECTION)
 	_inv_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inv_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(_inv_row)
 	_inv = load(FULL_INVENTORY_SCRIPT).new()
 	_inv.set("_page", _page)
@@ -753,6 +754,7 @@ func _left_column() -> Control:
 	scroll.name = "LeftScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(col)
 	return scroll
@@ -773,7 +775,12 @@ func _fill_inventory() -> void:
 		_inv_row.remove_child(c)
 		c.queue_free()
 	_inv_row.add_child(_inv._character_column(INV_CHAR_W))
-	_inv_row.add_child(_inv._items_column(INV_ITEMS_W))
+	# THE RELICS TAKE THE WIDTH THE PACK DOES NOT. Both columns were held at their
+	# least, so a run without a bag had an empty band down the right of the frame,
+	# beside a relic list cutting its names short.
+	var relics: Control = _inv._items_column(INV_ITEMS_W)
+	relics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inv_row.add_child(relics)
 
 # Everything that goes INSIDE the columns, once the columns are on the screen.
 # Kept apart from building them for the reason spelled out in _build: a section is

@@ -57,11 +57,10 @@ const LOOT_BAGS := "bags"
 const LOOT_WEAPONS := "weapons"
 const LOOT_EVOLUTIONS := "evolutions"
 
-const GAME_TYPE_NAMES := ["Action", "Strategy", "Deckbuilder", "Traditional"]
-const GAME_STATUS_OPTIONS := [
-	["All", "all"], ["Completed", "completed"],
-	["Not Completed", "uncompleted"], ["Amulet Won", "amulet"],
-]
+# The Games tab's orders, types and statuses, shared with a Dash's list.
+const GameSort := preload("res://scripts/ui/GameSort.gd")
+const GAME_TYPE_NAMES := GameSort.TYPES
+const GAME_STATUS_OPTIONS := GameSort.STATUSES
 const ITEM_KIND_NAMES := ["Passive", "Triggered", "Usable", "Weapon", "Scaling", "Pickup", "Charged"]
 
 const ACCENT := UITheme.ACCENT
@@ -294,11 +293,7 @@ func _build_shell() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	root.add_child(header)
-	var title := Label.new()
-	title.text = "Collection"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE)
-	title.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
-	header.add_child(title)
+	header.add_child(UITheme.screen_title("Collection"))
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", UITheme.GAP_TIGHT)
 	tabs.add_theme_constant_override("v_separation", UITheme.GAP_TIGHT)
@@ -316,12 +311,7 @@ func _build_shell() -> void:
 	_add_tab_button(tabs, Tab.LOCATIONS, "Locations (%d)" % Data.all_locations().size())
 	_add_tab_button(tabs, Tab.OBJECTS, "Objects (%d)" % Data.all_objects2().size())
 	_add_tab_button(tabs, Tab.SHOPKEEPERS, "Shopkeepers (%d)" % Data.all_shopkeepers().size())
-	var close_btn := HoverButton.new()
-	close_btn.text = "✕ Close"
-	close_btn.pressed.connect(close)
-	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_compact(close_btn)
-	header.add_child(close_btn)
+	header.add_child(UITheme.close_button(close))
 
 	root.add_child(HSeparator.new())
 
@@ -565,8 +555,8 @@ func _cover_plate(tex: Texture2D, game_id = &"") -> Control:
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(tr)
 	if TierList.tier_of(game_id) < 0:
-		# The game's rank, with its star and trophy either side, hanging half
-		# below the plate (§20.5) — outside it, so its clipping cannot cut them.
+		# The game's rank, with its star and trophy, standing out past the plate's
+		# corner (§20.5) — outside it, so its clipping cannot cut them.
 		return RankBadge.wrap(plate, game_id, true)
 	# THE BADGE NEEDS A PARENT THAT NEITHER LAYS OUT NOR CLIPS, and the plate is
 	# both: it is a PanelContainer, so a badge handed to it is stretched to fill
@@ -615,16 +605,18 @@ func _game_cover_plate(g: GameData) -> Control:
 # corner (RankBadge), so half of it stands above and to the right of the art. In a
 # grid cell the cell's padding holds that half; at the top of a detail page the
 # scroll area would cut it off, so the page's art gets the room itself.
+#
+# The rank circle stands out past the bottom-left corner the same way, on every
+# art here, so the left side always has its room.
 func _trophy_room(art: Control, has_trophy: bool) -> Control:
-	if not has_trophy:
-		return art
-	var half: int = ceili(RankBadge.TROPHY_MAX * 0.5)
+	var half: int = ceili(RankBadge.TROPHY_MAX * 0.5) if has_trophy else 0
 	var room := MarginContainer.new()
 	room.name = "TrophyRoom"
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.size_flags_horizontal = art.size_flags_horizontal
 	room.add_theme_constant_override("margin_top", half)
 	room.add_theme_constant_override("margin_right", half)
+	room.add_theme_constant_override("margin_left", ceili(RankBadge.CORNER_INSET.x + RankBadge.RIM))
 	room.add_child(art)
 	return room
 
@@ -920,7 +912,7 @@ func _fill_cell(index: int) -> void:
 		spacer.custom_minimum_size = Vector2(GRID_COVER_W, roundi(GRID_COVER_W * 4.0 / 3.0))
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spacer.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		# Still ranked: the badge sits where the cover's bottom edge would be.
+		# Still ranked: the badge sits where the cover's corner would be.
 		box.add_child(RankBadge.wrap(spacer, g.id, true))
 	box.add_child(_game_name_label(g.display_name, tc))
 	var type_name: String = GAME_TYPE_NAMES[clampi(int(g.type), 0, 3)]
@@ -1501,10 +1493,9 @@ func _build_games() -> void:
 	row.add_child(_search_box("games"))
 	row.add_child(VSeparator.new())
 	row.add_child(_label("Sort:", Color(0.7, 0.7, 0.75), 12))
-	row.add_child(_sort_button("A-Z", _games_sort == "name", func(): _games_sort = "name"; _refresh()))
-	row.add_child(_sort_button("Year", _games_sort == "year", func(): _games_sort = "year"; _refresh()))
-	row.add_child(_sort_button("Beaten", _games_sort == "beaten", func(): _games_sort = "beaten"; _refresh()))
-	row.add_child(_sort_button("Rank", _games_sort == "rank", func(): _games_sort = "rank"; _refresh()))
+	for o in GameSort.SORTS:
+		var key := String(o[0])
+		row.add_child(_sort_button(o[1], _games_sort == key, func(): _games_sort = key; _refresh()))
 	row.add_child(VSeparator.new())
 	var type_opt := OptionButton.new()
 	type_opt.add_item("All Types", -1)
@@ -1556,45 +1547,13 @@ func _populate_games() -> void:
 	var term: String = _search["games"].to_lower()
 	var list: Array = []
 	for g in Data.all_games():
-		if g == null:
+		if not GameSort.matches(g, term, _games_type, _games_status):
 			continue
-		if _games_type >= 0 and int(g.type) != _games_type:
-			continue
-		match _games_status:
-			"completed":
-				if GameStats.beaten_count(g.id) <= 0:
-					continue
-			"uncompleted":
-				if GameStats.beaten_count(g.id) > 0:
-					continue
-			"amulet":
-				if GameStats.amulet_wins(g.id) <= 0:
-					continue
 		# A hidden entry is not found by what it hides, nor listed under Hide unseen.
 		if (term != "" or _hide_unseen) and not GameStats.is_seen("game", g.id):
 			continue
-		if term != "" and not term in g.display_name.to_lower():
-			continue
 		list.append(g)
-	match _games_sort:
-		"year":
-			list.sort_custom(func(a, b): return a.year > b.year if a.year != b.year else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		"beaten":
-			list.sort_custom(func(a, b):
-				var ab: int = GameStats.beaten_count(a.id)
-				var bb: int = GameStats.beaten_count(b.id)
-				return ab > bb if ab != bb else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		"rank":
-			# Highest rank first, then the most XP inside it: the XP is read once a
-			# game, not once a comparison, over a thousand rows.
-			var xp: Dictionary = {}
-			for g in list:
-				xp[g.id] = GameRanks.xp(g.id)
-			list.sort_custom(func(a, b):
-				return xp[a.id] > xp[b.id] if xp[a.id] != xp[b.id] \
-					else a.display_name.naturalnocasecmp_to(b.display_name) < 0)
-		_:
-			list.sort_custom(func(a, b): return a.display_name.naturalnocasecmp_to(b.display_name) < 0)
+	GameSort.sort(list, StringName(_games_sort), func(g): return g)
 	for g in list:
 		_grid.add_child(_game_cell(g))
 	if list.is_empty():
@@ -1668,7 +1627,7 @@ func _game_cell_height() -> float:
 	# `_fill_cell`), so it is as tall as the taller of the two rather than one line
 	# of text. Counted here or the cell clips its own last row.
 	_cell_height_cache = roundi(GRID_COVER_W * 4.0 / 3.0) \
-		+ RankBadge.overhang_for(GRID_COVER_W) \
+		+ RankBadge.overhang() \
 		+ _name_block_height() \
 		+ _line_height(GRID_META_FONT) \
 		+ maxf(_line_height(GRID_META_FONT), float(OWNED_BADGE)) \
@@ -4659,15 +4618,8 @@ func _show_location_detail(loc: LocationData) -> void:
 		_detail_box.add_child(_label("From: %s" % loc.game, UITheme.TEXT_DIM,
 			UITheme.FONT_SMALL, true, true))
 
-	if loc.description != "":
-		var about := _section_card("About", ac)
-		# Its good parts green and its bad parts red (LocationData.rich_description).
-		var said: Control = LiveNumbers.body(loc.rich_description(),
-			Color(0.86, 0.86, 0.89), UITheme.FONT_BODY)
-		said.add_theme_constant_override("line_spacing", UITheme.GAP_HAIR)
-		about.add_child(said)
-		_detail_box.add_child(about.get_meta(&"card"))
-
+	# No "About" card: the location's own line says what "What it does" says, and
+	# the page read it twice (the owner, 30 Dec 2026).
 	var effects := _section_card("What it does", ac)
 	var said: bool = false
 	for pair in [["When you arrive", loc.arrive.map(_arrive_words)],

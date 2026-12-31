@@ -34,9 +34,9 @@ Run it when the set of glyphs in `scripts/` changes:
 
 The scan is over `scripts/**/*.gd` string literals — the same place the glyphs
 are authored. A glyph no font here covers is REPORTED rather than skipped
-silently: today that is `▁` (U+2581, the run map's minimise button), which none of
-the Noto web subsets ship. It still renders, by the host search this file exists
-to avoid, and one button opened once is a cost worth not redesigning around.
+silently, and test_display_settings.gd fails on it: on a machine whose own fonts
+lack it, it draws as an empty box. Pick a glyph the sources ship instead (the run
+map's minimise button was U+2581, which none do, and is an underscore now).
 """
 
 import argparse

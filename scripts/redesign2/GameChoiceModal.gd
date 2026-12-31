@@ -533,10 +533,10 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		UITheme.attach_tier_badge(art, game.id)
-		# The offering card's key, on the same cover — lifted clear of the rank
-		# circle that sits on this frame's bottom middle.
+		# The offering card's key, on the same cover and in the same place: the rank
+		# circle is on the corner, clear of the middle.
 		if _key_dest() != &"" and not bool(_choice.get("free_rift", false)):
-			UITheme.attach_key_badge(art, RankBadge.diameter_for(COVER.x) * 0.5)
+			UITheme.attach_key_badge(art)
 		var frame := PanelContainer.new()
 		frame.add_theme_stylebox_override("panel", UITheme.flat(UITheme.BG, 8, 5, 1, accent))
 		frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -555,7 +555,7 @@ func _build_game_column(game: GameData, accent: Color) -> Control:
 			frame.add_child(holder)
 		else:
 			frame.add_child(art)
-		# The game's rank, half below the frame's bottom middle (§20.5).
+		# The game's rank, on the frame's bottom-left corner (§20.5).
 		under.add_child(UITheme.tier_badge_room(RankBadge.wrap(frame, game.id), game.id))
 		under.move_child(under.get_child(under.get_child_count() - 1), 0)
 	var cover_row := HBoxContainer.new()
@@ -911,7 +911,7 @@ func _build_rift_block(here: GameData, there: GameData) -> Control:
 	box.add_child(claim)
 	if _key_dest() != &"":
 		var dest: GameData = Data.get_game(_key_dest())
-		box.add_child(_source_note("A Rift Key opens a one-way rift to %s, on to %s two hops away." % [there.display_name,
+		box.add_child(_source_note("A Rift Key opens a one-way rift to %s, on to %s two steps away." % [there.display_name,
 			dest.display_name if dest != null else String(_key_dest())]))
 		return box
 	box.add_child(_source_note("Two dimensions have merged here. %s has no known link to %s; a rift pulled it onto the map." % [rift_game.display_name,
@@ -1563,6 +1563,15 @@ func _set_zoom(z: float) -> void:
 	_ladder_holder.queue_free()
 	_ladder_holder = RouteLadder.build(_ladder_cfg())
 	room.add_child(_ladder_holder)
+	# A road too wide for the box scrolls, and it opened at its top edge: the game
+	# this card is about, the first step and the Amulet stand halfway down, so all
+	# three were off the bottom (the test bot, 29 Dec 2026).
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_show_where_you_stand):
+		get_tree().process_frame.connect(_show_where_you_stand, CONNECT_ONE_SHOT)
+
+func _show_where_you_stand() -> void:
+	if is_inside_tree() and is_instance_valid(_ladder_holder):
+		RouteLadder.scroll_to_you(_ladder_room, _ladder_holder)
 
 # --- the answer ------------------------------------------------------------
 

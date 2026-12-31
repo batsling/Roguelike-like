@@ -402,6 +402,7 @@ func _place() -> void:
 		h.position = cell_position(corner) + Vector2(2, 2) * _scale
 		h.size = Vector2(HANDLE, HANDLE)
 		h.scale = Vector2(_scale, _scale)
+		_clear_name_of(h)
 	for a in _arts:
 		if is_instance_valid(a) and a.bag < GameState.pack_bags.size():
 			a.fit(_cells_rect(GameState.bag_cells(GameState.pack_bags[a.bag])))
@@ -980,6 +981,39 @@ class BagArt extends TextureRect:
 		position = rect.get_center() - box * 0.5
 		rotation = turn * PI * 0.5
 
+
+# A NAME STARTS PAST THE BAG'S HANDLE. The tab stands in the same corner a piece's
+# name does, and a long one ran under it: "BLECH RECH GRIT…" read "CH RECH GRIT…"
+# (the test bot's pictures, 29 Dec 2026). Only a name that would reach it moves, so
+# a short one stays centred over its picture.
+const NAME_INSET := 3.0
+
+func _clear_name_of(h: Control) -> void:
+	for c in get_children():
+		if not (c is LootSlot) or not (c as LootSlot).visible or not (c as LootSlot).is_filled():
+			continue
+		var slot: LootSlot = c
+		if not Rect2(slot.position, slot.size * _scale).has_point(h.position + h.size * _scale * 0.5):
+			continue
+		# The row first: a piece wearing a +X has its name label inside one.
+		var name: Control = slot.find_child("NameRow", true, false)
+		if name == null:
+			name = slot.find_child("PieceName", true, false)
+		if name == null:
+			return
+		var edge: float = (h.position.x - slot.position.x) / _scale + h.size.x + NAME_INSET
+		var wide: float = 0.0
+		for l in ([name] if name is Label else name.get_children()):
+			var label: Label = l
+			wide += label.get_theme_font("font").get_string_size(label.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		# Where it starts centred, and never past the piece's own first cell: a big
+		# piece's middle is not where the tab is.
+		var start: float = maxf(NAME_INSET, (slot.size.x - wide) * 0.5)
+		name.offset_left = edge if start < edge and edge < LootSlot.CELL * 0.5 else NAME_INSET
+		if name is HBoxContainer:
+			_fit_name_row(name)
+		return
 
 # THE HANDLE A BAG IS PICKED UP BY — a small leather tab in its top-left cell.
 # Where the pack can be rearranged it is a drag source; it is also a drop target
@@ -1611,8 +1645,8 @@ static func _overlaid(col: VBoxContainer, art: Control, name: Control, bottom: C
 		(label as Control).add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 		(label as Control).add_theme_constant_override("outline_size", 4)
 	name.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE)
-	name.offset_left = 3
-	name.offset_right = -3
+	name.offset_left = NAME_INSET
+	name.offset_right = -NAME_INSET
 	name.offset_top = 1
 	stack.add_child(name)
 	if name is HBoxContainer:
@@ -1838,6 +1872,7 @@ static func _weapon_button(entry: Dictionary, use_cb: Callable, locked_now: bool
 # when it wears one (`name_row`).
 static func _name_label(entry: Dictionary, face_up: bool) -> Control:
 	var name := Label.new()
+	name.name = "PieceName"
 	name.text = LootSystem.display_name(entry, face_up)
 	# FONT_SMALL, and an unknown piece in TEXT_DIM rather than TEXT_FAINT: at 10px
 	# faint grey, the names on a haul table of two or more were the one thing on

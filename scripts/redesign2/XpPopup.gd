@@ -170,6 +170,10 @@ func _place() -> void:
 		_foot = foot
 		foot_changed.emit(foot)
 
+# Where the card stands on the canvas now.
+func card_rect() -> Rect2:
+	return Rect2(_card.position, _card.size) if _card != null and is_instance_valid(_card) else Rect2()
+
 func _exit_tree() -> void:
 	if _foot > 0.0:
 		_foot = 0.0

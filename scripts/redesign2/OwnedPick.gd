@@ -260,6 +260,9 @@ func _build() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.offset_bottom = -UITheme.GAP_SECTION
 	holder.add_child(panel)
+	# The toasts stand at the foot's middle too, and were half hidden behind this.
+	panel.resized.connect(func(): _claim_foot(panel.size.y + UITheme.GAP_SECTION))
+	tree_exiting.connect(_claim_foot.bind(0.0))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UITheme.GAP)
 	panel.add_child(row)
@@ -277,6 +280,10 @@ func _build() -> void:
 		back.pressed.connect(cancel)
 		row.add_child(back)
 	_update_label()
+
+func _claim_foot(px: float) -> void:
+	if is_inside_tree():
+		get_tree().call_group(NotificationToasts.GROUP, &"claim_foot", &"pick", px)
 
 func _update_label() -> void:
 	if _label == null:

@@ -1258,11 +1258,7 @@ func _build_header() -> Control:
 		row.add_child(_mode_strip)
 		_rebuild_mode_strip()
 	else:
-		var title := Label.new()
-		title.text = "🗺  Map"
-		title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-		title.add_theme_color_override("font_color", UITheme.GOLD)
-		row.add_child(title)
+		row.add_child(UITheme.screen_title("Map"))
 
 	_hud = Label.new()
 	_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1295,16 +1291,8 @@ func _build_header() -> Control:
 	row.add_child(_tool_button("+", func(): zoom_by(1.3, _canvas_size() * 0.5)))
 	row.add_child(_tool_button("Fit", frame_all))
 
-	# The way off this page, and the only one besides Esc. It says where it goes
-	# rather than just "Close": the chart is a full screen that stands in front of
-	# the run, and "Close" on a page that replaced everything reads as ambiguous at
-	# exactly the moment the player wants out of it.
-	var close := Button.new()
-	close.text = "✕  Close" if outside_run() else ("←  Back" if switches else "←  Back to the run")
-	close.tooltip_text = "Leave the chart (Esc)."
-	close.add_theme_color_override("font_color", UITheme.GOLD)
-	close.pressed.connect(_finish)
-	row.add_child(close)
+	# The way off this page, and the only one besides Esc.
+	row.add_child(UITheme.close_button(_finish, "Leave the map (Esc)."))
 	return bar
 
 # Centre the camera on one star at a zoom where its neighbourhood is legible,
@@ -1916,7 +1904,7 @@ func _open_enemy_notes(game_id: StringName, game_name: String) -> void:
 	title.add_theme_color_override("font_color", UITheme.GOLD)
 	header.add_child(title)
 	var dismiss := Button.new()
-	dismiss.text = "Close"
+	dismiss.text = UITheme.CLOSE_TEXT
 	dismiss.pressed.connect(close)
 	header.add_child(dismiss)
 

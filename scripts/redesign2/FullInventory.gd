@@ -83,18 +83,8 @@ func setup(page: Node) -> void:
 	box.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	card.add_child(box)
 
-	var head := HBoxContainer.new()
+	var head := UITheme.screen_header("Full Inventory", close, "Close (Esc).")
 	box.add_child(head)
-	var title := Label.new()
-	title.text = "Full Inventory"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE_LG)
-	title.add_theme_color_override("font_color", ACCENT.lerp(Color.WHITE, 0.45))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var x := UITheme.quiet_button("✕", Vector2.ZERO, UITheme.FONT_LEAD)
-	x.tooltip_text = "Close (Esc)."
-	x.pressed.connect(close)
-	head.add_child(x)
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

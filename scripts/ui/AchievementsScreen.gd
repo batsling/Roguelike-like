@@ -86,11 +86,7 @@ func _build_shell() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
 	vbox.add_child(header)
-	var title := Label.new()
-	title.text = "Achievements"
-	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
-	title.add_theme_color_override("font_color", UITheme.GOLD)
-	header.add_child(title)
+	header.add_child(UITheme.screen_title("Achievements"))
 	for i in _tabs.size():
 		var b := Button.new()
 		b.name = "Tab%d" % i
@@ -109,12 +105,7 @@ func _build_shell() -> void:
 	_count.add_theme_font_size_override("font_size", UITheme.FONT_LEAD)
 	_count.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 	header.add_child(_count)
-	var close_btn := Button.new()
-	close_btn.name = "CloseBtn"
-	close_btn.text = "✕  Close"
-	close_btn.custom_minimum_size = Vector2(0, 36)
-	close_btn.pressed.connect(close)
-	header.add_child(close_btn)
+	header.add_child(UITheme.close_button(close))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

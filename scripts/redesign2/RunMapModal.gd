@@ -1,5 +1,7 @@
 extends Control
 
+const LateCovers := preload("res://scripts/ui/LateCovers.gd")
+
 # RunMapModal — the "Map to the Amulet" overview, ported from the old web build
 # (its map-render.js: showMapModal / generateMapView / drawMapArrows).
 #
@@ -14,7 +16,7 @@ extends Control
 # ladder of decisions here, and the same corridor drawn across the real sky
 # behind it. Nothing is dimmed and nothing is blocked; drag the panel by its
 # header to get it out of the way of the stars, roll it up to its title bar with
-# the ▁ in its corner, and click any game on the ladder to fly the sky to it.
+# the _ in its corner, and click any game on the ladder to fly the sky to it.
 #
 # Over a chart it has no Close of its own — the chart owns the screen and its
 # Close takes the window with it. Opened WITHOUT a chart (the start picker) it is
@@ -134,6 +136,18 @@ var _to_full: Callable = Callable()
 # the run page (Overworld2._ranked_rows): {index, slot, steps, pace, shields,
 # shield_color}. `options.travel` is Callable(index) — the page's own `pick`.
 var _ranked: Array = []          # the rows, best first
+# A DASH'S LIST IS SEARCHED AND SORTED (the owner, 30 Dec 2026). `options.filter` is
+# the page's DashFilterBar: its bar stands over the list and the map, `_shown` is
+# the list as it leaves it, and `_ranked` (the map's first column) the same games
+# best first. `_all_rows` is every game on offer, which is what "best" is measured
+# against whatever the search has left.
+var _filter: DashFilterBar = null
+var _all_rows: Array = []
+var _shown: Array = []
+var _row_of: Dictionary = {}     # slot -> its row
+var _no_match: Label = null
+var _search_timer: Timer = null
+const SEARCH_DEBOUNCE := 0.18    # the Collection's
 var _selected: Array = []        # the slots whose roads are drawn
 var _travel: Callable = Callable()
 var _hopping: bool = false       # the token is on its way: one Travel at a time
@@ -196,7 +210,14 @@ func _setup(current: StringName, amulet: StringName, choice_ids: Array, options:
 	_atlas = options.get("atlas")
 	_offer_chart = bool(options.get("offer_chart", true))
 	_to_full = options.get("to_full", Callable())
-	_ranked = rank_rows(options.get("choices", []))
+	_all_rows = rank_rows(options.get("choices", []))
+	_ranked = _all_rows
+	_shown = _all_rows
+	_filter = options.get("filter")
+	if _filter != null:
+		_shown = _filter.rows(_all_rows)
+		if not _shown.is_empty():
+			_ranked = rank_rows(_shown)
 	_travel = options.get("travel", Callable())
 	_peek = options.get("inventory", Callable())
 	_open_game = options.get("open", Callable())
@@ -204,6 +225,8 @@ func _setup(current: StringName, amulet: StringName, choice_ids: Array, options:
 	_aim_colors = options.get("aim_colors", {})
 	var best: Array = best_slots()
 	_selected = [best[0]] if not best.is_empty() else []
+	if _selected.is_empty() and _filter != null and not _ranked.is_empty():
+		_selected = [StringName(_ranked[0]["slot"])]
 	# Kept across a rebuild of the same offering (options.selected): the road the
 	# player chose to look at stays drawn when the page repaints under it.
 	var keep: StringName = StringName(options.get("selected", &""))
@@ -257,7 +280,7 @@ static func rank_rows(rows: Array) -> Array:
 # The fewest steps any offered game leaves to the Amulet, or -1 when none reaches it.
 func best_steps() -> int:
 	var best: int = -1
-	for row in _ranked:
+	for row in _all_rows:
 		var st: int = int(row.get("steps", -1))
 		if st >= 0 and (best < 0 or st < best):
 			best = st
@@ -337,9 +360,10 @@ func _road_cfg() -> Dictionary:
 func select_choice(slot: StringName) -> void:
 	if not is_ranked() or row_for(slot).is_empty():
 		return
+	var before: Array = _selected
 	_selected = [slot]
 	close_node_card()
-	_fill_choice_list()
+	_redraw_rows(before + _selected)
 	# A NEW ROAD IS FITTED AND STRAIGHTENED AS IF IT HAD JUST OPENED (the owner,
 	# 17 Dec 2026: a road drawn from another row "should also have been zoomed out
 	# automatically since the arrows bent"). It used to keep the zoom the last
@@ -398,6 +422,8 @@ func _build() -> void:
 	var scroller := ScrollContainer.new()
 	scroller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _filter != null:
+		root.add_child(_filter.build(apply_filter, _filter_soon))
 	if is_ranked():
 		var split := HBoxContainer.new()
 		split.add_theme_constant_override("separation", UITheme.GAP_LOOSE)
@@ -493,7 +519,7 @@ func _build_header() -> Control:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.add_theme_font_size_override("font_size", UITheme.FONT_TITLE)
+	title.add_theme_font_size_override("font_size", UITheme.FONT_HERO)
 	title.add_theme_color_override("font_color", UITheme.GOLD)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_row.add_child(title)
@@ -514,11 +540,7 @@ func _build_header() -> Control:
 	# only be rolled up is a window with no way out. There, and only there, it
 	# keeps a Close of its own.
 	if _atlas == null:
-		var close := Button.new()
-		close.text = "Close"
-		close.tooltip_text = "Close the map."
-		close.pressed.connect(_finish)
-		title_row.add_child(close)
+		title_row.add_child(UITheme.close_button(_finish, "Close the map."))
 
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", UITheme.GAP)
@@ -594,7 +616,10 @@ func is_minimized() -> bool:
 func _refresh_min_button() -> void:
 	if _min_btn == null or not is_instance_valid(_min_btn):
 		return
-	_min_btn.text = "▣" if _minimized else "▁"
+	# AN UNDERSCORE, not the block glyph drawn for this (U+2581): none of the shipped
+	# fonts has that one, so it came off the player's own fonts, or as an empty box
+	# on a machine with none (the test bot, 29 Dec 2026).
+	_min_btn.text = "▣" if _minimized else "_"
 	_min_btn.tooltip_text = ("Unroll the map." if _minimized
 		else "Roll the map up to its title bar — it stays where it is, and the chart behind it comes clear.")
 
@@ -669,7 +694,15 @@ func _refresh_distance_label() -> void:
 # Build (or rebuild, on zoom) the graph canvas. The drawing is RouteLadder's —
 # this only says WHICH route, at what zoom, and what a rung's click means here.
 func _build_graph() -> Control:
+	_built_room = spread_room()
 	return RouteLadder.build(_ladder_cfg())
+
+# A DASH FROM A HUB lists up to 177 games: their covers come in off a loader thread
+# (LateCovers) rather than holding the click for two seconds.
+var _late := LateCovers.new()
+
+func _late_covers() -> bool:
+	return is_inside_tree() and LateCovers.wanted(_all_rows.size())
 
 # This window's model, in the shape RouteLadder reads.
 func _ladder_cfg() -> Dictionary:
@@ -688,7 +721,12 @@ func _ladder_cfg() -> Dictionary:
 			"room": spread_room(),
 			"history": run_history(),
 		}
+		if _late_covers():
+			cfg["ask_cover"] = func(art: TextureRect, game: GameData, done: Callable):
+				_late.ask(art, game, get_tree(), done, false)
 		cfg.merge(_road_cfg())
+		if not _selected.is_empty():
+			cfg["focus"] = _selected[0]
 		return cfg
 	return {
 		"data": map_data(),
@@ -707,12 +745,19 @@ func _ladder_cfg() -> Dictionary:
 # THE ROAD BEHIND YOU, for RouteLadder `history`: one {options, chosen} per stop
 # of the run's walk (GameState.path_taken / path_offers), the last the game you
 # stand on. None when this map is not drawn from where you stand.
+const PAST_MOST := 8               # more games than any offering deals
+
 func run_history() -> Array:
 	if _current != GameState.current_game_id:
 		return []
 	var out: Array = []
 	for k in range(GameState.path_taken.size()):
 		var offered: Array = GameState.path_offers[k] if k < GameState.path_offers.size() else []
+		# A stop reached by a big Dash was picked from everything connected to it: 177
+		# covers in a column behind you, on every map after it, with the road ahead
+		# spread as tall as they are. It shows the game you went to.
+		if offered.size() > PAST_MOST:
+			offered = [GameState.path_taken[k]]
 		out.append({"options": offered.duplicate(), "chosen": GameState.path_taken[k]})
 	return out
 
@@ -762,13 +807,101 @@ func _fill_choice_list() -> void:
 	for c in _list_box.get_children():
 		_list_box.remove_child(c)
 		c.queue_free()
-	for i in range(_ranked.size()):
-		_list_box.add_child(_choice_row(_ranked[i], i + 1))
+	_row_of.clear()
+	for row in _all_rows:
+		var slot := StringName(row["slot"])
+		_row_of[slot] = _choice_row(row)
+		_list_box.add_child(_row_of[slot])
+	_no_match = null
+	if _filter != null:
+		_no_match = Label.new()
+		_no_match.name = "NoMatch"
+		_no_match.text = "No game here matches that."
+		_no_match.add_theme_color_override("font_color", UITheme.TEXT_FAINT)
+		_list_box.add_child(_no_match)
+	_order_rows()
+
+# The rows put in the list's order, the ones it leaves out hidden. The rows
+# themselves stand: 177 built again for every letter typed is a second a letter.
+func _order_rows() -> void:
+	for slot in _row_of:
+		(_row_of[slot] as Control).visible = false
+	for i in _shown.size():
+		var slot := StringName(_shown[i]["slot"])
+		var row: Control = _row_of[slot]
+		row.visible = true
+		_list_box.move_child(row, i)
+		(row.find_child("Name", true, false) as Button).text = _row_name(slot)
+	if _filter != null:
+		_no_match.visible = _shown.is_empty()
+		_filter.show_count(_shown.size(), _all_rows.size())
+
+func _row_name(slot: StringName) -> String:
+	if _filter != null and not _filter.numbered():
+		return node_name(slot)
+	for i in _shown.size():
+		if StringName(_shown[i]["slot"]) == slot:
+			return "%d. %s" % [i + 1, node_name(slot)]
+	return node_name(slot)
+
+# A control on the Dash's bar moved: the list, and the map's first column with it.
+# The road drawn stays drawn while its game is still on the list, else the list's
+# first game's is drawn. A search nothing matches leaves the map as it was.
+# Public: the tests set the filter by hand and call it.
+func apply_filter() -> void:
+	if _filter == null or _list_box == null or not is_instance_valid(_list_box):
+		return
+	if _search_timer != null:
+		_search_timer.stop()
+	hide_inspiration()
+	_shown = _filter.rows(_all_rows)
+	_order_rows()
+	(_list_box.get_parent() as ScrollContainer).scroll_vertical = 0
+	if _shown.is_empty():
+		return
+	var was: Array = _ranked
+	_ranked = rank_rows(_shown)
+	var slots: Array = _ranked.map(func(r): return StringName(r["slot"]))
+	if _selected.is_empty() or not slots.has(StringName(_selected[0])):
+		select_choice(StringName(_shown[0]["slot"]))
+	elif was != _ranked:
+		close_node_card()
+		_auto_zoomed = false
+		_set_zoom(1.0)
+
+# Once the typing stops, as the Collection's search waits.
+func _filter_soon() -> void:
+	if _search_timer == null:
+		_search_timer = Timer.new()
+		_search_timer.one_shot = true
+		_search_timer.timeout.connect(apply_filter)
+		add_child(_search_timer)
+	_search_timer.start(SEARCH_DEBOUNCE)
+
+# The rows of `slots` alone, drawn again where they stand: a click changes only the
+# row it puts down and the row it picks up, and a Dash can list 170 of them.
+func _redraw_rows(slots: Array) -> void:
+	if _list_box == null or not is_instance_valid(_list_box):
+		return
+	hide_inspiration()
+	for row in _all_rows:
+		var slot := StringName(row["slot"])
+		if not slots.has(slot) or not _row_of.has(slot):
+			continue
+		var old: Control = _row_of[slot]
+		var at: int = old.get_index()
+		var fresh: Control = _choice_row(row)
+		fresh.visible = old.visible
+		_list_box.remove_child(old)
+		old.queue_free()
+		_list_box.add_child(fresh)
+		_list_box.move_child(fresh, at)
+		_row_of[slot] = fresh
 
 # One offered game: its cover and name (each opens its card, as a box on the map
 # does), how far it leaves you, why a longer one is longer, its Shields and its
 # pace. The row itself draws that game's road; the drawn one carries Travel.
-func _choice_row(row: Dictionary, rank: int) -> Control:
+func _choice_row(row: Dictionary) -> Control:
 	var slot := StringName(row["slot"])
 	var drawn: bool = _selected.has(slot)
 	var color: Color = road_color(slot)
@@ -802,7 +935,12 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	cover.texture = game.cover_image if game != null else null
+	if not _late_covers():
+		cover.texture = game.cover_image if game != null else null
+	elif LateCovers.has_art(game):
+		cover.texture = game.cached_cover()
+		if cover.texture == null:
+			_late.ask(cover, game, get_tree())
 	cover.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	cover.tooltip_text = _row_tip(slot, drawn)
 	cover.gui_input.connect(func(event):
@@ -818,7 +956,7 @@ func _choice_row(row: Dictionary, rank: int) -> Control:
 	line.add_child(col)
 	var name_btn := Button.new()
 	name_btn.name = "Name"
-	name_btn.text = "%d. %s" % [rank, node_name(slot)]
+	name_btn.text = _row_name(slot)
 	name_btn.flat = true
 	name_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	# The WHOLE name (the owner, 15 Dec 2026): wrapped, never trimmed.
@@ -1295,9 +1433,14 @@ func _settle() -> void:
 		# Alone, the map is sized to the window's room, which is only known now:
 		# build it once more at the zoom it has. Over the chart it is drawn at its
 		# natural size, so shrink it until the whole route fits.
+		# (Already built to that room, there is nothing to build again.)
 		if spread_room() != Vector2.ZERO:
-			_set_zoom(_zoom)
+			var stale: bool = not spread_room().is_equal_approx(_built_room)
+			if stale:
+				_set_zoom(_zoom)
 			_refit_after_layout()
+			if not stale:
+				_show_origin()
 			return
 		var fit: float = _fit_zoom()
 		if fit < 0.995:
@@ -1318,18 +1461,7 @@ func _show_origin() -> void:
 func _show_origin_now() -> void:
 	if not is_inside_tree() or _canvas_holder == null or not is_instance_valid(_canvas_holder):
 		return
-	var sc := _canvas_holder.get_parent() as ScrollContainer
-	var tok := _canvas_holder.find_child("Origin", true, false) as Control
-	if tok == null:
-		var mark: Node = _canvas_holder.find_child("PlayerMark", true, false)
-		tok = mark.get_parent() as Control if mark != null else null
-	if sc == null or tok == null:
-		return
-	var y: float = tok.global_position.y - _canvas_holder.global_position.y + tok.size.y * 0.5
-	sc.scroll_vertical = int(maxf(0.0, y - sc.size.y * 0.5))
-	# …and across to it: the road behind you is to its LEFT, scrolled back to.
-	var x: float = tok.global_position.x - _canvas_holder.global_position.x
-	sc.scroll_horizontal = int(maxf(0.0, x - RouteLadder.PAD))
+	RouteLadder.scroll_to_you(_canvas_holder.get_parent() as ScrollContainer, _canvas_holder)
 
 # THE ROUTE IS FITTED BEFORE THE WINDOW HAS FINISHED LAYING OUT. The room it is
 # fitted to is the window's ceiling less its furniture (_chrome), and furniture
@@ -1352,6 +1484,8 @@ func _refit_after_layout() -> void:
 # waiting on the tree would wake inside a freed object. A callable bound to a
 # freed node is simply dropped.
 var _refit_pass: int = 0
+# The room the map on screen was sized to (`spread_room` when it was built).
+var _built_room: Vector2 = Vector2.ZERO
 
 func _next_frame(cb: Callable) -> void:
 	if is_inside_tree() and not get_tree().process_frame.is_connected(cb):
@@ -1374,7 +1508,8 @@ func _refit_once(i: int) -> bool:
 	var room: Vector2 = _scroller.size
 	if ladder.x <= room.x + 1.0 and ladder.y <= room.y + 1.0:
 		return false
-	if i == 0 and spread_room() != Vector2.ZERO:
+	if i == 0 and spread_room() != Vector2.ZERO \
+			and not spread_room().is_equal_approx(_built_room):
 		_set_zoom(_zoom)        # the room is measured afresh in the rebuild
 		return true
 	if _zoom <= FIT_ZOOM_MIN + 0.001:
@@ -1399,7 +1534,10 @@ func has_bent_arrows() -> bool:
 func bent_arrow_count() -> int:
 	if _canvas_holder == null or not is_instance_valid(_canvas_holder):
 		return 0
-	var segs = _canvas_holder.get("segments")
+	return _bends_in(_canvas_holder)
+
+static func _bends_in(canvas: Control) -> int:
+	var segs = canvas.get("segments")
 	if not (segs is Array):
 		return 0
 	var n: int = 0
@@ -1412,30 +1550,32 @@ func bent_arrow_count() -> int:
 # Steps down while that straightens arrows, and settles on the LARGEST zoom with
 # the fewest bends: a bend no zoom can straighten (a stub out of your token past a
 # game in the same column) is not worth shrinking the whole map for.
-var _unbend_best_zoom: float = 1.0
-var _unbend_best_n: int = 0
-
+#
+# TRIED ON PAPER (RouteLadder `measure`), then drawn once at the zoom that won.
+# Each step used to be the whole map built again, a frame apart: the map was seen
+# shrinking, and a Dash from a hub took four seconds over it (the test bot,
+# 29 Dec 2026).
 func _unbend() -> void:
-	if not is_inside_tree() or _minimized:
+	if not is_inside_tree() or _minimized or _canvas_holder == null or is_hopping():
 		return
-	_unbend_best_zoom = _zoom
-	_unbend_best_n = bent_arrow_count()
-	_unbend_step(true)
-
-func _unbend_step(first: bool = false) -> void:
-	if not is_inside_tree() or _canvas_holder == null or is_hopping():
+	var best_n: int = bent_arrow_count()
+	if best_n == 0:
 		return
-	if not first:
-		var n: int = bent_arrow_count()
-		if n < _unbend_best_n:
-			_unbend_best_n = n
-			_unbend_best_zoom = _zoom
-	if _unbend_best_n > 0 and _zoom > UNBEND_ZOOM_MIN + 0.001:
-		_set_zoom(maxf(UNBEND_ZOOM_MIN, _zoom * UNBEND_STEP))
-		_next_frame(_unbend_step)
-		return
-	if not is_equal_approx(_zoom, _unbend_best_zoom):
-		_set_zoom(_unbend_best_zoom)
+	var best: float = _zoom
+	var z: float = _zoom
+	var cfg: Dictionary = _ladder_cfg()
+	cfg["measure"] = true
+	while best_n > 0 and z > UNBEND_ZOOM_MIN + 0.001:
+		z = maxf(UNBEND_ZOOM_MIN, z * UNBEND_STEP)
+		cfg["zoom"] = z
+		var canvas: Control = RouteLadder.build(cfg)
+		var n: int = _bends_in(canvas)
+		canvas.free()
+		if n < best_n:
+			best_n = n
+			best = z
+	if not is_equal_approx(_zoom, best):
+		_set_zoom(best)
 
 # Size the window to what is inside it — and, more to the point, size it OURSELVES.
 #

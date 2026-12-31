@@ -215,7 +215,9 @@ func _bar_block(art: Texture2D, character: bool, from: int, to: int, who: String
 		var pic: TextureRect = UITheme.crisp_tex(art, BAR_ART) if character else TextureRect.new()
 		if not character:
 			pic.texture = art
-			pic.custom_minimum_size = Vector2(BAR_ART * 0.75, BAR_ART)
+			# The character's box, not the cover's own shape: at three quarters of
+			# it the game's bar started 16px left of the character's under it.
+			pic.custom_minimum_size = Vector2(BAR_ART, BAR_ART)
 			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER

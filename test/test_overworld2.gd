@@ -2739,6 +2739,56 @@ func test_an_attached_bag_has_a_hover_card() -> void:
 	if not handles.is_empty():
 		assert_true((handles[0] as Control).has_meta(HoverCard.META), "and so does its tab")
 
+# …AND ITS TAB DOES NOT COVER A PIECE'S NAME (29 Dec 2026: "CH RECH GRIT…").
+func test_a_name_in_a_bag_starts_past_the_bag_s_tab() -> void:
+	GameState.loot_items.clear()
+	if not GameState.add_bag_loot(&"leather_bag"):
+		pending("no bag could be attached")
+		return
+	GameState.take_loot_entry_at({"type": "scroll", "id": &"scroll_of_teleportation"},
+		GameState.bag_slot_start(0))
+	var grid := LootGrid.new()
+	grid.allow_reorder = true
+	add_child_autofree(grid)
+	grid.rebuild()
+	await wait_process_frames(3)
+	var tab: Control = grid.get_children(true).filter(
+		func(c): return c is LootGrid.BagHandle)[0]
+	var slot: LootSlot = grid.get_child(GameState.bag_slot_start(0))
+	var label: Label = slot.find_child("PieceName", true, false)
+	assert_not_null(label, "the piece is in the bag's first cell")
+	if label == null:
+		return
+	label.text = "BLECH RECH GRIT BLOTO"
+	grid._relayout()
+	await wait_process_frames(1)
+	assert_gte(label.get_global_rect().position.x, tab.get_global_rect().end.x,
+		"a long name starts where the tab ends")
+	label.text = "Fire"
+	grid._relayout()
+	await wait_process_frames(1)
+	assert_almost_eq(label.get_global_rect().get_center().x, slot.get_global_rect().get_center().x,
+		1.0, "a short one stays centred")
+	# A piece wearing a +X: the name AND its number move past the tab together.
+	GameState.loot_items.clear()
+	GameState.take_loot_entry_at({"type": "card", "id": &"cleave", "rarity": "Common",
+		"roll": 2, "roll_known": true}, GameState.bag_slot_start(0))
+	grid.rebuild()
+	await wait_process_frames(2)
+	slot = grid.get_child(GameState.bag_slot_start(0))
+	var row: Control = slot.find_child("NameRow", true, false)
+	assert_not_null(row, "it wears its number")
+	if row == null:
+		return
+	(row.get_child(0) as Label).text = "Curse of the Bellows"
+	grid._relayout()
+	await wait_process_frames(2)
+	tab = grid.get_children(true).filter(func(c): return c is LootGrid.BagHandle)[0]
+	assert_gte((row.get_child(0) as Control).get_global_rect().position.x,
+		tab.get_global_rect().end.x, "the name starts where the tab ends")
+	assert_lte((row.get_child(1) as Control).get_global_rect().end.x,
+		slot.get_global_rect().end.x + 1.0, "and the number is still on the tile")
+
 func test_loot_cannot_be_rearranged_mid_report() -> void:
 	GameState.add_scroll_loot(&"scroll_of_fire")
 	GameState.add_pill_loot(&"luck_up")
@@ -2947,6 +2997,8 @@ func test_a_covered_board_raises_no_combat_button() -> void:
 	cover.queue_free()
 
 func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> void:
+	await wait_frames(3)
+	var stood: Vector2 = _ui._board._field.global_position
 	# Pommel Strike off the reward screen: the target was armed on a board nobody
 	# could see. Now the board is shown for the aim, and the screen comes back when
 	# the aim is done.
@@ -2965,7 +3017,16 @@ func test_an_aim_armed_under_a_screen_shows_the_board_and_gives_it_back() -> voi
 		return
 	assert_false(cover.visible, "the board is shown for the aim")
 	assert_true(_ui._peek_for_aim)
+	# ONE PROMPT, ONE CANCEL: the board's strip has both, so no bar over the pack.
+	assert_null(_ui.find_child("BoardPeekBar", true, false), "no second way back")
+	assert_true(_ui._board.aim_btn.visible, "the strip's Cancel is the way out")
+	await wait_frames(3)
+	assert_eq(_ui._board._field.global_position, stood, "and arming it does not move the board")
+	assert_gt(_ui._board._badge_layer.get_index(), _ui._board._arrow_layer.get_index(),
+		"the bodies' numbers stand over the lit squares")
 	_ui._board.disarm()
+	assert_gt(_ui._board._arrow_layer.get_index(), _ui._board._badge_layer.get_index(),
+		"and under the push arrows once the aim is away")
 	await wait_process_frames(3)
 	assert_true(cover.visible, "and the screen it came from is back once the aim is put away")
 	assert_false(_ui.is_peeking())
@@ -4328,133 +4389,194 @@ func test_dashing_lists_the_connected_games_in_alphabetical_order() -> void:
 	assert_eq(names, expected, "A-Z, so a game can be found by eye: %s" % [names])
 	_ui.cancel_dash()
 
-# --- the Dash panel's search, filter and sort (§4) -------------------------
+# --- the Dash list's search, sort and filters (§4) --------------------------
 #
-# A Dash is a LIST, not a hand of three cards — a hub has twenty connections — so
-# the question is "is the game I have in mind in here". These are the controls
-# that question wants, and they are DASH-ONLY: an ordinary offering must never be
-# narrowed by anything, or it would be a silently shortened offering.
+# A Dash is a LIST, not a hand of three — a hub has twenty connections — so the
+# question is "is the game I have in mind in here". The controls stand in the
+# Optimal Path window, over the rows they narrow, and are DASH-ONLY: an ordinary
+# offering must never be narrowed by anything.
 
-func _dash_names() -> Array:
+const GAME_SORT := preload("res://scripts/ui/GameSort.gd")
+
+# Dash from a hub, and hand back the window it lists its games in.
+func _hub_dash():
+	for g in Data.all_games():
+		if not RunGraph.is_off_map(g.id) and RunGraph.neighbors(g.id).size() >= 20 \
+				and g.id != GameState.goal_game_id():
+			GameState.set_current_game(g.id)
+			break
+	GameState.dash_charges = 1
+	_ui._build_choices()
+	_ui._refresh()
+	_ui.dash()
+	return _ui.offer_path()
+
+# The rows a player can see, top to bottom, as the games they show.
+func _dash_games(modal) -> Array:
 	var out: Array = []
-	for c in _ui._choices:
-		out.append(String((c["game"] as GameData).display_name))
+	for row in modal._list_box.get_children():
+		if row.visible and String(row.name).begins_with("Choice_"):
+			out.append(GameLoop2.game_at(StringName(String(row.name).trim_prefix("Choice_"))))
 	return out
 
-func test_the_dash_panel_carries_a_search_bar_and_the_offering_does_not() -> void:
-	assert_false(_ui._dash_bar.visible, "no bar over an ordinary three-card offering")
-	GameState.dash_charges = 1
-	_ui.dash()
-	assert_true(_ui._dash_bar.visible, "the Dash panel gets one")
-	assert_not_null(_ui._dash_search_box, "with a search box on it")
+func test_the_dash_window_carries_a_search_bar_and_the_offering_does_not() -> void:
+	assert_null(_ui.offer_path().find_child("DashBar", true, false),
+		"no bar over an ordinary offering")
+	var modal = _hub_dash()
+	assert_not_null(modal.find_child("DashBar", true, false), "the Dash's window has one")
+	assert_true(modal.is_ancestor_of(_ui._dash.search_box), "with a search box on it")
+	assert_eq(_dash_games(modal).size(), _ui.dash_total(), "over every connected game")
+	assert_eq(modal._selected, [modal._shown[0]["slot"]], "opening on the list's first, the closest")
 	_ui.cancel_dash()
-	assert_false(_ui._dash_bar.visible, "and it goes when the Dash is put down")
+	assert_null(_ui.offer_path().find_child("DashBar", true, false), "and it goes with the Dash")
+
+func test_the_dash_bar_offers_the_collections_orders_and_filters() -> void:
+	var modal = _hub_dash()
+	var labels: Array = _ui._dash.sort_buttons.map(func(b): return b.text)
+	assert_eq(labels, ["Closest to Amulet"] + GAME_SORT.SORTS.map(func(s): return s[1]))
+	var menus: Array = modal.find_child("DashBar", true, false).get_children().filter(
+		func(c): return c is OptionButton)
+	assert_eq(menus.map(func(m): return m.item_count), [5, GAME_SORT.STATUSES.size()],
+		"every type, and every status")
 
 func test_searching_narrows_the_dash_list_to_what_matches() -> void:
-	GameState.dash_charges = 1
-	_ui.dash()
-	var all_names: Array = _dash_names()
-	if all_names.is_empty():
-		pending("this node has no connected games to search")
-		return
-	# A fragment of a game that really is on the list, so the match is guaranteed.
-	var target: String = String(all_names[0])
-	_ui._dash_search = target.substr(0, mini(4, target.length()))
-	_ui._apply_dash_filter()
-	var shown: Array = _dash_names()
-	assert_true(target in shown, "the game searched for is still there: %s" % [shown])
-	assert_true(shown.size() <= all_names.size(), "and the list only ever narrows")
-	for name in shown:
-		assert_true(_ui._dash_search.to_lower() in String(name).to_lower(),
-			"everything left matches the term: %s" % name)
-	_ui.cancel_dash()
+	var modal = _hub_dash()
+	var all: Array = _dash_games(modal)
+	var target: GameData = all[all.size() / 2]
+	_ui._dash.search_box.text = target.display_name.to_upper()
+	_ui._dash.search_box.text_changed.emit(_ui._dash.search_box.text)
+	modal.apply_filter()
+	var shown: Array = _dash_games(modal)
+	assert_has(shown, target, "the game searched for is there, whatever case it was typed in")
+	assert_lt(shown.size(), all.size(), "and the rest are not")
+	for g in shown:
+		assert_string_contains(g.display_name.to_lower(), target.display_name.to_lower())
+	assert_has(shown, GameLoop2.game_at(modal._selected[0]), "the road drawn is one of theirs")
+	assert_eq(modal.ranked_data()["layers"][0].size(), shown.size(), "the map's column is the list's games")
+	assert_eq(_ui.offer_path(), modal, "in the same window")
+	assert_true(is_instance_valid(_ui._dash.search_box) and _ui._dash.search_box.is_inside_tree(),
+		"and the box being typed in still stands")
 
-func test_a_search_that_matches_nothing_says_the_games_are_still_there() -> void:
-	# An empty strip reads exactly like a dead end, and the two are opposite facts.
-	GameState.dash_charges = 1
-	_ui.dash()
-	if _ui.dash_total_count() <= 0:
-		pending("this node has no connected games to hide")
-		return
-	_ui._dash_search = "zzzznosuchgamezzzz"
-	_ui._apply_dash_filter()
-	assert_eq(_ui._choices.size(), 0, "nothing matches")
-	var said: String = Page.text_of(_ui._choices_row)
-	assert_false(said.contains("dead end"),
-		"the road is not gone — the box is hiding it: %s" % said)
-	assert_string_contains(said, "clear the search",
-		"and it says how to get it back")
-	_ui.cancel_dash()
+# The row picked out of a narrowed list travels to THAT game.
+func test_a_game_found_by_searching_is_the_one_travelled_to() -> void:
+	var modal = _hub_dash()
+	var target: GameData = _dash_games(modal).back()
+	_ui._dash.search = target.display_name
+	modal.apply_filter()
+	for row in modal._shown:
+		if GameLoop2.game_at(row["slot"]) == target:
+			modal.select_choice(row["slot"])
+	var go = modal._row_of[modal._selected[0]].find_child("Travel", true, false)
+	assert_not_null(go, "the drawn row carries Travel")
+	go.pressed.emit()
+	assert_eq(_ui._chosen["game"], target, "and it goes to the game searched for")
 
-func test_the_dash_list_can_be_sorted_by_how_far_the_amulet_still_is() -> void:
-	GameState.dash_charges = 1
-	_ui.dash()
-	_ui._dash_sort = &"distance"
-	_ui._apply_dash_filter()
-	var last: int = -1
-	var seen: int = 0
-	for c in _ui._choices:
-		var d: int = _ui.steps_to_amulet(c["slot"])
-		if d < 0:
-			d = 1 << 30                    # off the map sorts to the back, not the front
-		assert_true(last < 0 or d >= last,
-			"the list runs closest-to-Amulet first: %d after %d" % [d, last])
-		last = d
-		seen += 1
-	if seen < 2:
-		pending("fewer than two connected games, so there is no order to check")
-		return
-	assert_gt(seen, 1, "there was an order to check")
-	_ui.cancel_dash()
+func test_a_search_that_matches_nothing_says_so_and_keeps_the_window() -> void:
+	# An empty list reads exactly like a dead end, and the two are opposite facts.
+	var modal = _hub_dash()
+	var all: int = _dash_games(modal).size()
+	_ui._dash.search = "zzzznosuchgamezzzz"
+	modal.apply_filter()
+	assert_eq(_dash_games(modal).size(), 0, "nothing matches")
+	assert_true(modal._no_match.visible, "and the list says so")
+	assert_eq(_ui._dash.count_label.text, "0 of %d" % all, "with how many are still there")
+	_ui._refresh()
+	assert_eq(_ui.offer_path(), modal, "the window stays up to clear it in")
+	_ui._dash.search = ""
+	modal.apply_filter()
+	assert_eq(_dash_games(modal).size(), all, "and they come back")
+	assert_false(modal._no_match.visible)
+
+func test_every_order_sorts_the_dash_list() -> void:
+	var modal = _hub_dash()
+	assert_eq(_ui._dash.sort, &"distance", "it opens closest to the Amulet first")
+	var steps: Array = modal._shown.map(func(r): return r["steps"] if r["steps"] >= 0 else 1 << 20)
+	var sorted: Array = steps.duplicate()
+	sorted.sort()
+	assert_eq(steps, sorted, "fewest steps first, no route last")
+	assert_string_starts_with(modal._row_of[modal._shown[1]["slot"]].find_child("Name", true, false).text, "2. ")
+	for o in GAME_SORT.SORTS:
+		for b in _ui._dash.sort_buttons:
+			if b.text == o[1]:
+				b.pressed.emit()
+		var got: Array = _dash_games(modal)
+		var want: Array = got.duplicate()
+		want.shuffle()
+		GAME_SORT.sort(want, o[0], func(g): return g)
+		assert_eq(got.map(func(g): return g.id), want.map(func(g): return g.id), "in order: %s" % o[1])
+		assert_eq(modal._row_of[modal._shown[1]["slot"]].find_child("Name", true, false).text,
+			got[1].display_name, "with no rank on a list that is not a ranking")
 
 func test_the_type_filter_leaves_only_that_type() -> void:
-	GameState.dash_charges = 1
-	_ui.dash()
-	var want: int = -1
-	for c in _ui._choices:
-		want = int((c["game"] as GameData).type)
-		break
-	if want < 0:
-		pending("this node has no connected games to filter")
-		return
-	_ui._dash_type = want
-	_ui._apply_dash_filter()
-	assert_gt(_ui._choices.size(), 0, "the type that was there is still there")
-	for c in _ui._choices:
-		assert_eq(int((c["game"] as GameData).type), want,
-			"only %s games are left" % RunGraph.type_label(want))
-	_ui.cancel_dash()
+	var modal = _hub_dash()
+	var want: int = int(_dash_games(modal)[0].type)
+	_ui._dash.type_filter = want
+	modal.apply_filter()
+	assert_gt(_dash_games(modal).size(), 0, "the type that was there is still there")
+	for g in _dash_games(modal):
+		assert_eq(int(g.type), want, "only %s games are left" % RunGraph.type_label(want))
 
 func test_a_filter_never_outlives_the_dash_that_set_it() -> void:
-	# The whole risk of putting a filter on an offering: one left standing would
-	# silently shorten the NEXT panel, and a shortened offering is a lie.
-	GameState.dash_charges = 2
-	_ui.dash()
-	var full: int = _ui._choices.size()
-	_ui._dash_search = "zzzznosuchgamezzzz"
-	_ui._dash_type = GameData.GameType.ACTION
-	_ui._dash_sort = &"year"
-	_ui._apply_dash_filter()
+	# One left standing would silently shorten the NEXT list.
+	var modal = _hub_dash()
+	var full: int = _dash_games(modal).size()
+	_ui._dash.search = "zzzznosuchgamezzzz"
+	_ui._dash.type_filter = GameData.GameType.ACTION
+	_ui._dash.status = "amulet"
+	_ui._dash.sort = &"year"
+	modal.apply_filter()
 	_ui.cancel_dash()
 	_ui.dash()
-	assert_eq(_ui._dash_search, "", "the search box opens empty")
-	assert_eq(_ui._dash_type, -1, "every type is offered again")
-	assert_eq(_ui._dash_sort, &"name", "and the order is back to A-Z")
-	assert_eq(_ui._choices.size(), full, "so the second Dash offers what the first did")
-	_ui.cancel_dash()
+	assert_eq([_ui._dash.search, _ui._dash.type_filter, _ui._dash.status, _ui._dash.sort],
+		["", -1, "all", &"distance"], "all of it is back where a Dash opens")
+	assert_eq(_dash_games(_ui.offer_path()).size(), full, "so the second Dash lists what the first did")
 
 func test_the_ordinary_offering_is_never_narrowed_by_a_dash_filter() -> void:
-	# Belt to the brace above: even with the filter fields set, a non-dash offering
-	# reads them not at all.
-	GameState.dash_charges = 1
-	_ui._build_choices()
-	var capped: int = _ui._choices.size()
-	_ui._dash_search = "zzzznosuchgamezzzz"
-	_ui._dash_type = GameData.GameType.ACTION
-	_ui._build_choices()
-	assert_eq(_ui._choices.size(), capped,
-		"the three-card offering does not read the Dash panel's filters")
-	_ui._reset_dash_filters()
+	var modal = _ui.offer_path()
+	var was: int = _dash_games(modal).size()
+	_ui._dash.search = "zzzznosuchgamezzzz"
+	_ui._offer_path_sig = ""
+	_ui._refresh()
+	assert_eq(_dash_games(_ui.offer_path()).size(), was, "it does not read the Dash's search")
+	_ui._dash.reset()
+
+# EVERY GAME STAYS ON THE MAP of a big Dash, and the road of the picked one is in
+# view beside your token, whichever it is (the owner, 30 Dec 2026). The column was
+# spread down the whole map and the road with it, off the top or the bottom.
+func test_the_picked_games_road_is_in_view_on_a_long_dash() -> void:
+	var modal = _hub_dash()
+	assert_gt(modal._ranked.size(), RouteLadder.LONG_COLUMN, "a hub's Dash is a long list")
+	# …and of a list a search has cut to a handful, too.
+	for case in [[modal._all_rows, 0], [modal._all_rows, -1], [modal._all_rows.slice(0, 6), 0],
+			[modal._all_rows.slice(0, 6), -1]]:
+		modal._ranked = case[0]
+		var slot: StringName = case[0][case[1]]["slot"]
+		modal.select_choice(slot)
+		for _i in range(30):
+			await get_tree().process_frame
+		var view: Rect2 = modal._scroller.get_global_rect()
+		var first: int = 0
+		for c in modal._canvas_holder.get_children():
+			var key: String = String(c.get_meta("route_key", ""))
+			if key == "":
+				continue
+			if key.begins_with("0|"):
+				first += 1
+				if key != "0|%s" % slot:
+					continue
+			var y: float = (c as Control).get_global_rect().get_center().y
+			assert_between(y, view.position.y, view.end.y, "%s is in view" % key)
+		assert_eq(first, modal._ranked.size(), "with every game still in the column")
+
+# …and the games a Dash passed over do not come along behind you: they stretched
+# every later map of the run as tall as they were.
+func test_a_long_dash_does_not_stretch_the_maps_after_it() -> void:
+	var map_limit: int = _hub_dash().PAST_MOST
+	_ui.pick(0)
+	assert_gt((GameState.path_offers.back() as Array).size(), map_limit)
+	var map = _ui.open_optimal_path()
+	assert_eq(map.run_history().back()["options"], [GameState.current_game_id],
+		"the stop shows the game it went to")
 
 # The offering prints "⚡ +1 DASH" on a game the run has played, and the usual way
 # back to one is to SPEND a Dash — the offering is three of a hub's twenty
@@ -5699,6 +5821,58 @@ func test_bash_is_refused_when_it_would_leave_nowhere_to_go() -> void:
 	_ui.bash_choice(0)
 	assert_eq(GameState.bash, 1, "the charge is kept")
 	assert_eq(_ui._choices.size(), 1, "and the last card stays on the table")
+
+# …AND A RIFT KEY'S CARDS DO NOT COUNT AS SOMEWHERE TO GO. They lead on along the
+# ordinary roads, so shutting the last of those takes them too, and a dead end
+# with a key in hand was left with no cards at all (the test bot, 29 Dec 2026).
+func test_a_rift_key_does_not_let_the_last_road_be_bashed() -> void:
+	GameState.keys = 1
+	var keyed: bool = false
+	for g in Data.all_games():
+		if RunGraph.neighbors(g.id).size() != 1 or g.id == GameState.goal_game_id() \
+				or RunGraph.neighbors(g.id).has(GameState.goal_game_id()):
+			continue
+		GameState.set_current_game(g.id)
+		_ui._build_choices()
+		if _ui._choices.any(func(c): return c.has("rift_key")):
+			keyed = true
+			break
+	if not keyed:
+		pending("no dead end in this run's graph is dealt a rift card")
+		return
+	GameState.bash = 1
+	var road: int = -1
+	for i in _ui._choices.size():
+		if not _ui._choices[i].has("rift_key"):
+			road = i
+	assert_false(_ui.bash_choice(road), "the only real road out is not for bashing")
+	assert_eq(GameState.bash, 1, "the charge is kept")
+	assert_false(_ui._choices.is_empty(), "and there is still somewhere to go")
+
+# NO TELEPORT LANDS WHERE EVERY WAY ON IS BASHED: once its game was played, the
+# offering there was empty for good (the test bot, 29 Dec 2026).
+func test_no_teleport_lands_on_a_game_the_bashes_have_cut_off() -> void:
+	var here: StringName = GameState.current_game_id
+	var amulet: StringName = GameState.goal_game_id()
+	var wide := {"kind": "teleport", "dir": "same", "spread": 99}
+	var shut: StringName = &""
+	for gid in _ui.loot_teleport_pool(wide):
+		var nbrs: Array = RunGraph.neighbors(gid)
+		if nbrs.size() <= 3 and not nbrs.has(here) and not nbrs.has(amulet):
+			shut = gid
+			break
+	if shut == &"":
+		pending("no small game clear of both ends of this run")
+		return
+	assert_true(_ui._reachable(shut), "on the list while its roads stand")
+	for nb in RunGraph.neighbors(shut):
+		GameLoop2.bashed.append(nb)
+	assert_false(_ui.loot_teleport_pool(wide).has(shut), "the scroll and the wand skip it")
+	assert_false(_ui._reachable(shut), "and so do the cards")
+	assert_false(_ui.loot_teleport_pool(wide).is_empty(), "with somewhere else to land")
+	for gid in _ui.loot_teleport_pool(wide):
+		assert_true(RunGraph.neighbors(gid).any(func(n): return not GameLoop2.is_bashed(n)),
+			"%s has a way on" % gid)
 
 # --- saving and resuming a run --------------------------------------------
 
@@ -9870,6 +10044,33 @@ func test_an_arrival_opens_the_games_card_over_the_board() -> void:
 	Page.leave_post_game(_ui)
 	Page.dismiss_event(_ui)
 
+# TWO TELEPORTS IN A ROW: a scroll can be read on the haul screen the first one
+# leaves behind, with the first arrival's card still waiting under it. The card
+# that is up is always the game the run is in (the test bot, 29 Dec 2026).
+func test_a_second_teleport_replaces_the_first_ones_card() -> void:
+	_pick_enemies(0)
+	var places: Array = RunGraph.neighbors(GameState.current_game_id)
+	places = places.filter(func(g): return StringName(g) != GameState.amulet_game_id)
+	if places.is_empty():
+		pending("nowhere but the Amulet next to this start")
+		return
+	var first := StringName(places[0])
+	var second: StringName = GameState.current_game_id
+	_ui.arrive_at_game(first, "Teleported to one place.")
+	var old: GameChoiceModal = _ui._choice_modal
+	assert_not_null(old, "the first arrival is announced")
+	_ui.arrive_at_game(second, "Teleported to another.")
+	assert_eq(GameState.current_game_id, second, "the run is at the second place")
+	var card: GameChoiceModal = _ui._choice_modal
+	assert_not_null(card, "and a card is up")
+	assert_ne(card, old, "a new one")
+	assert_eq((card._choice.get("game") as GameData).id, (_ui._chosen.get("game") as GameData).id,
+		"for the game the run is now in")
+	assert_eq(String(card._notes.get("arrival_note", "")), "Teleported to another.")
+	await get_tree().process_frame
+	assert_false(is_instance_valid(old), "the first card is gone from the screen")
+	card._close()
+
 # An arrival card has NO WAY BACK, because there is nowhere to go back to: the
 # teleport already moved the run and already spawned what is waiting.
 func test_the_arrival_card_offers_no_way_back() -> void:
@@ -10554,6 +10755,46 @@ func test_the_goal_confirm_names_the_enemy_and_its_goal() -> void:
 	assert_eq((subject.find_child("Goal", true, false) as Label).text, GameLoop2.entry_goal(entry))
 	assert_eq(subject.find_children("*", "TextureRect", true, false).size(), 1, "with its picture")
 	_say_no(_ui)
+
+# ASKED TWICE. A No takes the popup away with everything mounted in it; the face
+# and the goal were built once with the row, so the second tick handed the popup a
+# freed node and got a bare "Are you sure?" about nothing, and an engine error with
+# it (29 Dec 2026, found behind the bot's orphan count).
+func test_a_goal_can_be_asked_about_again_after_a_no() -> void:
+	_pick_solo(0)
+	if _ui._fulfil_checks.is_empty():
+		pending("the offering rolled a game with no goal rows on it")
+		return
+	var check: CheckBox = _ui._fulfil_checks[0]["check"]
+	for i in 3:
+		check.button_pressed = true
+		var confirm: Node = _confirm_panel()
+		assert_not_null(confirm, "tick %d asks" % (i + 1))
+		if confirm == null:
+			return
+		assert_not_null(confirm.find_child("ConfirmSubject", true, false),
+			"and says what it is asking about, every time")
+		_say_no(_ui)
+		await wait_process_frames(2)
+		assert_false(check.button_pressed, "No puts the box back")
+
+# …and a row nobody ticks builds nothing for a popup nobody saw: every repaint of
+# the checklist left one subject a row behind for good, ~3,000 nodes in a run.
+func test_a_repaint_of_the_checklist_leaves_no_confirm_subjects_behind() -> void:
+	_pick_solo(0)
+	if _ui._fulfil_checks.is_empty():
+		pending("the offering rolled a game with no goal rows on it")
+		return
+	var before: Array = Node.get_orphan_node_ids()
+	for i in 3:
+		_ui._populate_play_panel()
+		await wait_process_frames(2)
+	var left: Array = []
+	for id in Node.get_orphan_node_ids():
+		var node: Object = instance_from_id(id)
+		if not before.has(id) and node is Node and String((node as Node).name) == "ConfirmSubject":
+			left.append(id)
+	assert_eq(left, [], "nothing is built until it is asked for")
 
 func test_the_report_does_not_hit_a_body_twice_for_one_goal() -> void:
 	_pick_solo(0)

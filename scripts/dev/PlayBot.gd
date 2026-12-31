@@ -31,7 +31,8 @@ extends Node
 #              goals; any other is beaten 50-95% of the time by where its Win %
 #              (the games sheet) ranks (_game_odds). It logs 0-4 lost runs, ticks
 #              K goals, sometimes the level-up, each weapon's goal (its charge)
-#              and the status, bonus and event rows
+#              and the status, bonus and event rows. One confirm in seven it
+#              answers No first and ticks again (_think_again)
 #   stuff      each run rolls a STYLE (_style): EVERYTHING uses every verb, bomb,
 #              push, piece of loot, active item and shop buy whenever it may, to
 #              hit rare interactions fast; SENSIBLE heals when low, buys only what
@@ -802,7 +803,25 @@ func _every_verb(row: Dictionary) -> void:
 	if GameState.dash_charges > 0:
 		await _act("dash")
 		_ui.dash()
+		await _use_dash_bar()
 		await _settle(row)
+
+# The Dash's own controls: a letter typed, another order, then the search cleared,
+# as a player looking for a game would.
+func _use_dash_bar() -> void:
+	var window = _ui.offer_path()
+	if not _ui._dash_mode or window == null or _ui._dash.search_box == null:
+		return
+	var letter: String = "aeiostrz"[_rng.randi_range(0, 7)]
+	await _act("dash search \"%s\"" % letter)
+	_ui._dash.search = letter
+	window.apply_filter()
+	await get_tree().process_frame
+	var orders: Array = _ui._dash.sort_buttons
+	(orders[_rng.randi_range(0, orders.size() - 1)] as Button).pressed.emit()
+	await get_tree().process_frame
+	_ui._dash.search = ""
+	window.apply_filter()
 
 # SENSIBLE: a scramble, or failing that a Dash, when no card on offer gets it
 # nearer the Amulet than where it stands; a bash or a transmute now and then.
@@ -818,6 +837,7 @@ func _sensible_verb(row: Dictionary) -> void:
 	elif no_help and GameState.dash_charges > 0:
 		await _act("dash: no card gets nearer the Amulet")
 		_ui.dash()
+		await _use_dash_bar()
 	elif roll < 0.05 and GameState.bash > 0 and not _ui._choices.is_empty():
 		await _act("bash")
 		_ui.bash_choice(_rng.randi_range(0, _ui._choices.size() - 1))
@@ -1251,8 +1271,44 @@ func _tick(cb: CheckBox) -> void:
 	if pick != null and not pick.candidates.is_empty():
 		report.act("pick which of %d on the board to %s" % [pick.candidates.size(), pick.verb])
 		pick.choose(pick.candidates[_rng.randi_range(0, pick.candidates.size() - 1)])
+	elif _rng.randf() < SAY_NO_CHANCE:
+		await _think_again(cb)
 	_press_confirm()
 	await _frames(1)
+
+# SAY NO, THEN TICK IT AGAIN, as a player who clicked the wrong row does. The bot
+# only ever said Yes, and a confirm that came back empty the second time shipped for
+# ten days (29 Dec 2026). The question has to ask the same thing both times, and a
+# No has to put the box back.
+const SAY_NO_CHANCE := 0.15
+
+func _think_again(cb: CheckBox) -> void:
+	var asked: String = _confirm_text()
+	var panel = _ui.find_child("Confirm", true, false) if not _left() else null
+	if panel == null:
+		return
+	report.act("say no, and tick it again")
+	(panel as ConfirmPanel).dismiss()
+	await _frames(2)
+	if _left() or not is_instance_valid(cb):
+		return
+	if cb.button_pressed:
+		report.record("invariant", "a No left the box ticked", asked)
+		return
+	cb.button_pressed = true
+	if _confirm_text() != asked:
+		report.record("invariant", "a confirm asks something else the second time", "", "",
+			"first: %s\nthen: %s" % [asked, _confirm_text()])
+
+# Every word on the open confirm, or "" when none is up.
+func _confirm_text() -> String:
+	var panel = _ui.find_child("Confirm", true, false) if not _left() else null
+	if panel == null:
+		return ""
+	var words: PackedStringArray = []
+	for l in panel.find_children("*", "Label", true, false):
+		words.append((l as Label).text)
+	return " | ".join(words)
 
 # Spend things: bombs, pushes, loot and active items, by the run's style.
 func _use_things(row: Dictionary) -> void:

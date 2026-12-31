@@ -102,7 +102,7 @@ func _build() -> void:
 	# on the board, and a sentence telling you so cost a row on every arrival.
 
 	var ok := Button.new()
-	ok.text = "Onward" if _arrival else "Close"
+	ok.text = "Onward" if _arrival else UITheme.CLOSE_TEXT
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok.custom_minimum_size = Vector2(160, 0)
 	ok.pressed.connect(close)

@@ -177,11 +177,11 @@ func setup(item: ItemData, usable: bool) -> void:
 			use_requested.emit(item)
 			close())
 		actions.add_child(use_btn)
-	var done := Button.new()
-	done.text = "Close"
-	done.pressed.connect(close)
-	actions.add_child(done)
-	inner.add_child(actions)
+	# The card's ✕ is its one way out: a Close at the foot as well said it twice.
+	if actions.get_child_count() > 0:
+		inner.add_child(actions)
+	else:
+		actions.free()
 
 # The loot Echo Chamber would copy on the next use, newest first — the same order
 # the echoes actually fire in, so the strip reads left to right as what is about

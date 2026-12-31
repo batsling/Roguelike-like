@@ -325,7 +325,7 @@ static func open(host: Control, g: GameData) -> Control:
 		list.add_child(_empty_note())
 	var close := Button.new()
 	close.name = "Close"
-	close.text = "Close"
+	close.text = UITheme.CLOSE_TEXT
 	close.add_theme_font_size_override("font_size", UITheme.FONT_BODY)
 	close.pressed.connect(shade.queue_free)
 	col.add_child(close)
